@@ -51,7 +51,7 @@ import github.anandb.netbeans.contract.SessionControl;
 
 /**
  * Tests the {@code EditorToolProvider} tool executors: current-file context
- * capture, open-tab filtering by project containment, {@code open_pos}
+ * capture, open-tab filtering by project containment, {@code open_file}
  * navigation (including the no-focus default), and {@code rename_session}.
  * The NetBeans editor/file statics are mocked; no windows are created, so the
  * tests run headless.
@@ -275,11 +275,11 @@ class EditorToolProviderTest {
         assertTrue(paths.isEmpty(), "no ProjectQuery means no project containment: " + paths);
     }
 
-    // ---- open_pos -----------------------------------------------------------
+    // ---- open_file ----------------------------------------------------------
 
     @SuppressWarnings("unchecked")
-    private ToolExecutor<OpenFileInput, Map<String, Object>> openPos() {
-        return executors.get("open_pos");
+    private ToolExecutor<OpenFileInput, Map<String, Object>> openFile() {
+        return executors.get("open_file");
     }
 
     private LineCookie lineCookie(Line line) {
@@ -301,19 +301,19 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosRejectsNullPath() throws Exception {
-        Map<String, Object> result = openPos().execute(new OpenFileInput(null, 1, false));
+    void openFileRejectsNullPath() throws Exception {
+        Map<String, Object> result = openFile().execute(new OpenFileInput(null, 1, false));
 
         assertEquals("error", result.get("status"));
         assertEquals("No file path provided", result.get("message"));
     }
 
     @Test
-    void openPosRejectsFileOutsideProject() throws Exception {
+    void openFileRejectsFileOutsideProject() throws Exception {
         openProjectAt(tempDir.toFile());
         File outside = tempDir.resolveSibling("outside.java").toFile();
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(outside.getAbsolutePath(), 1, false));
 
         assertEquals("error", result.get("status"));
@@ -321,12 +321,12 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosReportsFileNotFoundWhenNoFileObject() throws Exception {
+    void openFileReportsFileNotFoundWhenNoFileObject() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         fileUtilMock.when(() -> FileUtil.toFileObject(inside)).thenReturn(null);
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, false));
 
         assertEquals("error", result.get("status"));
@@ -334,7 +334,7 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosReportsFileNotFoundWhenNoLineCookie() throws Exception {
+    void openFileReportsFileNotFoundWhenNoLineCookie() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         FileObject fo = mock(FileObject.class);
@@ -345,7 +345,7 @@ class EditorToolProviderTest {
         when(data.getLookup()).thenReturn(dataLookup);
         when(dataLookup.lookup(LineCookie.class)).thenReturn(null);
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, false));
 
         assertEquals("error", result.get("status"));
@@ -353,13 +353,13 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosOpensWithoutFocusByDefault() throws Exception {
+    void openFileOpensWithoutFocusByDefault() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         Line line = mock(Line.class);
         stubResolvableFile(inside, lineCookie(line));
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, false));
 
         assertEquals("ok", result.get("status"));
@@ -367,13 +367,13 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosTakesFocusOnlyWhenRequested() throws Exception {
+    void openFileTakesFocusOnlyWhenRequested() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         Line line = mock(Line.class);
         stubResolvableFile(inside, lineCookie(line));
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, true));
 
         assertEquals("ok", result.get("status"));
@@ -381,14 +381,14 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosClampsZeroAndNegativeLinesToFirstLine() throws Exception {
+    void openFileClampsZeroAndNegativeLinesToFirstLine() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         Line line = mock(Line.class);
         LineCookie lc = lineCookie(line);
         stubResolvableFile(inside, lc);
 
-        openPos().execute(new OpenFileInput(inside.getAbsolutePath(), 0, false));
+        openFile().execute(new OpenFileInput(inside.getAbsolutePath(), 0, false));
 
         var lineSet = lc.getLineSet();
         verify(lineSet).getOriginal(0);
@@ -396,13 +396,13 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosReportsFailureWhenResolutionThrows() throws Exception {
+    void openFileReportsFailureWhenResolutionThrows() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         fileUtilMock.when(() -> FileUtil.toFileObject(inside))
                 .thenThrow(new IllegalStateException("boom"));
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, false));
 
         assertEquals("error", result.get("status"));
@@ -410,7 +410,7 @@ class EditorToolProviderTest {
     }
 
     @Test
-    void openPosSwallowsEditorShowFailure() throws Exception {
+    void openFileSwallowsEditorShowFailure() throws Exception {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         Line line = mock(Line.class);
@@ -418,7 +418,7 @@ class EditorToolProviderTest {
                 .when(line).show(any(), any());
         stubResolvableFile(inside, lineCookie(line));
 
-        Map<String, Object> result = openPos()
+        Map<String, Object> result = openFile()
                 .execute(new OpenFileInput(inside.getAbsolutePath(), 1, false));
 
         assertEquals("ok", result.get("status"));

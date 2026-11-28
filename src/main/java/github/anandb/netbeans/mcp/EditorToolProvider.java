@@ -101,14 +101,14 @@ public class EditorToolProvider {
     private void registerOpenFileAtLine(McpTools mcpTools) {
         ObjectNode schema = ToolSchema.object()
                 .str("filePath", NbBundle.getMessage(EditorToolProvider.class, "DESC_FilePath"))
-                .number("line", NbBundle.getMessage(EditorToolProvider.class, "DESC_LineNumber"))
-                .bool("focus", NbBundle.getMessage(EditorToolProvider.class, "DESC_Focus"))
-                .require("filePath", "line")
+                .integer("line", NbBundle.getMessage(EditorToolProvider.class, "DESC_LineNumber"), 1)
+                .bool("focus", NbBundle.getMessage(EditorToolProvider.class, "DESC_Focus"), false)
+                .require("filePath")
                 .build();
 
         mcpTools.registerTool(
-                "open_pos",
-                ToolDescriptions.get("open_pos"),
+                "open_file",
+                ToolDescriptions.get("open_file"),
                 schema,
                 new ToolExecutor<OpenFileInput, Map<String, Object>>(OpenFileInput.class) {
                     @Override

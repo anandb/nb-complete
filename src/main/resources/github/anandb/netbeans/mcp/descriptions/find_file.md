@@ -1,4 +1,4 @@
-Locate any file by name and get the absolute "path" that read_file and open_pos expect — the first step whenever you need a file you cannot already address by absolute path.
+Locate any file by name and get the absolute "path" that read_file and open_file expect — the first step whenever you need a file you cannot already address by absolute path. When the user asks to open a file ("open X"), call this first, then open_file with the returned "path" to show it in the IDE.
 
 Call this FIRST, before list_directory, search_project, or run_command (ls, find, glob, find .): if you only know a file name or fragment — from the user, an import, a stack trace, or a guess — call find_file on it instead of browsing directories, grepping contents, or shelling out. Do NOT use search_project to locate a file by name (it scans file contents and is far slower). For a Java class when you need its fully qualified name or declaration use find_java_type instead; for everything else you address by filename (sources, resources, configs, docs) use this.
 

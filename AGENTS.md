@@ -40,7 +40,7 @@ accepted edge or file changes.
   and line endings. Use `edit`/`write` for prose and single-site code edits, `ast_edit` (AST
   pattern, staged for review) or `ast-grep` for repeated/structural code changes, and the
   NetBeans MCP (`nb_write_to_file`, `nb_replace_lines`, `nb_insert_in_file`, `nb_delete_lines`,
-  `nb_find_java_type`, `nb_open_pos`, `nb_find_file`) when the IDE's parse model matters:
+  `nb_find_java_type`, `nb_open_file`, `nb_find_file`) when the IDE's parse model matters:
   refactors, imports, symbol moves. Shell redirection is for throwaway files outside the repo only.
   Keep lines ≤120 characters and comments to 1–2 lines.
 - **Log with index placeholders** (`{0}`), exception as the last argument, and no `warning()`.
