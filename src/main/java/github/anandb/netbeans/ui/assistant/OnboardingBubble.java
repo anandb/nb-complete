@@ -552,7 +552,7 @@ public class OnboardingBubble extends JPanel {
         return chip;
     }
 
-    /** Collapsible post-activation note: auth in CLI/TUI + IDE restart. */
+    /** Collapsible post-activation note: pre-authenticated environment/CLI + IDE restart. */
     private JPanel createPostActivationNote(ColorTheme theme) {
         JPanel note = new JPanel(new BorderLayout(4, 4));
         note.setOpaque(true);
