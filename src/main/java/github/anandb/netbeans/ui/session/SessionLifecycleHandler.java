@@ -516,9 +516,9 @@ public class SessionLifecycleHandler implements SessionListener {
                         for (int i = 0; canLoad && i < sessionDropdown.getItemCount(); i++) {
                             SessionItem item = sessionDropdown.getItemAt(i);
                             if (item != null && prevDir != null
-                                    && prevDir.equals(item.getSession().effectiveDirectory())
-                                    && !item.getSession().id().equals(lastAutoLoadSessionId)
-                                    && (showHidden || !hiddenById.getOrDefault(item.getSession().id(), false))) {
+                                    && prevDir.equals(item.session().effectiveDirectory())
+                                    && !item.session().id().equals(lastAutoLoadSessionId)
+                                    && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
                                 sameProjectMatch = item;
                                 break;
                             }
@@ -529,8 +529,8 @@ public class SessionLifecycleHandler implements SessionListener {
                         if (fallback == null && canLoad) {
                             for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                                 SessionItem item = sessionDropdown.getItemAt(i);
-                                if (item != null && !item.getSession().id().equals(lastAutoLoadSessionId)
-                                        && (showHidden || !hiddenById.getOrDefault(item.getSession().id(), false))) {
+                                if (item != null && !item.session().id().equals(lastAutoLoadSessionId)
+                                        && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
                                     fallback = item;
                                     break;
                                 }
@@ -538,11 +538,11 @@ public class SessionLifecycleHandler implements SessionListener {
                         }
                         if (fallback != null) {
                             LOG.fine("Auto-selecting fallback session: {0} (sameProject={1})",
-                                    fallback.getSession().id(), sameProjectMatch != null);
+                                    fallback.session().id(), sameProjectMatch != null);
                             statusController.setInputEnabled(false);
-                            lastAutoLoadSessionId = fallback.getSession().id();
+                            lastAutoLoadSessionId = fallback.session().id();
                             sessionDropdown.setSelectedItem(fallback);
-                            sessionService.get().loadSession(fallback.getSession().id());
+                            sessionService.get().loadSession(fallback.session().id());
                         } else {
                             // No replacement session available. The current session is
                             // gone (archived), which counts as a close: nullify the
@@ -662,14 +662,14 @@ public class SessionLifecycleHandler implements SessionListener {
             SessionControl sc = sessionService.get();
             for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                 SessionItem item = sessionDropdown.getItemAt(i);
-                if (item != null && sessionId.equals(item.getSession().id())) {
+                if (item != null && sessionId.equals(item.session().id())) {
                     // Capture the selection BEFORE replacing the item: the removed
                     // object is the selected one, so the replacement clears it and
                     // the closed combo would render blank (or keep the old title)
                     // until something rebuilds the list.
                     boolean wasSelected = sessionDropdown.getSelectedIndex() == i;
-                    String newTitle = sc.getCustomTitle(sessionId, item.getSession().title());
-                    SessionItem updated = new SessionItem(item.getSession(), newTitle);
+                    String newTitle = sc.getCustomTitle(sessionId, item.session().title());
+                    SessionItem updated = new SessionItem(item.session(), newTitle);
                     sessionDropdown.insertItemAt(updated, i);
                     sessionDropdown.removeItemAt(i + 1);
                     if (wasSelected) {
@@ -767,7 +767,7 @@ public class SessionLifecycleHandler implements SessionListener {
             boolean found = false;
             for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                 SessionItem item = sessionDropdown.getItemAt(i);
-                if (item != null && sessionId.equals(item.getSession().id())) {
+                if (item != null && sessionId.equals(item.session().id())) {
                     sessionDropdown.setSelectedItem(item);
                     found = true;
                     break;

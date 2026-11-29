@@ -179,7 +179,7 @@ public final class ChatLayoutBuilder {
             if (!sessionDropdown.isPopupVisible()) {
                 Object sel = sessionDropdown.getSelectedItem();
                 if (sel instanceof SessionItem item) {
-                    sessionDropdown.setToolTipText(item.getTitle());
+                    sessionDropdown.setToolTipText(item.title());
                 }
             }
         });
@@ -192,7 +192,7 @@ public final class ChatLayoutBuilder {
                 removeAll();
                 Object sel = sessionDropdown.getSelectedItem();
                 if (sel instanceof SessionItem item) {
-                    String sessionId = item.getSession().id();
+                    String sessionId = item.session().id();
                     var tmpSc = PlatformBridge.sessionControl();
 
                     JMenuItem rename = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Rename"));
@@ -225,8 +225,8 @@ public final class ChatLayoutBuilder {
                         List<String> visibleIds = new ArrayList<>();
                         for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                             Object entry = sessionDropdown.getItemAt(i);
-                            if (entry instanceof SessionItem it && it.getSession() != null) {
-                                visibleIds.add(it.getSession().id());
+                            if (entry instanceof SessionItem it && it.session() != null) {
+                                visibleIds.add(it.session().id());
                             }
                         }
                         List<String> otherIds = new ArrayList<>(visibleIds);

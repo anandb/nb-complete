@@ -42,8 +42,9 @@ public class SessionDropdownHandler {
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
                 long now = System.currentTimeMillis();
                 SessionItem selected = (SessionItem) sessionDropdown.getSelectedItem();
-                String currentId = selected != null ? selected.getSession().id() : null;
-                String previousId = prePopupSession[0] != null ? ((SessionItem)prePopupSession[0]).getSession().id() : null;
+                String currentId = selected != null ? selected.session().id() : null;
+                String previousId = prePopupSession[0] != null
+                        ? ((SessionItem) prePopupSession[0]).session().id() : null;
                 if (currentId != null && previousId != null && !currentId.equals(previousId)) {
                     if (now - lastSessionSwitch[0] < 500) return;
                     lastSessionSwitch[0] = now;

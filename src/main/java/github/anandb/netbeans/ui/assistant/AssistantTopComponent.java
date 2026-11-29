@@ -563,7 +563,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             return;
         }
 
-        String currentTitle = selectedIdToTitle(selectedItem.getSession());
+        String currentTitle = selectedIdToTitle(selectedItem.session());
         NotifyDescriptor.InputLine input = new NotifyDescriptor.InputLine(
             NbBundle.getMessage(UIBundle.class, "MSG_EnterTitle"),
             NbBundle.getMessage(UIBundle.class, "HINT_RenameSession")

@@ -30,14 +30,7 @@ public final class MdProjectIgnoredFiles {
     private static final Map<Project, CachedPatterns> CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private static class CachedPatterns {
-        final long lastModified;
-        final List<String> patterns;
-
-        CachedPatterns(long lastModified, List<String> patterns) {
-            this.lastModified = lastModified;
-            this.patterns = patterns;
-        }
+    private record CachedPatterns(long lastModified, List<String> patterns) {
     }
 
     /** Returns the list of non-comment, non-empty patterns from the ignore file. */
@@ -51,8 +44,8 @@ public final class MdProjectIgnoredFiles {
 
         long currentModified = ignoreFile.lastModified().getTime();
         CachedPatterns cached = CACHE.get(project);
-        if (cached != null && cached.lastModified == currentModified) {
-            return cached.patterns;
+        if (cached != null && cached.lastModified() == currentModified) {
+            return cached.patterns();
         }
 
         try {

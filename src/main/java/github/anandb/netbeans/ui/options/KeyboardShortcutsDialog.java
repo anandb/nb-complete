@@ -150,11 +150,11 @@ public final class KeyboardShortcutsDialog extends JDialog {
         contentArea.removeAll();
 
         for (ShortcutSection section : sections) {
-            List<String[]> filtered = filterRows(section.rows, filter);
+            List<String[]> filtered = filterRows(section.rows(), filter);
             if (filtered.isEmpty()) {
                 continue;
             }
-            addSection(contentArea, section.title, filtered, searching);
+            addSection(contentArea, section.title(), filtered, searching);
             JComponent strut = (JComponent) Box.createVerticalStrut(6);
             strut.setAlignmentX(Component.LEFT_ALIGNMENT);
             contentArea.add(strut);
@@ -468,13 +468,6 @@ public final class KeyboardShortcutsDialog extends JDialog {
     }
 
     /** Holds a titled group of shortcut rows. */
-    private static final class ShortcutSection {
-        final String title;
-        final String[][] rows;
-
-        ShortcutSection(String title, String[][] rows) {
-            this.title = title;
-            this.rows = rows;
-        }
+    private record ShortcutSection(String title, String[][] rows) {
     }
 }

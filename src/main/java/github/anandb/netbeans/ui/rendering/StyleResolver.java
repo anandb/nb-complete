@@ -28,23 +28,12 @@ final class StyleResolver {
                     .maximumSize(32)
                     .build();
 
-    private static class DerivedStyles {
-        /** The base instance this was derived from — used to detect
-         *  identityHashCode collisions in the cache. */
-        final SimpleAttributeSet base;
-        final SimpleAttributeSet bold;
-        final SimpleAttributeSet italic;
-        final SimpleAttributeSet strike;
-        final SimpleAttributeSet blockquote;
-        final SimpleAttributeSet inlineCode;
+    private record DerivedStyles(SimpleAttributeSet base, SimpleAttributeSet bold, SimpleAttributeSet italic,
+            SimpleAttributeSet strike, SimpleAttributeSet blockquote, SimpleAttributeSet inlineCode) {
 
         DerivedStyles(SimpleAttributeSet base, Font baseFont, Color codeFg) {
-            this.base = base;
-            this.bold = makeBold(base);
-            this.italic = makeItalic(base);
-            this.strike = makeStrike(base);
-            this.blockquote = makeBlockquote(base);
-            this.inlineCode = makeInlineCode(base, baseFont, codeFg);
+            this(base, makeBold(base), makeItalic(base), makeStrike(base),
+                    makeBlockquote(base), makeInlineCode(base, baseFont, codeFg));
         }
     }
 
@@ -138,7 +127,7 @@ final class StyleResolver {
         DerivedStyles existing = DERIVED_CACHE.getIfPresent(key);
         // Verify the cached entry is actually for THIS base instance, not a
         // hash collision from a different SimpleAttributeSet instance.
-        if (existing != null && existing.base == base) {
+        if (existing != null && existing.base() == base) {
             return existing;
         }
         DerivedStyles created = new DerivedStyles(base, baseFont, codeFg);
@@ -159,7 +148,7 @@ final class StyleResolver {
      *  one pass populates all derived styles for the base. */
     static SimpleAttributeSet boldStyle(SimpleAttributeSet base, Font baseFont, Color codeFg) {
         if (baseFont != null && codeFg != null) {
-            return derivedFor(base, baseFont, codeFg).bold;
+            return derivedFor(base, baseFont, codeFg).bold();
         }
         return makeBold(base);
     }
@@ -173,7 +162,7 @@ final class StyleResolver {
 
     static SimpleAttributeSet italicStyle(SimpleAttributeSet base, Font baseFont, Color codeFg) {
         if (baseFont != null && codeFg != null) {
-            return derivedFor(base, baseFont, codeFg).italic;
+            return derivedFor(base, baseFont, codeFg).italic();
         }
         return makeItalic(base);
     }
@@ -187,7 +176,7 @@ final class StyleResolver {
 
     static SimpleAttributeSet strikethroughStyle(SimpleAttributeSet base, Font baseFont, Color codeFg) {
         if (baseFont != null && codeFg != null) {
-            return derivedFor(base, baseFont, codeFg).strike;
+            return derivedFor(base, baseFont, codeFg).strike();
         }
         return makeStrike(base);
     }
@@ -196,7 +185,7 @@ final class StyleResolver {
      * Creates attributes for inline code text.
      */
     static SimpleAttributeSet inlineCodeStyle(SimpleAttributeSet base, Font baseFont, Color codeFg) {
-        return derivedFor(base, baseFont, codeFg).inlineCode;
+        return derivedFor(base, baseFont, codeFg).inlineCode();
     }
 
     /**
@@ -208,7 +197,7 @@ final class StyleResolver {
 
     static SimpleAttributeSet blockquoteStyle(SimpleAttributeSet base, Font baseFont, Color codeFg) {
         if (baseFont != null && codeFg != null) {
-            return derivedFor(base, baseFont, codeFg).blockquote;
+            return derivedFor(base, baseFont, codeFg).blockquote();
         }
         return makeBlockquote(base);
     }

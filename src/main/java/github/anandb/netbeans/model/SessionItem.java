@@ -1,21 +1,7 @@
 package github.anandb.netbeans.model;
 
-public class SessionItem {
-    private final Session session;
-    private final String title;
-
-    public SessionItem(Session session, String title) {
-        this.session = session;
-        this.title = title;
-    }
-
-    public Session getSession() {
-        return session;
-    }
-
-    public String getTitle() {
-        return title;
-    }
+/** One entry in the session dropdown: the session and the title to display for it. */
+public record SessionItem(Session session, String title) {
 
     @Override
     public String toString() {

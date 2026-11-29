@@ -454,9 +454,9 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     // --- UI ---
 
     static void openPanel(DiffContext data) {
-        if (data.primaryDiffs.isEmpty() && data.headDiffs.isEmpty() && data.workTreeDiffs.isEmpty()) {
+        if (data.primaryDiffs().isEmpty() && data.headDiffs().isEmpty() && data.workTreeDiffs().isEmpty()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                    data.title + " has no changes or could not be loaded.",
+                    data.title() + " has no changes or could not be loaded.",
                     NotifyDescriptor.WARNING_MESSAGE));
             return;
         }
@@ -470,11 +470,11 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         fileList.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                if (data.isStash && e.isPopupTrigger()) showFilePopup(e);
+                if (data.isStash() && e.isPopupTrigger()) showFilePopup(e);
             }
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (data.isStash && e.isPopupTrigger()) showFilePopup(e);
+                if (data.isStash() && e.isPopupTrigger()) showFilePopup(e);
             }
             private void showFilePopup(MouseEvent e) {
                 int idx = fileList.locationToIndex(e.getPoint());
@@ -486,11 +486,11 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                     applyItem.setEnabled(false);
                     GIT_RP.post(() -> {
                         try {
-                            String stashRef = "stash@{" + data.stashIndex + "}";
-                            runGit(data.repoDir, "git", "checkout", stashRef, "--", fd.filePath);
-                            LOG.info("Applied {0} from {1}", fd.filePath, stashRef);
+                            String stashRef = "stash@{" + data.stashIndex() + "}";
+                            runGit(data.repoDir(), "git", "checkout", stashRef, "--", fd.filePath());
+                            LOG.info("Applied {0} from {1}", fd.filePath(), stashRef);
                         } catch (Exception ex) {
-                            LOG.warn("Failed to apply {0}: {1}", fd.filePath, ExceptionUtils.getMessage(ex));
+                            LOG.warn("Failed to apply {0}: {1}", fd.filePath(), ExceptionUtils.getMessage(ex));
                         } finally {
                             SwingUtilities.invokeLater(() -> applyItem.setEnabled(true));
                         }
@@ -517,7 +517,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
 
         JToolBar toolbar = new JToolBar();
         toolbar.setFloatable(false);
-        if (data.isStash) {
+        if (data.isStash()) {
             toolbar.add(btnBase);
             toolbar.add(btnHead);
             toolbar.add(btnWork);
@@ -538,8 +538,8 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             btnDropStash.setEnabled(false);
             GIT_RP.post(() -> {
                 try {
-                    String stashRef = "stash@{" + data.stashIndex + "}";
-                    runGit(data.repoDir, "git", "stash", "apply", stashRef);
+                    String stashRef = "stash@{" + data.stashIndex() + "}";
+                    runGit(data.repoDir(), "git", "stash", "apply", stashRef);
                     SwingUtilities.invokeLater(() -> {
                         DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
                                 "Stash applied successfully.",
@@ -562,7 +562,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         btnDropStash.setToolTipText(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DropStashTooltip"));
         btnDropStash.addActionListener(ev -> {
             Object confirm = DialogDisplayer.getDefault().notify(new NotifyDescriptor.Confirmation(
-                    "Are you sure you want to drop stash@{" + data.stashIndex + "}?",
+                    "Are you sure you want to drop stash@{" + data.stashIndex() + "}?",
                     "Drop Stash",
                     NotifyDescriptor.YES_NO_OPTION,
                     NotifyDescriptor.WARNING_MESSAGE));
@@ -572,8 +572,8 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             btnDropStash.setEnabled(false);
             GIT_RP.post(() -> {
                 try {
-                    String stashRef = "stash@{" + data.stashIndex + "}";
-                    runGit(data.repoDir, "git", "stash", "drop", stashRef);
+                    String stashRef = "stash@{" + data.stashIndex() + "}";
+                    runGit(data.repoDir(), "git", "stash", "drop", stashRef);
                     SwingUtilities.invokeLater(() -> {
                         if (tcRef[0] != null) tcRef[0].close();
                     });
@@ -588,27 +588,27 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             });
         });
 
-        if (data.isStash) {
+        if (data.isStash()) {
             toolbar.add(btnApplyStash);
             toolbar.add(btnDropStash);
         }
 
         // Wire toggle → swap file list contents
         btnBase.addActionListener((ActionEvent ev) -> {
-            switchTo(listModel, fileList, diffPanel, data.primaryDiffs);
+            switchTo(listModel, fileList, diffPanel, data.primaryDiffs());
         });
         btnHead.addActionListener((ActionEvent ev) -> {
-            switchTo(listModel, fileList, diffPanel, data.headDiffs);
+            switchTo(listModel, fileList, diffPanel, data.headDiffs());
         });
         btnWork.addActionListener((ActionEvent ev) -> {
-            switchTo(listModel, fileList, diffPanel, data.workTreeDiffs);
+            switchTo(listModel, fileList, diffPanel, data.workTreeDiffs());
         });
 
         // Wire file selection → diff view
         fileList.addListSelectionListener((ListSelectionEvent ev) -> {
             if (ev.getValueIsAdjusting()) return;
             FileDiff sel = fileList.getSelectedValue();
-            if (sel != null) updateDiffView(diffPanel, sel, fileList, data.isStash);
+            if (sel != null) updateDiffView(diffPanel, sel, fileList, data.isStash());
         });
 
         // Layout: toolbar on top, file list left, diff right
@@ -625,9 +625,9 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         if (uiFont == null) uiFont = UIManager.getFont("Label.font");
         FontMetrics fm = fileList.getFontMetrics(uiFont);
         int widestFileName = java.util.stream.Stream
-                .of(data.primaryDiffs, data.headDiffs, data.workTreeDiffs)
+                .of(data.primaryDiffs(), data.headDiffs(), data.workTreeDiffs())
                 .flatMap(List::stream)
-                .mapToInt(fd -> fm.stringWidth(fd.filePath))
+                .mapToInt(fd -> fm.stringWidth(fd.filePath()))
                 .max().orElse(0);
         toolbar.doLayout();
         int toolbarWidth = toolbar.getPreferredSize().width;
@@ -638,7 +638,9 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         tcRef[0] = tc;
         tc.setLayout(new BorderLayout());
         tc.add(split, BorderLayout.CENTER);
-        tc.setDisplayName(data.isStash ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_TopComponentName", data.title) : data.title);
+        tc.setDisplayName(data.isStash()
+                ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_TopComponentName", data.title())
+                : data.title());
         tc.putClientProperty("PersistenceType", "Never");
 
         // Key bindings for navigating files in the list
@@ -658,7 +660,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         tc.requestActive();
 
         // Start with primary diffs
-        switchTo(listModel, fileList, diffPanel, data.primaryDiffs);
+        switchTo(listModel, fileList, diffPanel, data.primaryDiffs());
     }
 
     private static void switchTo(DefaultListModel<FileDiff> model, JList<FileDiff> list,
@@ -681,11 +683,11 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     private static void updateDiffView(JPanel diffPanel, FileDiff fd, JList<FileDiff> fileList, boolean isStash) {
         Runnable task = () -> {
             diffPanel.removeAll();
-            String name = new File(fd.filePath).getName();
-            String baseContent = sanitizeDiffContent(fd.headContent);
-            String stashContent = sanitizeDiffContent(fd.stashContent);
+            String name = new File(fd.filePath()).getName();
+            String baseContent = sanitizeDiffContent(fd.headContent());
+            String stashContent = sanitizeDiffContent(fd.stashContent());
             try {
-                if (fd.binary) {
+                if (fd.binary()) {
                     JLabel binaryLabel = new JLabel(NbBundle.getMessage(
                             UIBundle.class, "CTL_StashDiffAction_BinaryFile"), JLabel.CENTER);
                     binaryLabel.setFont(binaryLabel.getFont().deriveFont(Font.ITALIC, 16f));
@@ -708,16 +710,16 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 }
 
                 String mime = LanguageResolver.fromPathToMime(name);
-                String baseTitle = fd.leftLabel != null
-                        ? fd.leftLabel
-                        : "Base (" + statusName(fd.status) + ")";
+                String baseTitle = fd.leftLabel() != null
+                        ? fd.leftLabel()
+                        : "Base (" + statusName(fd.status()) + ")";
                 StreamSource base = StreamSource.createSource(
                         name + " (base)", baseTitle, mime,
                         new InputStreamReader(
                             new ByteArrayInputStream(baseContent.getBytes(StandardCharsets.UTF_8)),
                             StandardCharsets.UTF_8));
-                String modifiedTitle = fd.rightLabel != null ? fd.rightLabel
-                        : !isStash ? "Modified" : (fd.conflict
+                String modifiedTitle = fd.rightLabel() != null ? fd.rightLabel()
+                        : !isStash ? "Modified" : (fd.conflict()
                         ? "<html>Stash (<font color='red'>Conflict</font>)</html>"
                         : "Stash");
                 StreamSource modified = StreamSource.createSource(
@@ -785,7 +787,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                     }
                 });
             } catch (Exception ex) {
-                LOG.warn("Enhanced diff view failed for {0}: {1}", fd.filePath, ExceptionUtils.getMessage(ex));
+                LOG.warn("Enhanced diff view failed for {0}: {1}", fd.filePath(), ExceptionUtils.getMessage(ex));
                 // Resilient fallback: a corrupted/undecodable stream must still
                 // show its (sanitized) content instead of bailing out to an
                 // error pane. Render both sides as read-only monospace text.
@@ -878,10 +880,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 setFont(mono);
                 setIcon(FILE_ICON);
                 setIconTextGap(8);
-                String name = new File(fd.filePath).getName();
-                if (fd.hunkLabel != null) name += " : " + fd.hunkLabel;
+                String name = new File(fd.filePath()).getName();
+                if (fd.hunkLabel() != null) name += " : " + fd.hunkLabel();
                 setText(name);
-                setToolTipText(fd.filePath);
+                setToolTipText(fd.filePath());
                 setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
             }
             return this;
@@ -936,16 +938,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         if (next != idx) list.setSelectedIndex(next);
     }
 
-    static class FileDiff {
-        final String filePath;
-        final String status;
-        final String headContent;
-        final String stashContent;
-        final boolean conflict;
-        final String leftLabel; // null = use default "Base (status)"
-        final String hunkLabel; // null unless displayed as part of multi-hunk list
-        final String rightLabel; // null = use default "Modified"/"Stash"
-        final boolean binary;
+    /** One file in a multi-file diff. {@code leftLabel}, {@code rightLabel} and {@code hunkLabel}
+     *  may be null to select the default titles. */
+    record FileDiff(String filePath, String status, String headContent, String stashContent,
+            boolean conflict, String leftLabel, String hunkLabel, String rightLabel, boolean binary) {
 
         FileDiff(String filePath, String status, String headContent, String stashContent) {
             this(filePath, status, headContent, stashContent, false, null, null);
@@ -955,11 +951,13 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             this(filePath, status, headContent, stashContent, conflict, null, null);
         }
 
-        FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict, String leftLabel) {
+        FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict,
+                String leftLabel) {
             this(filePath, status, headContent, stashContent, conflict, leftLabel, null);
         }
 
-        FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict, String leftLabel, String hunkLabel) {
+        FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict,
+                String leftLabel, String hunkLabel) {
             this(filePath, status, headContent, stashContent, conflict, leftLabel, hunkLabel, null, false);
         }
 
@@ -968,40 +966,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 String leftLabel, String rightLabel, boolean binary) {
             return new FileDiff(filePath, status, before, after, false, leftLabel, null, rightLabel, binary);
         }
-
-        private FileDiff(String filePath, String status, String headContent, String stashContent,
-                boolean conflict, String leftLabel, String hunkLabel, String rightLabel, boolean binary) {
-            this.filePath = filePath;
-            this.status = status;
-            this.headContent = headContent;
-            this.stashContent = stashContent;
-            this.conflict = conflict;
-            this.leftLabel = leftLabel;
-            this.hunkLabel = hunkLabel;
-            this.rightLabel = rightLabel;
-            this.binary = binary;
-        }
     }
 
-    private static class DiffContext {
-        final boolean isStash;
-        final String title;
-        final File repoDir;
-        final int stashIndex;
-        final List<FileDiff> primaryDiffs;
-        final List<FileDiff> headDiffs;
-        final List<FileDiff> workTreeDiffs;
-
-        DiffContext(boolean isStash, String title, File repoDir, int stashIndex,
-                      List<FileDiff> primaryDiffs, List<FileDiff> headDiffs,
-                      List<FileDiff> workTreeDiffs) {
-            this.isStash = isStash;
-            this.title = title;
-            this.repoDir = repoDir;
-            this.stashIndex = stashIndex;
-            this.primaryDiffs = primaryDiffs;
-            this.headDiffs = headDiffs;
-            this.workTreeDiffs = workTreeDiffs;
-        }
+    /** The file lists and labels for one diff panel. */
+    private record DiffContext(boolean isStash, String title, File repoDir, int stashIndex,
+            List<FileDiff> primaryDiffs, List<FileDiff> headDiffs, List<FileDiff> workTreeDiffs) {
     }
 }

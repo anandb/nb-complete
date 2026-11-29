@@ -256,7 +256,7 @@ class SessionLifecycleHandlerTest {
         assertNotEquals(-1, sessionDropdown.getSelectedIndex(), "Dropdown must not render blank");
         assertNotNull(sessionDropdown.getSelectedItem());
         assertEquals("arch-1",
-                ((SessionItem) sessionDropdown.getSelectedItem()).getSession().id(),
+                ((SessionItem) sessionDropdown.getSelectedItem()).session().id(),
                 "Archived current session must stay selected while show-archived is on");
     }
 
@@ -294,7 +294,7 @@ class SessionLifecycleHandlerTest {
         assertEquals(1, sessionDropdown.getItemCount(), "Hidden sessions must be filtered out");
         assertNotNull(sessionDropdown.getSelectedItem());
         assertEquals("vis-1",
-                ((SessionItem) sessionDropdown.getSelectedItem()).getSession().id(),
+                ((SessionItem) sessionDropdown.getSelectedItem()).session().id(),
                 "Hidden current session must fall back to a visible session");
         verify(sessionControl).loadSession("vis-1");
     }
@@ -316,9 +316,9 @@ class SessionLifecycleHandlerTest {
         flushEdt();
 
         assertEquals(2, sessionDropdown.getItemCount(), "Rename must replace the item, not add one");
-        assertEquals("Renamed s1", ((SessionItem) sessionDropdown.getSelectedItem()).getTitle(),
+        assertEquals("Renamed s1", ((SessionItem) sessionDropdown.getSelectedItem()).title(),
                 "Closed dropdown must render the new title");
-        assertEquals("s1", ((SessionItem) sessionDropdown.getSelectedItem()).getSession().id(),
+        assertEquals("s1", ((SessionItem) sessionDropdown.getSelectedItem()).session().id(),
                 "Rename must keep the renamed session selected");
     }
 
