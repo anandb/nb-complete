@@ -99,12 +99,7 @@ public final class MdProjectIgnoredFiles {
         FileObject dir = project.getProjectDirectory();
         String relPath = getRelativePath(dir, fo);
         String name = fo.getNameExt();
-        for (String p : patterns) {
-            if (matches(p, name, relPath)) {
-                return true;
-            }
-        }
-        return false;
+        return patterns.stream().anyMatch(p -> matches(p, name, relPath));
     }
 
     // ---- matching ----

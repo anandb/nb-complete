@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -67,13 +68,10 @@ final class PinModelDatasets {
 
     /** Wraps models with one observation time, for the legacy migration. */
     static List<TimedModel> stamp(List<AvailableModel> list, long now) {
-        List<TimedModel> rows = new ArrayList<>(list.size());
-        for (AvailableModel model : list) {
-            if (model != null) {
-                rows.add(new TimedModel(model, now));
-            }
-        }
-        return List.copyOf(rows);
+        return list.stream()
+                .filter(Objects::nonNull)
+                .map(model -> new TimedModel(model, now))
+                .toList();
     }
 
     void loadPins(Db db) throws SQLException {

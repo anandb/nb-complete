@@ -23,6 +23,7 @@ import javax.swing.SwingUtilities;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -30,6 +31,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -200,15 +202,11 @@ public class SessionManager implements SessionQuery, SessionControl,
         ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
         Project[] openProjects = projectQuery == null
                 ? new Project[0] : projectQuery.getAllOpenProjects();
-        List<String> dirs = new ArrayList<>();
-        for (Project p : openProjects) {
-            if (p != null) {
-                String path = ProjectPaths.nativePath(p);
-                if (!dirs.contains(path)) {
-                    dirs.add(path);
-                }
-            }
-        }
+        List<String> dirs = Arrays.stream(openProjects)
+                .filter(Objects::nonNull)
+                .map(ProjectPaths::nativePath)
+                .distinct()
+                .toList();
         return dirs;
     }
 
@@ -1785,12 +1783,9 @@ public class SessionManager implements SessionQuery, SessionControl,
             closeSession();
         }
         StrategyRegistry.invalidateSession(sessionId);
-        List<Session> remaining = new ArrayList<>();
-        for (Session s : cacheManager.getCachedSessions()) {
-            if (!sessionId.equals(s.id())) {
-                remaining.add(s);
-            }
-        }
+        List<Session> remaining = cacheManager.getCachedSessions().stream()
+                .filter(s -> !sessionId.equals(s.id()))
+                .toList();
         cacheManager.setCachedSessions(remaining, agentName(), tracksSessionsLocally());
         events.sessionListUpdated(remaining);
     }

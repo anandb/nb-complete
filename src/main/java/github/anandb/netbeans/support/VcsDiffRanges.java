@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -206,13 +207,10 @@ public final class VcsDiffRanges {
         VcsUtils.CapturedCommand result = run(repoDir, "git", "ls-files",
                 "--others", "--exclude-standard", "-z");
         requireSuccess(result, "git ls-files");
-        List<ChangedFile> files = new ArrayList<>();
-        for (String path : result.output().split("\0")) {
-            if (!path.isEmpty()) {
-                files.add(new ChangedFile(path, 'A'));
-            }
-        }
-        return files;
+        return Arrays.stream(result.output().split("\0"))
+                .filter(path -> !path.isEmpty())
+                .map(path -> new ChangedFile(path, 'A'))
+                .toList();
     }
 
     /** Abbreviated revision for display, falling back to the caller's text. */

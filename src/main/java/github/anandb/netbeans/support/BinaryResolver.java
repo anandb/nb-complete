@@ -5,12 +5,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.prefs.Preferences;
+import java.util.stream.Collectors;
 
 import org.apache.commons.exec.CommandLine;
 import org.openide.util.NbBundle;
@@ -276,19 +278,18 @@ public final class BinaryResolver {
 
     /** Probe directories in trust order: harness-owned, PATH, common install dirs. */
     private static List<ProbeDir> probeDirs(String exeName) {
-        List<ProbeDir> dirs = new ArrayList<>();
-        for (File dir : harnessInstallDirs(exeName)) {
-            dirs.add(new ProbeDir(dir, true));
-        }
+        List<ProbeDir> dirs = harnessInstallDirs(exeName).stream()
+                .map(dir -> new ProbeDir(dir, true))
+                .collect(Collectors.toCollection(ArrayList::new));
         String pathEnv = System.getenv("PATH");
         if (pathEnv != null) {
-            for (String dir : PathSeparatorPattern.split(pathEnv)) {
-                dirs.add(new ProbeDir(new File(dir), false));
-            }
+            dirs.addAll(Arrays.stream(PathSeparatorPattern.split(pathEnv))
+                    .map(dir -> new ProbeDir(new File(dir), false))
+                    .toList());
         }
-        for (File dir : commonInstallDirs()) {
-            dirs.add(new ProbeDir(dir, false));
-        }
+        dirs.addAll(commonInstallDirs().stream()
+                .map(dir -> new ProbeDir(dir, false))
+                .toList());
         return dirs;
     }
 

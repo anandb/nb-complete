@@ -2,9 +2,7 @@ package github.anandb.netbeans.contract;
 
 import github.anandb.netbeans.stereotype.HexagonalPort;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import org.openide.filesystems.FileObject;
 
 /**
@@ -35,13 +33,9 @@ public interface FileCacheQuery {
      * @param projectName the project name stored on {@link CachedFile#projectName()}
      */
     default Collection<CachedFile> getFiles(String projectName) {
-        List<CachedFile> scoped = new ArrayList<>();
-        for (CachedFile file : getAllFiles()) {
-            if (file.projectName().equals(projectName)) {
-                scoped.add(file);
-            }
-        }
-        return scoped;
+        return getAllFiles().stream()
+                .filter(file -> file.projectName().equals(projectName))
+                .toList();
     }
 
     /**

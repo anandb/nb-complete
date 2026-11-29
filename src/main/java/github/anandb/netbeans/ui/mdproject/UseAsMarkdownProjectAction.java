@@ -6,6 +6,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.prefs.PreferenceChangeEvent;
@@ -358,12 +359,9 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
 
         @Override
         public boolean isOpen(Project project) {
-            for (Project open : OpenProjects.getDefault().getOpenProjects()) {
-                if (open == project || open.getProjectDirectory().equals(project.getProjectDirectory())) {
-                    return true;
-                }
-            }
-            return false;
+            return Arrays.stream(OpenProjects.getDefault().getOpenProjects())
+                    .anyMatch(open -> open == project
+                            || open.getProjectDirectory().equals(project.getProjectDirectory()));
         }
 
         @Override

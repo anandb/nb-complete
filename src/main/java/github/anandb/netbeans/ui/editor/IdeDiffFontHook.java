@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.HierarchyEvent;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -201,11 +202,7 @@ public final class IdeDiffFontHook implements Runnable {
             return true;
         }
         if (component instanceof Container container) {
-            for (Component child : container.getComponents()) {
-                if (containsDiffView(child)) {
-                    return true;
-                }
-            }
+            return Arrays.stream(container.getComponents()).anyMatch(IdeDiffFontHook::containsDiffView);
         }
         return false;
     }

@@ -318,13 +318,7 @@ public final class TaskQueryProvider implements QueryProvider<TaskQuery, TaskIss
         if (have == null || have.isEmpty()) {
             return false;
         }
-        for (String w : wanted) {
-            for (String h : have) {
-                if (h.trim().equalsIgnoreCase(w)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return wanted.stream().anyMatch(w -> have.stream()
+                .anyMatch(h -> h.trim().equalsIgnoreCase(w)));
     }
 }

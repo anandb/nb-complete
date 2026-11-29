@@ -177,13 +177,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
      * runs from {@code addNotify()} / {@code PROP_OPENED} on the EDT.
      */
     private static boolean isGitRepositoriesOpen() {
-        for (TopComponent tc : TopComponent.getRegistry().getOpened()) {
+        return TopComponent.getRegistry().getOpened().stream().anyMatch(tc -> {
             TopComponent.Description desc = tc.getClass().getAnnotation(TopComponent.Description.class);
-            if (desc != null && GIT_REPOSITORIES_TC_ID.equals(desc.preferredID())) {
-                return true;
-            }
-        }
-        return false;
+            return desc != null && GIT_REPOSITORIES_TC_ID.equals(desc.preferredID());
+        });
     }
 
     @Override

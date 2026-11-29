@@ -1,6 +1,6 @@
 package github.anandb.netbeans.support;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -62,15 +62,12 @@ public final class TasksMetadata {
     public static List<String> allIds() {
         try {
             String[] keys = prefs().keys();
-            List<String> ids = new ArrayList<>();
-            for (String key : keys) {
-                if (key.startsWith(KEY_PREFIX) && key.endsWith(".tasksPath")) {
-                    ids.add(key.substring(KEY_PREFIX.length(),
-                            key.length() - ".tasksPath".length()));
-                }
-            }
-            ids.sort(String::compareTo);
-            return ids;
+            return Arrays.stream(keys)
+                    .filter(key -> key.startsWith(KEY_PREFIX) && key.endsWith(".tasksPath"))
+                    .map(key -> key.substring(KEY_PREFIX.length(),
+                            key.length() - ".tasksPath".length()))
+                    .sorted()
+                    .toList();
         } catch (BackingStoreException ex) {
             return List.of();
         }

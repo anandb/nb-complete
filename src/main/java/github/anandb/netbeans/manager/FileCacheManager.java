@@ -163,13 +163,9 @@ public class FileCacheManager implements FileCacheQuery {
 
     @Override
     public Collection<CachedFile> getFiles(String projectName) {
-        List<CachedFile> scoped = new ArrayList<>();
-        for (CachedFile file : files.values()) {
-            if (file.projectName().equals(projectName)) {
-                scoped.add(file);
-            }
-        }
-        return scoped;
+        return files.values().stream()
+                .filter(file -> file.projectName().equals(projectName))
+                .toList();
     }
 
     @Override

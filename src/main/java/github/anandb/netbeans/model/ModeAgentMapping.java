@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Holds the agent modes reported by the server in a session handshake (the same
@@ -26,12 +27,9 @@ public final class ModeAgentMapping {
             liveModes = Collections.emptyMap();
             return;
         }
-        Map<String, AvailableMode> byId = new LinkedHashMap<>();
-        for (AvailableMode m : modes.availableModes()) {
-            if (m.id() != null) {
-                byId.put(m.id(), m);
-            }
-        }
+        Map<String, AvailableMode> byId = modes.availableModes().stream()
+                .filter(m -> m.id() != null)
+                .collect(Collectors.toMap(AvailableMode::id, m -> m, (a, b) -> b, LinkedHashMap::new));
         liveModes = byId;
     }
 

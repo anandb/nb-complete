@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 import github.anandb.netbeans.model.Session;
 
@@ -88,14 +89,11 @@ final class SessionCacheManager {
 
     /** Returns the set of locally-created session IDs for the given agent. */
     Set<String> getLocallyCreatedIds(String agentName) {
-        Set<String> result = new HashSet<>();
         String agent = safeAgent(agentName);
-        for (Map.Entry<String, String> entry : locallyCreatedSessionToAgentMap.entrySet()) {
-            if (agent.equals(entry.getValue())) {
-                result.add(entry.getKey());
-            }
-        }
-        return result;
+        return locallyCreatedSessionToAgentMap.entrySet().stream()
+                .filter(entry -> agent.equals(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toCollection(HashSet::new));
     }
 
     /** Returns the session for the given ID, or null. */

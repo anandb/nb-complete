@@ -97,12 +97,7 @@ public final class RunCommandPolicy {
 
     /** Matches an executable name against glob patterns ({@code *} and {@code ?}). */
     private static boolean matchesAny(String executable, Set<String> patterns) {
-        for (String pattern : patterns) {
-            if (GlobPattern.compile(pattern).matches(executable)) {
-                return true;
-            }
-        }
-        return false;
+        return patterns.stream().anyMatch(p -> GlobPattern.compile(p).matches(executable));
     }
 
     /** Last path segment, lower-cased, so {@code ./mvnw} matches {@code mvnw}. */

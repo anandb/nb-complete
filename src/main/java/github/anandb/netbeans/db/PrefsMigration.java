@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -319,14 +320,12 @@ final class PrefsMigration {
     private Set<String> migrateHistory(Db db, Preferences root, int[] migrated, int[] skipped,
                                       int[] writeFailures, List<String> reasons) {
         Set<String> consumed = new LinkedHashSet<>();
-        List<String> historyKeys = new ArrayList<>();
+        List<String> historyKeys;
         try {
-            for (String key : root.keys()) {
-                if (key.startsWith(PreferenceKeys.INPUT_HISTORY_PREFIX)
-                        && !key.equals(PreferenceKeys.INPUT_HISTORY_COUNT)) {
-                    historyKeys.add(key);
-                }
-            }
+            historyKeys = Arrays.stream(root.keys())
+                    .filter(key -> key.startsWith(PreferenceKeys.INPUT_HISTORY_PREFIX)
+                            && !key.equals(PreferenceKeys.INPUT_HISTORY_COUNT))
+                    .toList();
         } catch (BackingStoreException e) {
             skipped[0]++;
             addReason(reasons, "input history: could not be listed: " + e.getMessage());
@@ -379,17 +378,14 @@ final class PrefsMigration {
 
     /** Child node names belonging to one legacy family, e.g. {@code sessmeta} and {@code sessmeta_x}. */
     private static List<String> childNodeNames(Preferences root, String family, List<String> reasons) {
-        List<String> names = new ArrayList<>();
         try {
-            for (String name : root.childrenNames()) {
-                if (name.equals(family) || name.startsWith(family + "_")) {
-                    names.add(name);
-                }
-            }
+            return Arrays.stream(root.childrenNames())
+                    .filter(name -> name.equals(family) || name.startsWith(family + "_"))
+                    .toList();
         } catch (BackingStoreException e) {
             addReason(reasons, family + " nodes: could not be listed: " + e.getMessage());
+            return List.of();
         }
-        return names;
     }
 
     /** Maps a legacy node name back to its harness bucket. */

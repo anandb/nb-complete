@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import github.anandb.netbeans.model.TaskRecord;
 import github.anandb.netbeans.pattern.PriorityPattern;
@@ -54,11 +55,11 @@ public final class TaskTxtCodec {
 
     /** Serializes the given tasks to a todo.txt document (no header row). */
     public static String serialize(List<TaskRecord> tasks) {
-        StringBuilder sb = new StringBuilder(256);
-        for (TaskRecord t : tasks) {
-            sb.append(serializeLine(t)).append('\n');
+        if (tasks.isEmpty()) {
+            return "";
         }
-        return sb.toString();
+        return tasks.stream().map(TaskTxtCodec::serializeLine)
+                .collect(Collectors.joining("\n", "", "\n"));
     }
 
     private static String serializeLine(TaskRecord t) {
@@ -97,18 +98,16 @@ public final class TaskTxtCodec {
         sb.append(summary.isBlank() ? "" : summary.trim()).append(' ');
         List<String> tail = new ArrayList<>();
         if (t.tags() != null) {
-            for (String tag : t.tags()) {
-                if (tag != null && !tag.isBlank()) {
-                    tail.add("@" + tag.trim());
-                }
-            }
+            tail.addAll(t.tags().stream()
+                    .filter(tag -> tag != null && !tag.isBlank())
+                    .map(tag -> "@" + tag.trim())
+                    .toList());
         }
         if (t.projects() != null) {
-            for (String p : t.projects()) {
-                if (p != null && !p.isBlank()) {
-                    tail.add("+" + p.trim());
-                }
-            }
+            tail.addAll(t.projects().stream()
+                    .filter(p -> p != null && !p.isBlank())
+                    .map(p -> "+" + p.trim())
+                    .toList());
         }
         if (t.dueDate() != null && !t.dueDate().isBlank()) {
             tail.add(KEY_DUE + t.dueDate().trim());

@@ -108,11 +108,10 @@ final class FindFileToolProvider {
             }
         }
         boolean truncated = candidates.capped() || candidates.hits().size() > MAX_RESULTS;
-        List<Map<String, Object>> matches = new ArrayList<>();
-        int returned = Math.min(MAX_RESULTS, candidates.hits().size());
-        for (int i = 0; i < returned; i++) {
-            matches.add(describe(candidates.hits().get(i)));
-        }
+        List<Map<String, Object>> matches = candidates.hits().stream()
+                .limit(MAX_RESULTS)
+                .map(FindFileToolProvider::describe)
+                .toList();
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "ok");

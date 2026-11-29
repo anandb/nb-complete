@@ -2,6 +2,7 @@ package github.anandb.netbeans.mcp;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Map;
 
 import org.openide.util.Lookup;
@@ -44,7 +45,7 @@ final class ProjectPathGuard {
                     continue;
                 }
                 String projectRoot = projectDirFile.getCanonicalPath();
-                if (canonical.equals(projectRoot) || canonical.startsWith(projectRoot + File.separator)) {
+                if (isUnderRoot(canonical, projectRoot)) {
                     return true;
                 }
             }
@@ -87,15 +88,15 @@ final class ProjectPathGuard {
         }
         ProjectQuery pq = Lookup.getDefault().lookup(ProjectQuery.class);
         Project[] openProjects = pq == null ? new Project[0] : pq.getAllOpenProjects();
-        for (Project p : openProjects) {
-            String root = ProjectPaths.nativePath(p);
-            if (root != null
-                    && (path.equals(root) || path.startsWith(root + '/')
-                        || path.startsWith(root + File.separator))) {
-                return true;
-            }
-        }
-        return false;
+        return Arrays.stream(openProjects)
+                .map(ProjectPaths::nativePath)
+                .anyMatch(root -> root != null && isUnderRoot(path, root));
+    }
+
+    /** True when {@code path} is {@code root} itself or a path beneath it. */
+    private static boolean isUnderRoot(String path, String root) {
+        return path.equals(root) || path.startsWith(root + '/')
+                || path.startsWith(root + File.separator);
     }
 
     /** Native absolute path of a local {@link FileObject}, or {@code null} for a non-local one. */
