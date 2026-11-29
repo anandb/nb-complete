@@ -1,0 +1,22 @@
+:: Options - Experimental {"position":"1800,900","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - Experimental</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+[[Options Panel Reference]] › **System › Experimental**
+
+The unfinished features live on their own page rather than in the General settings.
+
+<table class="ug-table">
+<thead><tr><th>Preference</th><th>Default</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Enable ACP server restart on project switch (Experimental)</strong></td><td>Off</td><td>Binds the ACP server's working directory to the project of the session being opened, restarting the server when that project changes. The setting wins for every harness, including goose. Off by default while the feature stabilises. Its tooltip carries the full explanation: a project switch restarts the server and ends every session it is serving, while when disabled the server keeps the directory it was started with and only a manual restart or an IDE restart rebinds it — except that goose moves the loaded session's working directory in place, so that session opens in its own project without a restart. Marked <em>¹</em>.</td></tr>
+<tr><td><strong>Auto-backup uncommitted changes on turn start (git/hg) (Experimental)</strong></td><td>On</td><td>Stashes uncommitted changes in git/hg repositories before each turn, so the AI can be rolled back safely. See [[Auto-Backup on Turn Start]].</td></tr>
+</tbody>
+</table>
+
+> [[Options Panel Reference]]
+> [[Auto-Backup on Turn Start]]

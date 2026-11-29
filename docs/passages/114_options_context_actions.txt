@@ -1,0 +1,28 @@
+:: Options - Context Actions {"position":"1800,1500","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - Context Actions</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+[[Options Panel Reference]] › **IDE Extensions › Context Actions**
+
+Each switch adds one item to the editor's right-click menu or toolbar; the change applies when you click **OK** or **Apply**.
+
+<table class="ug-table">
+<thead><tr><th>Preference</th><th>Default</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Sort Lines</strong></td><td>On</td><td>Adds the <strong>Sort Lines Ascending</strong> and <strong>Sort Lines Descending</strong> items to the editor's right-click context menu.</td></tr>
+<tr><td><strong>Minify JSON</strong></td><td>On</td><td>Adds the <strong>Minify JSON</strong> item to the editor's right-click context menu for stripping formatting whitespace from JSON.</td></tr>
+<tr><td><strong>Search Web</strong></td><td>On</td><td>Adds the <strong>Search Web</strong> item to the editor's right-click context menu for searching the selected text (or the word under the cursor) on Google.</td></tr>
+<tr><td><strong>Toggle Annotations</strong></td><td>On</td><td>Adds the <strong>Toggle Annotations</strong> item to the editor's right-click context menu for toggling the versioning system's blame annotations.</td></tr>
+<tr><td><strong>View File History</strong></td><td>On</td><td>Adds the <strong>View File History</strong> item to the editor's right-click context menu for opening the versioning system's history view, plus git/Mercurial versioning window enhancements: a Refresh button and a Copy Message item on commit rows in the Show History window, and a Locate in System item in the Show Changes context menu. Requires an IDE restart to apply.</td></tr>
+<tr><td><strong>Stash Diff</strong></td><td>On</td><td>Enables the <strong>Stash Diff</strong> toolbar button and the <code>Ctrl + Shift + L</code> action for viewing git stash diffs.</td></tr>
+<tr><td><strong>Jump to File</strong></td><td>On</td><td>Enables the <strong>Jump to File</strong> dialog (a shortcut, e.g. <code>Ctrl + Alt + J</code>, is shown next to the label when one is available).</td></tr>
+<tr><td><strong>Copy All in Action Items</strong></td><td>On</td><td>Adds a copy button to NetBeans' Action Items toolbar that copies every task in the active scope and filters, including tasks hidden inside collapsed groups, as a plain-text list, with file and location details when available.</td></tr>
+</tbody>
+</table>
+
+> [[Options Panel Reference]]
+> [[IDE Enhancements]]

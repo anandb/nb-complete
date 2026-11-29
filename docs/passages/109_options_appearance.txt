@@ -1,0 +1,27 @@
+:: Options - Appearance {"position":"1800,500","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - Appearance</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+[[Options Panel Reference]] › **Core Service › Appearance**
+
+Sets the avatar, toolbar size, fonts and the colours of the chat surface.
+
+<table class="ug-table">
+<thead><tr><th>Preference</th><th>Default</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Custom User Icon (PNG)</strong></td><td>(empty)</td><td>Path to a PNG used as your avatar in chat. Click <strong>Browse...</strong> to pick one, or right-click the preview to clear it. Changing it reloads the session.</td></tr>
+<tr><td><strong>Toolbar Icon Size</strong></td><td>24</td><td>Icon size for the assistant toolbar: 16, 24, 28, 32, or 48. Marked <em>¹</em>.</td></tr>
+<tr><td><strong>Chat Font Size</strong></td><td>Inherited</td><td>Font size for chat text: Inherited (uses the theme), or 10, 11, 12, 13, 14, 16, 18, 20, 22, 24. Existing chats keep their current size until the session is reloaded. Marked <em>²</em>.</td></tr>
+<tr><td><strong>User bubble background (light / dark)</strong></td><td>(theme)</td><td>Two colour pickers, one per theme, showing the background used for your own messages. Each is NetBeans' own colour combo: its first entry, <strong>Default</strong>, uses the colour <code>colors.json</code> configures for that theme (and stores no override), while <strong>Custom…</strong> opens the colour chooser. A <code>-J-Dbeanbot.color.bubbleUserBackground</code> (or <code>...Dark</code>) launch option still wins. Marked <em>²</em>.</td></tr>
+<tr><td><strong>Assistant bubble background (light / dark)</strong></td><td>(theme)</td><td>The same two colour pickers for the assistant's messages, with the <code>-J-Dbeanbot.color.bubbleAssistant</code> (or <code>...Dark</code>) launch option taking priority. Marked <em>²</em>.</td></tr>
+<tr><td><strong>Chat background (sunken) (light / dark)</strong></td><td>(theme)</td><td>Two colour pickers that set the theme's sunken background — the thread surface and the collapsed activity headers. <strong>Default</strong> keeps the theme's colour; <code>-J-Dbeanbot.color.sunkenBackgroundLight</code> (or <code>...Dark</code>) still wins, and the shared <code>beanbot.color.sunkenBackground</code> applies to both themes when no per-theme value is set. Marked <em>²</em>.</td></tr>
+<tr><td><strong>Chat font family</strong></td><td>Inherited</td><td>Picker of the installed font families for all chat text, with <strong>Inherited</strong> first (the NetBeans look-and-feel font). A family stored earlier stays selectable even if it is no longer installed; a <code>-J-Dbeanbot.font.family</code> launch option still wins. Marked <em>²</em>.</td></tr>
+</tbody>
+</table>
+
+> [[Options Panel Reference]]
+> [[Chat Features]]
