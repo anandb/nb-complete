@@ -83,11 +83,15 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   are independent of this option.
 
 ## Connection & Lifecycle
-- `AcpProtocolClient.setConnectionErrorHandler()` is a noop. Disconnection handles
-  IOExceptions silently; pending futures receive a generic client closed exception.
-- `@OnStart` handler (`ACPStartup.java`) triggers `componentOpened()`. Defer heavy tasks
-  (server start, session load) via `SwingUtilities.invokeLater()` to avoid blocking plugin
-  installation.
+- Read and write loops catch `IOException` themselves: pending futures are failed with that
+  exception, and `notifyConnectionError`/`notifyDisconnection` run their handlers. A write
+  failure triggers reconnection unless the client is closing; do not add a second reconnection
+  path or block the reader thread in a callback.
+- `close()` fails every remaining future with `IOException("Client closed")` and notifies
+  disconnection before clearing the maps, so handlers can still read connection state.
+- `@OnStart` (`ACPStartup.java`) posts all heavy work (preference and store migration, project
+  manager start, update check) to one background `RequestProcessor`. The sidebar opens through
+  `WindowManager.invokeWhenUIReady`, never directly from the startup runnable.
 
 ## Startup Session/List Optimization
 - Only `deferStartupSessionLoad()` calls `session/list` at startup (after

@@ -15,6 +15,16 @@ Read this when: writing or editing any Java, Swing or bundle code.
   refactoring, or a tree-sitter rewrite such as `ast-grep --pattern … --rewrite …`. Never use
   `python`/`sed`/`awk`/shell one-offs for these: scripted text edits bypass the parser, miss call
   sites and are hard to review. Reserve the file tools for single-file surgical edits.
+- **Exported-symbol changes**: before renaming, moving or deleting a public type, method or field,
+  or changing a signature, find every reference first. If the harness exposes an LSP over MCP —
+  OMP's built-in LSP (`xd://lsp`) or a Java LSP MCP server such as `java-lsp-mcp` — query it for
+  references; that step is conditional on such a server being available. Otherwise use the
+  semantic Java tools (`find_usages`, `find_implementations`) and the refactoring tools. Then scan
+  for the FQN and simple name in `src/main/resources` (`layer.xml`, `Bundle.properties`),
+  `pom.xml` (`publicPackages`) and `Class.forName`/`getResource` sites: the compiler proves only
+  Java call sites, while layer attributes, bundle keys, `preferredID` strings, service
+  registrations and reflection resolve at runtime. Finish with a build; `LayerReferencesTest`
+  covers layer names and bundle keys.
 - **Logging**: Use index-based placeholders (`{0}`). NO `warning()` method (use
   `LOG.log(Level.WARNING, ...)` or `severe/warn/info/fine`). Pass exceptions as the LAST argument.
 - **Theming**: Use `ThemeManager.getCurrentTheme()`. Dark mode icons require `_dark.svg` suffix.

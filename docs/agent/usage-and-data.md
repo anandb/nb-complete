@@ -48,7 +48,7 @@ blocking startup. Do not retry partial input-history inserts, which would duplic
 switches, so any listener that fans out or rescans must debounce. All three sites go through
 `support/SlidingTask` (a named `RequestProcessor.Task` whose `schedule()` restarts the window):
 
-- `manager/FileCacheManager` — `REBUILD_TASK` (`REBUILD_DELAY_MS` = 1000).
+- `manager/FileCacheManager` — `rebuildTask` (`REBUILD_DELAY_MS` = 1000).
 - `project/ACPProjectManager` — `syncTask` (`SYNC_DELAY_MS` = 250). `start()` still calls
   `syncActiveProject()` directly so startup readers see the project list immediately.
 - `ui/platform/DefaultPlatformBridge.ProjectContextImpl` — `notifyTask` (`CHANGE_DELAY_MS` = 250);
