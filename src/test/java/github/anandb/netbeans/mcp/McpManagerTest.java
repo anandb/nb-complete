@@ -2,11 +2,14 @@ package github.anandb.netbeans.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockStatic;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +20,7 @@ import org.mockito.MockedStatic;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 
@@ -158,10 +162,9 @@ class McpManagerTest {
     // ---- live server config -------------------------------------------------
 
     @Test
-    void serverConfigReflectsAuthToggle() throws Exception {
+    void bearerModeIsTheDefaultAndSendsTheTokenInTheAuthorizationHeader() throws Exception {
         preferencesEnabled();
         manager = new McpManager();
-        manager.setMcpAuthRequired(true);
 
         manager.start();
         manager.waitForReady().get(15, TimeUnit.SECONDS);
@@ -171,21 +174,88 @@ class McpManagerTest {
         Map<String, Object> entry = config.get(0);
         assertEquals("http", entry.get("type"));
         assertEquals("nb", entry.get("name"));
+        assertFalse(((String) entry.get("url")).contains("?token="),
+                "Bearer mode must keep the token out of the URL");
+        List<Map<String, Object>> headers = headers(entry);
+        assertEquals(1, headers.size(), "Bearer mode needs one Authorization header");
+        assertEquals("Authorization", headers.get(0).get("name"));
+        String value = (String) headers.get(0).get("value");
+        assertTrue(value.startsWith("Bearer "), value);
+        assertTrue(value.length() > "Bearer ".length(), "token must follow the scheme: " + value);
+    }
+
+    @Test
+    void queryModePutsTheTokenInTheUrl() throws Exception {
+        preferencesEnabled();
+        manager = new McpManager();
+        manager.setMcpAuthMode(McpAuthMode.QUERY);
+
+        manager.start();
+        manager.waitForReady().get(15, TimeUnit.SECONDS);
+
+        Map<String, Object> entry = manager.getServerConfig().get(0);
+        assertTrue(((String) entry.get("url")).contains("?token="),
+                "query mode must carry the token in the URL");
         assertEquals(List.of(), entry.get("headers"));
-        String authedUrl = (String) entry.get("url");
-        assertTrue(authedUrl.contains("?token="),
-                "auth-required config must carry the token: " + authedUrl);
+    }
 
-        // Flipping auth off must hand out the plain URL — the same switch the
-        // servlet enforces, so URL and enforcement never disagree.
-        manager.setMcpAuthRequired(false);
-        String plainUrl = (String) manager.getServerConfig().get(0).get("url");
-        assertFalse(plainUrl.contains("?token="),
-                "plain config must not carry the token: " + plainUrl);
+    @Test
+    void noneModeSendsNoToken() throws Exception {
+        preferencesEnabled();
+        manager = new McpManager();
+        manager.setMcpAuthMode(McpAuthMode.NONE);
 
-        // And back on again.
-        manager.setMcpAuthRequired(true);
-        assertNotNull(manager.getMcpTools(), "running server should expose its tool registry");
+        manager.start();
+        manager.waitForReady().get(15, TimeUnit.SECONDS);
+
+        Map<String, Object> entry = manager.getServerConfig().get(0);
+        assertFalse(((String) entry.get("url")).contains("?token="),
+                "tokenless mode must not put a token in the URL");
+        assertEquals(List.of(), entry.get("headers"));
+    }
+
+    @Test
+    void authModeFlipUpdatesTheLiveServer() throws Exception {
+        preferencesEnabled();
+        manager = new McpManager();
+        manager.start();
+        manager.waitForReady().get(15, TimeUnit.SECONDS);
+
+        manager.setMcpAuthMode(McpAuthMode.QUERY);
+        Map<String, Object> query = manager.getServerConfig().get(0);
+        String queryUrl = (String) query.get("url");
+        assertTrue(queryUrl.contains("?token="), "mode flip must reach the URL");
+        assertEquals(List.of(), query.get("headers"));
+        assertEquals(200, post(queryUrl, null), "the live server must accept the query token");
+
+        manager.setMcpAuthMode(McpAuthMode.BEARER);
+        Map<String, Object> bearer = manager.getServerConfig().get(0);
+        String bearerUrl = (String) bearer.get("url");
+        assertFalse(bearerUrl.contains("?token="), "Bearer must drop the URL token");
+        List<Map<String, Object>> bearerHeaders = headers(bearer);
+        assertFalse(bearerHeaders.isEmpty(), "Bearer must add the Authorization header");
+        assertEquals(200, post(bearerUrl, (String) bearerHeaders.get(0).get("value")),
+                "the live server must accept the Bearer header");
+        assertEquals(403, post(queryUrl, null),
+                "the query token must stop working after the flip");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> headers(Map<String, Object> entry) {
+        return (List<Map<String, Object>>) entry.get("headers");
+    }
+
+    private static int post(String url, String authorization) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"));
+        if (authorization != null) {
+            builder.header("Authorization", authorization);
+        }
+        return HttpClient.newHttpClient()
+                .send(builder.build(), HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
     @Test
@@ -199,7 +269,7 @@ class McpManagerTest {
         List<Map<String, Object>> config = manager.getServerConfig();
         assertEquals(1, config.size(), "MCP-capable harness should start the server");
         assertFalse(((String) config.get(0).get("url")).contains("?token="),
-                "default (auth off) config uses the plain URL");
+                "default Bearer config keeps the token out of the URL");
     }
 
     @Test

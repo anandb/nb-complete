@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -236,7 +237,7 @@ class ServerProcessLifecycleTest {
     /** Minimal ToolExecutor that does nothing. */
     private static class NoOpToolExecutor implements ToolExecutor {
         @Override public void start() {}
-        @Override public void setMcpAuthRequired(boolean required) {}
+        @Override public void setMcpAuthMode(McpAuthMode mode) {}
         @Override public void stop() {}
         @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
         @Override public void disable() {}

@@ -39,9 +39,11 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 
 - Keep MCP tool names short. OpenHands must not receive the internal MCP server until its adapter
   accepts the expected headers shape.
-- `Harness.acceptsMcpAuthToken()` controls MCP URL authentication; resolve the harness before
-  `toolExecutor.start()`. Never hand authenticated MCP URLs to Pi adapter or Jcode sessions.
-  `ServerProcessLifecycle.requiresMcpAuthToken()` reads only that catalog flag — do not add
+- `Harness.mcpAuth()` selects how MCP requests authenticate: `NONE` (Pi family and Jcode),
+  `QUERY` (token in the URL) or `BEARER` (the default, `Authorization: Bearer <token>`). Resolve
+  the harness before `toolExecutor.start()`. A harness that accepts MCP but cannot send request
+  headers uses `QUERY`; no shipped entry needs it today, so it is a fallback for such an adapter.
+  `ServerProcessLifecycle` reads only that catalog value — do not add
   binary-name exceptions or sets in `BinaryResolver`; the YAML `binaryNames` already drive harness
   resolution.
 - Every filesystem/git/hg tool must use `ProjectPathGuard`/`FileAccessGuard`; never bypass

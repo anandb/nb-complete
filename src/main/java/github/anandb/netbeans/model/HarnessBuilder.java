@@ -1,6 +1,7 @@
 package github.anandb.netbeans.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Fluent builder for {@link Harness}. A catalog entry sets only
@@ -12,9 +13,10 @@ import java.util.List;
  * {@code false}; {@code sendsMcpServerConfig}, {@code injectsEditorContext},
  * {@code supportsMcpServer}, {@code supportsSessionSetConfigOption},
  * {@code supportsModelSelection}, {@code supportsSessionList},
- * {@code supportsAgentList} and {@code acceptsMcpAuthToken} are {@code true};
- * {@code separateBubblesPerReplayChunk} is {@code false}; {@code supportTier} is
- * {@code FULL}; every text, list and install field is empty.</p>
+ * {@code supportsAgentList} are {@code true}; {@code mcpAuth} is
+ * {@code BEARER}; {@code separateBubblesPerReplayChunk} is {@code false};
+ * {@code supportTier} is {@code FULL}; every text, list and install field is
+ * empty.</p>
  */
 public final class HarnessBuilder {
 
@@ -37,7 +39,7 @@ public final class HarnessBuilder {
     private boolean separateBubblesPerReplayChunk;
     private HarnessCatalog.SupportTier supportTier = HarnessCatalog.SupportTier.FULL;
     private String limitationsKey = "";
-    private boolean acceptsMcpAuthToken = true;
+    private McpAuthMode mcpAuth = McpAuthMode.BEARER;
     private boolean stripsSystemReminders;
     private boolean sendsSystemPromptAsThought;
     private String unsupportedModelSelectionMessage = "";
@@ -133,8 +135,9 @@ public final class HarnessBuilder {
         return this;
     }
 
-    public HarnessBuilder acceptsMcpAuthToken(boolean value) {
-        this.acceptsMcpAuthToken = value;
+    /** Selects how the harness authenticates to the embedded MCP server. */
+    public HarnessBuilder mcpAuth(McpAuthMode value) {
+        this.mcpAuth = Objects.requireNonNull(value, "mcpAuth");
         return this;
     }
 
@@ -188,7 +191,7 @@ public final class HarnessBuilder {
                 separateBubblesPerReplayChunk, supportTier, limitationsKey,
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
-                windowsInstallSubDirs, acceptsMcpAuthToken, stripsSystemReminders,
+                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
                 sendsSystemPromptAsThought);
     }
 }

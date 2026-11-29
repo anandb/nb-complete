@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 /**
  * Adapts McpManager to the ToolExecutor port.
@@ -21,7 +22,7 @@ public class McpToolAdapter implements ToolExecutor {
     public void start() { delegate.start(); }
 
     @Override
-    public void setMcpAuthRequired(boolean required) { delegate.setMcpAuthRequired(required); }
+    public void setMcpAuthMode(McpAuthMode mode) { delegate.setMcpAuthMode(mode); }
 
     @Override
     public void stop() { delegate.stop(); }

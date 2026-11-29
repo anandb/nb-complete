@@ -5,9 +5,21 @@ import org.openide.util.NbBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HarnessTest {
+
+    @Test
+    void mcpAuthDefaultsToBearer() {
+        assertEquals(McpAuthMode.BEARER, Harness.builder("test", "Test", "test").build().mcpAuth());
+    }
+
+    @Test
+    void mcpAuthRejectsNull() {
+        assertThrows(NullPointerException.class,
+                () -> Harness.builder("test", "Test", "test").mcpAuth(null));
+    }
 
     @Test
     void emptyOptionalBundleKeysResolveToEmptyStrings() {
@@ -48,7 +60,7 @@ class HarnessTest {
         Harness base = Harness.builder("opencode", "OpenCode", "opencode")
                 .binaryNames("opencode")
                 .launchArgs("acp")
-                .acceptsMcpAuthToken(false)
+                .mcpAuth(McpAuthMode.NONE)
                 .build();
 
         Harness queued = base.withRequiresMessageQueue(true);
@@ -58,7 +70,7 @@ class HarnessTest {
         assertEquals(base.id(), queued.id());
         assertEquals(base.binaryNames(), queued.binaryNames());
         assertEquals(base.launchArgs(), queued.launchArgs());
-        assertEquals(base.acceptsMcpAuthToken(), queued.acceptsMcpAuthToken());
+        assertEquals(base.mcpAuth(), queued.mcpAuth());
     }
 
     @Test

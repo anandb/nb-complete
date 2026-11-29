@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.logging.Level;
 
+import github.anandb.netbeans.model.McpAuthMode;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.stereotype.Boundary;
 import org.openide.util.RequestProcessor;
@@ -23,16 +24,16 @@ public class McpServer {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final McpTools mcpTools = new McpTools();
-    /** Per-instance random token; enforced by the servlet when authRequired is set. */
+    /** Per-instance random token; enforced by the servlet according to {@link #authMode}. */
     private final String token;
     /** Configured connector port; 0 lets the OS pick a free loopback port. */
     private final int port;
     private Server server;
     private ServerConnector connector;
     private RequestProcessor asyncExecutor;
-    /** Whether clients must present {@link #token}. False only for PI-family
-     *  harness binaries, which cannot carry tokens on MCP URLs. */
-    private volatile boolean authRequired;
+    /** How clients present {@link #token}; fails closed until the manager sets
+     *  the configured harness's mode before start. */
+    private volatile McpAuthMode authMode = McpAuthMode.BEARER;
 
     /** Binds {@code port} on 127.0.0.1; 0 lets the OS pick a free port. */
     public McpServer(int port) {
@@ -46,9 +47,9 @@ public class McpServer {
         token = sb.toString();
     }
 
-    /** Sets whether the servlet enforces token verification. */
-    public void setAuthRequired(boolean required) {
-        this.authRequired = required;
+    /** Sets how the servlet authenticates requests; {@link McpAuthMode#NONE} disables the check. */
+    public void setAuthMode(McpAuthMode mode) {
+        this.authMode = mode != null ? mode : McpAuthMode.BEARER;
     }
 
     public synchronized void start() throws IOException {
@@ -109,7 +110,7 @@ public class McpServer {
         // "/mcp", "/", and every unmatched path to this servlet); MessageServlet
         // logs the wrong path once per start.
         ServletHolder mcpServlet = new ServletHolder(
-                new MessageServlet(asyncExecutor, mcpTools, token, () -> authRequired));
+                new MessageServlet(asyncExecutor, mcpTools, token, () -> authMode));
         context.addServlet(mcpServlet, "/mcp");
         context.addServlet(mcpServlet, "/");
 
@@ -151,12 +152,9 @@ public class McpServer {
         return "http://127.0.0.1:" + connector.getLocalPort() + "/mcp";
     }
 
-    /** Returns the URL with the auth token appended for token-capable agents. */
-    public synchronized String getAuthenticatedUrl() {
-        if (connector == null) {
-            return null;
-        }
-        return getUrl() + "?token=" + token;
+    /** Returns the per-instance token a client must present in its configured mode. */
+    public String getAuthToken() {
+        return token;
     }
 
     public McpTools getMcpTools() {

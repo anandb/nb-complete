@@ -11,7 +11,7 @@ harnesses:
     docsUrl: "https://omp.sh/docs/acp"
     supportsMessageIds: true
     supportsSessionSetMode: true
-    acceptsMcpAuthToken: false
+    mcpAuth: none
     install:
       windows: "powershell -c \"irm https://omp.sh/install.ps1 | iex\""
       mac: "curl -fsSL https://omp.sh/install | sh"
@@ -89,7 +89,7 @@ harnesses:
     prerequisites: "Requires Node.js 22+, pi 0.80.4+ on your PATH, and @geohar/pi-acp 0.4.0+ for editor context. Install the ACP adapter separately: npm install -g @geohar/pi-acp. For MCP Tools, add pi-mcp-adapter to your Pi packages."
     docsUrl: "https://github.com/georgeharker/pi-acp"
     requiresMessageQueue: true
-    acceptsMcpAuthToken: false
+    mcpAuth: none
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Pi"
     install:
@@ -280,7 +280,7 @@ harnesses:
     supportsSessionList: false
     supportsAgentList: false
     separateBubblesPerReplayChunk: true
-    acceptsMcpAuthToken: false
+    mcpAuth: none
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Jcode"
     install:

@@ -10,9 +10,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
+import github.anandb.netbeans.model.McpAuthMode;
 import github.anandb.netbeans.support.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.util.NbBundle;
@@ -40,37 +41,71 @@ class MessageServlet extends HttpServlet {
     private final transient RequestProcessor asyncExecutor;
     private final transient McpTools mcpTools;
     private final transient String token;
-    /** Read per-request so a mid-flight auth toggle takes effect immediately. */
-    private final transient BooleanSupplier authRequired;
+    /** Read per-request so a mid-flight mode change takes effect immediately. */
+    private final transient Supplier<McpAuthMode> authMode;
     /** Set on the first request served at a non-canonical path, so a
      *  misconfigured client is reported once per server start, not per request. */
     private final transient AtomicBoolean misroutedPathLogged = new AtomicBoolean();
 
     MessageServlet(RequestProcessor asyncExecutor, McpTools mcpTools,
-                   String token, BooleanSupplier authRequired) {
+                   String token, Supplier<McpAuthMode> authMode) {
         this.asyncExecutor = asyncExecutor;
         this.mcpTools = mcpTools;
         this.token = token;
-        this.authRequired = authRequired;
+        this.authMode = authMode;
+    }
+
+    /** Verifies the credential location the configured mode advertises. */
+    private boolean isAuthorized(HttpServletRequest request, McpAuthMode mode) {
+        if (mode == null) {
+            return false;
+        }
+        return switch (mode) {
+            case NONE -> true;
+            case QUERY -> matchesToken(request.getParameter(McpAuthMode.TOKEN_PARAMETER));
+            case BEARER -> matchesToken(bearerToken(request.getHeader("Authorization")));
+        };
+    }
+
+    /** Constant-time comparison of a presented token with this server's token. */
+    private boolean matchesToken(String presented) {
+        return presented != null && MessageDigest.isEqual(
+                presented.getBytes(StandardCharsets.UTF_8),
+                token.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Extracts the token from {@code Bearer <token>}; null for any other scheme. */
+    private static String bearerToken(String header) {
+        if (header == null) {
+            return null;
+        }
+        String value = header.trim();
+        int split = 0;
+        while (split < value.length() && !Character.isWhitespace(value.charAt(split))) {
+            split++;
+        }
+        if (split != McpAuthMode.BEARER_SCHEME.length()
+                || !value.regionMatches(true, 0, McpAuthMode.BEARER_SCHEME, 0, split)) {
+            return null;
+        }
+        String token = value.substring(split).trim();
+        return token.isEmpty() ? null : token;
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        // Verify auth token when the connected agent supports it (constant-time
-        // comparison to prevent timing attacks). PI-family harnesses cannot
-        // carry tokens, so enforcement is skipped for them.
-        if (authRequired.getAsBoolean()) {
-            String reqToken = request.getParameter("token");
-            if (reqToken == null || !MessageDigest.isEqual(
-                    reqToken.getBytes(StandardCharsets.UTF_8),
-                    token.getBytes(StandardCharsets.UTF_8))) {
-                LOG.warn("MCP request rejected: missing or invalid token");
-                response.setStatus(403);
-                response.setContentType("application/json");
-                response.getWriter().write(
-                        "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"Unauthorized\"}}");
-                return;
-            }
+        // Verify the credential where the configured mode advertises it. The
+        // comparison is constant-time so a wrong token cannot be guessed by timing.
+        McpAuthMode mode = authMode.get();
+        if (!isAuthorized(request, mode)) {
+            String expected = mode == null ? "a valid auth mode" : mode.credentialLocation();
+            LOG.warn("MCP request rejected: missing or invalid credentials (mode {0}, expected {1})",
+                    mode, expected);
+            response.setStatus(403);
+            response.setContentType("application/json");
+            response.getWriter().write(
+                    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"Unauthorized\"}}");
+            return;
         }
 
         long start = System.nanoTime();
@@ -372,7 +407,7 @@ class MessageServlet extends HttpServlet {
     protected void doOptions(HttpServletRequest request, HttpServletResponse response) {
         applyCorsHeaders(request, response);
         response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-        response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     }
 
     /** Applies CORS headers restricted to localhost origins. The MCP server

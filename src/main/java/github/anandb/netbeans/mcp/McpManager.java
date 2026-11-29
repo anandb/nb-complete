@@ -19,6 +19,7 @@ import java.util.prefs.Preferences;
 import org.openide.util.NbPreferences;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 public class McpManager {
     private static final Logger LOG = Logger.from(McpManager.class);
@@ -31,10 +32,10 @@ public class McpManager {
 
     private McpServer mcpServer;
     private final AtomicBoolean mcpDisabled = new AtomicBoolean(false);
-    /** When true, session configs hand out a token-protected MCP URL and the
-     *  servlet enforces it. Skipped only for PI-family harness binaries that
-     *  cannot carry tokens. Set by the manager before the server starts. */
-    private volatile boolean mcpAuthRequired;
+    /** How session configs authenticate to the embedded server: none, URL
+     *  query token, or Authorization Bearer. Set by the manager before the
+     *  server starts, from the configured harness. */
+    private volatile McpAuthMode mcpAuthMode = McpAuthMode.BEARER;
     private CompletableFuture<Void> serverStartFuture;
     private volatile CompletableFuture<Void> readyFuture = new CompletableFuture<>();
     /** Thread running the server start task — used for explicit interruption
@@ -87,14 +88,14 @@ public class McpManager {
                     try {
                         LOG.info("Creating new McpServer instance...");
                         server = new McpServer(port);
-                        server.setAuthRequired(mcpAuthRequired);
+                        server.setAuthMode(mcpAuthMode);
                         LOG.info("Starting MCP server...");
                         server.start();
                         synchronized (McpManager.this) {
                             mcpServer = server;
                             serverStartFuture = null;
-                            LOG.info("MCP Server running at {0} (auth required: {1})",
-                                    server.getUrl(), mcpAuthRequired);
+                            LOG.info("MCP Server running at {0} (auth mode: {1})",
+                                    server.getUrl(), mcpAuthMode);
                             // Complete inside the synchronized block to prevent a
                             // race where a concurrent start() replaces readyFuture
                             // between our null-out and the complete, which would
@@ -127,14 +128,19 @@ public class McpManager {
         return readyFuture;
     }
 
-    /** Sets whether MCP clients must present the per-instance token. The live
-     *  server (if any) is updated immediately so enforcement and the URL
-     *  handed out in session configs always flip together. */
-    public void setMcpAuthRequired(boolean required) {
-        this.mcpAuthRequired = required;
+    /** Selects how MCP clients present the per-instance token. The live server
+     *  (if any) is updated immediately so enforcement and the config handed out
+     *  in session configs always switch together. */
+    public synchronized void setMcpAuthMode(McpAuthMode mode) {
+        McpAuthMode next = mode != null ? mode : McpAuthMode.BEARER;
+        boolean changed = next != this.mcpAuthMode;
+        this.mcpAuthMode = next;
         McpServer server = this.mcpServer;
         if (server != null) {
-            server.setAuthRequired(required);
+            server.setAuthMode(next);
+        }
+        if (changed) {
+            LOG.info("MCP auth mode set to {0}", next);
         }
     }
 
@@ -187,10 +193,18 @@ public class McpManager {
         if (PluginSettings.isMcpServerEnabled()) {
             synchronized (this) {
                 if (mcpServer != null && mcpServer.isRunning()) {
-                    // Auth-capable agents (opencode, goose, ...) get the token-protected url
-                    String url = mcpAuthRequired ? mcpServer.getAuthenticatedUrl() : mcpServer.getUrl();
+                    String url = mcpServer.getUrl();
+                    List<Map<String, Object>> headers = List.of();
+                    switch (mcpAuthMode) {
+                        case QUERY -> url = url + "?" + McpAuthMode.TOKEN_PARAMETER + "="
+                                + mcpServer.getAuthToken();
+                        case BEARER -> headers = List.of(Map.of(
+                                "name", "Authorization",
+                                "value", McpAuthMode.BEARER_SCHEME + " " + mcpServer.getAuthToken()));
+                        case NONE -> { }
+                    }
                     mcpServerList.add(Map.of(
-                            "headers", List.of(),
+                            "headers", headers,
                             "type", "http",
                             "name", "nb",
                             "url", url

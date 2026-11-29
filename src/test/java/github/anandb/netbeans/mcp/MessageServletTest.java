@@ -1,6 +1,7 @@
 package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.AddTaskInput;
+import github.anandb.netbeans.model.McpAuthMode;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,8 +46,8 @@ class MessageServletTest {
         asyncExecutor.stop();
     }
 
-    private MessageServlet servlet(boolean authRequired) {
-        return new MessageServlet(asyncExecutor, mcpTools, TOKEN, () -> authRequired);
+    private MessageServlet servlet(McpAuthMode mode) {
+        return new MessageServlet(asyncExecutor, mcpTools, TOKEN, () -> mode);
     }
 
     private static class Captured {
@@ -63,11 +64,43 @@ class MessageServletTest {
     // ---- token auth ---------------------------------------------------------
 
     @Test
-    void rejectsRequestWithoutTokenWhenAuthRequired() throws Exception {
+    void rejectsBearerRequestWithWrongScheme() throws Exception {
+        Captured c = new Captured();
+        when(c.request.getHeader("Authorization")).thenReturn("Basic " + TOKEN);
+
+        servlet(McpAuthMode.BEARER).doPost(c.request, c.response);
+
+        verify(c.response).setStatus(403);
+        assertTrue(c.body.toString().contains("Unauthorized"));
+    }
+
+    @Test
+    void rejectsBearerRequestWithBareToken() throws Exception {
+        Captured c = new Captured();
+        when(c.request.getHeader("Authorization")).thenReturn(TOKEN);
+
+        servlet(McpAuthMode.BEARER).doPost(c.request, c.response);
+
+        verify(c.response).setStatus(403);
+        assertTrue(c.body.toString().contains("Unauthorized"));
+    }
+
+    @Test
+    void rejectsWhenAuthModeSupplierReturnsNull() throws Exception {
+        Captured c = new Captured();
+
+        new MessageServlet(asyncExecutor, mcpTools, TOKEN, () -> null).doPost(c.request, c.response);
+
+        verify(c.response).setStatus(403);
+        assertTrue(c.body.toString().contains("Unauthorized"));
+    }
+
+    @Test
+    void rejectsQueryRequestWithoutToken() throws Exception {
         Captured c = new Captured();
         when(c.request.getParameter("token")).thenReturn(null);
 
-        servlet(true).doPost(c.request, c.response);
+        servlet(McpAuthMode.QUERY).doPost(c.request, c.response);
 
         verify(c.response).setStatus(403);
         verify(c.response).setContentType("application/json");
@@ -78,20 +111,43 @@ class MessageServletTest {
     }
 
     @Test
-    void rejectsRequestWithWrongToken() throws Exception {
+    void rejectsQueryRequestWithWrongToken() throws Exception {
         Captured c = new Captured();
         when(c.request.getParameter("token")).thenReturn("wrong-token");
 
-        servlet(true).doPost(c.request, c.response);
+        servlet(McpAuthMode.QUERY).doPost(c.request, c.response);
 
         verify(c.response).setStatus(403);
         assertTrue(c.body.toString().contains("Unauthorized"));
     }
 
     @Test
-    void skipsAuthWhenNotRequired() throws Exception {
+    void rejectsBearerRequestWithoutHeader() throws Exception {
+        Captured c = new Captured();
+        when(c.request.getParameter("token")).thenReturn(TOKEN);
+
+        servlet(McpAuthMode.BEARER).doPost(c.request, c.response);
+
+        verify(c.response).setStatus(403);
+        assertTrue(c.body.toString().contains("Unauthorized"));
+    }
+
+    @Test
+    void rejectsBearerRequestWithWrongToken() throws Exception {
+        Captured c = new Captured();
+        when(c.request.getHeader("Authorization")).thenReturn("Bearer wrong-token");
+
+        servlet(McpAuthMode.BEARER).doPost(c.request, c.response);
+
+        verify(c.response).setStatus(403);
+        assertTrue(c.body.toString().contains("Unauthorized"));
+    }
+
+    @Test
+    void noneModeSkipsAuth() throws Exception {
         Captured c = new Captured();
         when(c.request.getParameter("token")).thenReturn(null);
+        when(c.request.getHeader("Authorization")).thenReturn("Bearer wrong-token");
         // The authorized path continues into the async pipeline; we only need
         // to prove the 403 gate was NOT taken. startAsync must be reached.
         jakarta.servlet.AsyncContext ctx = mock(jakarta.servlet.AsyncContext.class);
@@ -100,7 +156,7 @@ class MessageServletTest {
         when(c.request.getReader()).thenReturn(
                 new java.io.BufferedReader(new java.io.StringReader("{}")));
 
-        servlet(false).doPost(c.request, c.response);
+        servlet(McpAuthMode.NONE).doPost(c.request, c.response);
 
         verify(c.request).startAsync();
         verify(c.response, org.mockito.Mockito.never()).setStatus(403);
@@ -169,7 +225,7 @@ class MessageServletTest {
                 new java.io.StringReader("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
                         + "\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}")));
 
-        servlet(false).doPost(c.request, c.response);
+        servlet(McpAuthMode.NONE).doPost(c.request, c.response);
 
         verify(ctx, org.mockito.Mockito.timeout(5000)).complete();
         return c.body.toString();
@@ -182,10 +238,11 @@ class MessageServletTest {
         Captured c = new Captured();
         when(c.request.getHeader("Origin")).thenReturn("http://localhost:4200");
 
-        servlet(false).doOptions(c.request, c.response);
+        servlet(McpAuthMode.NONE).doOptions(c.request, c.response);
 
         verify(c.response).setHeader("Access-Control-Allow-Origin", "http://localhost:4200");
         verify(c.response).setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+        verify(c.response).setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     }
 
     @Test
@@ -193,7 +250,7 @@ class MessageServletTest {
         Captured c = new Captured();
         when(c.request.getHeader("Origin")).thenReturn("http://127.0.0.1:8080");
 
-        servlet(false).doOptions(c.request, c.response);
+        servlet(McpAuthMode.NONE).doOptions(c.request, c.response);
 
         verify(c.response).setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:8080");
     }
@@ -203,7 +260,7 @@ class MessageServletTest {
         Captured c = new Captured();
         when(c.request.getHeader("Origin")).thenReturn("https://evil.example.com");
 
-        servlet(false).doOptions(c.request, c.response);
+        servlet(McpAuthMode.NONE).doOptions(c.request, c.response);
 
         verify(c.response, org.mockito.Mockito.never())
                 .setHeader(org.mockito.ArgumentMatchers.eq("Access-Control-Allow-Origin"), any());
@@ -214,7 +271,7 @@ class MessageServletTest {
         Captured c = new Captured();
         when(c.request.getHeader("Origin")).thenReturn(null);
 
-        servlet(false).doOptions(c.request, c.response);
+        servlet(McpAuthMode.NONE).doOptions(c.request, c.response);
 
         verify(c.response).setHeader("Access-Control-Allow-Origin", "*");
     }

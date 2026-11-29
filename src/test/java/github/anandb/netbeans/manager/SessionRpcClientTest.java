@@ -30,6 +30,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -118,7 +119,7 @@ class SessionRpcClientTest {
                 return List.of(Map.of("name", "nb", "url", "http://127.0.0.1:1/mcp"));
             }
             @Override public void checkServerSupport(Harness caps) {}
-            @Override public void setMcpAuthRequired(boolean required) {}
+            @Override public void setMcpAuthMode(McpAuthMode mode) {}
             @Override public void disable() {}
             @Override public boolean isDisabled() { return false; }
         });
@@ -141,7 +142,7 @@ class SessionRpcClientTest {
             @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
             @Override public java.util.List<Map<String, Object>> getServerConfig() { return java.util.List.of(); }
             @Override public void checkServerSupport(Harness caps) {}
-            @Override public void setMcpAuthRequired(boolean required) {}
+            @Override public void setMcpAuthMode(McpAuthMode mode) {}
             @Override public void disable() {}
             @Override public boolean isDisabled() { return false; }
         };

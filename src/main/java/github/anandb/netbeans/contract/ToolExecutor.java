@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 /**
  * Port for MCP tool execution capabilities.
@@ -18,14 +19,14 @@ public interface ToolExecutor {
     void start();
 
     /**
-     * Configures whether the embedded MCP server requires a token from clients.
-     * Must be called before {@link #start()}. Auth is skipped only for harness
-     * binaries that cannot carry tokens on MCP URLs (Pi's adapter binaries from
-     * the catalog's {@code binaryNames}, and Jcode).
+     * Selects how the embedded MCP server authenticates clients: no token, the
+     * token in the URL query, or an {@code Authorization: Bearer} header. The
+     * mode comes from the configured harness and must be set before
+     * {@link #start()}.
      *
-     * @param required true to hand out token-protected MCP URLs and enforce them
+     * @param mode auth mode the server advertises and enforces
      */
-    void setMcpAuthRequired(boolean required);
+    void setMcpAuthMode(McpAuthMode mode);
 
     /** Stops the MCP tool server. */
     void stop();

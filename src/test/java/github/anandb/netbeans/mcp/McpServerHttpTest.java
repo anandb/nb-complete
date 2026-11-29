@@ -1,12 +1,12 @@
 package github.anandb.netbeans.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import github.anandb.netbeans.model.McpAuthMode;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -33,7 +33,7 @@ class McpServerHttpTest {
     @BeforeEach
     void setUp() throws Exception {
         server = new McpServer(0);
-        server.setAuthRequired(false);
+        server.setAuthMode(McpAuthMode.NONE);
         server.start();
         http = HttpClient.newHttpClient();
     }
@@ -191,8 +191,8 @@ class McpServerHttpTest {
     // ---- token auth ---------------------------------------------------------
 
     @Test
-    void authRequiredRejectsMissingToken() throws Exception {
-        server.setAuthRequired(true);
+    void bearerModeRejectsMissingHeader() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
 
         HttpResponse<String> resp = postJson("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
 
@@ -201,25 +201,33 @@ class McpServerHttpTest {
     }
 
     @Test
-    void authRequiredRejectsWrongToken() throws Exception {
-        server.setAuthRequired(true);
+    void bearerModeRejectsWrongToken() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
 
-        HttpResponse<String> resp = post(server.getUrl() + "?token=nope",
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+        HttpResponse<String> resp = postWithAuthorization(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "Bearer nope");
 
         assertEquals(403, resp.statusCode());
         assertTrue(resp.body().contains("Unauthorized"), resp.body());
     }
 
     @Test
-    void authRequiredAcceptsValidToken() throws Exception {
-        server.setAuthRequired(true);
-        String authedUrl = server.getAuthenticatedUrl();
-        assertNotNull(authedUrl);
-        assertTrue(authedUrl.contains("?token="), authedUrl);
+    void bearerModeRejectsQueryToken() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
 
-        HttpResponse<String> resp = post(authedUrl,
+        HttpResponse<String> resp = post(server.getUrl() + "?token=" + server.getAuthToken(),
                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+
+        assertEquals(403, resp.statusCode(), "Bearer mode must not accept the query form");
+    }
+
+    @Test
+    void bearerModeAcceptsValidHeader() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
+
+        HttpResponse<String> resp = postWithAuthorization(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+                "Bearer " + server.getAuthToken());
 
         assertEquals(200, resp.statusCode());
         JsonNode root = MAPPER.readTree(resp.body());
@@ -227,10 +235,78 @@ class McpServerHttpTest {
     }
 
     @Test
-    void authenticatedUrlDiffersFromPlainUrl() {
-        server.setAuthRequired(true);
-        assertFalse(server.getAuthenticatedUrl().equals(server.getUrl()));
-        assertTrue(server.getAuthenticatedUrl().startsWith(server.getUrl() + "?token="));
+    void bearerSchemeIsCaseInsensitive() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
+
+        HttpResponse<String> resp = postWithAuthorization(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+                "bearer " + server.getAuthToken());
+
+        assertEquals(200, resp.statusCode());
+    }
+
+    @Test
+    void bearerHeaderAllowsLeadingWhitespaceAndTabs() throws Exception {
+        server.setAuthMode(McpAuthMode.BEARER);
+
+        HttpResponse<String> resp = postWithAuthorization(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+                "  Bearer\t" + server.getAuthToken());
+
+        assertEquals(200, resp.statusCode());
+    }
+
+    @Test
+    void defaultModeRejectsRequestsWithoutCredentials() throws Exception {
+        McpServer fresh = new McpServer(0);
+        try {
+            fresh.start();
+
+            HttpResponse<String> resp = post(fresh.getUrl(),
+                    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+
+            assertEquals(403, resp.statusCode(), "an unconfigured server must fail closed");
+        } finally {
+            fresh.stop();
+        }
+    }
+
+    @Test
+    void queryModeAcceptsValidQueryToken() throws Exception {
+        server.setAuthMode(McpAuthMode.QUERY);
+
+        HttpResponse<String> resp = post(server.getUrl() + "?token=" + server.getAuthToken(),
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+
+        assertEquals(200, resp.statusCode());
+    }
+
+    @Test
+    void queryModeRejectsBearerHeader() throws Exception {
+        server.setAuthMode(McpAuthMode.QUERY);
+
+        HttpResponse<String> resp = postWithAuthorization(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+                "Bearer " + server.getAuthToken());
+
+        assertEquals(403, resp.statusCode(), "query mode must not accept the header form");
+    }
+
+    @Test
+    void noneModeAcceptsRequestsWithoutCredentials() throws Exception {
+        server.setAuthMode(McpAuthMode.NONE);
+
+        assertEquals(200, postJson("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}").statusCode());
+    }
+
+    private HttpResponse<String> postWithAuthorization(String body, String authorization) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(server.getUrl()))
+                .header("Content-Type", "application/json")
+                .header("Authorization", authorization)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     // ---- CORS over HTTP -----------------------------------------------------

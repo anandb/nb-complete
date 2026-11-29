@@ -30,6 +30,7 @@ import github.anandb.netbeans.support.ProcessTerminator;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.model.Harness;
+import github.anandb.netbeans.model.McpAuthMode;
 
 /**
  * Extracted server lifecycle methods from ProcessManager.
@@ -283,11 +284,10 @@ class ServerProcessLifecycle {
             readyFuture = new CompletableFuture<>();
         }
 
-        // Token auth for the embedded MCP server is skipped for a harness that
-        // cannot carry a token on an MCP URL (Pi's adapter binaries and Jcode),
-        // read off its catalog capability. Must be set BEFORE the MCP server
-        // starts so there is no unauthenticated window.
-        toolExecutor.setMcpAuthRequired(requiresMcpAuthToken());
+        // The embedded MCP server advertises and enforces the auth mode the
+        // configured harness can carry (none, URL query, or Bearer). Must be set
+        // BEFORE the MCP server starts so there is no wrong-mode window.
+        toolExecutor.setMcpAuthMode(mcpAuthMode());
         toolExecutor.start();
 
         LOG.info("Starting ACP server...");
@@ -591,12 +591,12 @@ class ServerProcessLifecycle {
     }
 
     /**
-     * Whether the embedded MCP server must enforce its auth token. Purely the
-     * catalog's {@code acceptsMcpAuthToken} for the configured harness; an
-     * unknown binary keeps the default (token required).
+     * How the embedded MCP server authenticates the configured harness. Purely
+     * the catalog's {@code mcpAuth}; an unknown binary keeps the default
+     * ({@link McpAuthMode#BEARER}).
      */
-    private static boolean requiresMcpAuthToken() {
-        return configuredHarness().acceptsMcpAuthToken();
+    private static McpAuthMode mcpAuthMode() {
+        return configuredHarness().mcpAuth();
     }
 
     /** Configured harness before the handshake: stored id, then binary name, then {@link HarnessCatalog#UNKNOWN}. */

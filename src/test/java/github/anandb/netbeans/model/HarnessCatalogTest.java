@@ -269,13 +269,14 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void onlyOmpPiAndJcodeRejectMcpAuthTokens() {
+    void onlyOmpPiAndJcodeUseNoMcpAuth() {
         for (Harness h : HarnessCatalog.ALL) {
             boolean tokenless = "omp".equals(h.id()) || "pi".equals(h.id()) || "jcode".equals(h.id());
-            assertEquals(!tokenless, h.acceptsMcpAuthToken(), h.id() + " MCP token capability");
+            assertEquals(tokenless ? McpAuthMode.NONE : McpAuthMode.BEARER,
+                    h.mcpAuth(), h.id() + " MCP auth mode");
         }
-        // A custom binary the catalog cannot identify keeps the token requirement.
-        assertTrue(HarnessCatalog.UNKNOWN.acceptsMcpAuthToken());
+        // A custom binary the catalog cannot identify keeps the Bearer default.
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.UNKNOWN.mcpAuth());
     }
 
     @Test
@@ -404,7 +405,7 @@ class HarnessCatalogTest {
         assertFalse(HarnessCatalog.JCODE.supportsSessionList());
         assertFalse(HarnessCatalog.JCODE.supportsAgentList());
         assertTrue(HarnessCatalog.JCODE.separateBubblesPerReplayChunk());
-        assertFalse(HarnessCatalog.JCODE.acceptsMcpAuthToken());
+        assertEquals(McpAuthMode.NONE, HarnessCatalog.JCODE.mcpAuth());
         assertEquals("powershell -c \"irm https://jcode.sh/install.ps1 | iex\"",
                 HarnessCatalog.JCODE.installWindows());
         assertEquals("curl -fsSL https://jcode.sh/install | bash", HarnessCatalog.JCODE.installMac());
@@ -532,7 +533,7 @@ class HarnessCatalogTest {
         assertFalse(HarnessCatalog.OPENHANDS.supportsSessionList());
         assertFalse(HarnessCatalog.OPENHANDS.supportsSessionRename());
         assertFalse(HarnessCatalog.OPENHANDS.supportsInterject());
-        assertTrue(HarnessCatalog.OPENHANDS.acceptsMcpAuthToken());
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.OPENHANDS.mcpAuth());
         assertTrue(HarnessCatalog.OPENHANDS.sendsSystemPromptAsThought());
         assertTrue(HarnessCatalog.OPENHANDS.hasLimitedSupport());
         assertFalse(HarnessCatalog.OPENHANDS.limitations().isBlank());

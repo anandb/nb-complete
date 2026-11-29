@@ -127,7 +127,7 @@ final class HarnessCatalogLoader {
             String prerequisites,
             String docsUrl,
             List<String> windowsInstallSubDirs,
-            Boolean acceptsMcpAuthToken,
+            String mcpAuth,
             Boolean stripsSystemReminders,
             Boolean sendsSystemPromptAsThought,
             Boolean listed,
@@ -159,7 +159,13 @@ final class HarnessCatalogLoader {
             if (separateBubblesPerReplayChunk != null) {
                 builder.separateBubblesPerReplayChunk(separateBubblesPerReplayChunk);
             }
-            if (acceptsMcpAuthToken != null) builder.acceptsMcpAuthToken(acceptsMcpAuthToken);
+            if (mcpAuth != null) {
+                try {
+                    builder.mcpAuth(McpAuthMode.fromCatalogValue(mcpAuth));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(id + ": " + e.getMessage(), e);
+                }
+            }
             if (stripsSystemReminders != null) builder.stripsSystemReminders(stripsSystemReminders);
             if (sendsSystemPromptAsThought != null) {
                 builder.sendsSystemPromptAsThought(sendsSystemPromptAsThought);

@@ -56,10 +56,10 @@ public record Harness(
         String prerequisites,
         String docsUrl,
         List<String> windowsInstallSubDirs,
-        /** True when the agent can carry the embedded MCP server's auth token on its
-         *  MCP URL. False for the PI family and Jcode, which cannot, so the server
-         *  runs without token enforcement for them. */
-        boolean acceptsMcpAuthToken,
+        /** How the harness authenticates to the embedded MCP server: none, URL
+         *  query token, or {@code Authorization: Bearer}. The PI family and
+         *  Jcode use none. */
+        McpAuthMode mcpAuth,
         /** True when the harness injects {@code <system-reminder>} blocks into echoed
          *  user text, which must never be rendered (Kimi Code). */
         boolean stripsSystemReminders,
@@ -116,7 +116,7 @@ public record Harness(
                 separateBubblesPerReplayChunk, supportTier, limitationsKey,
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
-                windowsInstallSubDirs, acceptsMcpAuthToken, stripsSystemReminders,
+                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
                 sendsSystemPromptAsThought);
     }
 
