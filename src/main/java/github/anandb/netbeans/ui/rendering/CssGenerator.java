@@ -65,10 +65,10 @@ public final class CssGenerator {
         // the same physical size, so the Chat Font Size means one size for
         // user and assistant bubbles.
         String fontSizeStr = fontSize + "pt";
-        // Monospace glyphs read smaller than proportional ones at the same
-        // point size, so code sits at the body size instead of below it, with a
-        // floor so a tiny inherited body size never yields unreadable code.
-        String monoFontSizeStr = Math.max(9, fontSize) + "pt";
+        // Monospace glyphs read larger than proportional ones at the same point
+        // size in the default stack, so code sits one point below the body, with
+        // a floor so a tiny inherited body size never yields unreadable code.
+        String monoFontSizeStr = Math.max(9, fontSize - 1) + "pt";
 
         // Fast path: check cached CSS outside lock
         if (isAssistant) {

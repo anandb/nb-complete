@@ -57,6 +57,24 @@ class MarkdownStyledRendererTest {
     }
 
     @Test
+    void testCodeSitsOnePointBelowBodyText() throws Exception {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        JTextPane pane = MarkdownStyledRenderer.render("plain `inline`\n\n```\nblock\n```", theme);
+        StyledDocument doc = pane.getStyledDocument();
+        String text = doc.getText(0, doc.getLength());
+
+        int body = StyleConstants.getFontSize(
+                doc.getCharacterElement(text.indexOf("plain")).getAttributes());
+        int inline = StyleConstants.getFontSize(
+                doc.getCharacterElement(text.indexOf("inline")).getAttributes());
+        int block = StyleConstants.getFontSize(
+                doc.getCharacterElement(text.indexOf("block")).getAttributes());
+
+        Assertions.assertEquals(body - 1, inline, "inline code is one point below body text");
+        Assertions.assertEquals(body - 1, block, "code blocks are one point below body text");
+    }
+
+    @Test
     void testTableHeadersBoldingAndSeparatorRow() throws Exception {
         ColorTheme theme = ThemeManager.getCurrentTheme();
         String table = "| Col 1 | Col 2 |\n|---|---|\n| Val 1 | Val 2 |";

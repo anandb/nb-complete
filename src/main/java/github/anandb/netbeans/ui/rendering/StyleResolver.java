@@ -76,7 +76,8 @@ final class StyleResolver {
     private static SimpleAttributeSet makeInlineCode(SimpleAttributeSet base, Font baseFont, Color codeFg) {
         SimpleAttributeSet attr = new SimpleAttributeSet(base);
         StyleConstants.setFontFamily(attr, "monospace");
-        StyleConstants.setFontSize(attr, baseFont.getSize());
+        // One point below the surrounding text: monospace reads larger at the same size.
+        StyleConstants.setFontSize(attr, Math.max(9, StyleConstants.getFontSize(base) - 1));
         StyleConstants.setForeground(attr, codeFg);
         return attr;
     }
@@ -119,7 +120,8 @@ final class StyleResolver {
     static SimpleAttributeSet codeBlockStyle(Font baseFont, Color codeFg) {
         SimpleAttributeSet attr = new SimpleAttributeSet();
         StyleConstants.setFontFamily(attr, "monospace");
-        StyleConstants.setFontSize(attr, baseFont.getSize());
+        // Body text is baseFont - 1 in this renderer; code sits one point below it.
+        StyleConstants.setFontSize(attr, Math.max(9, baseFont.getSize() - 2));
         StyleConstants.setForeground(attr, codeFg);
         StyleConstants.setSpaceAbove(attr, 8);
         StyleConstants.setSpaceBelow(attr, 8);
