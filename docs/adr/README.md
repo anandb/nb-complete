@@ -55,6 +55,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0042](0042-test-userdir-pinning.md) | Test NetBeans user directory pinning | Proposed |
 | [0043](0043-status-labels-thinking-frames.md) | Status labels and thinking frames | Proposed |
 | [0044](0044-basecollapsiblepane-listeners.md) | BaseCollapsiblePane listener retention | Proposed |
+| [0045](0045-mcp-bearer-header.md) | MCP Bearer-header authentication | Proposed |
 
 ## How to add one
 
