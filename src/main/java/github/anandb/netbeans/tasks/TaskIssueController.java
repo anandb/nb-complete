@@ -316,6 +316,8 @@ public final class TaskIssueController implements IssueController {
         statusBox = new JComboBox<>(TaskStatus.values());
         statusBox.setRenderer(new TaskStatusRenderer());
         priorityBox = new JComboBox<>(PRIORITIES.toArray(String[]::new));
+        priorityBox.setToolTipText("todo.txt stores priority as a single letter A-Z. "
+                + "The NATO word (Alpha, Bravo, ...) is just a readable label for this dropdown.");
         tagsEditor = new TagsEditor();
         tagsEditor.setAvailableTags(Set.of(
             "bug", "documentation", "duplicate",
