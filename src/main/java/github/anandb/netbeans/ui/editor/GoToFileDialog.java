@@ -60,7 +60,8 @@ import github.anandb.netbeans.ui.platform.PlatformBridge;
  * and a query containing glob characters is matched with NIO's glob syntax — see
  * {@link FileNameMatcher}. Respects VCS ignore rules via the cache.
  *
- * <p>UI: JTextField + JList + status label. Double-click or Enter opens file.
+ * <p>UI: JTextField + JList + status label. Double-click or Enter opens every selected
+ * file — the selection allows Ctrl/Shift multi-select, so several files open at once.
  * In picker mode (constructor with a selection consumer) Enter confirms every selected
  * file and double-click confirms the clicked file; the dialog stays open for more
  * picks and the selection clears after each attach.</p>
@@ -124,8 +125,7 @@ public class GoToFileDialog extends JDialog {
         // --- Result list ---
         listModel = new DefaultListModel<>();
         resultList = new JList<>(listModel);
-        resultList.setSelectionMode(selectionConsumer == null
-                ? ListSelectionModel.SINGLE_SELECTION : ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        resultList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         resultList.setCellRenderer(new FileItemRenderer());
         resultList.addMouseListener(new DoubleClickOpener());
         resultList.addKeyListener(new EnterKeyOpener());
@@ -210,7 +210,7 @@ public class GoToFileDialog extends JDialog {
         setLocation(x, y);
     }
 
-    /** Returns the file the user selected, or {@code null} if cancelled. */
+    /** Returns the first file the user selected, or {@code null} if cancelled. */
     public FileObject getSelectedFile() {
         return selectedItem != null ? selectedItem.fileObject() : null;
     }
@@ -356,17 +356,20 @@ public class GoToFileDialog extends JDialog {
             confirmSelection();
             return;
         }
-        FileItem item = resultList.getSelectedValue();
-        if (item == null) return;
-        selectedItem = item;
+        // Ctrl/Shift-click builds a multi-selection, so Enter and double-click open
+        // every selected file rather than only the lead row.
+        List<FileItem> items = resultList.getSelectedValuesList();
+        if (items.isEmpty()) return;
+        selectedItem = items.get(0);
         dispose();
-        // Open in editor
-        try {
-            DataObject.find(item.fileObject()).getLookup()
-                .lookup(OpenCookie.class)
-                .open();
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to open file: {0}", item.fileObject());
+        for (FileItem item : items) {
+            try {
+                DataObject.find(item.fileObject()).getLookup()
+                    .lookup(OpenCookie.class)
+                    .open();
+            } catch (Exception e) {
+                LOG.log(Level.WARNING, "Failed to open file: {0}", item.fileObject());
+            }
         }
     }
 

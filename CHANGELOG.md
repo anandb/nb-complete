@@ -3,6 +3,7 @@
 ## Unreleased (Changes since v1.33.0)
 
 ### Features
+- **Jump to File opens several files at once**: the result list accepts Ctrl/Shift multi-select, so `Ctrl + Alt + J`, type, then Ctrl-click the files you want and press `Enter` (or double-click) to open them all in one go instead of repeating the dialog per file. The picker mode behind **Reference Project File...** keeps its own behaviour — Enter confirms the selection and the dialog stays open for more picks.
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 
 ### Housekeeping
