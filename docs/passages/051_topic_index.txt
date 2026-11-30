@@ -87,6 +87,7 @@ This is a complete list of topics in this guide, use it to directly jump to that
 > [[Session Dropdown Menu]]
 > [[Slash Command Autocomplete]]
 > [[Starting a Session]]
+> [[Status Line]]
 > [[Task Editor]]
 > [[Task Repositories]]
 > [[Test Results Context Menu]]

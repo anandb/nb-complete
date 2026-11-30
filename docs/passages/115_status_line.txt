@@ -1,0 +1,28 @@
+:: Status Line {"position":"2000,1600","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Status Line</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+![Status line showing the Ready message on the left, the context usage meter and the toolbar buttons](../images/status_line.webp){style="max-width:100%;"}
+
+The status line is the row directly above the conversation. On its left sits the status message — the word **Ready** is where messages are displayed, and every short-lived message replaces it before it returns to Ready.
+
+What you will see there:
+
+*   **Ready** — nothing is running; the plugin is waiting for you
+*   **Thinking...**, **Responding...**, **Sending** — a turn is in progress, with a small spinner animated next to the word
+*   **Stopping...**, **Stopped** — you pressed Stop, or the stop is still being acknowledged
+*   **No response from agent. Waiting (Stop to cancel)...** — the agent has been silent for a minute; the connection stays open and Stop stays available
+*   Result notices — for example *Session deleted*, *Session forked*, *Working directory changed*, *Click '+ New Chat' to start*, or the outcome of an update check such as *You are up to date* and *An update is available*
+
+A transient message reverts to Ready after about 1.5 seconds, and a message longer than 50 characters is shortened with an ellipsis so the row does not resize.
+
+The rest of the row holds the [[Context Usage Meter]], whose tooltip reports the numbers documented under [[Check token usage]], and the toolbar buttons described in [[Customising the Toolbar]].
+
+
+> [[Check token usage]]
+> [[Context Usage Meter]]
+> [[Customising the Toolbar]]
