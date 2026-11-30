@@ -104,12 +104,19 @@ tw-story.dark-mode .theme-toggle .theme-icon-sun {
 table.ug-table {
   border-collapse: collapse;
   width: 100%;
+  max-width: 100%;
 }
 table.ug-table th,
 table.ug-table td {
   border: 1px solid var(--text-main);
   padding: 0.5rem;
   text-align: left;
+}
+/* A long unbreakable run in a code span sets the column's min-content width and
+   pushes the table past the passage (launch options, paths). Let it wrap. */
+table.ug-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Responsive images everywhere (not just inline-styled ones) */
