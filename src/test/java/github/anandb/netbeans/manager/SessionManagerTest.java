@@ -1952,6 +1952,26 @@ class SessionManagerTest {
     }
 
     @Test
+    void withTheFlagOffAReloadInItsOwnDirectorySkipsTheMove() throws Exception {
+        PluginSettings.setProjectSwitchRestartForTest(false);
+        try {
+            when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
+            seedCachedSession("s1", "/proj");
+
+            prepareSessionLoad("s1", "/proj");
+
+            // The move is not free: the harness re-wires its extensions while answering
+            // it, so a stored MCP config with a stale token rejects and retries before
+            // session/load is sent.
+            verify(processManager, never()).sendRequest(
+                    eq("_goose/unstable/session/working-dir/update"), any(), anyLong(),
+                    any(TimeUnit.class));
+        } finally {
+            PluginSettings.setProjectSwitchRestartForTest(true);
+        }
+    }
+
+    @Test
     void withTheFlagOffAHarnessWithoutTheExtensionIsLeftAlone() throws Exception {
         PluginSettings.setProjectSwitchRestartForTest(false);
         try {

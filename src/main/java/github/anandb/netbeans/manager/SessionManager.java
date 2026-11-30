@@ -810,6 +810,15 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (cwd == null || !processManager.getCapabilities().supportsWorkingDirUpdate()) {
             return CompletableFuture.completedFuture(null);
         }
+        if (isAlreadyInSessionDirectory(sessionId, cwd)) {
+            // A reload in the session's own directory needs no move, and the move is not
+            // free: the harness re-wires its extensions while answering it, so a stored
+            // MCP config with a stale token costs a rejected-and-retried connect before
+            // session/load is even sent.
+            LOG.fine("prepareSessionLoad: {0} already lives in {1}, no working-dir update",
+                    sessionId, cwd);
+            return CompletableFuture.completedFuture(null);
+        }
         return rpcClient.updateWorkingDirectory(sessionId, cwd).handle((res, ex) -> {
             if (ex != null) {
                 LOG.warn("Failed to move session {0} to {1} before load: {2}", sessionId, cwd,
@@ -817,6 +826,20 @@ public class SessionManager implements SessionQuery, SessionControl,
             }
             return null;
         });
+    }
+
+    /**
+     * True when the cached session already sits in {@code cwd}. An unknown session stays
+     * unknown: when the cache has no entry the move is issued rather than assumed redundant.
+     */
+    private boolean isAlreadyInSessionDirectory(String sessionId, String cwd) {
+        String target = ProjectPaths.nativeForm(cwd);
+        return cacheManager.getCachedSessions().stream()
+                .filter(s -> sessionId.equals(s.id()))
+                .map(Session::effectiveDirectory)
+                .filter(Objects::nonNull)
+                .map(ProjectPaths::nativeForm)
+                .anyMatch(target::equals);
     }
 
     /**
