@@ -169,9 +169,11 @@ class AcpReconnectManager {
     private static JComponent createRestartNowDetails(String detail, Runnable onStartServer) {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setOpaque(false);
-        JLabel msg = new JLabel(detail + " — Attempting to reconnect...");
+        JLabel msg = new JLabel(detail + " — "
+                + NbBundle.getMessage(ProcessManager.class, "MSG_AttemptingReconnect"));
         panel.add(msg, BorderLayout.NORTH);
-        JLabel link = new JLabel("<html><a href=\"#\">Restart server now</a></html>");
+        JLabel link = new JLabel("<html><a href=\"#\">"
+                + NbBundle.getMessage(ProcessManager.class, "LNK_RestartServerNow") + "</a></html>");
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
             @Override

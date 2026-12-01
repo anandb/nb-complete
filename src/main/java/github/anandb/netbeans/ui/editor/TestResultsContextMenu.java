@@ -26,6 +26,8 @@ import org.openide.windows.TopComponent;
 
 import github.anandb.netbeans.pattern.HtmlStripPatterns;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
+import github.anandb.netbeans.ui.UIBundle;
+import org.openide.util.NbBundle;
 
 /**
  * Adds a right-click context menu to the Test Results window
@@ -210,7 +212,8 @@ public class TestResultsContextMenu implements Runnable, PropertyChangeListener,
             final JEditorPane outputPane = findEditorPane(tab);
             TreePopupSupport.showPopup(e, tree, TestResultsContextMenu::extractSubtreeText, menu -> {
                 if (outputPane != null) {
-                    AbstractAction sendOutput = new AbstractAction("Send Full Output") {
+                    AbstractAction sendOutput = new AbstractAction(
+                            NbBundle.getMessage(UIBundle.class, "CTL_SendFullOutput")) {
                         @Override public void actionPerformed(ActionEvent ev) {
                             // Read at action time so the output isn't a stale snapshot.
                             String fullOutput = stripHtml(outputPane.getText());

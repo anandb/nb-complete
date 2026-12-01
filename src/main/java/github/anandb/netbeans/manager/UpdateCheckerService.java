@@ -24,6 +24,7 @@ import javax.xml.stream.XMLStreamReader;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.modules.SpecificationVersion;
+import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.util.lookup.ServiceProvider;
@@ -456,36 +457,39 @@ public class UpdateCheckerService implements UpdateCheckerControl {
         // during startup would cancel/close the dialog. The scheduling of the
         // check cycle can happen anytime; it's the dialog that must wait.
         updateUi.whenReady(() -> {
-            String title = "Coding Assistant Update Available";
-            String body = "A new version of Coding Assistant (" + latestVersion
-                    + ") is available.\n\nCurrent: " + currentVersion.get()
-                    + "\nLatest: " + latestVersion
-                    + "\n\nAfter downloading the .nbm file, go to "
-                    + "Tools > Plugins > Downloaded and click \"Add Plugins\" "
-                    + "to select the downloaded file, then click \"Install\".";
+            String downloadBtn = msg("BTN_DownloadNow");
+            String remindBtn = msg("BTN_RemindMeLater");
+            String skipBtn = msg("BTN_SkipThisVersion");
+            String notesBtn = msg("BTN_ViewReleaseNotes");
 
-            List<String> options = new ArrayList<>(List.of(
-                    "Download Now", "Remind me Later", "Skip this Version"));
+            String body = NbBundle.getMessage(UpdateCheckerService.class,
+                    "MSG_UpdateAvailableBody", latestVersion, currentVersion.get());
+
+            List<String> options = new ArrayList<>(List.of(downloadBtn, remindBtn, skipBtn));
             // The notes URL is derived from the version, so it is always available.
-            options.add(0, "View Release Notes");
+            options.add(0, notesBtn);
             NotifyDescriptor nd = new NotifyDescriptor(
                     body,
-                    title,
+                    msg("TITLE_UpdateAvailable"),
                     NotifyDescriptor.DEFAULT_OPTION,
                     NotifyDescriptor.INFORMATION_MESSAGE,
                     options.toArray(Object[]::new),
-                    "Remind me Later"
+                    remindBtn
             );
             Object result = updateUi.notify(nd);
-            if ("Download Now".equals(result)) {
+            if (downloadBtn.equals(result)) {
                 updateUi.openUrl(downloadUrl);
-            } else if ("Skip this Version".equals(result)) {
+            } else if (skipBtn.equals(result)) {
                 prefs().put(PreferenceKeys.SKIPPED_UPDATE_VERSION, latestVersion);
-            } else if ("View Release Notes".equals(result)) {
+            } else if (notesBtn.equals(result)) {
                 updateUi.openUrl(notesUrl);
             }
-            // "Remind me Later" — just dismiss, next cycle prompts again
+            // Remind me later — just dismiss, the next cycle prompts again
         });
+    }
+
+    private static String msg(String key) {
+        return NbBundle.getMessage(UpdateCheckerService.class, key);
     }
 
     long getRandomIntervalMillis() {

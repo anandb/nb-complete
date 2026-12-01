@@ -61,9 +61,16 @@ class PermissionDialogManagerTest {
         final List<String> results = new ArrayList<>();
         final List<Boolean> allowedList = new ArrayList<>();
 
+        final List<String> optionIds = new ArrayList<>();
+
         void addPermissionResult(String statusText, boolean allowed) {
+            addPermissionResult(statusText, allowed, null);
+        }
+
+        void addPermissionResult(String statusText, boolean allowed, String optionId) {
             results.add(statusText);
             allowedList.add(allowed);
+            optionIds.add(optionId);
         }
     }
 
@@ -94,9 +101,9 @@ class PermissionDialogManagerTest {
         // that initializes sessionService from PlatformBridge
         ChatThreadPanel chatPanelMock = mock(ChatThreadPanel.class);
         doAnswer(inv -> {
-            chatPanel.addPermissionResult(inv.getArgument(0), inv.getArgument(1));
+            chatPanel.addPermissionResult(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
             return null;
-        }).when(chatPanelMock).addPermissionResult(anyString(), anyBoolean());
+        }).when(chatPanelMock).addPermissionResult(anyString(), anyBoolean(), any());
 
         manager = new PermissionDialogManager(chatPanelMock, createPanelMock());
         // Override the sessionService field
@@ -141,6 +148,7 @@ class PermissionDialogManagerTest {
         assertTrue(requestQueue.isEmpty());
         assertEquals(List.of("Allow once"), chatPanel.results);
         assertEquals(List.of(true), chatPanel.allowedList);
+        assertEquals(List.of("allow_once"), chatPanel.optionIds);
     }
 
     @Test
@@ -186,6 +194,7 @@ class PermissionDialogManagerTest {
         assertTrue(requestQueue.isEmpty());
         assertEquals(List.of("Allow once"), chatPanel.results);
         assertEquals(List.of(true), chatPanel.allowedList);
+        assertEquals(List.of("allow_once"), chatPanel.optionIds);
     }
 
     @Test
@@ -366,7 +375,7 @@ class PermissionDialogManagerTest {
         assertEquals(1, permissionPanel.showRequestCount());
 
         onEDT(() -> {
-            manager.addResultToChat("r1 done", true);
+            manager.addResultToChat("r1 done", true, null);
             f1.complete("allow");
         });
         onEDT(() -> {}); // Flush EDT to wait for response.whenComplete's invokeLater
@@ -388,7 +397,7 @@ class PermissionDialogManagerTest {
         assertEquals(2, requestQueue.size());
 
         onEDT(() -> {
-            manager.addResultToChat("r1", true);
+            manager.addResultToChat("r1", true, null);
             f1.complete("allow");
         });
         onEDT(() -> {});
@@ -396,7 +405,7 @@ class PermissionDialogManagerTest {
         assertEquals(1, requestQueue.size());
 
         onEDT(() -> {
-            manager.addResultToChat("r2", true);
+            manager.addResultToChat("r2", true, null);
             f2.complete("allow");
         });
         onEDT(() -> {});
@@ -411,7 +420,7 @@ class PermissionDialogManagerTest {
         processNextOnEDT();
         assertTrue(isRequestShowing());
         onEDT(() -> {
-            manager.addResultToChat("done", true);
+            manager.addResultToChat("done", true, null);
             f1.complete("allow");
         });
         onEDT(() -> {});
@@ -424,7 +433,7 @@ class PermissionDialogManagerTest {
 
     @Test
     void testAddResultToChatForwardsAllowed() throws Exception {
-        onEDT(() -> manager.addResultToChat("allowed", true));
+        onEDT(() -> manager.addResultToChat("allowed", true, null));
         assertEquals(1, chatPanel.results.size());
         assertEquals("allowed", chatPanel.results.get(0));
         assertTrue(chatPanel.allowedList.get(0));
@@ -432,7 +441,7 @@ class PermissionDialogManagerTest {
 
     @Test
     void testAddResultToChatForwardsRejected() throws Exception {
-        onEDT(() -> manager.addResultToChat("rejected", false));
+        onEDT(() -> manager.addResultToChat("rejected", false, null));
         assertEquals(1, chatPanel.results.size());
         assertEquals("rejected", chatPanel.results.get(0));
         assertFalse(chatPanel.allowedList.get(0));

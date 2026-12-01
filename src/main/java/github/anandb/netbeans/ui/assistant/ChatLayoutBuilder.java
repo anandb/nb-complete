@@ -173,8 +173,10 @@ public final class ChatLayoutBuilder {
         topBar.setOpaque(false);
 
         sessionDropdown = new UIUtils.WrappingComboBox<>();
-        sessionDropdown.getAccessibleContext().setAccessibleName("Session selector");
-        sessionDropdown.getAccessibleContext().setAccessibleDescription("Select a chat session");
+        sessionDropdown.getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelector"));
+        sessionDropdown.getAccessibleContext().setAccessibleDescription(
+                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelectorDesc"));
         sessionDropdown.addActionListener(e -> {
             if (!sessionDropdown.isPopupVisible()) {
                 Object sel = sessionDropdown.getSelectedItem();
@@ -747,7 +749,8 @@ public final class ChatLayoutBuilder {
     }
 
     private void buildToolBarItems(JPopupMenu popup) {
-        JCheckBoxMenuItem editItem = new JCheckBoxMenuItem("Edit ToolBar", true);
+        JCheckBoxMenuItem editItem = new JCheckBoxMenuItem(
+                NbBundle.getMessage(UIBundle.class, "CTL_EditToolBar"), true);
         editItem.setEnabled(false);
         popup.add(editItem);
         popup.addSeparator();

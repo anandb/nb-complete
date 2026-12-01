@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.logging.Level;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -67,14 +68,14 @@ public final class ConversationExporter {
                         if (isBlank(seg.text())) continue;
                         String segmentTitle = seg.title() != null ? seg.title() : "";
                         if (seg.isThought()) {
-                            appendRoleHeading(sb, "Thought", lastRole);
-                            sb.append("> **Thinking**\n>\n");
+                            appendRoleHeading(sb, thoughtHeading(), lastRole);
+                            sb.append("> **").append(thinkingHeading()).append("**\n>\n");
                             for (String line : seg.text().split("\n", -1)) {
                                 sb.append("> ").append(line).append("\n");
                             }
                             sb.append("\n");
                         } else {
-                            appendRoleHeading(sb, "Tool", lastRole);
+                            appendRoleHeading(sb, toolHeading(), lastRole);
                             sb.append("**Tool");
                             if (!segmentTitle.isEmpty() && !"Tool".equals(segmentTitle)) {
                                 sb.append(": ").append(escapeMarkdownInline(singleLine(segmentTitle)));
@@ -167,7 +168,7 @@ public final class ConversationExporter {
             if (isMergeableChunk(role, pm.streaming()) && !entries.isEmpty()) {
                 ExportEntry previous = entries.get(entries.size() - 1);
                 if (previous.streaming() && previous.role().equals(role)
-                        && java.util.Objects.equals(previous.toolTitle(), pm.toolTitle())) {
+                        && Objects.equals(previous.toolTitle(), pm.toolTitle())) {
                     entries.set(entries.size() - 1,
                             new ExportEntry(role, previous.text() + text, pm.toolTitle(), true));
                     continue;
@@ -182,9 +183,24 @@ public final class ConversationExporter {
     }
 
 
+    /** Headings are user-facing text in the exported document, so they come from the bundle. */
+    private static String thoughtHeading() {
+        return NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleThought");
+    }
+
+    private static String toolHeading() {
+        return NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleTool");
+    }
+
+    private static String thinkingHeading() {
+        return NbBundle.getMessage(UIBundle.class, "LBL_ExportThinking");
+    }
+
     /** YAML frontmatter and page heading shared by both export sources. */
     private static void appendHeader(StringBuilder sb, String sessionTitle) {
-        String title = isBlank(sessionTitle) ? "Untitled Session" : sessionTitle;
+        String title = isBlank(sessionTitle)
+                ? NbBundle.getMessage(UIBundle.class, "LBL_ExportUntitledSession")
+                : sessionTitle;
         sb.append("---\n");
         sb.append("title: \"").append(escYaml(title)).append("\"\n");
         sb.append("date: ").append(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)).append("\n");
@@ -255,15 +271,15 @@ public final class ConversationExporter {
     private static void appendMarkdownContent(StringBuilder sb, String displayRole,
             String text, String toolTitle, String[] lastRole) {
         String heading = switch (displayRole) {
-            case "thought" -> "Thought";
-            case "tool" -> "Tool";
+            case "thought" -> thoughtHeading();
+            case "tool" -> toolHeading();
             default -> displayRole.substring(0, 1).toUpperCase() + displayRole.substring(1);
         };
         appendRoleHeading(sb, heading, lastRole);
         switch (displayRole) {
             case "user" -> sb.append(text).append("\n\n");
             case "thought" -> {
-                sb.append("> **Thinking**\n>\n");
+                sb.append("> **").append(thinkingHeading()).append("**\n>\n");
                 for (String line : text.split("\n", -1)) {
                     sb.append("> ").append(line).append("\n");
                 }

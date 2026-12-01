@@ -1175,7 +1175,8 @@ public class MiniAssistantDialog extends JDialog {
                 }
             }
 
-            miniPermissionLabel.setText("Permission required: " + toolName);
+            miniPermissionLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PermissionRequired")
+                    + ": " + toolName);
             miniPermissionLabel.setIcon(ThemeManager.getIcon("shield.svg", 16));
 
             String contextStr = toolCall != null ? ToolContextExtractor.extractToolContext(toolCall, 64) : null;
@@ -1189,7 +1190,7 @@ public class MiniAssistantDialog extends JDialog {
             if (requiresDiff && (fileChanges == null || fileChanges.isEmpty())) {
                 miniPermissionParseFailed = true;
                 if (!contextStr.isEmpty()) contextStr += " - ";
-                contextStr += "Unable to parse diff preview.";
+                contextStr += NbBundle.getMessage(UIBundle.class, "MSG_UnparseableDiffPreview");
             }
 
             if (!contextStr.isEmpty()) {
@@ -1248,7 +1249,8 @@ public class MiniAssistantDialog extends JDialog {
                             activePermissionFuture.complete(po.id());
                             AssistantTopComponent tc = AssistantTopComponent.findInstance();
                             if (tc != null) {
-                                tc.getChatThreadPanel().addPermissionResult(po.name(), po.kind().contains("allow"));
+                                tc.getChatThreadPanel().addPermissionResult(
+                                        po.name(), po.kind().contains("allow"), po.id());
                             }
                         }
                     });
@@ -1268,7 +1270,9 @@ public class MiniAssistantDialog extends JDialog {
                         activePermissionFuture.complete("reject");
                         AssistantTopComponent tc = AssistantTopComponent.findInstance();
                         if (tc != null) {
-                            tc.getChatThreadPanel().addPermissionResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false);
+                            tc.getChatThreadPanel().addPermissionResult(
+                                    NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"),
+                                    false, "reject");
                         }
                     }
                 });
@@ -1286,7 +1290,9 @@ public class MiniAssistantDialog extends JDialog {
                         activePermissionFuture.complete("allow");
                         AssistantTopComponent tc = AssistantTopComponent.findInstance();
                         if (tc != null) {
-                            tc.getChatThreadPanel().addPermissionResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), true);
+                            tc.getChatThreadPanel().addPermissionResult(
+                                    NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"),
+                                    true, "allow");
                         }
                     }
                 });

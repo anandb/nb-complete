@@ -37,6 +37,8 @@ import java.util.regex.Pattern;
 
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
+import github.anandb.netbeans.ui.UIBundle;
+import org.openide.util.NbBundle;
 
 // DSL-LEAF: keep imperative, wrap via UI.of(...) — paintComponent placeholder overlay + word-wise undo. Not ported to withStyle.
 public class PlaceholderTextArea extends JTextArea implements Scrollable {
@@ -55,8 +57,7 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
         initUndoManager();
         initDocumentListener();
         initPlaceholderRepaintListener();
-        getAccessibleContext().setAccessibleName("Chat input");
-        getAccessibleContext().setAccessibleDescription("Type your message here");
+        installAccessibleText();
     }
 
     public PlaceholderTextArea(int rows, int cols, String placeholder) {
@@ -65,8 +66,15 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
         initUndoManager();
         initDocumentListener();
         initPlaceholderRepaintListener();
-        getAccessibleContext().setAccessibleName("Chat input");
-        getAccessibleContext().setAccessibleDescription("Type your message here");
+        installAccessibleText();
+    }
+
+    /** Names the field for screen readers; both constructors need the same two strings. */
+    private void installAccessibleText() {
+        getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "ACR_ChatInput"));
+        getAccessibleContext().setAccessibleDescription(
+                NbBundle.getMessage(UIBundle.class, "ACR_ChatInputDesc"));
     }
 
     private void initDocumentListener() {

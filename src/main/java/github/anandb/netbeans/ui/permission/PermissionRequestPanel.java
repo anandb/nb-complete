@@ -10,7 +10,9 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Taskbar;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.Rectangle;
 import java.io.File;
@@ -22,7 +24,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
@@ -104,8 +105,16 @@ public final class PermissionRequestPanel extends JPanel {
     // Wobble animation state
     private final WobbleAnimator wobbleAnimator = new WobbleAnimator(this);
 
-    /** Called when a permission result is ready — receives (statusText, allowed). */
-    private BiConsumer<String, Boolean> onResult;
+    /** Receives a finished permission decision: the text to show, the allow flag, and the
+     *  machine-readable option id (null for a legacy request with no options). The id is what
+     *  display decisions must use: option names are prose the harness chooses per language. */
+    @FunctionalInterface
+    public interface ResultListener {
+        void onResult(String statusText, boolean allowed, String optionId);
+    }
+
+    /** Called when a permission result is ready. */
+    private ResultListener onResult;
 
     public PermissionRequestPanel() {
         setLayout(new BorderLayout());
@@ -204,7 +213,7 @@ public final class PermissionRequestPanel extends JPanel {
         return parent != null && parent.getHeight() > 0 ? parent.getHeight() / 2 : 0;
     }
 
-    public void setOnResult(BiConsumer<String, Boolean> onResult) {
+    public void setOnResult(ResultListener onResult) {
         this.onResult = onResult;
     }
 
@@ -319,7 +328,9 @@ public final class PermissionRequestPanel extends JPanel {
 
         String context = toolCall != null ?
             ToolContextExtractor.extractToolContext(toolCall, Integer.MAX_VALUE) : null;
-        String splitToken = "\n<b>Context:</b> <font face=\"monospace\" color=\"#F44336\"></font>\n";
+        String contextLabelText = NbBundle.getMessage(UIBundle.class, "LBL_ContextLabel");
+        String splitToken = "\n<b>" + contextLabelText
+                + ":</b> <font face=\"monospace\" color=\"#F44336\"></font>\n";
 
         if (context != null && !context.isEmpty() && prompt.contains(splitToken)) {
             // Split the prompt to inject the context label
@@ -330,7 +341,7 @@ public final class PermissionRequestPanel extends JPanel {
             contextRow.setOpaque(false);
             contextRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel prefixLabel = new JLabel("<html><b>Context:</b> </html>");
+            JLabel prefixLabel = new JLabel("<html><b>" + contextLabelText + ":</b> </html>");
             prefixLabel.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN));
             prefixLabel.setForeground(ThemeManager.getCurrentTheme().permissionTitle());
             contextRow.add(prefixLabel, BorderLayout.WEST);
@@ -425,7 +436,7 @@ public final class PermissionRequestPanel extends JPanel {
         if (requestActive && pendingResponse != null && !pendingResponse.isDone()) {
             pendingResponse.complete("reject");
             slideClose();
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false);
+            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
         }
     }
 
@@ -495,7 +506,7 @@ public final class PermissionRequestPanel extends JPanel {
                         allowAction = () -> {
                             pendingResponse.complete(po.id());
                             slideClose();
-                            fireResult(po.name(), true);
+                            fireResult(po.name(), true, po.id());
                         };
                     }
                 } else if (po.kind().contains("reject") || po.kind().contains("deny")) {
@@ -510,7 +521,7 @@ public final class PermissionRequestPanel extends JPanel {
                     boolean allowed = po.kind().contains("allow");
                     String statusText = po.name();
                     slideClose();
-                    fireResult(statusText, allowed);
+                    fireResult(statusText, allowed, po.id());
                 });
                 buttonPanel.add(btn);
             }
@@ -528,7 +539,7 @@ public final class PermissionRequestPanel extends JPanel {
             allowAction = () -> {
                 pendingResponse.complete("allow");
                 slideClose();
-                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), true);
+                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), true, "allow");
             };
 
             allowBtn.addActionListener(e -> allowAction.run());
@@ -536,7 +547,7 @@ public final class PermissionRequestPanel extends JPanel {
             denyBtn.addActionListener(e -> {
                 pendingResponse.complete("reject");
                 slideClose();
-                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false);
+                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
             });
 
             buttonPanel.add(denyBtn);
@@ -682,7 +693,8 @@ public final class PermissionRequestPanel extends JPanel {
     }
 
     private void showUnparseableDiffMessage() {
-        JLabel msgLabel = new JLabel("Unable to parse diff preview.");
+        JLabel msgLabel = new JLabel(
+                NbBundle.getMessage(UIBundle.class, "MSG_UnparseableDiffPreview"));
         msgLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         row.setOpaque(false);
@@ -826,10 +838,10 @@ public final class PermissionRequestPanel extends JPanel {
         StashDiffAction.openPermissionDiffView(changes);
     }
 
-    private void fireResult(String statusText, boolean allowed) {
+    private void fireResult(String statusText, boolean allowed, String optionId) {
         requestActive = false;
         if (onResult != null) {
-            onResult.accept(statusText, allowed);
+            onResult.onResult(statusText, allowed, optionId);
         }
     }
 
@@ -975,7 +987,7 @@ public final class PermissionRequestPanel extends JPanel {
             LOG.info("Permission rejected via Escape key binding");
             pendingResponse.complete("reject");
             slideClose();
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false);
+            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
         }
     }
 
@@ -1005,8 +1017,8 @@ public final class PermissionRequestPanel extends JPanel {
      *  Triggers a rapid wobble burst and an audible beep (when not headless). */
     void buzz() {
         wobbleAnimator.buzz();
-        if (!java.awt.GraphicsEnvironment.isHeadless()) {
-            java.awt.Toolkit.getDefaultToolkit().beep();
+        if (!GraphicsEnvironment.isHeadless()) {
+            Toolkit.getDefaultToolkit().beep();
         }
     }
 

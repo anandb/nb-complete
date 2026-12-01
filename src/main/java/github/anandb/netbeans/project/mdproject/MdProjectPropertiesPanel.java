@@ -102,7 +102,8 @@ public final class MdProjectPropertiesPanel extends JPanel {
             JOptionPane.showMessageDialog(this,
                     NbBundle.getMessage(MdProjectPropertiesPanel.class,
                             "MSG_SaveError", ExceptionUtils.getMessage(ex)),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+                    NbBundle.getMessage(MdProjectPropertiesPanel.class, "TITLE_Error"),
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 

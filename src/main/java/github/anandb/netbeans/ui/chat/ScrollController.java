@@ -89,7 +89,8 @@ public class ScrollController implements KeyEventDispatcher {
         btn.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
-        btn.getAccessibleContext().setAccessibleName("Scroll to bottom");
+        btn.getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
         btn.getAccessibleContext().setAccessibleDescription(
                 NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
         btn.setVisible(false);

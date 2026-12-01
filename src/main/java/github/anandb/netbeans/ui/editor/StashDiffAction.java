@@ -32,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.regex.Matcher;
+import java.util.stream.Stream;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -453,7 +454,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     static void openPanel(DiffContext data) {
         if (data.primaryDiffs().isEmpty() && data.headDiffs().isEmpty() && data.workTreeDiffs().isEmpty()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                    data.title() + " has no changes or could not be loaded.",
+                    NbBundle.getMessage(UIBundle.class, "MSG_StashDiffEmpty", data.title()),
                     NotifyDescriptor.WARNING_MESSAGE));
             return;
         }
@@ -539,7 +540,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                     runGit(data.repoDir(), "git", "stash", "apply", stashRef);
                     SwingUtilities.invokeLater(() -> {
                         DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                                "Stash applied successfully.",
+                                NbBundle.getMessage(UIBundle.class, "MSG_StashApplied"),
                                 NotifyDescriptor.INFORMATION_MESSAGE));
                         btnApplyStash.setEnabled(true);
                         btnDropStash.setEnabled(true);
@@ -559,8 +560,8 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         btnDropStash.setToolTipText(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DropStashTooltip"));
         btnDropStash.addActionListener(ev -> {
             Object confirm = DialogDisplayer.getDefault().notify(new NotifyDescriptor.Confirmation(
-                    "Are you sure you want to drop stash@{" + data.stashIndex() + "}?",
-                    "Drop Stash",
+                    NbBundle.getMessage(UIBundle.class, "MSG_ConfirmDropStash", data.stashIndex()),
+                    NbBundle.getMessage(UIBundle.class, "TITLE_DropStash"),
                     NotifyDescriptor.YES_NO_OPTION,
                     NotifyDescriptor.WARNING_MESSAGE));
             if (confirm != NotifyDescriptor.YES_OPTION) return;
@@ -621,7 +622,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         Font uiFont = fileList.getFont();
         if (uiFont == null) uiFont = UIManager.getFont("Label.font");
         FontMetrics fm = fileList.getFontMetrics(uiFont);
-        int widestFileName = java.util.stream.Stream
+        int widestFileName = Stream
                 .of(data.primaryDiffs(), data.headDiffs(), data.workTreeDiffs())
                 .flatMap(List::stream)
                 .mapToInt(fd -> fm.stringWidth(fd.filePath()))
@@ -859,7 +860,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     private static void showStashError(Component parent, Exception ex) {
         String msg = ExceptionUtils.getMessage(ex);
         DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                msg != null ? msg : "Unknown error",
+                msg != null ? msg : NbBundle.getMessage(UIBundle.class, "MSG_UnknownError"),
                 NotifyDescriptor.ERROR_MESSAGE));
     }
 

@@ -11,9 +11,12 @@ import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
@@ -106,8 +109,32 @@ class PermissionResultMergeTest {
         assertEquals(2, permissionGroupCount(), "a visible tool message between allows must split the group");
     }
 
+    @Test
+    void allowOnceIsDetectedFromTheOptionIdNotTheName() throws Exception {
+        // Harness prose: the name says nothing about the scope. Only the id does.
+        SwingUtilities.invokeAndWait(() -> panel.addPermissionResult("Yes", true, "allow_once"));
+        flushEDT();
+        assertNotNull(findLabelByText("Allowed Once"),
+                "an allow_once id must be relabelled whatever the option is named");
+    }
+
+    @Test
+    void widerScopesKeepTheirOptionName() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.addPermissionResult("Yes, this session", true, "allow_session");
+            // A reject between them keeps the two allows from merging into one label.
+            panel.addPermissionResult("No", false, "reject");
+            panel.addPermissionResult("Yes, always", true, "allow_always");
+        });
+        flushEDT();
+        assertNotNull(findLabelByText("Yes, this session"),
+                "a session-wide allow must keep the harness label");
+        assertNotNull(findLabelByText("Yes, always"),
+                "an always allow must keep the harness label");
+    }
+
     private static void setFilterTool(boolean hidden) throws Exception {
-        java.lang.reflect.Field f = MessageFilterManager.class.getDeclaredField("filterTool");
+        Field f = MessageFilterManager.class.getDeclaredField("filterTool");
         f.setAccessible(true);
         f.setBoolean(null, hidden);
     }
@@ -131,7 +158,7 @@ class PermissionResultMergeTest {
     }
 
     private int permissionGroupCount() throws Exception {
-        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger n = new AtomicInteger();
         SwingUtilities.invokeAndWait(() -> {
             AtomicReference<Integer> count = new AtomicReference<>(0);
             searchLabel(messagesContainer, "Permission", l -> count.set(count.get() + 1));
@@ -141,7 +168,7 @@ class PermissionResultMergeTest {
     }
 
     /** Recursively visits every JLabel whose text contains {@code prefix}. */
-    private void searchLabel(Component c, String prefix, java.util.function.Consumer<JLabel> visitor) {
+    private void searchLabel(Component c, String prefix, Consumer<JLabel> visitor) {
         if (c instanceof JLabel l && l.getText() != null && l.getText().contains(prefix)) {
             visitor.accept(l);
         }

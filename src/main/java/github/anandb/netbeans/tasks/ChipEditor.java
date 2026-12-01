@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+import org.openide.util.NbBundle;
 import github.anandb.netbeans.model.TaskInput;
 
 /**
@@ -51,12 +52,13 @@ class ChipEditor extends JPanel {
         super(new BorderLayout(4, 0));
         this.prefix = prefix == null ? "" : prefix;
         this.label = label == null ? "" : label;
-        this.placeholder = "Enter " + this.label;
+        this.placeholder = NbBundle.getMessage(ChipEditor.class, "PH_EnterChip", this.label);
 
         chipField.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
         add(chipField, BorderLayout.CENTER);
 
-        suggestions.setPrototypeDisplayValue("Select " + this.label);
+        suggestions.setPrototypeDisplayValue(
+                NbBundle.getMessage(ChipEditor.class, "PH_SelectChip", this.label));
         suggestions.setPreferredSize(new Dimension(200, suggestions.getPreferredSize().height));
         add(suggestions, BorderLayout.EAST);
 
@@ -87,7 +89,7 @@ class ChipEditor extends JPanel {
                 return;
             }
             Object sel = suggestions.getSelectedItem();
-            String prompt = "Select " + label;
+            String prompt = NbBundle.getMessage(ChipEditor.class, "PH_SelectChip", label);
             if (sel != null && !sel.toString().equals(prompt)) {
                 addValue(sel.toString());
             }
@@ -109,7 +111,7 @@ class ChipEditor extends JPanel {
         rebuilding = true;
         try {
             suggestions.removeAllItems();
-            String prompt = "Select " + label;
+            String prompt = NbBundle.getMessage(ChipEditor.class, "PH_SelectChip", label);
             suggestions.addItem(prompt);
             if (values != null) {
                 values.stream().sorted(String.CASE_INSENSITIVE_ORDER).forEach(suggestions::addItem);
@@ -214,7 +216,7 @@ class ChipEditor extends JPanel {
         remove.setContentAreaFilled(false);
         remove.setFocusPainted(false);
         remove.setMargin(new Insets(0, 2, 0, 2));
-        remove.setToolTipText("Remove " + label);
+        remove.setToolTipText(NbBundle.getMessage(ChipEditor.class, "TT_RemoveChip", label));
         remove.addActionListener(ev -> removeValue(value));
         chip.add(remove);
         return chip;

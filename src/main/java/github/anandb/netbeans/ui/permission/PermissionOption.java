@@ -70,6 +70,23 @@ public record PermissionOption(String id, String name, String kind) {
     }
 
     /**
+     * True when an option id names the narrowest allow option, the "once" scope.
+     * <p>
+     * Harness ids are not a fixed vocabulary ({@code allow_once}, {@code allow-once},
+     * {@code allowonce}), so the two words are matched independently. Requiring "allow"
+     * keeps {@code reject_once} out; requiring "once" keeps {@code allow_session},
+     * {@code allow_always} and {@code switch_bypass} out. Display code uses this instead
+     * of comparing the visible option name, which is prose the harness chooses and may
+     * be translated.
+     */
+    public static boolean isAllowOnceId(String optionId) {
+        if (optionId == null) {
+            return false;
+        }
+        String lid = optionId.toLowerCase(Locale.ROOT);
+        return lid.contains("allow") && lid.contains("once");
+    }
+    /**
      * Parses an options array and assigns each entry the mnemonic its row gave it.
      * Both button builders iterate this, so neither repeats the parse-and-assign loop.
      */
@@ -197,7 +214,7 @@ public record PermissionOption(String id, String name, String kind) {
                 continue;
             }
             String lid = option.id() == null ? "" : option.id().toLowerCase(Locale.ROOT);
-            if (once == null && lid.contains("once")) {
+            if (once == null && isAllowOnceId(option.id())) {
                 once = option;
             }
             if (allow == null && !scopeWiderThanOnce(option, lid)) {

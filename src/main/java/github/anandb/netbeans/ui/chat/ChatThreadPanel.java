@@ -62,6 +62,7 @@ import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.permission.PermissionBubble;
+import github.anandb.netbeans.ui.permission.PermissionOption;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
@@ -951,10 +952,19 @@ public class ChatThreadPanel extends JPanel {
     }
 
     public void addPermissionResult(String statusText, boolean allowed) {
-        final String displayStatusText =
-                ("Allow once".equalsIgnoreCase(statusText) || "allow_once".equalsIgnoreCase(statusText))
-                    ? NbBundle.getMessage(UIBundle.class, "MSG_PermissionAllowedOnce")
-                    : statusText;
+        addPermissionResult(statusText, allowed, null);
+    }
+
+    /**
+     * Adds a permission decision to the thread. {@code optionId} is the machine-readable
+     * answer (for example {@code allow_once}); the once-variant is detected from it rather
+     * than from the displayed name, because the name is prose the harness chooses and may
+     * be translated, renamed or absent.
+     */
+    public void addPermissionResult(String statusText, boolean allowed, String optionId) {
+        final String displayStatusText = PermissionOption.isAllowOnceId(optionId)
+                ? NbBundle.getMessage(UIBundle.class, "MSG_PermissionAllowedOnce")
+                : statusText;
 
         SwingUtilities.invokeLater(() -> {
             ColorTheme theme = ThemeManager.getCurrentTheme();
@@ -1056,14 +1066,14 @@ public class ChatThreadPanel extends JPanel {
     }
 
     /** Shows the harness onboarding bubble (detection + choice + install) as a sidebar bubble. */
-    public void addOnboardingBubble(java.util.List<BinaryResolver.FoundBinary> found,
+    public void addOnboardingBubble(List<BinaryResolver.FoundBinary> found,
             OnboardingBubble.SelectionCallback selectionCallback) {
         addOnboardingBubble(found, selectionCallback, null);
     }
 
     /** Shows the harness onboarding bubble with an optional Close button
      *  ({@code dismissCallback == null} hides it). */
-    public void addOnboardingBubble(java.util.List<BinaryResolver.FoundBinary> found,
+    public void addOnboardingBubble(List<BinaryResolver.FoundBinary> found,
             OnboardingBubble.SelectionCallback selectionCallback,
             Runnable dismissCallback) {
         SwingUtilities.invokeLater(() -> {
@@ -1453,7 +1463,8 @@ public class ChatThreadPanel extends JPanel {
                 if (text == null) text = "";
                 // Replace first user message if it matches critical rules verbatim.
                 if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
-                    pm = ProcessedMessage.createInfo("Posting preamble...");
+                    pm = ProcessedMessage.createInfo(
+                            NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"));
                     text = pm.text();
                     seenFirstUserMsg[0] = true;
                 } else if (pm.messageType().isUser()) {

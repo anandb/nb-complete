@@ -30,8 +30,8 @@ import org.openide.util.Lookup;
  */
 @BugtrackingConnector.Registration(
     id = TasksModel.CONNECTOR_ID,
-    displayName = "BeanBot",
-    tooltip = "BeanBot Tasks repositories backed by todo.txt files.",
+    displayName = "#CTL_TasksConnector",
+    tooltip = "#TT_TasksConnector",
     iconPath = "github/anandb/netbeans/tasks/icons/tasks.png",
     providesRepositoryManagement = true
 )

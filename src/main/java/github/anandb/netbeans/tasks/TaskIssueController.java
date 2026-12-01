@@ -13,8 +13,10 @@ import java.beans.PropertyChangeSupport;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import javax.swing.JComboBox;
@@ -36,6 +38,7 @@ import org.openide.util.Lookup;
 
 import org.netbeans.api.project.Project;
 
+import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
 import github.anandb.netbeans.model.TaskStatus;
@@ -63,6 +66,10 @@ public final class TaskIssueController implements IssueController {
     };
 
     private static final List<String> PRIORITIES = buildPriorities();
+
+    private static String msg(String key) {
+        return NbBundle.getMessage(TaskIssueController.class, key);
+    }
 
     private final TaskRepositoryControl store;
     private final TaskIssueProvider provider;
@@ -116,7 +123,8 @@ public final class TaskIssueController implements IssueController {
         if (summary().isEmpty()) {
             // Summary is the only mandatory field; refuse to save a titleless task.
             DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
-                "A task summary is required.", NotifyDescriptor.WARNING_MESSAGE));
+                NbBundle.getMessage(TaskIssueController.class, "MSG_SummaryRequired"),
+                NotifyDescriptor.WARNING_MESSAGE));
             return false;
         }
         String now = Instant.now().truncatedTo(ChronoUnit.MINUTES).toString();
@@ -226,7 +234,7 @@ public final class TaskIssueController implements IssueController {
             String s = r.summary() == null ? "" : r.summary();
             if (s.isEmpty()) {
                 summaryField.setForeground(Color.GRAY);
-                summaryField.setText(SUMMARY_PLACEHOLDER);
+                summaryField.setText(summaryPlaceholder());
             } else {
                 summaryField.setForeground(Color.BLACK);
                 summaryField.setText(s);
@@ -268,7 +276,7 @@ public final class TaskIssueController implements IssueController {
         if (letter == null) {
             return NATO[13]; // N = November
         }
-        String p = letter.trim().toUpperCase(java.util.Locale.ROOT);
+        String p = letter.trim().toUpperCase(Locale.ROOT);
         if (PriorityPattern.matches(p)) {
             return NATO[p.charAt(0) - 'A'];
         }
@@ -290,16 +298,18 @@ public final class TaskIssueController implements IssueController {
         }
     }
 
-    private static final String SUMMARY_PLACEHOLDER = "Enter summary";
+    private static String summaryPlaceholder() {
+        return NbBundle.getMessage(TaskIssueController.class, "PH_Summary");
+    }
 
     private JComponent buildComponent() {
         summaryField = new JTextField(30);
         summaryField.setForeground(Color.GRAY);
-        summaryField.setText(SUMMARY_PLACEHOLDER);
+        summaryField.setText(summaryPlaceholder());
         summaryField.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                if (summaryField.getText().equals(SUMMARY_PLACEHOLDER)) {
+                if (summaryField.getText().equals(summaryPlaceholder())) {
                     summaryField.setText("");
                     summaryField.setForeground(Color.BLACK);
                 }
@@ -309,20 +319,21 @@ public final class TaskIssueController implements IssueController {
             public void focusLost(FocusEvent e) {
                 if (summaryField.getText().isEmpty()) {
                     summaryField.setForeground(Color.GRAY);
-                    summaryField.setText(SUMMARY_PLACEHOLDER);
+                    summaryField.setText(summaryPlaceholder());
                 }
             }
         });
         statusBox = new JComboBox<>(TaskStatus.values());
         statusBox.setRenderer(new TaskStatusRenderer());
         priorityBox = new JComboBox<>(PRIORITIES.toArray(String[]::new));
-        priorityBox.setToolTipText("todo.txt stores priority as a single letter A-Z. "
-                + "The NATO word (Alpha, Bravo, ...) is just a readable label for this dropdown.");
+        priorityBox.setToolTipText(NbBundle.getMessage(TaskIssueController.class, "TT_Priority"));
         tagsEditor = new TagsEditor();
         tagsEditor.setAvailableTags(Set.of(
             "bug", "documentation", "duplicate",
             "enhancement", "feedback", "home", "invalid", "wontfix", "work"));
-        projectsEditor = new ChipEditor("+", "Project", collectOpenProjectNames());
+        projectsEditor = new ChipEditor("+",
+                NbBundle.getMessage(TaskIssueController.class, "LBL_ChipProject"),
+                collectOpenProjectNames());
         estimateField = new JTextField(8);
         consumedField = new JTextField(8);
 
@@ -359,9 +370,9 @@ public final class TaskIssueController implements IssueController {
         // Summary, Tags, Projects: label in col 0, field spans cols 1–3
         // so the ChipEditor's internal dropdown sits at the right edge of
         // col 3 — aligned with Priority / Consumed below.
-        addCell(panel, g, 0, 0, "Summary*:", summaryField, true, 3);
-        addCell(panel, g, 1, 0, "Tags:", tagsEditor, true, 3);
-        addCell(panel, g, 2, 0, "Projects:", projectsEditor, true, 3);
+        addCell(panel, g, 0, 0, msg("LBL_Summary"), summaryField, true, 3);
+        addCell(panel, g, 1, 0, msg("LBL_Tags"), tagsEditor, true, 3);
+        addCell(panel, g, 2, 0, msg("LBL_Projects"), projectsEditor, true, 3);
 
         // ── Separator ─────────────────────────────────────────────────
         g.gridy = 3;
@@ -383,10 +394,10 @@ public final class TaskIssueController implements IssueController {
         GridBagConstraints gc = new GridBagConstraints();
         gc.insets = new Insets(3, 4, 3, 4);
         gc.anchor = GridBagConstraints.WEST;
-        addCell(controls, gc, 0, 0, "Status:", statusBox, true, 1);
-        addCell(controls, gc, 0, 2, "Priority:", priorityBox, true, 1);
-        addCell(controls, gc, 1, 0, "Estimate:", estimateField, true, 1);
-        addCell(controls, gc, 1, 2, "Consumed:", consumedField, true, 1);
+        addCell(controls, gc, 0, 0, msg("LBL_Status"), statusBox, true, 1);
+        addCell(controls, gc, 0, 2, msg("LBL_Priority"), priorityBox, true, 1);
+        addCell(controls, gc, 1, 0, msg("LBL_Estimate"), estimateField, true, 1);
+        addCell(controls, gc, 1, 2, msg("LBL_Consumed"), consumedField, true, 1);
 
         g.gridy = 4;
         g.gridx = 0;
@@ -445,7 +456,7 @@ public final class TaskIssueController implements IssueController {
 
     /** Builds the priority list as NATO phonetic words (A=Alpha ... Z=Zulu). */
     private static List<String> buildPriorities() {
-        return new ArrayList<>(java.util.Arrays.asList(NATO));
+        return new ArrayList<>(Arrays.asList(NATO));
     }
 
     /** Collects open project names from the cached project list, spaces→hyphens. */

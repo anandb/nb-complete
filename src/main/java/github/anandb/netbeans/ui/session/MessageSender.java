@@ -792,7 +792,8 @@ public class MessageSender {
                         if (turnGone) {
                             statusController.setStatus("STATUS_SteerTurnEnded");
                         } else {
-                            statusController.setStatus("STATUS_Error", outcome != null ? outcome : "no outcome");
+                            statusController.setStatus("STATUS_Error", outcome != null ? outcome
+                                    : NbBundle.getMessage(UIBundle.class, "MSG_NoOutcome"));
                         }
                         restoreFailedSteer(draft);
                         if (!turnGone) {
@@ -1113,7 +1114,8 @@ public class MessageSender {
     private boolean verifyPlatformServices() {
         if (sessionService == null || processService == null) {
             LOG.severe("sendMessage ignored — platform services unavailable (PlatformBridge missing from Lookup)");
-            statusController.setStatus("STATUS_Error", "Assistant services unavailable");
+            statusController.setStatus("STATUS_Error",
+                    NbBundle.getMessage(UIBundle.class, "MSG_AssistantServicesUnavailable"));
             return false;
         }
 

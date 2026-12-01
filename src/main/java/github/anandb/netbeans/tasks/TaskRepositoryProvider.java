@@ -120,7 +120,7 @@ public final class TaskRepositoryProvider implements RepositoryProvider<TaskRepo
 
     @Override
     public TaskQuery createQuery(TaskRepository r) {
-        return new TaskQuery(TasksModel.DEFAULT_QUERY_NAME, r);
+        return new TaskQuery(TasksModel.defaultQueryName(), r);
     }
 
     @Override
@@ -145,9 +145,9 @@ public final class TaskRepositoryProvider implements RepositoryProvider<TaskRepo
     @Override
     public Collection<TaskQuery> getQueries(TaskRepository r) {
         return List.of(
-            new TaskQuery(TasksModel.DEFAULT_QUERY_NAME, r, TaskQuery.Kind.ALL),
-            new TaskQuery(TasksModel.OPEN_QUERY_NAME, r, TaskQuery.Kind.OPEN),
-            new TaskQuery(TasksModel.CLOSED_QUERY_NAME, r, TaskQuery.Kind.CLOSED));
+            new TaskQuery(TasksModel.defaultQueryName(), r, TaskQuery.Kind.ALL),
+            new TaskQuery(TasksModel.openQueryName(), r, TaskQuery.Kind.OPEN),
+            new TaskQuery(TasksModel.closedQueryName(), r, TaskQuery.Kind.CLOSED));
     }
 
     @Override

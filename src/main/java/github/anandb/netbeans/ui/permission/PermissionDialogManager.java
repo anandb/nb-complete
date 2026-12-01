@@ -173,7 +173,8 @@ public final class PermissionDialogManager {
             }
 
             if (context != null) {
-                prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionToolWithContext", title, "");
+                prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionToolWithContext",
+                        title, "", NbBundle.getMessage(UIBundle.class, "LBL_ContextLabel"));
             } else {
                 prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionTool", title);
             }
@@ -358,13 +359,15 @@ public final class PermissionDialogManager {
                 new Object[] { sessionId, autoOption });
         String label = PermissionOption.autoAllowName(options, autoOption);
         addResultToChat(label != null ? label
-                : NbBundle.getMessage(UIBundle.class, "MSG_PermissionAutoAllowed"), true);
+                : NbBundle.getMessage(UIBundle.class, "MSG_PermissionAutoAllowed"), true, autoOption);
         return autoOption;
     }
 
-    /** Called when a permission result is ready, adds the result to the chat thread. */
-    public void addResultToChat(String statusText, boolean allowed) {
-        chatPanel.addPermissionResult(statusText, allowed);
+    /** Called when a permission result is ready, adds the result to the chat thread.
+     *  {@code optionId} lets the thread detect the allow-once variant without reading the
+     *  displayed option name, which is prose the harness chooses and may be translated. */
+    public void addResultToChat(String statusText, boolean allowed, String optionId) {
+        chatPanel.addPermissionResult(statusText, allowed, optionId);
     }
 
     /** Rejects all pending requests in the queue and the currently active one. */

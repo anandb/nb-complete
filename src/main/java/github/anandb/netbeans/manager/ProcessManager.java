@@ -194,9 +194,11 @@ public class ProcessManager implements ProcessControl {
     private static JComponent createIdeRestartDetails() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setOpaque(false);
-        JLabel msg = new JLabel("The ACP server binary path changed — a restart is required.");
+        JLabel msg = new JLabel(NbBundle.getMessage(ProcessManager.class,
+                "MSG_BinaryPathChanged"));
         panel.add(msg, BorderLayout.NORTH);
-        JLabel link = new JLabel("<html><a href=\"#\">Restart IDE now</a></html>");
+        JLabel link = new JLabel("<html><a href=\"#\">"
+                + NbBundle.getMessage(ProcessManager.class, "LNK_RestartIdeNow") + "</a></html>");
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
             @Override

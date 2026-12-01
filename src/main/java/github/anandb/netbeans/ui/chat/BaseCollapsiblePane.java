@@ -124,13 +124,17 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             BorderFactory.createMatteBorder(0, 4, 0, 0, defaultAccent),
             BorderFactory.createEmptyBorder(5, 4, 5, 10)
         ));
-        header.getAccessibleContext().setAccessibleName("Collapsible pane header");
-        header.getAccessibleContext().setAccessibleDescription("Click to expand or collapse");
+        header.getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeader"));
+        header.getAccessibleContext().setAccessibleDescription(
+                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeaderDesc"));
 
         headerLabel = new JLabel("");
         headerLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-        headerLabel.getAccessibleContext().setAccessibleName("Pane title");
-        headerLabel.getAccessibleContext().setAccessibleDescription("Click to expand or collapse this pane");
+        headerLabel.getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitle"));
+        headerLabel.getAccessibleContext().setAccessibleDescription(
+                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitleDesc"));
 
         // BorderLayout, not FlowLayout: FlowLayout wraps the parameter onto a second row when it
         // does not fit, and this panel keeps one row's height, so that row painted as a clipped
@@ -253,7 +257,8 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         groupToggleBtn.setFocusPainted(false);
         groupToggleBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         groupToggleBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
-        groupToggleBtn.getAccessibleContext().setAccessibleName("Collapse or expand all panes");
+        groupToggleBtn.getAccessibleContext().setAccessibleName(
+                NbBundle.getMessage(UIBundle.class, "ACR_CollapseExpandAll"));
         groupToggleBtn.getAccessibleContext().setAccessibleDescription(
                 NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
         groupToggleBtn.setVisible(false);
