@@ -27,11 +27,17 @@ public class StatusController {
 
     private static final Logger LOG = Logger.from(StatusController.class);
     private static final String[] SPINNER_FRAMES = {"-", "\\", "/"};
-
-    /** Hard cap on the status label width in characters. The label sits left of
-     *  the model dropdown and absorbs all spare width, so an unbounded message
-     *  (error text, long file name) would resize the row on every update. */
+    /** Hard cap on the status label width in characters while the options panel
+     *  is expanded. The label sits left of the model dropdown then and absorbs
+     *  all spare width, so an unbounded message (error text, long file name)
+     *  would resize the row on every update. */
     private static final int MAX_STATUS_LENGTH = 50;
+
+    /** Wider cap used while the options panel is collapsed: the model dropdown
+     *  and its copy button are hidden, so the row has spare width and long
+     *  messages need not be truncated as early. Still bounded so a pathological
+     *  message cannot squeeze the context meter out of the row. */
+    private static final int MAX_STATUS_LENGTH_COLLAPSED = 120;
     private static final String ELLIPSIS = "...";
 
     /** Default lifetime of a transient status message (attachment, copy, …). */
@@ -64,6 +70,15 @@ public class StatusController {
      *  rendered string would also strip a genuine ellipsis, shortening the message
      *  a little on every tick. */
     private volatile String statusBase = "";
+
+    /** The message exactly as the caller supplied it, before the character cap.
+     *  Kept so a cap change (options panel collapse/expand) can re-cut the shown
+     *  text instead of re-cutting an already truncated string. */
+    private volatile String statusRaw = "";
+
+    /** Current character cap for the status label; larger while the options
+     *  panel is collapsed (see {@link #setOptionsPanelCollapsed(boolean)}). */
+    private volatile int maxStatusLength = MAX_STATUS_LENGTH;
 
     /** How long (ms) a run may be silent before the status flags a stall.
      *  A heads-up only: the connection is NOT closed, Stop stays enabled, and
@@ -156,8 +171,10 @@ public class StatusController {
     }
 
     /** Sets the label text and remembers it as the base the animation composes
-     *  from. Every write to {@code statusLabel} goes through here. */
+     *  from. Every write to {@code statusLabel} goes through here. The raw text is
+     *  kept so a later cap change can re-cut it without losing characters. */
     private void show(String text) {
+        statusRaw = text;
         statusBase = cap(text);
         statusLabel.setPreferredSize(null);
         statusLabel.setText(statusBase);
@@ -166,11 +183,33 @@ public class StatusController {
         }
     }
 
-    /** Truncates an over-long status message to {@link #MAX_STATUS_LENGTH}
+    /** Widens or narrows the status cap with the options panel. Collapsed hides
+     *  the model dropdown and its copy button, leaving spare width in the row, so
+     *  a long message fits and does not need truncating at the expanded cap.
+     *  Re-cuts the current message from {@link #statusRaw}. */
+    public void setOptionsPanelCollapsed(boolean collapsed) {
+        int newMax = collapsed ? MAX_STATUS_LENGTH_COLLAPSED : MAX_STATUS_LENGTH;
+        Runnable apply = () -> {
+            if (maxStatusLength == newMax) {
+                return;
+            }
+            maxStatusLength = newMax;
+            if (statusRaw != null) {
+                show(statusRaw);
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            apply.run();
+        } else {
+            SwingUtilities.invokeLater(apply);
+        }
+    }
+
+    /** Truncates an over-long status message to {@link #maxStatusLength}
      *  characters, ending it with an ellipsis. Shorter text is returned as-is;
      *  null is passed through so {@code JLabel.setText} keeps its blank semantics. */
-    private static String cap(String text) {
-        return cap(text, MAX_STATUS_LENGTH);
+    private String cap(String text) {
+        return cap(text, maxStatusLength);
     }
 
     private static String cap(String text, int max) {
@@ -188,13 +227,19 @@ public class StatusController {
      *  The glyph budget is reserved before the cap, so an over-long base is
      *  truncated once and then stays put. */
     static String thinkingFrame(String base, int phase) {
+        return thinkingFrame(base, phase, MAX_STATUS_LENGTH);
+    }
+
+    /** Frame composition with an explicit cap, so the live label can follow the
+     *  wider cap used while the options panel is collapsed. */
+    static String thinkingFrame(String base, int phase, int maxLength) {
         if (base == null) {
             return null;
         }
         int glyphBudget = 1 + SPINNER_FRAMES[0].length();
-        String stem = base.length() <= MAX_STATUS_LENGTH - glyphBudget
+        String stem = base.length() <= maxLength - glyphBudget
                 ? base
-                : cap(base, MAX_STATUS_LENGTH - glyphBudget);
+                : cap(base, maxLength - glyphBudget);
         return stem + " " + SPINNER_FRAMES[Math.floorMod(phase, SPINNER_FRAMES.length)];
     }
 
@@ -229,11 +274,11 @@ public class StatusController {
             FontMetrics fm = statusLabel.getFontMetrics(statusLabel.getFont());
             int width = 0;
             for (int i = 0; i < SPINNER_FRAMES.length; i++) {
-                width = Math.max(width, fm.stringWidth(thinkingFrame(base, i)));
+                width = Math.max(width, fm.stringWidth(thinkingFrame(base, i, maxStatusLength)));
             }
             int height = statusLabel.getPreferredSize().height;
             statusLabel.setPreferredSize(new Dimension(width, height));
-            statusLabel.setText(thinkingFrame(base, 0));
+            statusLabel.setText(thinkingFrame(base, 0, maxStatusLength));
         };
         if (SwingUtilities.isEventDispatchThread()) {
             pad.run();
@@ -473,7 +518,7 @@ public class StatusController {
             String base = statusBase;
             if (base != null) {
                 thinkingPhase = (thinkingPhase + 1) % SPINNER_FRAMES.length;
-                statusLabel.setText(thinkingFrame(base, thinkingPhase));
+                statusLabel.setText(thinkingFrame(base, thinkingPhase, maxStatusLength));
             }
         }
     }

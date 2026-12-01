@@ -68,8 +68,33 @@ class StatusControllerTest {
     }
 
     @Test
-    void nullTextClearsTheLabel() {
-        JLabel label = new JLabel("previous");
+    void collapsedOptionsPanelShowsALongerStatus() throws Exception {
+        JLabel label = label();
+        StatusController c = controller(label);
+        String text = "a".repeat(MAX + 40);
+        SwingUtilities.invokeAndWait(() -> {
+            c.setOptionsPanelCollapsed(true);
+            c.setStatusText(text);
+        });
+        assertEquals(text, label.getText(),
+                "collapsed hides the model dropdown, so the longer message fits");
+    }
+
+    @Test
+    void expandingTheOptionsPanelRecutsFromTheFullMessage() throws Exception {
+        JLabel label = label();
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> {
+            c.setOptionsPanelCollapsed(true);
+            c.setStatusText("a".repeat(MAX + 40));
+        });
+        SwingUtilities.invokeAndWait(() -> c.setOptionsPanelCollapsed(false));
+        assertEquals("a".repeat(MAX - 3) + "...", label.getText(),
+                "expanding re-cuts the stored raw text instead of eroding it");
+    }
+
+    @Test
+    void nullTextClearsTheLabel() {        JLabel label = new JLabel("previous");
         controller(label).setStatusText(null);
         assertNull(label.getText());
     }

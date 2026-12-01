@@ -810,6 +810,11 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         if (sessionLifecycleHandler == null) return;
         boolean collapsed = !visible;
         sessionLifecycleHandler.setOptionsPanelCollapsed(collapsed);
+        if (statusController != null) {
+            // Collapsed hides the model dropdown, so the status label has spare
+            // width and can show a longer message without truncating it.
+            statusController.setOptionsPanelCollapsed(collapsed);
+        }
 
         // Capture the config panel's preferred height before toggling visibility
         int configHeight = configPanelController.getComponent().getPreferredSize().height;
