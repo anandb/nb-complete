@@ -238,6 +238,8 @@ public class FitEditorPane extends JTextPane {
         pane.putClientProperty(JTextPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         pane.setEditable(false);
         pane.setContentType("text/html");
+        // Let long tokens wrap instead of pushing the bubble past the sidebar.
+        pane.setEditorKit(new WrappingHtmlEditorKit());
         if (opaqueUser && "user".equals(role) && bg != null && bg.getAlpha() > 0) {
             pane.setOpaque(true);
             pane.setBackground(bg);

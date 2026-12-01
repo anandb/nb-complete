@@ -10,6 +10,9 @@ Read this when: building or resizing Swing components, shortcuts, annotations or
   and finalize to HTML after the cooldown; reuse the HTML document and retain the content LRU cache.
 - Fit/elide headers in pixels during layout and preserve path tails. Do not truncate by fixed
   character count. Draw welcome accents as icons; do not put emoji glyphs in UI bundle strings.
+- Long tokens (paths, launch options) wrap through `WrappingHtmlEditorKit`, installed by
+  `FitEditorPane.createHtmlPane`. Swing's HTML CSS has no `max-width`/`overflow-wrap`, so the guide's
+  CSS fix does not port; the kit lowers the paragraph/inline minimum span instead. Keep `pre` stock.
 - Assistant bubbles span the thread width; constrain the right-aligned user bubble in
   `MessageBubble.AlignedRow`. Keep flat themed cards, left pin/queue accents, left user avatar and
   current thread grouping/gap behavior. Do not restore shadows, full-height stripes or alternating
