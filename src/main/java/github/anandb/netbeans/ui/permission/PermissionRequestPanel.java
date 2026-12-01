@@ -430,6 +430,22 @@ public final class PermissionRequestPanel extends JPanel {
     }
 
     /**
+     * Answers the active request without a click, for break mode: completes its future with
+     * {@code optionId} and closes the panel. No result is fired here — the caller records the
+     * break-mode chat line, so an auto-answer reads like a request answered on arrival.
+     */
+    void answerActive(String optionId) {
+        if (!requestActive || pendingResponse == null) {
+            return;
+        }
+        requestActive = false;
+        slideClose();
+        if (!pendingResponse.isDone()) {
+            pendingResponse.complete(optionId);
+        }
+    }
+
+    /**
      * Force-dismisses the panel (permission or config-confirm) and re-enables the
      * chat input regardless of state. Used to recover from a server crash so the
      * input text area is never left disabled with a stuck modal panel.

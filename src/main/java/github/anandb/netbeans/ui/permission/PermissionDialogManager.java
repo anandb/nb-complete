@@ -39,9 +39,16 @@ public final class PermissionDialogManager {
     private final ChatThreadPanel chatPanel;
     private final PermissionRequestPanel permissionPanel;
 
-    record PendingRequest(Runnable task, CompletableFuture<String> response) {}
+    record PendingRequest(Runnable task, CompletableFuture<String> response,
+            JsonNode options, String sessionId) {}
     private final Queue<PendingRequest> requestQueue = new LinkedList<>();
     private boolean isRequestShowing = false;
+
+    /** The request currently on screen, kept so arming break mode can answer it instead of
+     *  leaving the prompt up (its options are not otherwise reachable from the queue). */
+    private record ActiveRequest(String sessionId, JsonNode options,
+            CompletableFuture<String> response) {}
+    private ActiveRequest activeRequest;
 
     /** Advances whenever a new user message is sent; used to reject stale permission
      *  requests that belong to a turn already superseded by a newer message. */
@@ -126,25 +133,13 @@ public final class PermissionDialogManager {
                     new Object[] { sessionId, currentId });
         }
 
+        final JsonNode options = params.get("options");
+
         // Break mode: answer without surfacing the prompt. The user armed this mode through the
         // header toggle (with a one-time confirmation), so the request is approved with the
         // narrowest allow option and nothing steals focus.
         if (PermissionAutoAllow.isEnabled()) {
-            JsonNode options = params.get("options");
-            String autoOption = PermissionOption.autoAllowId(options);
-            if (autoOption == null) {
-                LOG.info("Break mode: request for session {0} offers no allow option — rejecting",
-                        sessionId);
-                response.complete("reject");
-            } else {
-                LOG.info("Break mode: auto-approving session {0} with option {1}",
-                        new Object[] { sessionId, autoOption });
-                String label = PermissionOption.autoAllowName(options, autoOption);
-                addResultToChat(label != null ? label
-                        : NbBundle.getMessage(UIBundle.class, "MSG_PermissionAutoAllowed"),
-                        true);
-                response.complete(autoOption);
-            }
+            response.complete(answerInBreakMode(options, sessionId));
             return;
         }
 
@@ -198,12 +193,12 @@ public final class PermissionDialogManager {
 
         Runnable showTask = () -> {
             try {
-                permissionPanel.showRequest(finalPrompt, params.get("options"),
+                permissionPanel.showRequest(finalPrompt, options,
                         response, finalToolCall);
                 MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstance();
                 if (miniDialog != null) {
                     miniDialog.showPermissionRequest(
-                        finalPrompt, params.get("options"), response, finalToolCall,
+                        finalPrompt, options, response, finalToolCall,
                         permissionPanel.getCurrentFileChanges()
                     );
                     // File changes load asynchronously in the full panel; refresh
@@ -221,6 +216,9 @@ public final class PermissionDialogManager {
                     SwingUtilities.invokeLater(() -> {
                         LOG.info("Permission response completed: res={0}, err={1}",
                                 new Object[] { res, err == null ? "none" : err.toString() });
+                        if (activeRequest != null && activeRequest.response() == response) {
+                            activeRequest = null;
+                        }
                         permissionPanel.slideClose();
                         if (miniDialog != null) {
                             miniDialog.hidePermissionRequest();
@@ -235,6 +233,7 @@ public final class PermissionDialogManager {
                 }
             } catch (Exception e) {
                 LOG.severe("Failed to show permission request", e);
+                activeRequest = null;
                 if (!response.isDone()) {
                     response.complete("reject");
                 }
@@ -245,7 +244,7 @@ public final class PermissionDialogManager {
         // Caller is already on EDT (scheduled by AcpRequestRouter via invokeLater).
         // Avoid a redundant invokeLater that would queue behind streaming updates
         // and delay the permission panel appearance.
-        requestQueue.offer(new PendingRequest(showTask, response));
+        requestQueue.offer(new PendingRequest(showTask, response, options, sessionId));
         if (!isRequestShowing) {
             processNextRequest();
         }
@@ -289,12 +288,78 @@ public final class PermissionDialogManager {
             return;
         }
         PendingRequest next = requestQueue.poll();
+        // Break mode can be armed after these requests were queued: answer the backlog in
+        // place instead of surfacing it one prompt after another.
+        while (next != null && PermissionAutoAllow.isEnabled()) {
+            if (!next.response().isDone()) {
+                next.response().complete(
+                        answerInBreakMode(next.options(), next.sessionId()));
+            }
+            next = requestQueue.poll();
+        }
         if (next != null) {
             isRequestShowing = true;
+            activeRequest = new ActiveRequest(next.sessionId(), next.options(), next.response());
             next.task().run();
         } else {
             isRequestShowing = false;
         }
+    }
+
+    /**
+     * Applies break mode to permission requests that are already pending when the mode is
+     * armed: the request on screen and every request queued behind it are answered with the
+     * narrowest allow option instead of being prompted. Without this, a request that arrived
+     * before the toggle kept prompting and the queue behind it was surfaced one by one, which
+     * is the opposite of what the mode promises.
+     */
+    public void autoAllowPendingRequests() {
+        if (!PermissionAutoAllow.isEnabled()) {
+            return;
+        }
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::autoAllowPendingRequests);
+            return;
+        }
+        ActiveRequest active = activeRequest;
+        if (active != null && !active.response().isDone()) {
+            String optionId = answerInBreakMode(active.options(), active.sessionId());
+            permissionPanel.answerActive(optionId);
+            if (!active.response().isDone()) {
+                // The panel no longer held this request; answer it from here so the
+                // queue behind it is not left waiting for a prompt nobody can answer.
+                active.response().complete(optionId);
+            }
+            // Completing the future hands control back to the show task's completion
+            // handler, which drains the queue through processNextRequest().
+            return;
+        }
+        if (isRequestShowing) {
+            // A request is on screen but already answered: its completion handler is
+            // about to drain the queue, so polling here would surface the next prompt early.
+            return;
+        }
+        processNextRequest();
+    }
+
+    /**
+     * Answers one request on the user's behalf in break mode: the narrowest allow option, or
+     * {@code "reject"} when the request offers no allow option at all. The outcome is recorded
+     * in chat, matching what a request auto-approved on arrival shows.
+     */
+    private String answerInBreakMode(JsonNode options, String sessionId) {
+        String autoOption = PermissionOption.autoAllowId(options);
+        if (autoOption == null) {
+            LOG.info("Break mode: request for session {0} offers no allow option — rejecting",
+                    sessionId);
+            return "reject";
+        }
+        LOG.info("Break mode: auto-approving session {0} with option {1}",
+                new Object[] { sessionId, autoOption });
+        String label = PermissionOption.autoAllowName(options, autoOption);
+        addResultToChat(label != null ? label
+                : NbBundle.getMessage(UIBundle.class, "MSG_PermissionAutoAllowed"), true);
+        return autoOption;
     }
 
     /** Called when a permission result is ready, adds the result to the chat thread. */

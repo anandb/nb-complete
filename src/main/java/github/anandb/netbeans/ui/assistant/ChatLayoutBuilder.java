@@ -896,6 +896,9 @@ public final class ChatLayoutBuilder {
         if (btn.isSelected()) {
             // One confident beat on arming; the icon then stays still.
             btn.pulse();
+            // Requests that arrived before arming would otherwise keep prompting and
+            // surface their backlog one by one — answer them like any request in the mode.
+            topComponent.autoAllowPendingPermissions();
         } else {
             btn.stopPulse();
         }

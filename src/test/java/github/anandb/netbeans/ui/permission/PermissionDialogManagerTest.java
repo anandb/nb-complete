@@ -69,6 +69,7 @@ class PermissionDialogManagerTest {
 
     private ChatPanelSpy chatPanel;
     private PermissionPanelSpy permissionPanel;
+    private PermissionRequestPanel permissionPanelMock;
     private PermissionDialogManager manager;
     private Queue<PermissionDialogManager.PendingRequest> requestQueue;
     private Method processNextRequestMethod;
@@ -158,6 +159,88 @@ class PermissionDialogManagerTest {
         assertTrue(chatPanel.results.isEmpty());
     }
 
+    /** Options row with a narrow allow-once option and a wider always option. */
+    private static JsonNode allowOnceOptions() {
+        ObjectNode params = MAPPER.createObjectNode();
+        ArrayNode options = params.putArray("options");
+        options.addObject().put("optionId", "allow_always").put("name", "Always")
+                .put("kind", "allow_always");
+        options.addObject().put("optionId", "allow_once").put("name", "Allow once")
+                .put("kind", "allow_once");
+        return options;
+    }
+
+    @Test
+    void testArmedBreakModeAnswersQueuedRequestWithoutShowingIt() throws Exception {
+        JsonNode options = allowOnceOptions();
+        CompletableFuture<String> queued = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("queued", queued, options, () -> {}));
+
+        // Armed after the request was queued but before it was surfaced.
+        PermissionAutoAllow.setEnabled(true);
+        processNextOnEDT();
+
+        assertEquals("allow_once", queued.get(5, TimeUnit.SECONDS));
+        assertEquals(0, permissionPanel.showRequestCount());
+        assertFalse(isRequestShowing());
+        assertTrue(requestQueue.isEmpty());
+        assertEquals(List.of("Allow once"), chatPanel.results);
+        assertEquals(List.of(true), chatPanel.allowedList);
+    }
+
+    @Test
+    void testArmedBreakModeDrainsWholeQueueInsteadOfPromptingEach() throws Exception {
+        JsonNode options = allowOnceOptions();
+        CompletableFuture<String> r1 = new CompletableFuture<>();
+        CompletableFuture<String> r2 = new CompletableFuture<>();
+        CompletableFuture<String> r3 = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("r1", r1, options, () -> {}));
+        requestQueue.offer(buildShowTask("r2", r2, options, () -> {}));
+        requestQueue.offer(buildShowTask("r3", r3, options, () -> {}));
+
+        PermissionAutoAllow.setEnabled(true);
+        processNextOnEDT();
+
+        assertEquals("allow_once", r1.get(5, TimeUnit.SECONDS));
+        assertEquals("allow_once", r2.get(5, TimeUnit.SECONDS));
+        assertEquals("allow_once", r3.get(5, TimeUnit.SECONDS));
+        assertEquals(0, permissionPanel.showRequestCount());
+        assertFalse(isRequestShowing());
+        assertTrue(requestQueue.isEmpty());
+        assertEquals(List.of("Allow once", "Allow once", "Allow once"), chatPanel.results);
+    }
+
+    @Test
+    void testArmingBreakModeAnswersShownRequestAndQueuedOnes() throws Exception {
+        JsonNode options = allowOnceOptions();
+        CompletableFuture<String> showing = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("r1", showing, options, () -> {}));
+        processNextOnEDT();
+        assertEquals(1, permissionPanel.showRequestCount());
+
+        CompletableFuture<String> queued = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("r2", queued, options, () -> {}));
+
+        // The real panel completes the future from answerActive(); mirror that here.
+        doAnswer(inv -> {
+            if (!showing.isDone()) {
+                showing.complete(inv.getArgument(0));
+            }
+            return null;
+        }).when(permissionPanelMock).answerActive(anyString());
+
+        PermissionAutoAllow.setEnabled(true);
+        onEDT(() -> manager.autoAllowPendingRequests());
+        onEDT(() -> {}); // Flush the invokeLater that drains the queue
+
+        assertEquals("allow_once", showing.get(5, TimeUnit.SECONDS));
+        assertEquals("allow_once", queued.get(5, TimeUnit.SECONDS));
+        assertEquals(1, permissionPanel.showRequestCount());
+        assertFalse(isRequestShowing());
+        assertTrue(requestQueue.isEmpty());
+        assertEquals(List.of("Allow once", "Allow once"), chatPanel.results);
+    }
+
     /** Creates a PermissionRequestPanel mock that delegates to our spy. */
     @SuppressWarnings("unchecked")
     private PermissionRequestPanel createPanelMock() {
@@ -168,6 +251,7 @@ class PermissionDialogManagerTest {
                     inv.getArgument(2), inv.getArgument(3));
             return null;
         }).when(panel).showRequest(anyString(), any(), any(), any());
+        permissionPanelMock = panel;
         return panel;
     }
 
@@ -193,6 +277,11 @@ class PermissionDialogManagerTest {
 
     private PermissionDialogManager.PendingRequest buildShowTask(String prompt, CompletableFuture<String> response,
             Runnable activateCallback) {
+        return buildShowTask(prompt, response, null, activateCallback);
+    }
+
+    private PermissionDialogManager.PendingRequest buildShowTask(String prompt, CompletableFuture<String> response,
+            JsonNode options, Runnable activateCallback) {
         Runnable task = () -> {
             try {
                 permissionPanel.showRequest(prompt, EMPTY_PARAMS, response, null);
@@ -217,7 +306,7 @@ class PermissionDialogManagerTest {
                 }
             }
         };
-        return new PermissionDialogManager.PendingRequest(task, response);
+        return new PermissionDialogManager.PendingRequest(task, response, options, TEST_SESSION);
     }
 
     // ===================================================================

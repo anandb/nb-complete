@@ -773,6 +773,14 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
     }
 
+    /** Answers permission requests already pending when break mode is armed: the one on
+     *  screen first, then every queued request, instead of prompting for each one. */
+    void autoAllowPendingPermissions() {
+        if (permissionDialogManager != null) {
+            permissionDialogManager.autoAllowPendingRequests();
+        }
+    }
+
     /** Dismisses any stuck permission/config-confirm panel so the input is re-enabled.
      *  Invoked on session error (server crash) — see SessionLifecycleHandler. */
     void dismissPendingPermissionUi() {
