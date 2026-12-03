@@ -20,6 +20,7 @@ import org.openide.util.NbPreferences;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
+import github.anandb.netbeans.model.McpServerStatus;
 
 public class McpManager {
     private static final Logger LOG = Logger.from(McpManager.class);
@@ -38,6 +39,8 @@ public class McpManager {
     private volatile McpAuthMode mcpAuthMode = McpAuthMode.BEARER;
     private CompletableFuture<Void> serverStartFuture;
     private volatile CompletableFuture<Void> readyFuture = new CompletableFuture<>();
+    /** Why the last start attempt failed, for the session-start receipt; null when none. */
+    private volatile String startFailure;
     /** Thread running the server start task — used for explicit interruption
      *  on stop(), since CompletableFuture.cancel(true) only completes the
      *  future exceptionally without interrupting the running task. */
@@ -94,6 +97,7 @@ public class McpManager {
                         synchronized (McpManager.this) {
                             mcpServer = server;
                             serverStartFuture = null;
+                            startFailure = null;
                             LOG.info("MCP Server running at {0} (auth mode: {1})",
                                     server.getUrl(), mcpAuthMode);
                             // Complete inside the synchronized block to prevent a
@@ -104,6 +108,7 @@ public class McpManager {
                         }
                     } catch (IOException e) {
                         LOG.warn("Failed to start MCP server: {0}", ExceptionUtils.getMessage(e));
+                        startFailure = ExceptionUtils.getMessage(e);
                         if (server != null) {
                             server.stop();
                         }
@@ -217,6 +222,42 @@ public class McpManager {
         // not depend on it.
         mcpServerList.addAll(ExtraMcpServers.parseStored(PluginSettings.getExtraMcpServers()));
         return mcpServerList;
+    }
+
+    /**
+     * Read-only state of the embedded server for the session-start receipt. The detail is a
+     * bound host and port with any query string stripped (the QUERY auth mode puts the token
+     * there) or the start failure reason, truncated for one chat line.
+     */
+    public McpServerStatus embeddedServerStatus() {
+        if (!PluginSettings.isMcpServerEnabled()) {
+            return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
+        }
+        McpServer server;
+        synchronized (this) {
+            server = mcpServer;
+        }
+        if (server != null && server.isRunning()) {
+            return new McpServerStatus("nb", "http", McpServerStatus.State.READY, hostAndPort(server.getUrl()));
+        }
+        String failure = startFailure;
+        if (failure != null) {
+            return new McpServerStatus("nb", "http", McpServerStatus.State.FAILED, truncate(failure));
+        }
+        return new McpServerStatus("nb", "http", McpServerStatus.State.STARTING, "");
+    }
+
+    private static String hostAndPort(String url) {
+        if (url == null) {
+            return "";
+        }
+        int query = url.indexOf('?');
+        return query < 0 ? url : url.substring(0, query);
+    }
+
+    private static String truncate(String message) {
+        String single = message == null ? "" : message.replace('\n', ' ').strip();
+        return single.length() <= 160 ? single : single.substring(0, 160) + "…";
     }
 
     public synchronized McpTools getMcpTools() {

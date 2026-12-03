@@ -24,6 +24,8 @@ public enum MessageType {
     message,
     error_response,
     info,
+    /** Plugin-authored card in the thread (session notices); never arrives from the wire. */
+    notice,
     responding_finished,
     end_turn;
 
@@ -51,6 +53,10 @@ public enum MessageType {
         return name().equals("info");
     }
 
+    private boolean isNotice() {
+        return name().equals("notice");
+    }
+
     public String roleName() {
         if (isThought()) return "thought";
         if (isTool()) return "tool";
@@ -58,6 +64,7 @@ public enum MessageType {
         if (isAssistant()) return "assistant";
         if (isError()) return "error";
         if (isInfo()) return "info";
+        if (isNotice()) return "notice";
         return null;
     }
 

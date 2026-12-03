@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import github.anandb.netbeans.contract.SessionListener;
+import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
@@ -77,6 +78,10 @@ final class SessionEventBus {
 
     void preambleDone() {
         snapshot().forEach(SessionListener::onPreambleDone);
+    }
+
+    void mcpServersStatus(McpSessionStatus status) {
+        snapshot().forEach(l -> l.onMcpServersStatus(status));
     }
 
     void internalMessageSent() {

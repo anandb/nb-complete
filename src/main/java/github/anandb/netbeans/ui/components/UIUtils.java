@@ -582,6 +582,7 @@ public class UIUtils {
             case "user" -> theme.bubbleUser();
             case "error" -> theme.errorBackground();
             case "info" -> theme.sunkenBackground();
+            case "notice" -> theme.permissionBg();
             default -> theme.sunkenBackground();
         };
     }

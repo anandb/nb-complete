@@ -16,7 +16,16 @@ class ModelConversionTest {
         assertEquals("assistant", MessageType.agent_message_chunk.roleName());
         assertEquals("error", MessageType.error_response.roleName());
         assertEquals("info", MessageType.info.roleName());
+        assertEquals("notice", MessageType.notice.roleName());
         assertNull(MessageType.plan.roleName());
+    }
+
+    @Test
+    void aNoticeIsAPluginCardNotAnInfoLine() {
+        ProcessedMessage notice = ProcessedMessage.createNotice("MCP servers (1) — all attached");
+
+        assertEquals(MessageType.notice, notice.messageType());
+        assertEquals("MCP servers (1) — all attached", notice.text());
     }
 
     @Test

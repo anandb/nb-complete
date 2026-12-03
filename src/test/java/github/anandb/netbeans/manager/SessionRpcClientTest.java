@@ -3,6 +3,7 @@ package github.anandb.netbeans.manager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
+import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.support.MapperSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -122,6 +123,9 @@ class SessionRpcClientTest {
             @Override public void setMcpAuthMode(McpAuthMode mode) {}
             @Override public void disable() {}
             @Override public boolean isDisabled() { return false; }
+            @Override public McpServerStatus embeddedServerStatus() {
+                return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
+            }
         });
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
@@ -140,11 +144,14 @@ class SessionRpcClientTest {
             @Override public void start() {}
             @Override public void stop() {}
             @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
-            @Override public java.util.List<Map<String, Object>> getServerConfig() { return java.util.List.of(); }
+            @Override public List<Map<String, Object>> getServerConfig() { return List.of(); }
             @Override public void checkServerSupport(Harness caps) {}
             @Override public void setMcpAuthMode(McpAuthMode mode) {}
             @Override public void disable() {}
             @Override public boolean isDisabled() { return false; }
+            @Override public McpServerStatus embeddedServerStatus() {
+                return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
+            }
         };
     }
 

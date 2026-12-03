@@ -7,11 +7,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.ConfigOptionConverter;
+import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.SessionStore;
 import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
 import github.anandb.netbeans.model.SessionMetadata;
+import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.contract.RpcFailure;
@@ -411,6 +413,12 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final PreambleSender preambleSender;
     /** True if a manual reconnect was initiated by the user. */
     private volatile boolean manualReconnectPending;
+    /**
+     * True when the {@code session/new} or load currently in flight was rejected for its MCP
+     * config and retried without servers. Resets per request: the {@code ToolExecutor} latch
+     * persists for the process, this does not.
+     */
+    private volatile boolean lastSessionRejectedMcp;
     /**
      * Session loaded by the server process of {@link #loadedSessionGeneration}.
      * Only that session needs cancel/close before a reload; other sessions are
@@ -1393,6 +1401,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return;
         }
 
+        lastSessionRejectedMcp = false;
         events.sessionStarted(null);
         events.sessionProgress(10);
 
@@ -1433,6 +1442,9 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     session.models(), session.modes());
                         }
                         notifySessionLoaded(session.id(), resolvedOptions, true);
+                        // The MCP receipt goes out after the session is in the UI and before the
+                        // preamble, so it is the first thing the thread shows for this session.
+                        publishMcpStatus(session.id());
                         // Do NOT call refreshSessions() here — the server may not have
                         // added the new session to its list yet, causing onSessionListUpdated
                         // to fall back to loading an old session instead of the new one.
@@ -1970,6 +1982,28 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
     }
 
+    /**
+     * Publishes the MCP receipt for a just-created session: the accepted request's servers plus
+     * the facts that explain an empty list. Runs off the EDT; listeners marshal their own UI work.
+     */
+    private void publishMcpStatus(String sessionId) {
+        try {
+            ToolExecutor tools = processManager.getToolExecutor();
+            Harness caps = processManager.getCapabilities();
+            events.mcpServersStatus(McpSessionStatusBuilder.build(
+                    sessionId,
+                    tools.getServerConfig(),
+                    tools.embeddedServerStatus(),
+                    ExtraMcpServers.parseStored(PluginSettings.getExtraMcpServers()),
+                    caps != null && caps.sendsMcpServerConfig(),
+                    lastSessionRejectedMcp,
+                    tools.isDisabled(),
+                    PluginSettings.isMcpServerEnabled()));
+        } catch (RuntimeException e) {
+            LOG.fine("MCP status receipt failed: {0}", e.getMessage());
+        }
+    }
+
     private void notifySessionLoaded(String sessionId, List<SessionConfigOption> options, boolean isStartup) {
         // Remember the effective model for attribution. session/new, session/load
         // and set_config_option all funnel through here, and a harness may report
@@ -2000,6 +2034,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             Throwable cause = (ex instanceof CompletionException) ? ex.getCause() : ex;
             if (isInvalidParamsError(cause) && !processManager.getToolExecutor().isDisabled()) {
                 LOG.warn("{0} failed with Invalid Params, retrying without MCP", operationName);
+                lastSessionRejectedMcp = true;
                 processManager.getToolExecutor().disable();
                 return requestFn.get();
             }

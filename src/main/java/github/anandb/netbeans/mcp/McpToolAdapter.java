@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
+import github.anandb.netbeans.model.McpServerStatus;
 
 /**
  * Adapts McpManager to the ToolExecutor port.
@@ -41,4 +42,7 @@ public class McpToolAdapter implements ToolExecutor {
 
     @Override
     public List<Map<String, Object>> getServerConfig() { return delegate.getServerConfig(); }
+
+    @Override
+    public McpServerStatus embeddedServerStatus() { return delegate.embeddedServerStatus(); }
 }

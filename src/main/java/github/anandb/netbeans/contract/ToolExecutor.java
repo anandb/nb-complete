@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
+import github.anandb.netbeans.model.McpServerStatus;
 
 /**
  * Port for MCP tool execution capabilities.
@@ -57,4 +58,10 @@ public interface ToolExecutor {
      * @return server configuration list
      */
     List<Map<String, Object>> getServerConfig();
+
+    /**
+     * Read-only state of the embedded Beanbot server, for the session-start receipt. The detail
+     * carries a bound host and port (never a token) or the start failure reason.
+     */
+    McpServerStatus embeddedServerStatus();
 }

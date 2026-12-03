@@ -1,7 +1,9 @@
 package github.anandb.netbeans.support;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -195,7 +197,7 @@ public final class JUnitXmlReport {
      * was probably still being written; anything else is simply not a JUnit XML file.
      */
     public static boolean looksLikeXml(File file) {
-        try (java.io.InputStream in = new java.io.BufferedInputStream(Files.newInputStream(file.toPath()))) {
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(file.toPath()))) {
             byte[] head = in.readNBytes(64);
             int i = 0;
             if (head.length >= 3 && (head[0] & 0xFF) == 0xEF && (head[1] & 0xFF) == 0xBB && (head[2] & 0xFF) == 0xBF) {

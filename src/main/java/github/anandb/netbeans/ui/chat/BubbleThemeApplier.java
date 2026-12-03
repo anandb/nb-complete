@@ -57,6 +57,7 @@ public class BubbleThemeApplier {
             case "user" -> theme.bubbleUser();
             case "error" -> theme.errorBackground();
             case "info" -> theme.sunkenBackground();
+            case "notice" -> theme.permissionBg();
             default -> TRANSPARENT;
         };
 

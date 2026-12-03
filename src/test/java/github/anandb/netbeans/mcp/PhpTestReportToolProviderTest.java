@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -204,7 +205,7 @@ class PhpTestReportToolProviderTest {
     @Test
     void refusesAReportAboveTheSizeCapWithoutParsingIt() throws Exception {
         Path big = root.resolve("build/huge.xml");
-        try (java.io.OutputStream out = Files.newOutputStream(big)) {
+        try (OutputStream out = Files.newOutputStream(big)) {
             byte[] megabyte = new byte[1024 * 1024];
             for (int i = 0; i < JUnitXmlReport.MAX_REPORT_BYTES / (1024 * 1024) + 1; i++) {
                 out.write(megabyte);

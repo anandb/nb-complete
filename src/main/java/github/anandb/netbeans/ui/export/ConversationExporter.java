@@ -144,7 +144,7 @@ public final class ConversationExporter {
                 continue;
             }
             String role = pm.messageType().roleName();
-            if (role == null || "info".equals(role) || "error".equals(role)) {
+            if (role == null || "info".equals(role) || "error".equals(role) || "notice".equals(role)) {
                 continue;
             }
             String text = isBlank(pm.rawText()) ? pm.text() : pm.rawText();

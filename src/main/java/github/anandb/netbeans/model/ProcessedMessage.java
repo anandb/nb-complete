@@ -48,6 +48,11 @@ public record ProcessedMessage(
         return new Builder().messageType(MessageType.info).text(text).rawText(text).build();
     }
 
+    /** A plugin-authored card in the thread (session notices): a bubble, not bare background text. */
+    public static ProcessedMessage createNotice(String text) {
+        return new Builder().messageType(MessageType.notice).text(text).rawText(text).build();
+    }
+
     public static class Builder {
         private MessageType messageType;
         private String text = "";

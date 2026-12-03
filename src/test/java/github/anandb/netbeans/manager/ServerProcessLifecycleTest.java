@@ -2,6 +2,7 @@ package github.anandb.netbeans.manager;
 
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
+import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PluginSettings;
@@ -16,7 +17,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -116,7 +119,7 @@ class ServerProcessLifecycleTest {
 
     @Test
     void stopServerResetsCapabilities() throws Exception {
-        java.lang.reflect.Field field = ServerProcessLifecycle.class.getDeclaredField("capabilities");
+        Field field = ServerProcessLifecycle.class.getDeclaredField("capabilities");
         field.setAccessible(true);
         field.set(lifecycle, HarnessCatalog.GEMINI);
         assertEquals(HarnessCatalog.GEMINI, lifecycle.getCapabilities());
@@ -243,6 +246,9 @@ class ServerProcessLifecycleTest {
         @Override public void disable() {}
         @Override public boolean isDisabled() { return false; }
         @Override public void checkServerSupport(Harness c) {}
-        @Override public java.util.List<java.util.Map<String, Object>> getServerConfig() { return java.util.List.of(); }
+        @Override public List<Map<String, Object>> getServerConfig() { return List.of(); }
+        @Override public McpServerStatus embeddedServerStatus() {
+            return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
+        }
     }
 }

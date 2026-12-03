@@ -69,6 +69,17 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
   user's own tokens verbatim and dedupes case-insensitively by executable name; it must not be reimplemented
   with `parse(...)`, which lowercases and drops path prefixes.
 
+## MCP Server Receipt
+- `SessionManager.publishMcpStatus` fires `SessionEventBus.mcpServersStatus` after `notifySessionLoaded`
+  and before the preamble. `manager/McpSessionStatusBuilder` is pure (plain inputs, no Lookup) and owns the
+  row rules; `ui/session/McpStatusText` is pure too and owns the copy behind `INFO_Mcp*` bundle keys.
+- The receipt renders from the **accepted** request (`getServerConfig()` after `session/new`), never from the
+  preference; `lastSessionRejectedMcp` is per request because `ToolExecutor.isDisabled()` is a process latch,
+  which is why a later session shows the "disabled after an earlier rejection" line instead of a false
+  "rejected" footer.
+- `McpManager.embeddedServerStatus()` must strip the URL query: `McpAuthMode.QUERY` puts the token there.
+  Rows are built from `name` and `type` only; headers and URLs never reach the model.
+
 ## MCP Tools
 
 - Keep MCP tool names short. OpenHands must not receive the internal MCP server until its adapter

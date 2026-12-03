@@ -2,6 +2,7 @@ package github.anandb.netbeans.contract;
 
 import github.anandb.netbeans.stereotype.HexagonalPort;
 
+import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
@@ -76,4 +77,11 @@ public interface SessionListener {
 
     /** Fired when an internal message completes. */
     default void onInternalMessageDone() {}
+
+    /**
+     * Fired once for a new session, after it exists and before the preamble is posted: the MCP
+     * servers the accepted {@code session/new} request carried, plus the facts needed to explain
+     * an empty list. The UI renders it as one info bubble.
+     */
+    default void onMcpServersStatus(McpSessionStatus status) {}
 }

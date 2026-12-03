@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -159,7 +160,7 @@ class JUnitXmlReportTest {
     @Test
     void refusesAReportAboveTheSizeCap(@TempDir Path temp) throws IOException {
         Path huge = temp.resolve("huge.xml");
-        try (java.io.OutputStream out = Files.newOutputStream(huge)) {
+        try (OutputStream out = Files.newOutputStream(huge)) {
             byte[] megabyte = new byte[1024 * 1024];
             for (int i = 0; i < JUnitXmlReport.MAX_REPORT_BYTES / (1024 * 1024) + 1; i++) {
                 out.write(megabyte);

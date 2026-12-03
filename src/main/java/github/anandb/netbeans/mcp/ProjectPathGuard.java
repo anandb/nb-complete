@@ -12,6 +12,7 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ProjectPaths;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 
 /**
  * Shared path-containment guard for MCP tools. Restricts filesystem-backed
@@ -40,7 +41,7 @@ final class ProjectPathGuard {
         try {
             String canonical = new File(path).getCanonicalPath();
             for (Project p : openProjects) {
-                File projectDirFile = org.openide.filesystems.FileUtil.toFile(p.getProjectDirectory());
+                File projectDirFile = FileUtil.toFile(p.getProjectDirectory());
                 if (projectDirFile == null) {
                     continue;
                 }
@@ -65,7 +66,7 @@ final class ProjectPathGuard {
         ProjectQuery pq = Lookup.getDefault().lookup(ProjectQuery.class);
         Project[] openProjects = pq == null ? new Project[0] : pq.getAllOpenProjects();
         for (Project p : openProjects) {
-            File projectDirFile = org.openide.filesystems.FileUtil.toFile(p.getProjectDirectory());
+            File projectDirFile = FileUtil.toFile(p.getProjectDirectory());
             if (projectDirFile == null) {
                 continue;
             }
@@ -104,7 +105,7 @@ final class ProjectPathGuard {
             String canonical = requested.getCanonicalPath();
             for (Project project : projects) {
                 FileObject dir = project.getProjectDirectory();
-                File root = dir == null ? null : org.openide.filesystems.FileUtil.toFile(dir);
+                File root = dir == null ? null : FileUtil.toFile(dir);
                 if (root != null && root.getCanonicalPath().equals(canonical)) {
                     return new Project[] {project};
                 }
@@ -123,7 +124,7 @@ final class ProjectPathGuard {
 
     /** Native absolute path of a local {@link FileObject}, or {@code null} for a non-local one. */
     static String absolutePath(FileObject fileObject) {
-        File file = org.openide.filesystems.FileUtil.toFile(fileObject);
+        File file = FileUtil.toFile(fileObject);
         return file == null ? null : file.getAbsolutePath();
     }
 

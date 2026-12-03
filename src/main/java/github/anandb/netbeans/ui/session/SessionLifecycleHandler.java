@@ -18,6 +18,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.UpdateDispatcher;
+import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.Harness;
@@ -654,6 +655,12 @@ public class SessionLifecycleHandler implements SessionListener {
     public void onPreambleSkipped(String sessionId) {
         runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createInfo(
                 NbBundle.getMessage(UIBundle.class, "INFO_SessionReady"))));
+    }
+
+    @Override
+    public void onMcpServersStatus(McpSessionStatus status) {
+        runForSession(status.sessionId(), () -> chatPanel.addMessage(
+                ProcessedMessage.createNotice(McpStatusText.render(status))));
     }
 
     @Override

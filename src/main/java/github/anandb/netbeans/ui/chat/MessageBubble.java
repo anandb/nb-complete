@@ -198,7 +198,7 @@ public class MessageBubble extends JPanel implements Scrollable {
                     p.setBorder(new EmptyBorder(BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD));
                     this.bubble = p;
                 }
-            case "assistant" -> {
+            case "assistant", "notice" -> {
                     RoundedPanel p = new RoundedPanel(BUBBLE_RADIUS);
                     p.setLayout(new BorderLayout());
                     p.setBorder(new EmptyBorder(BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD));
