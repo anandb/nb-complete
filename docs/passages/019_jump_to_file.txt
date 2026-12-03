@@ -12,6 +12,8 @@ The **Jump to File** dialog (`Ctrl + Alt + J`, or `Cmd + Option + J` on Mac) let
 
 The dialog is backed by an in-memory index that rebuilds in the background and updates live as files change. It first looks for a project-root `.bbignore` — same syntax as `.gitignore`, but tuned for what you want to see rather than what version control tracks — and when one exists it uses only that file, skipping `.gitignore`/`.hgignore`. Without a `.bbignore` it falls back to the project's VCS ignore file. Enable or disable it under `Options > BeanBot`.
 
+In a PHP project with a `composer.json`, the index also hides Composer's generated directories if your version-control ignore file does not already cover them: `vendor/`, `.phpunit.cache/`, `var/cache/`, `bootstrap/cache/`, and `storage/framework/{cache,views,sessions}/`. This is a baseline on top of the VCS ignore rules, not a replacement — your `.gitignore`, `.hgignore`, or `.bbignore` keeps working exactly as before, and a `.bbignore` disables the baseline entirely. Other languages are unaffected.
+
 
 > [[Keyboard Shortcuts]]
 > [[Options Panel Reference]]

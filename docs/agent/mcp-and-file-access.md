@@ -35,6 +35,19 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 - Invalid patterns (bad character class) are skipped per line and must never abort the scan. Containment uses a
   separator boundary, so a sibling root sharing a string prefix is outside the project.
 
+## Composer Project Support
+- `support/ComposerManifest` parses `composer.json` plus `composer.lock` (tolerant: missing, unreadable or
+  malformed JSON yields `Optional.empty()` with a `fine` log; never throws). `isComposerProject(root)` is the
+  single file-existence check other code should use; it needs no NetBeans PHP module.
+- `composer_info` (mcp/ComposerToolProvider) exposes that manifest: packages with constraint and installed
+  version, `php`, PSR-4 maps, `vendor/bin`. A blank `path` resolves the single open project; several open
+  projects are an error naming the argument. An explicit `path` goes through `ProjectPathGuard.isInOpenProject`
+  like the other filesystem tools, and it needs no NetBeans PHP module.
+- `manager/BaselineIgnoreStrategy` decorates the resolved `VcsIgnoreStrategy` for Composer projects to hide
+  vendor/ and framework caches. It is applied in `FileCacheManager.detectStrategy` only when the root has
+  `composer.json` and no `.bbignore`, and it still delegates `isIgnored` to the VCS strategy. `walkFileSystem`
+  consults `excludesByBaseline` so a fallback walk does not resurrect those directories.
+
 ## MCP Tools
 
 - Keep MCP tool names short. OpenHands must not receive the internal MCP server until its adapter

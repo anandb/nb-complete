@@ -77,6 +77,9 @@ public class McpServer {
         ProjectToolProvider projectTools = new ProjectToolProvider();
         projectTools.registerTools(mcpTools);
 
+        ComposerToolProvider composerTools = new ComposerToolProvider();
+        composerTools.registerTools(mcpTools);
+
         TaskToolProvider taskTools = new TaskToolProvider();
         taskTools.registerTools(mcpTools);
 

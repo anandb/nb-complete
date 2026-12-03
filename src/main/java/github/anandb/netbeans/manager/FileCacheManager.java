@@ -285,7 +285,7 @@ public class FileCacheManager implements FileCacheQuery {
                 // NoOp or git returned empty — fall back to full filesystem walk.
                 // An empty .bbignore result is authoritative: the policy excluded
                 // everything, so walking would resurrect the ignored files.
-                walkFileSystem(root, projectName, rootDir, target);
+                walkFileSystem(root, projectName, rootDir, target, strategy);
             } else {
                 // Add all non-ignored files from git
                 for (String relPath : nonIgnored) {
@@ -307,7 +307,7 @@ public class FileCacheManager implements FileCacheQuery {
 
     /** Recursively walk the source root for projects without VCS. */
     private void walkFileSystem(FileObject folder, String projectName, File rootDir,
-            Map<String, FileCacheQuery.CachedFile> target) {
+            Map<String, FileCacheQuery.CachedFile> target, VcsIgnoreStrategy strategy) {
         for (FileObject child : folder.getChildren()) {
             if (child.isFolder()) {
                 // Skip hidden/VCS directories
@@ -316,7 +316,13 @@ public class FileCacheManager implements FileCacheQuery {
                         || "target".equals(name) || "build".equals(name)) {
                     continue;
                 }
-                walkFileSystem(child, projectName, rootDir, target);
+                // The walk does not read ignore rules; a Composer baseline still applies.
+                File childDir = FileUtil.toFile(child);
+                if (strategy instanceof BaselineIgnoreStrategy baseline && childDir != null
+                        && baseline.excludesByBaseline(rootDir, childDir)) {
+                    continue;
+                }
+                walkFileSystem(child, projectName, rootDir, target, strategy);
             } else {
                 File f = FileUtil.toFile(child);
                 if (f != null) {
@@ -388,20 +394,23 @@ public class FileCacheManager implements FileCacheQuery {
     // --- Strategy detection ---
 
     VcsIgnoreStrategy detectStrategy(File rootDir) {
-        return strategyCache.computeIfAbsent(rootDir, dir -> {
-            // A .bbignore is display policy: when present it replaces the VCS
-            // ignore file entirely rather than layering on top of it.
-            if (new BbIgnoreStrategy().isAvailable(dir)) {
-                return new BbIgnoreStrategy();
-            }
-            if (new GitIgnoreStrategy().isAvailable(dir)) {
-                return new GitIgnoreStrategy();
-            }
-            if (new HgIgnoreStrategy().isAvailable(dir)) {
-                return new HgIgnoreStrategy();
-            }
-            return new NoVcsIgnoreStrategy();
-        });
+        return strategyCache.computeIfAbsent(rootDir,
+                dir -> BaselineIgnoreStrategy.apply(dir, resolveVcsStrategy(dir)));
+    }
+
+    private static VcsIgnoreStrategy resolveVcsStrategy(File dir) {
+        // A .bbignore is display policy: when present it replaces the VCS
+        // ignore file entirely rather than layering on top of it.
+        if (new BbIgnoreStrategy().isAvailable(dir)) {
+            return new BbIgnoreStrategy();
+        }
+        if (new GitIgnoreStrategy().isAvailable(dir)) {
+            return new GitIgnoreStrategy();
+        }
+        if (new HgIgnoreStrategy().isAvailable(dir)) {
+            return new HgIgnoreStrategy();
+        }
+        return new NoVcsIgnoreStrategy();
     }
 
 }
