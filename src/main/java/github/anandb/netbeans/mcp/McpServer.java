@@ -80,6 +80,9 @@ public class McpServer {
         ComposerToolProvider composerTools = new ComposerToolProvider();
         composerTools.registerTools(mcpTools);
 
+        PhpTestReportToolProvider phpTestReport = new PhpTestReportToolProvider();
+        phpTestReport.registerTools(mcpTools);
+
         TaskToolProvider taskTools = new TaskToolProvider();
         taskTools.registerTools(mcpTools);
 

@@ -4,7 +4,9 @@ import github.anandb.netbeans.pattern.GlobPattern;
 import github.anandb.netbeans.pattern.ShellOperatorPattern;
 import github.anandb.netbeans.pattern.WhitespacePattern;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -23,7 +25,41 @@ public final class RunCommandPolicy {
     /** A single glob star, which matches every executable name. */
     private static final String MATCH_ALL = "*";
 
+    /**
+     * Executable names a Composer project needs, offered as a preset in the policy editor.
+     * {@code php} is included because artisan and most Composer wrappers need it, and an
+     * allowlisted interpreter can still run arbitrary code — this is a guardrail, not a sandbox.
+     */
+    public static final List<String> PHP_PRESET = List.of(
+            "php", "composer", "phpunit", "phpstan", "psalm", "pint", "artisan", "phpcs", "php-cs-fixer");
+
     private RunCommandPolicy() {
+    }
+
+    /**
+     * Appends {@code preset} to an allowlist setting, skipping names already present
+     * (case-insensitively) so a repeated click does not grow the list.
+     *
+     * @return the merged comma-separated list, or the preset alone when the setting is empty
+     */
+    public static String withPreset(String allowlist, List<String> preset) {
+        List<String> merged = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        if (allowlist != null) {
+            for (String token : allowlist.split("[,\\s]+")) {
+                String name = token.trim();
+                if (!name.isEmpty() && seen.add(executableName(name))) {
+                    merged.add(name);
+                }
+            }
+        }
+        for (String name : preset) {
+            String trimmed = name.trim();
+            if (!trimmed.isEmpty() && seen.add(executableName(trimmed))) {
+                merged.add(trimmed.toLowerCase(Locale.ROOT));
+            }
+        }
+        return String.join(", ", merged);
     }
 
     /** Parses the comma/space-separated setting into lower-case executable names. */

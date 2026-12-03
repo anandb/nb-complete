@@ -67,4 +67,32 @@ class RunCommandPolicyTest {
         assertEquals(2, RunCommandPolicy.parse("Maven, ./gradlew").size());
         assertNull(RunCommandPolicy.rejection("MAVEN test", "maven", ""));
     }
+
+    @Test
+    void presetFillsAnEmptyAllowlist() {
+        String merged = RunCommandPolicy.withPreset("", RunCommandPolicy.PHP_PRESET);
+
+        assertEquals("php, composer, phpunit, phpstan, psalm, pint, artisan, phpcs, php-cs-fixer", merged);
+        assertNull(RunCommandPolicy.rejection("vendor/bin/phpunit", merged, ""),
+                "a vendor path matches by executable name");
+    }
+
+    @Test
+    void presetKeepsExistingEntriesAndAddsOnlyTheMissingOnes() {
+        String merged = RunCommandPolicy.withPreset("mvn, ./mvnw, PHP", RunCommandPolicy.PHP_PRESET);
+
+        assertTrue(merged.startsWith("mvn, ./mvnw, PHP,"), "user entries keep their text and order");
+        assertEquals(merged, RunCommandPolicy.withPreset(merged, RunCommandPolicy.PHP_PRESET),
+                "clicking twice does not duplicate");
+        assertEquals(3 + RunCommandPolicy.PHP_PRESET.size() - 1, RunCommandPolicy.parse(merged).size(),
+                "PHP was already listed");
+    }
+
+    @Test
+    void presetDoesNotAllowEverything() {
+        String merged = RunCommandPolicy.withPreset("", RunCommandPolicy.PHP_PRESET);
+
+        assertFalse(RunCommandPolicy.allowsAllCommands(merged, ""));
+        assertTrue(RunCommandPolicy.rejection("rm -rf build", merged, "").contains("not allowlisted"));
+    }
 }

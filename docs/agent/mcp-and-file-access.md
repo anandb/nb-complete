@@ -47,6 +47,15 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
   vendor/ and framework caches. It is applied in `FileCacheManager.detectStrategy` only when the root has
   `composer.json` and no `.bbignore`, and it still delegates `isIgnored` to the VCS strategy. `walkFileSystem`
   consults `excludesByBaseline` so a fallback walk does not resurrect those directories.
+- `php_test_report` reads a PHPUnit JUnit XML and never executes anything: running PHPUnit stays with
+  `run_command`, so the command policy is the only execution gate. Its relative `path` resolves against
+  `ProjectPathGuard.firstOpenProjectRoot()`, then the absolute path must pass `isInOpenProject`.
+- `support/JUnitXmlReport` treats the report as untrusted input: DOCTYPE declarations and external entities are
+  refused, counts come from `<testcase>` elements rather than aggregate attributes, and a trace is capped at
+  `MAX_TRACE_CHARS`.
+- `RunCommandPolicy.PHP_PRESET` + `withPreset(...)` back the "Add PHP tools" button. `withPreset` keeps the
+  user's own tokens verbatim and dedupes case-insensitively by executable name; it must not be reimplemented
+  with `parse(...)`, which lowercases and drops path prefixes.
 
 ## MCP Tools
 

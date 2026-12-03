@@ -60,6 +60,10 @@ final class RunCommandPolicyDialog extends JDialog {
         denyArea.setText(asLines(denylist));
         lists.add(new JScrollPane(denyArea), gbc(0, 1, false, new Insets(0, 0, 0, 8)));
         lists.add(new JScrollPane(allowArea), gbc(1, 1, false, new Insets(0, 0, 0, 0)));
+        GridBagConstraints presetGbc = gbc(1, 2, false, new Insets(4, 0, 0, 0));
+        presetGbc.weighty = 0;
+        presetGbc.fill = GridBagConstraints.HORIZONTAL;
+        lists.add(presetRow(), presetGbc);
         add(lists, BorderLayout.CENTER);
 
         JLabel hint = new JLabel("<html><body style='width:420px'>"
@@ -110,6 +114,20 @@ final class RunCommandPolicyDialog extends JDialog {
         pack();
         setMinimumSize(new Dimension(getWidth(), getHeight()));
         setLocationRelativeTo(owner);
+    }
+
+    /** One button that merges the PHP toolchain into the allowlist without touching the rest. */
+    private JPanel presetRow() {
+        JButton php = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_AddPhpPreset"));
+        php.setToolTipText(NbBundle.getMessage(UIBundle.class, "TT_AddPhpPreset"));
+        php.addActionListener(evt -> {
+            allowArea.setText(asLines(RunCommandPolicy.withPreset(
+                    asSetting(allowArea.getText()), RunCommandPolicy.PHP_PRESET)));
+            updateStatus();
+        });
+        JPanel row = new JPanel(new BorderLayout());
+        row.add(php, BorderLayout.EAST);
+        return row;
     }
 
     /** Explains the aggregate effect of the two lists at the bottom of the dialog. */
