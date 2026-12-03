@@ -35,9 +35,10 @@ public final class PhpSourceParser {
         }
         String clean = sanitize(text);
         List<Declaration> result = new ArrayList<>();
-        Deque<Boolean> classBodies = new ArrayDeque<>();
+        Deque<Brace> braces = new ArrayDeque<>();
         String namespace = "";
         boolean pendingType = false;
+        boolean pendingNamespaceBrace = false;
         boolean inUseStatement = false;
         int line = 1;
         int i = 0;
@@ -47,13 +48,15 @@ public final class PhpSourceParser {
                 line++;
                 i++;
             } else if (c == '{') {
-                classBodies.push(pendingType);
+                braces.push(new Brace(pendingType, pendingNamespaceBrace));
                 pendingType = false;
+                pendingNamespaceBrace = false;
                 i++;
             } else if (c == '}') {
-                if (!classBodies.isEmpty()) {
-                    classBodies.pop();
+                if (!braces.isEmpty() && braces.pop().namespaceBody()) {
+                    namespace = "";
                 }
+                inUseStatement = false;
                 i++;
             } else if (c == ';') {
                 inUseStatement = false;
@@ -64,14 +67,13 @@ public final class PhpSourceParser {
                     i++;
                 }
                 String word = clean.substring(start, i);
-                if (inUseStatement) {
-                    continue;
-                }
                 switch (word) {
                     case "class", "interface", "trait", "enum" -> {
-                        String name = qualifiedName(clean, i, false);
-                        if (name != null && !isModifier(name)) {
-                            result.add(new Declaration(qualify(namespace, simpleName(name)),
+                        // Imports never contain a type keyword, so one here also ends a broken import.
+                        inUseStatement = false;
+                        Name name = qualifiedNameAt(clean, i, false);
+                        if (name != null && !isModifier(name.text())) {
+                            result.add(new Declaration(qualify(namespace, simpleName(name.text())),
                                     kindOf(word), line));
                             pendingType = true;
                         } else if ("class".equals(word) && isAnonymousClass(clean, i)) {
@@ -80,19 +82,27 @@ public final class PhpSourceParser {
                         }
                     }
                     case "function" -> {
-                        String name = qualifiedName(clean, i, true);
-                        if (name != null && classBodies.stream().noneMatch(Boolean::booleanValue)) {
-                            result.add(new Declaration(qualify(namespace, simpleName(name)),
+                        if (inUseStatement) {
+                            continue;
+                        }
+                        Name name = qualifiedNameAt(clean, i, true);
+                        if (name != null && !insideClassBody(braces)) {
+                            result.add(new Declaration(qualify(namespace, simpleName(name.text())),
                                     Kind.FUNCTION, line));
                         }
                     }
                     case "namespace" -> {
-                        String name = qualifiedName(clean, i, false);
+                        if (inUseStatement) {
+                            continue;
+                        }
+                        Name name = qualifiedNameAt(clean, i, false);
                         if (name != null) {
-                            namespace = name;
+                            namespace = name.text();
+                            pendingNamespaceBrace = nextSignificantIsBrace(clean, name.end());
                         }
                     }
-                    case "use" -> inUseStatement = classBodies.isEmpty() && !followsClosingParen(clean, start);
+                    case "use" -> inUseStatement = !insideClassBody(braces)
+                            && !followsClosingParen(clean, start);
                     default -> {
                         // Not a declaration keyword.
                     }
@@ -102,6 +112,25 @@ public final class PhpSourceParser {
             }
         }
         return List.copyOf(result);
+    }
+
+    /** True while a class, interface, trait or enum body is open — methods live there, imports do not. */
+    private static boolean insideClassBody(Deque<Brace> braces) {
+        for (Brace brace : braces) {
+            if (brace.classBody()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private record Brace(boolean classBody, boolean namespaceBody) {
+    }
+
+    /** True when the next significant character after {@code from} opens a braced namespace. */
+    private static boolean nextSignificantIsBrace(String text, int from) {
+        int i = skipSpace(text, from);
+        return i < text.length() && text.charAt(i) == '{';
     }
 
     /**
@@ -259,11 +288,20 @@ public final class PhpSourceParser {
         }
     }
 
+    /** A name and the index just past it, so a caller can inspect what follows. */
+    private record Name(String text, int end) {
+    }
+
     /**
      * Reads a name starting at {@code from}, skipping whitespace and newlines. A function name may
      * be preceded by {@code &} (return by reference).
      */
     private static String qualifiedName(String text, int from, boolean allowReference) {
+        Name name = qualifiedNameAt(text, from, allowReference);
+        return name == null ? null : name.text();
+    }
+
+    private static Name qualifiedNameAt(String text, int from, boolean allowReference) {
         int i = from;
         if (allowReference) {
             i = skipSpace(text, i);
@@ -294,9 +332,9 @@ public final class PhpSourceParser {
                     i = afterSeparator;
                     continue;
                 }
-                return name.toString();
+                return new Name(name.toString(), i);
             }
-            return name.toString();
+            return new Name(name.toString(), i);
         }
     }
 

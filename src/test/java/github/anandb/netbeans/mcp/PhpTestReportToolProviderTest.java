@@ -36,7 +36,9 @@ import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 
 import github.anandb.netbeans.contract.ProjectQuery;
+import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.mcp.input.PhpTestReportInput;
+import github.anandb.netbeans.support.JUnitXmlReport;
 
 /**
  * php_test_report reads the JUnit XML PHPUnit writes, so the agent gets counts and the failing
@@ -61,6 +63,9 @@ class PhpTestReportToolProviderTest {
     @Mock
     private FileObject projectDir;
 
+    @Mock
+    private SessionQuery sessionQuery;
+
     private MockedStatic<Lookup> lookupMock;
     private MockedStatic<FileUtil> fileUtilMock;
     private ToolExecutor<PhpTestReportInput, Map<String, Object>> executor;
@@ -75,6 +80,7 @@ class PhpTestReportToolProviderTest {
         Lookup lookup = mock(Lookup.class);
         lookupMock.when(Lookup::getDefault).thenReturn(lookup);
         when(lookup.lookup(ProjectQuery.class)).thenReturn(projectQuery);
+        when(lookup.lookup(SessionQuery.class)).thenReturn(sessionQuery);
         when(projectQuery.getAllOpenProjects()).thenReturn(new Project[] {project});
         when(project.getProjectDirectory()).thenReturn(projectDir);
 
@@ -122,7 +128,18 @@ class PhpTestReportToolProviderTest {
     }
 
     @Test
-    void resolvesARelativePathAgainstTheOpenProject() throws Exception {
+    void resolvesARelativePathAgainstTheSessionDirectory() throws Exception {
+        when(sessionQuery.getCurrentSessionDirectory()).thenReturn(root.toFile().getAbsolutePath());
+        writeReport();
+
+        Map<String, Object> result = execute("build/junit.xml", null);
+
+        assertEquals("ok", result.get("status"));
+        assertEquals(root.resolve("build/junit.xml").toFile().getAbsolutePath(), result.get("file"));
+    }
+
+    @Test
+    void fallsBackToTheProjectRootWhenTheSessionHasNoDirectory() throws Exception {
         writeReport();
 
         Map<String, Object> result = execute("build/junit.xml", null);
@@ -169,6 +186,51 @@ class PhpTestReportToolProviderTest {
 
         assertEquals("error", result.get("status"));
         assertTrue(((String) result.get("message")).startsWith("Not a readable JUnit XML report"));
+    }
+
+    @Test
+    void refusesARelativePathWhenSeveralProjectsAreOpen() throws Exception {
+        Project second = mock(Project.class);
+        FileObject secondDir = mock(FileObject.class);
+        when(projectQuery.getAllOpenProjects()).thenReturn(new Project[] {project, second});
+        when(second.getProjectDirectory()).thenReturn(secondDir);
+
+        Map<String, Object> result = execute("build/junit.xml", null);
+
+        assertEquals("error", result.get("status"));
+        assertTrue(((String) result.get("message")).startsWith("Several projects are open"));
+    }
+
+    @Test
+    void refusesAReportAboveTheSizeCapWithoutParsingIt() throws Exception {
+        Path big = root.resolve("build/huge.xml");
+        try (java.io.OutputStream out = Files.newOutputStream(big)) {
+            byte[] megabyte = new byte[1024 * 1024];
+            for (int i = 0; i < JUnitXmlReport.MAX_REPORT_BYTES / (1024 * 1024) + 1; i++) {
+                out.write(megabyte);
+            }
+        }
+
+        Map<String, Object> result = execute("build/huge.xml", null);
+
+        assertEquals("error", result.get("status"));
+        assertTrue(((String) result.get("message")).startsWith("Report is too large"));
+    }
+
+    @Test
+    void tellsAnIncompleteReportApartFromAForeignFile() throws Exception {
+        Path truncated = root.resolve("build/truncated.xml");
+        Files.writeString(truncated, "<?xml version=\"1.0\"?>\n<testsuite>\n  <testcase name=\"t\"");
+
+        Map<String, Object> stillWriting = execute("build/truncated.xml", null);
+        assertEquals("error", stillWriting.get("status"));
+        assertTrue(((String) stillWriting.get("message")).startsWith("Report is not valid XML yet"),
+                "an XML prefix that does not parse is an incomplete report, not a foreign file");
+
+        Path console = root.resolve("build/console.txt");
+        Files.writeString(console, "PHPUnit 10.5.20 by Sebastian Bergmann.");
+        Map<String, Object> foreign = execute("build/console.txt", null);
+        assertTrue(((String) foreign.get("message")).startsWith("Not a readable JUnit XML report"));
     }
 
     @Test

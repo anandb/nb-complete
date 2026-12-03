@@ -9,9 +9,16 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import github.anandb.netbeans.contract.ProjectQuery;
+import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.mcp.input.PhpTestReportInput;
 import github.anandb.netbeans.stereotype.McpToolProvider;
 import github.anandb.netbeans.support.JUnitXmlReport;
+import github.anandb.netbeans.support.ProjectPaths;
+
+import org.netbeans.api.project.Project;
+
+import org.openide.util.Lookup;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -30,8 +37,8 @@ final class PhpTestReportToolProvider {
 
     public void registerTools(McpTools mcpTools) {
         ObjectNode schema = ToolSchema.object()
-                .str("path", "JUnit XML file written by phpunit --log-junit; relative paths resolve "
-                        + "against the open project")
+                .str("path", "JUnit XML file written by phpunit --log-junit; a relative path resolves "
+                        + "against the session's working directory (where run_command executed)")
                 .integer("limit", "Maximum failing tests returned (1-100)", DEFAULT_LIMIT)
                 .require("path")
                 .build();
@@ -53,10 +60,11 @@ final class PhpTestReportToolProvider {
         if (isBlank(requested)) {
             return ToolResults.required("path");
         }
-        File file = resolve(requested.trim());
-        if (file == null) {
-            return ToolResults.error("No project is open; pass an absolute path: " + requested.trim());
+        Resolution resolution = resolve(requested.trim());
+        if (resolution.error() != null) {
+            return ToolResults.error(resolution.error());
         }
+        File file = resolution.file();
         if (!ProjectPathGuard.isInOpenProject(file.getAbsolutePath())) {
             return ToolResults.error("Path is outside the open projects: " + requested.trim());
         }
@@ -64,22 +72,54 @@ final class PhpTestReportToolProvider {
             return ToolResults.error("Not a file: " + requested.trim()
                     + ". Write the report with vendor/bin/phpunit --log-junit <path> first.");
         }
+        if (file.length() > JUnitXmlReport.MAX_REPORT_BYTES) {
+            return ToolResults.error("Report is too large (" + (file.length() / (1024 * 1024))
+                    + " MB; the cap is " + (JUnitXmlReport.MAX_REPORT_BYTES / (1024 * 1024)) + " MB): "
+                    + requested.trim());
+        }
         Optional<JUnitXmlReport.Summary> parsed = JUnitXmlReport.parse(file);
         if (parsed.isEmpty()) {
+            if (JUnitXmlReport.looksLikeXml(file)) {
+                return ToolResults.error("Report is not valid XML yet, so it may still be written: "
+                        + requested.trim() + ". Wait for the run to finish, or rerun "
+                        + "vendor/bin/phpunit --log-junit.");
+            }
             return ToolResults.error("Not a readable JUnit XML report: " + requested.trim()
                     + ". Write the report with vendor/bin/phpunit --log-junit <path> first.");
         }
         return toResult(file, parsed.get(), clampLimit(args.limit()));
     }
 
-    /** Absolute path for {@code path}; a relative one is resolved against the open project. */
-    private static File resolve(String path) {
+    private record Resolution(File file, String error) {
+    }
+
+    /**
+     * Absolute path for {@code path}. A relative one is resolved against the session's working
+     * directory — where {@code run_command} executed — and falls back to the single open project.
+     * Several open projects make a relative path ambiguous.
+     */
+    private static Resolution resolve(String path) {
         File file = new File(path);
         if (file.isAbsolute()) {
-            return file;
+            return new Resolution(file, null);
         }
-        String projectRoot = ProjectPathGuard.firstOpenProjectRoot();
-        return projectRoot == null ? null : new File(projectRoot, path);
+        ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
+        Project[] projects = projectQuery == null ? null : projectQuery.getAllOpenProjects();
+        if (projects == null || projects.length > 1) {
+            return new Resolution(null, "Several projects are open; pass an absolute path: " + path);
+        }
+        SessionQuery sessionQuery = Lookup.getDefault().lookup(SessionQuery.class);
+        String sessionDirectory = sessionQuery == null ? null : sessionQuery.getCurrentSessionDirectory();
+        if (!isBlank(sessionDirectory)) {
+            return new Resolution(new File(sessionDirectory, path), null);
+        }
+        if (projects == null || projects.length == 0) {
+            return new Resolution(null, "No project is open; pass an absolute path: " + path);
+        }
+        String projectRoot = ProjectPaths.nativePath(projects[0]);
+        return projectRoot == null
+                ? new Resolution(null, "Project directory is not a local folder; pass an absolute path: " + path)
+                : new Resolution(new File(projectRoot, path), null);
     }
 
     private static Map<String, Object> toResult(File file, JUnitXmlReport.Summary summary, int limit) {

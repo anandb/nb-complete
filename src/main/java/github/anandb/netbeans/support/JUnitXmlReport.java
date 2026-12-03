@@ -2,6 +2,7 @@ package github.anandb.netbeans.support;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -43,6 +44,12 @@ public final class JUnitXmlReport {
     /** Per-failure trace cap; a single stack trace must not flood a tool result. */
     static final int MAX_TRACE_CHARS = 1200;
 
+    /**
+     * A report above this size is refused before parsing: the document is loaded whole, and a
+     * runaway or corrupted file must not push the IDE heap around.
+     */
+    public static final long MAX_REPORT_BYTES = 20L * 1024 * 1024;
+
     private static final Logger LOG = Logger.from(JUnitXmlReport.class);
 
     private JUnitXmlReport() {
@@ -50,6 +57,10 @@ public final class JUnitXmlReport {
 
     /** Parses {@code file}, or empty when it is not a readable JUnit XML report. */
     public static Optional<Summary> parse(File file) {
+        if (file.length() > MAX_REPORT_BYTES) {
+            LOG.log(Level.FINE, "JUnit XML report too large ({0} bytes): {1}", file.length(), file);
+            return Optional.empty();
+        }
         Document document;
         try {
             document = newBuilder().parse(file);
@@ -75,21 +86,21 @@ public final class JUnitXmlReport {
         for (int i = 0; i < testcases.getLength(); i++) {
             Element testcase = (Element) testcases.item(i);
             time += number(testcase.getAttribute("time"));
-            Element problem = child(testcase, "failure");
-            String kind = "failure";
-            if (problem == null) {
-                problem = child(testcase, "error");
-                kind = "error";
+            List<Element> problems = children(testcase, "failure", "error");
+            if (problems.isEmpty()) {
+                if (child(testcase, "skipped") != null) {
+                    skipped++;
+                }
+                continue;
             }
-            if (problem != null) {
+            for (Element problem : problems) {
+                String kind = problem.getTagName();
                 if ("failure".equals(kind)) {
                     failures++;
                 } else {
                     errors++;
                 }
                 failing.add(failure(kind, testcase, problem));
-            } else if (child(testcase, "skipped") != null) {
-                skipped++;
             }
         }
         return new Summary(testcases.getLength(), failures, errors, skipped, round(time), List.copyOf(failing));
@@ -137,6 +148,19 @@ public final class JUnitXmlReport {
         return null;
     }
 
+    /** All element children with one of the given tag names, in document order. */
+    private static List<Element> children(Element parent, String... names) {
+        List<Element> result = new ArrayList<>();
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node instanceof Element element && List.of(names).contains(element.getTagName())) {
+                result.add(element);
+            }
+        }
+        return result;
+    }
+
     private static boolean isSuiteElement(String tag) {
         return "testsuites".equals(tag) || "testsuite".equals(tag);
     }
@@ -164,6 +188,26 @@ public final class JUnitXmlReport {
 
     private static double round(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    /**
+     * True when the file begins like XML. A report that starts with {@code <} but does not parse
+     * was probably still being written; anything else is simply not a JUnit XML file.
+     */
+    public static boolean looksLikeXml(File file) {
+        try (java.io.InputStream in = new java.io.BufferedInputStream(Files.newInputStream(file.toPath()))) {
+            byte[] head = in.readNBytes(64);
+            int i = 0;
+            if (head.length >= 3 && (head[0] & 0xFF) == 0xEF && (head[1] & 0xFF) == 0xBB && (head[2] & 0xFF) == 0xBF) {
+                i = 3;
+            }
+            while (i < head.length && Character.isWhitespace(head[i])) {
+                i++;
+            }
+            return i < head.length && head[i] == '<';
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** A parser with entity expansion and external access disabled. */

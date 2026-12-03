@@ -67,6 +67,12 @@ class FindPhpTypeToolProviderTest {
     private FileObject projectDir;
 
     @Mock
+    private Project secondProject;
+
+    @Mock
+    private FileObject secondDir;
+
+    @Mock
     private FileObject billingFile;
 
     @Mock
@@ -117,6 +123,7 @@ class FindPhpTypeToolProviderTest {
         fileUtilMock.when(() -> FileUtil.toFile(controllerFile)).thenReturn(controller.toFile());
         fileUtilMock.when(() -> FileUtil.toFile(helperFile)).thenReturn(helper.toFile());
 
+        when(cache.isReady()).thenReturn(true);
         when(cache.getProjectName(root.toFile().getAbsolutePath())).thenReturn("shop");
         when(cache.getCacheVersion()).thenReturn(1L);
         when(cache.getFiles("shop")).thenReturn(List.of(
@@ -150,10 +157,10 @@ class FindPhpTypeToolProviderTest {
         assertEquals(1, result.get("count"));
         Map<String, Object> match = matches(result).get(0);
         assertEquals("App\\Services\\Billing", match.get("name"));
-        assertEquals("class", match.get("kind"));
+        assertEquals("class", match.get("type"));
         assertEquals(root.resolve("app/Services/Billing.php").toFile().getAbsolutePath(), match.get("path"));
         assertEquals(4, match.get("line"));
-        assertEquals("shop", match.get("project"));
+        assertEquals(root.toFile().getAbsolutePath(), match.get("project"));
     }
 
     @Test
@@ -183,10 +190,10 @@ class FindPhpTypeToolProviderTest {
     void typeFilterSelectsFunctionsOrInterfaces() throws Exception {
         Map<String, Object> function = execute("helper", null, "function", null, null);
         assertEquals(1, function.get("count"));
-        assertEquals("function", matches(function).get(0).get("kind"));
+        assertEquals("function", matches(function).get(0).get("type"));
 
         assertEquals(0, execute("helper", null, "class", null, null).get("count"));
-        assertEquals("interface", matches(execute("FrontPage", null, "interface", null, null)).get(0).get("kind"));
+        assertEquals("interface", matches(execute("FrontPage", null, "interface", null, null)).get(0).get("type"));
     }
 
     @Test
@@ -228,14 +235,45 @@ class FindPhpTypeToolProviderTest {
     }
 
     @Test
-    void aProjectTheCacheDoesNotKnowIsSkipped() throws Exception {
+    void aProjectTheCacheDoesNotKnowIsReportedInsteadOfSilentlyEmpty() throws Exception {
         when(cache.getProjectName(anyString())).thenReturn(null);
 
         Map<String, Object> result = execute("Bill", null, null, null, null);
 
+        assertEquals("error", result.get("status"));
+        assertTrue(((String) result.get("message")).startsWith("File index does not know"));
+    }
+
+    @Test
+    void aPartiallyUnknownWorkspaceStillSearchesWhatItCan() throws Exception {
+        when(projectQuery.getAllOpenProjects()).thenReturn(new Project[] {project, secondProject});
+        when(secondProject.getProjectDirectory()).thenReturn(secondDir);
+        when(secondDir.getPath()).thenReturn("other");
+        when(cache.getProjectName("other")).thenReturn(null);
+
+        Map<String, Object> result = execute("Bill", null, null, null, null);
+
         assertEquals("ok", result.get("status"));
-        assertEquals(0, result.get("count"));
-        assertFalse(result.containsKey("truncated"));
+        assertEquals(1, result.get("count"));
+        assertEquals(List.of("other"), result.get("unindexedProjects"));
+    }
+
+    @Test
+    void anUnreadyIndexIsAnErrorInsteadOfAnEmptyAnswer() throws Exception {
+        when(cache.isReady()).thenReturn(false);
+
+        Map<String, Object> result = execute("Bill", null, null, null, null);
+
+        assertEquals("error", result.get("status"));
+        assertTrue(((String) result.get("message")).startsWith("File index is still building"));
+    }
+
+    @Test
+    void aLongRegexpQueryIsRejected() throws Exception {
+        Map<String, Object> result = execute("a".repeat(201), "regexp", null, null, null);
+
+        assertEquals("error", result.get("status"));
+        assertTrue(((String) result.get("message")).contains("too long"));
     }
 
     private Path write(String relative, String content) throws IOException {

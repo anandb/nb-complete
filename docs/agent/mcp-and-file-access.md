@@ -48,16 +48,23 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
   `composer.json` and no `.bbignore`, and it still delegates `isIgnored` to the VCS strategy. `walkFileSystem`
   consults `excludesByBaseline` so a fallback walk does not resurrect those directories.
 - `php_test_report` reads a PHPUnit JUnit XML and never executes anything: running PHPUnit stays with
-  `run_command`, so the command policy is the only execution gate. Its relative `path` resolves against
-  `ProjectPathGuard.firstOpenProjectRoot()`, then the absolute path must pass `isInOpenProject`.
+  `run_command`, so the command policy is the only execution gate. A relative `path` resolves against
+  `SessionQuery.getCurrentSessionDirectory()` (where `run_command` executed) and falls back to the single open
+  project; with several projects open a relative path is an error, and the absolute path must pass
+  `isInOpenProject`. Reports above `JUnitXmlReport.MAX_REPORT_BYTES` are refused before parsing, and a file
+  that starts with `<` but does not parse is reported as still being written, not as a foreign file.
 - `support/JUnitXmlReport` treats the report as untrusted input: DOCTYPE declarations and external entities are
-  refused, counts come from `<testcase>` elements rather than aggregate attributes, and a trace is capped at
-  `MAX_TRACE_CHARS`.
+  refused, counts come from `<testcase>` elements rather than aggregate attributes (a testcase carrying both
+  `<failure>` and `<error>` contributes to both counts), and a trace is capped at `MAX_TRACE_CHARS`.
 - `find_php_type` (mcp/FindPhpTypeToolProvider) must not reach into `php.editor` internals: the PHP cluster's
   symbol index is not API. It builds `support/PhpSourceIndex` from `FileCacheQuery.getFiles(projectName)`, caches
-  one snapshot per project keyed on `getCacheVersion()`, and re-resolves the project name through
-  `getProjectName(root)`. `support/PhpSourceParser` blanks comments, strings, heredocs and attributes in place
-  (same length, newlines kept) before scanning; keep that property, or declaration line numbers drift.
+  one snapshot per project (LRU-bounded) keyed on `getCacheVersion()`, and re-resolves the project name through
+  `getProjectName(root)`; an unready index or a project the cache does not know is an explicit error or an
+  `unindexedProjects` list, never a silent empty answer. `support/PhpSourceParser` blanks comments, strings,
+  heredocs and attributes in place (same length, newlines kept) before scanning; keep that property, or
+  declaration line numbers drift. Its `type` filter input and each match's `type` field mean the same thing;
+  `kind` is the match mode. `support/PhpSourceIndex` skips a `vendor` directory and caps the files it parses
+  per build (`MAX_FILES`), whatever the ignore rules do.
 - `RunCommandPolicy.PHP_PRESET` + `withPreset(...)` back the "Add PHP tools" button. `withPreset` keeps the
   user's own tokens verbatim and dedupes case-insensitively by executable name; it must not be reimplemented
   with `parse(...)`, which lowercases and drops path prefixes.

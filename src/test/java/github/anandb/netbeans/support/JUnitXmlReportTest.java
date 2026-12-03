@@ -1,6 +1,7 @@
 package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,6 +133,42 @@ class JUnitXmlReportTest {
         assertEquals(Optional.empty(), JUnitXmlReport.parse(malformed.toFile()));
         assertEquals(Optional.empty(), JUnitXmlReport.parse(foreign.toFile()));
         assertEquals(Optional.empty(), JUnitXmlReport.parse(temp.resolve("missing.xml").toFile()));
+    }
+
+    @Test
+    void countsFailureAndErrorOnTheSameTestcase(@TempDir Path temp) throws IOException {
+        Path report = write(temp, "junit.xml", """
+                <testsuite>
+                  <testcase name="t" class="C" file="/proj/src/C.php" time="0.5">
+                    <failure message="first"/>
+                    <error type="Error" message="second">trace</error>
+                  </testcase>
+                </testsuite>
+                """);
+
+        JUnitXmlReport.Summary summary = JUnitXmlReport.parse(report.toFile()).orElseThrow();
+
+        assertEquals(1, summary.tests());
+        assertEquals(1, summary.failures());
+        assertEquals(1, summary.errors());
+        assertEquals(2, summary.failing().size());
+        assertEquals("failure", summary.failing().get(0).kind());
+        assertEquals("error", summary.failing().get(1).kind());
+    }
+
+    @Test
+    void refusesAReportAboveTheSizeCap(@TempDir Path temp) throws IOException {
+        Path huge = temp.resolve("huge.xml");
+        try (java.io.OutputStream out = Files.newOutputStream(huge)) {
+            byte[] megabyte = new byte[1024 * 1024];
+            for (int i = 0; i < JUnitXmlReport.MAX_REPORT_BYTES / (1024 * 1024) + 1; i++) {
+                out.write(megabyte);
+            }
+        }
+
+        assertEquals(Optional.empty(), JUnitXmlReport.parse(huge.toFile()));
+        assertTrue(JUnitXmlReport.looksLikeXml(write(temp, "small.xml", "<testsuite/>").toFile()));
+        assertFalse(JUnitXmlReport.looksLikeXml(write(temp, "text.txt", "plain text").toFile()));
     }
 
     @Test

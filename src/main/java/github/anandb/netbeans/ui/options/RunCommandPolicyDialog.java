@@ -121,13 +121,17 @@ final class RunCommandPolicyDialog extends JDialog {
         JButton php = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_AddPhpPreset"));
         php.setToolTipText(NbBundle.getMessage(UIBundle.class, "TT_AddPhpPreset"));
         php.addActionListener(evt -> {
-            allowArea.setText(asLines(RunCommandPolicy.withPreset(
-                    asSetting(allowArea.getText()), RunCommandPolicy.PHP_PRESET)));
+            allowArea.setText(phpPresetLines(allowArea.getText()));
             updateStatus();
         });
         JPanel row = new JPanel(new BorderLayout());
         row.add(php, BorderLayout.EAST);
         return row;
+    }
+
+    /** The allowlist text after merging the PHP preset, as the dialog lays it out: one per line. */
+    static String phpPresetLines(String currentText) {
+        return asLines(RunCommandPolicy.withPreset(asSetting(currentText), RunCommandPolicy.PHP_PRESET));
     }
 
     /** Explains the aggregate effect of the two lists at the bottom of the dialog. */

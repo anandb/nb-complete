@@ -3,11 +3,11 @@ package github.anandb.netbeans.mcp;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -44,6 +44,10 @@ final class FindPhpTypeToolProvider {
 
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 200;
+    /** Regexp input cap: a nested-quantifier pattern must not freeze the request thread. */
+    private static final int MAX_REGEXP_QUERY = 200;
+    /** Snapshots kept at most, so closed projects do not accumulate. */
+    private static final int MAX_SNAPSHOTS = 8;
 
     private enum NameKind {
         CAMEL, PREFIX, EXACT, REGEXP
@@ -52,8 +56,18 @@ final class FindPhpTypeToolProvider {
     private record Snapshot(long version, List<PhpSourceIndex.Type> types) {
     }
 
-    /** Per-project index, invalidated by the file cache version. */
-    private final Map<String, Snapshot> index = new ConcurrentHashMap<>();
+    /**
+     * Per-project index, invalidated by the file cache version and bounded: only the most recently
+     * used {@value #MAX_SNAPSHOTS} projects keep a snapshot, and a rebuild re-parses only the
+     * changed files anyway.
+     */
+    private final Map<String, Snapshot> index = Collections.synchronizedMap(
+            new LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Snapshot> eldest) {
+                    return size() > MAX_SNAPSHOTS;
+                }
+            });
 
     public void registerTools(McpTools mcpTools) {
         ObjectNode schema = ToolSchema.object()
@@ -93,6 +107,10 @@ final class FindPhpTypeToolProvider {
         }
         Pattern regexp = null;
         if (kind == NameKind.REGEXP) {
+            if (query.length() > MAX_REGEXP_QUERY) {
+                return ToolResults.error("query is too long for kind=regexp (" + MAX_REGEXP_QUERY
+                        + " characters max); use kind=exact or prefix");
+            }
             try {
                 regexp = Pattern.compile(query, Pattern.CASE_INSENSITIVE);
             } catch (PatternSyntaxException e) {
@@ -119,18 +137,26 @@ final class FindPhpTypeToolProvider {
             }
         }
 
+        if (!cache.isReady()) {
+            return ToolResults.error("File index is still building; try again shortly");
+        }
+
         int limit = clampLimit(args.limit());
         List<PhpSourceIndex.Type> matches = new ArrayList<>();
+        List<String> unindexed = new ArrayList<>();
+        int unresolvable = 0;
         for (Project project : projects) {
             String root = ProjectPaths.nativePath(project);
             if (root == null) {
+                unresolvable++;
                 continue;
             }
             String projectName = cache.getProjectName(root);
             if (projectName == null) {
+                unindexed.add(root);
                 continue;
             }
-            for (PhpSourceIndex.Type type : typesOf(projectName, cache)) {
+            for (PhpSourceIndex.Type type : typesOf(projectName, cache, root)) {
                 if (typeFilter != null && type.kind() != typeFilter) {
                     continue;
                 }
@@ -138,6 +164,9 @@ final class FindPhpTypeToolProvider {
                     matches.add(type);
                 }
             }
+        }
+        if (matches.isEmpty() && unindexed.size() + unresolvable == projects.length) {
+            return ToolResults.error("File index does not know the requested project(s) yet; try again shortly");
         }
         matches.sort((left, right) -> {
             int byName = left.name().compareToIgnoreCase(right.name());
@@ -154,14 +183,17 @@ final class FindPhpTypeToolProvider {
         result.put("query", query);
         result.put("count", list.size());
         result.put("matches", list);
+        if (!unindexed.isEmpty()) {
+            result.put("unindexedProjects", unindexed);
+        }
         if (truncated) {
             result.put("truncated", true);
         }
         return result;
     }
 
-    /** The project's index, rebuilt when the file cache version moved. */
-    private List<PhpSourceIndex.Type> typesOf(String projectName, FileCacheQuery cache) {
+    /** The project's index, rebuilt when the file cache version moved; only changed files are re-read. */
+    private List<PhpSourceIndex.Type> typesOf(String projectName, FileCacheQuery cache, String projectRoot) {
         long version = cache.getCacheVersion();
         Snapshot snapshot = index.get(projectName);
         if (snapshot != null && snapshot.version() == version) {
@@ -174,7 +206,7 @@ final class FindPhpTypeToolProvider {
                 files.add(file);
             }
         }
-        List<PhpSourceIndex.Type> types = PhpSourceIndex.build(projectName, files);
+        List<PhpSourceIndex.Type> types = PhpSourceIndex.build(projectRoot, files);
         index.put(projectName, new Snapshot(version, types));
         LOG.fine("Indexed {0} PHP declarations in {1}", types.size(), projectName);
         return types;
@@ -250,7 +282,7 @@ final class FindPhpTypeToolProvider {
     private static Map<String, Object> toEntry(PhpSourceIndex.Type type) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("name", type.name());
-        entry.put("kind", type.kind().name().toLowerCase(Locale.ROOT));
+        entry.put("type", type.kind().name().toLowerCase(Locale.ROOT));
         entry.put("path", type.path());
         entry.put("line", type.line());
         entry.put("project", type.project());

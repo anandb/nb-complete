@@ -193,6 +193,60 @@ class PhpSourceParserTest {
     }
 
     @Test
+    void importsInsideABracedNamespaceDoNotLeakAsFunctions() {
+        List<PhpSourceParser.Declaration> declarations = PhpSourceParser.parse("""
+                <?php
+                namespace App {
+                    use App\\Support\\{Helper, Str};
+                    use function App\\Support\\boot;
+                    class UsesHelper {}
+                    function real() {}
+                }
+                """);
+
+        assertEquals(List.of(
+                new PhpSourceParser.Declaration("App\\UsesHelper", PhpSourceParser.Kind.CLASS, 5),
+                new PhpSourceParser.Declaration("App\\real", PhpSourceParser.Kind.FUNCTION, 6)),
+                declarations);
+    }
+
+    @Test
+    void codeAfterAClosedBracedNamespaceIsGlobalAgain() {
+        List<PhpSourceParser.Declaration> declarations = PhpSourceParser.parse("""
+                <?php
+                namespace Legacy {
+                    class Old {}
+                }
+                class New {}
+                function globalHelper() {}
+                """);
+
+        assertEquals(List.of(
+                new PhpSourceParser.Declaration("Legacy\\Old", PhpSourceParser.Kind.CLASS, 3),
+                new PhpSourceParser.Declaration("New", PhpSourceParser.Kind.CLASS, 5),
+                new PhpSourceParser.Declaration("globalHelper", PhpSourceParser.Kind.FUNCTION, 6)),
+                declarations);
+    }
+
+    @Test
+    void aTruncatedImportDoesNotHideLaterDeclarations() {
+        List<PhpSourceParser.Declaration> declarations = PhpSourceParser.parse("""
+                <?php
+                namespace App;
+
+                use App\\Support
+                class Recovers {}
+
+                function afterBrokenUse() {}
+                """);
+
+        assertEquals(List.of(
+                new PhpSourceParser.Declaration("App\\Recovers", PhpSourceParser.Kind.CLASS, 5),
+                new PhpSourceParser.Declaration("App\\afterBrokenUse", PhpSourceParser.Kind.FUNCTION, 7)),
+                declarations);
+    }
+
+    @Test
     void aClosureUseListDoesNotSwallowLaterDeclarations() {
         List<PhpSourceParser.Declaration> declarations = PhpSourceParser.parse("""
                 <?php
