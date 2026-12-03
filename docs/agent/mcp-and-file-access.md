@@ -53,6 +53,11 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 - `support/JUnitXmlReport` treats the report as untrusted input: DOCTYPE declarations and external entities are
   refused, counts come from `<testcase>` elements rather than aggregate attributes, and a trace is capped at
   `MAX_TRACE_CHARS`.
+- `find_php_type` (mcp/FindPhpTypeToolProvider) must not reach into `php.editor` internals: the PHP cluster's
+  symbol index is not API. It builds `support/PhpSourceIndex` from `FileCacheQuery.getFiles(projectName)`, caches
+  one snapshot per project keyed on `getCacheVersion()`, and re-resolves the project name through
+  `getProjectName(root)`. `support/PhpSourceParser` blanks comments, strings, heredocs and attributes in place
+  (same length, newlines kept) before scanning; keep that property, or declaration line numbers drift.
 - `RunCommandPolicy.PHP_PRESET` + `withPreset(...)` back the "Add PHP tools" button. `withPreset` keeps the
   user's own tokens verbatim and dedupes case-insensitively by executable name; it must not be reimplemented
   with `parse(...)`, which lowercases and drops path prefixes.
