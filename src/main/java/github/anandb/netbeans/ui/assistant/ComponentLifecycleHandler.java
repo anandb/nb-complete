@@ -4,8 +4,11 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.Component;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
+import java.awt.Window;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -71,6 +74,8 @@ public class ComponentLifecycleHandler {
     private final AssistantTopComponent topComponent;
     private final KeyEventDispatcher pageKeyDispatcher;
     private KeyAdapter escKeyListener;
+    /** Restores composer focus when a dismissed window kept keystroke delivery (X11). */
+    private final PropertyChangeListener focusOwnerListener = this::onFocusOwnerChanged;
 
     private Set<String> closedProjectDirs = Set.of();
 
@@ -367,13 +372,53 @@ public class ComponentLifecycleHandler {
     }
 
     public void registerKeyEventDispatchers() {
-        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(pageKeyDispatcher);
+        KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        kfm.addKeyEventDispatcher(pageKeyDispatcher);
+        kfm.addPropertyChangeListener("focusOwner", focusOwnerListener);
+    }
+
+    /**
+     * Gives the composer its focus back when it was lost to a window that is gone. On X11 a
+     * dismissed dialog can keep keystroke delivery, leaving an enabled, editable composer with
+     * no caret that ignores typing; the next click does not always repair it either.
+     */
+    private void onFocusOwnerChanged(PropertyChangeEvent evt) {
+        Component owner = evt.getNewValue() instanceof Component c ? c : null;
+        Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        if (!shouldRecoverFocus(owner, topComponent.isShowing(), inputArea, active)) {
+            return;
+        }
+        // The property change fires mid-reassignment; re-check once focus has settled.
+        SwingUtilities.invokeLater(() -> {
+            Component now = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+            if (now == null || !now.isShowing()) {
+                inputArea.requestFocusInWindow();
+            }
+        });
+    }
+
+    /**
+     * True when focus was lost and should return to the composer: the owner is gone, the
+     * assistant is on screen, and the active window is the assistant's own. Never steals focus
+     * from another window or application.
+     */
+    static boolean shouldRecoverFocus(Component owner, boolean assistantShowing,
+            Component inputArea, Component activeWindow) {
+        if (owner != null && owner.isShowing()) {
+            return false;
+        }
+        if (!assistantShowing || inputArea == null || activeWindow == null) {
+            return false;
+        }
+        return SwingUtilities.isDescendingFrom(inputArea, activeWindow);
     }
 
     public void removeNotify() {
+        KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         if (pageKeyDispatcher != null) {
-            KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(pageKeyDispatcher);
+            kfm.removeKeyEventDispatcher(pageKeyDispatcher);
         }
+        kfm.removePropertyChangeListener("focusOwner", focusOwnerListener);
         statusController.stopAllTimers();
     }
 
