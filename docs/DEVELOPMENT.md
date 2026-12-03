@@ -81,7 +81,7 @@ For a guided walkthrough mapped to the plugin's execution flow, read files in th
 ### Phase 1: Entry & Lifecycle
 1. [`project/ACPStartup.java`](../src/main/java/github/anandb/netbeans/project/ACPStartup.java) — NetBeans `@OnStart` hook
 2. [`project/ACPShutdown.java`](../src/main/java/github/anandb/netbeans/project/ACPShutdown.java) — `@OnStop` cleanup
-3. [`src/main/resources/github/anandb/netbeans/ui/layer.xml`](../src/main/resources/github/anandb/netbeans/ui/layer.xml) — NetBeans registration (window menu/shortcuts, editor popup, Git toolbar); the Options panel is registered by annotation in `ui/options/ACPOptionsPanelController.java`
+3. [`src/main/resources/github/anandb/netbeans/ui/layer.xml`](../src/main/resources/github/anandb/netbeans/ui/layer.xml) — NetBeans registration (window menu/shortcuts, editor popup, BeanBot toolbar); the Options panel is registered by annotation in `ui/options/ACPOptionsPanelController.java`
 
 ### Phase 2: Server Process
 4. [`manager/ProcessManager.java`](../src/main/java/github/anandb/netbeans/manager/ProcessManager.java) — Owns the ACP server subprocess and acts as the central request-dispatch hub; spawn itself is in `manager/ServerProcessLifecycle.startServer()`, launching the harness binary the user selected (19 supported)

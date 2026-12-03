@@ -127,6 +127,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 getAccessibleContext().setAccessibleName(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"));
                 getAccessibleContext().setAccessibleDescription(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"));
                 UIUtils.styleToolbarButton(this);
+                UIUtils.useLafToolbarSize(this);
                 addActionListener(StashDiffAction.this);
             }
 

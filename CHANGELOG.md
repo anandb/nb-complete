@@ -3,6 +3,7 @@
 ## Unreleased (Changes since v1.33.0)
 
 ### Features
+- **BeanBot toolbar**: one toolbar of the plugin's own now carries **Open as Markdown Project**, **Diff Stash** and a **BeanBot** button that shows or hides the assistant sidebar. It is a new toolbar name, so NetBeans creates it visible on install; the two buttons no longer sit on the *File* and *Git* toolbars (the *Git* toolbar is hidden by default), so nothing needs dragging or enabling first.
 - **Jump to File opens several files at once**: the result list accepts Ctrl/Shift multi-select, so `Ctrl + Alt + J`, type, then Ctrl-click the files you want and press `Enter` (or double-click) to open them all in one go instead of repeating the dialog per file. The picker mode behind **Reference Project File...** keeps its own behaviour — Enter confirms the selection and the dialog stays open for more picks.
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 

@@ -313,6 +313,14 @@ public class UIUtils {
         recalcToolbarButtonSize(btn);
     }
 
+    /**
+     * Main-window toolbar buttons let the LAF size them like NetBeans' own action buttons, so the
+     * icon gaps match the neighbouring toolbars; the in-window rows keep the fixed icon+8 size.
+     */
+    public static void useLafToolbarSize(AbstractButton btn) {
+        btn.setPreferredSize(null);
+    }
+
     /** Recalculate the preferred size of a toolbar button based on its current
      *  icon and text. Call after setting icon or text on a styled toolbar button. */
     public static void recalcToolbarButtonSize(AbstractButton btn) {

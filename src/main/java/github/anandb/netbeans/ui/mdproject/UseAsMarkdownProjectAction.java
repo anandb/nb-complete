@@ -127,6 +127,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
             getAccessibleContext().setAccessibleDescription(
                     action.getValue(SHORT_DESCRIPTION).toString());
             UIUtils.styleToolbarButton(this);
+            UIUtils.useLafToolbarSize(this);
             addActionListener(action);
         }
 
