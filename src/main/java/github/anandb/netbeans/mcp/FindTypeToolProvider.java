@@ -2,8 +2,6 @@ package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.FindTypeInput;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -20,7 +18,6 @@ import javax.lang.model.element.TypeElement;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.openide.filesystems.FileObject;
-import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 
 import org.netbeans.api.java.classpath.ClassPath;
@@ -101,7 +98,7 @@ final class FindTypeToolProvider {
             return ToolResults.error("No project is open");
         }
         if (!isBlank(args.projectPath())) {
-            projects = restrictToProject(projects, args.projectPath());
+            projects = ProjectPathGuard.restrictToOpenProject(projects, args.projectPath());
             if (projects == null) {
                 return ToolResults.error("Not an open project: " + args.projectPath());
             }
@@ -211,24 +208,6 @@ final class FindTypeToolProvider {
             return DEFAULT_LIMIT;
         }
         return Math.max(1, Math.min(MAX_LIMIT, value));
-    }
-
-    /** Returns a single-element array for the matching open project, or null. */
-    private static Project[] restrictToProject(Project[] projects, String projectPath) {
-        File requested = new File(projectPath);
-        try {
-            String canonical = requested.getCanonicalPath();
-            for (Project project : projects) {
-                FileObject dir = project.getProjectDirectory();
-                File root = dir == null ? null : FileUtil.toFile(dir);
-                if (root != null && root.getCanonicalPath().equals(canonical)) {
-                    return new Project[] {project};
-                }
-            }
-        } catch (IOException e) {
-            LOG.fine("Project path check failed for {0}: {1}", projectPath, e.getMessage());
-        }
-        return null;
     }
 
     private static String findSourcePath(ClassPath sourcePath, String fqn) {

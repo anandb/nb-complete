@@ -93,6 +93,28 @@ final class ProjectPathGuard {
                 .anyMatch(root -> root != null && isUnderRoot(path, root));
     }
 
+    /**
+     * Returns a single-element array for the open project whose directory is {@code projectPath},
+     * or {@code null} when no open project matches it. Tools that accept a {@code projectPath}
+     * argument share this so the canonical-path comparison cannot drift.
+     */
+    static Project[] restrictToOpenProject(Project[] projects, String projectPath) {
+        File requested = new File(projectPath);
+        try {
+            String canonical = requested.getCanonicalPath();
+            for (Project project : projects) {
+                FileObject dir = project.getProjectDirectory();
+                File root = dir == null ? null : org.openide.filesystems.FileUtil.toFile(dir);
+                if (root != null && root.getCanonicalPath().equals(canonical)) {
+                    return new Project[] {project};
+                }
+            }
+        } catch (IOException e) {
+            LOG.fine("Project path check failed for {0}: {1}", projectPath, e.getMessage());
+        }
+        return null;
+    }
+
     /** True when {@code path} is {@code root} itself or a path beneath it. */
     private static boolean isUnderRoot(String path, String root) {
         return path.equals(root) || path.startsWith(root + '/')
