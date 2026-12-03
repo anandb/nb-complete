@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Sprout artwork, dark-theme variant: same geometry, light outlines and a lighter mound. -->
-<svg width="16" height="16" version="1.1" xmlns="http://www.w3.org/2000/svg"
+<svg width="32" height="32" version="1.1" xmlns="http://www.w3.org/2000/svg"
      viewBox="0 0 512 512" xml:space="preserve">
 <path fill="#C8AD82" d="M497.689,488.075H14.311c13.782-49.488,59.148-85.81,113.03-85.81c16.143,0,31.513,3.263,45.51,9.159
 	c21.352-25.975,53.725-42.547,89.975-42.547c44.379,0,82.948,24.83,102.583,61.367c14.039-13.009,32.83-20.966,53.481-20.966

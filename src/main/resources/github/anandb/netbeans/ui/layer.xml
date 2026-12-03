@@ -43,7 +43,7 @@
                 <attr name="instanceCreate" newvalue="github.anandb.netbeans.ui.assistant.ToggleAssistantAction"/>
                 <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_ToggleAssistantAction"/>
                 <attr name="shortDescription" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_ToggleAssistantAction_Tip"/>
-                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/logo_window.svg"/>
+                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/sprout.svg"/>
             </file>
             <file name="github-anandb-netbeans-ui-ToggleMiniAssistantAction.instance">
                 <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>

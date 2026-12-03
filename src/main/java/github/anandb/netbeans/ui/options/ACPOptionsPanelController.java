@@ -6,7 +6,7 @@ import org.netbeans.spi.options.OptionsPanelController;
 @OptionsPanelController.TopLevelRegistration(
         id = ACPOptionsPanelController.OPTIONS_CATEGORY_ID,
         categoryName = "#OptionsCategory_Name_Assistant",
-        iconBase = "github/anandb/netbeans/ui/icons/logo.svg",
+        iconBase = "github/anandb/netbeans/ui/icons/sprout.svg",
         keywords = "#OptionsCategory_Keywords_Assistant",
         keywordsCategory = "BeanBot",
         position = 1100

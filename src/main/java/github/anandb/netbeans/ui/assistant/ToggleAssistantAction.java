@@ -21,8 +21,8 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
 @ActionID(category = "Window", id = "github.anandb.netbeans.ui.ToggleAssistantAction")
 public class ToggleAssistantAction extends AbstractAction implements Presenter.Toolbar {
 
-    /** The chat bubble with the send cursor, rendered at the toolbar icon size, not the 16 px window icon. */
-    private static final String ICON_FILE = "send-to-assistant.svg";
+    /** The sprout mark, rendered at the toolbar icon size, not the 16 px window icon. */
+    private static final String ICON_FILE = "sprout.svg";
     /** Menus draw 16 px icons whatever the source size. */
     private static final int MENU_ICON_SIZE = 16;
 
