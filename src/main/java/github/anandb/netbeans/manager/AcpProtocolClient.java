@@ -485,6 +485,9 @@ public class AcpProtocolClient implements Closeable {
         // originates from button clicks on EDT; if writer.flush() blocks
         // (server pipe buffer full), it would deadlock the EDT — preventing
         // subsequent permission panels from appearing until Stop is pressed.
+        // whenCompleteAsync returns a new future that re-completes exceptionally when
+        // the original does; appending exceptionally(e -> null) silences it so the JVM
+        // does not report the handled error as an uncaught exception to the IDE.
         future.whenCompleteAsync((result, ex) -> {
             if (isPermission) setPermissionRequestPending(false);
             if (ex != null) {
@@ -500,7 +503,7 @@ public class AcpProtocolClient implements Closeable {
             } else {
                 sendResponse(idNode, result);
             }
-        });
+        }).exceptionally(e -> null);
     }
 
     private void sendJsonMessage(ObjectNode message) {

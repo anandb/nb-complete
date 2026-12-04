@@ -166,6 +166,16 @@ public record Harness(
         return "dirac".equals(id);
     }
 
+    /**
+     * True when the harness steers a running turn through Kiro's
+     * {@code _session/steer} notification. Sent without a JSON-RPC {@code id} so
+     * the reply's {@code end_turn} never reaches the client.
+     * Text-only: messages with attachments fall back to the queue route.
+     */
+    public boolean supportsKiroSteer() {
+        return "kiro".equals(id);
+    }
+
     /** True when the harness retitles a session server-side
      *  ({@code _goose/unstable/session/rename}); ACP itself has no rename. */
     public boolean supportsSessionRename() {

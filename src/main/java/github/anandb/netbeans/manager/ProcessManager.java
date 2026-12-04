@@ -44,6 +44,7 @@ import github.anandb.netbeans.support.InterjectRequest;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.support.SteerRequest;
 import github.anandb.netbeans.support.SteeringRequest;
+import github.anandb.netbeans.support.KiroSteerRequest;
 import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.ProcessControl;
@@ -516,6 +517,16 @@ public class ProcessManager implements ProcessControl {
             return false;
         }
         client.sendNotification(WhisperRequest.METHOD, WhisperRequest.params(sessionId, text));
+        return true;
+    }
+
+    @Override
+    public boolean kiroSteerMessage(String sessionId, String text) {
+        AcpProtocolClient client = rpcClient.get();
+        if (client == null || client.isClosed()) {
+            return false;
+        }
+        client.sendNotification(KiroSteerRequest.METHOD, KiroSteerRequest.params(sessionId, text));
         return true;
     }
 

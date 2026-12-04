@@ -80,6 +80,15 @@ public interface ProcessControl {
      */
     boolean whisperMessage(String sessionId, String text);
 
+    /**
+     * Adds text to the running turn through Kiro's {@code _session/steer} notification.
+     * Sent without a JSON-RPC {@code id} so the server's {@code end_turn} reply never
+     * reaches the client. Carries no attachment blocks.
+     *
+     * @return false when the connection is gone (never started or already closed).
+     */
+    boolean kiroSteerMessage(String sessionId, String text);
+
     /** Stops the current message being processed. */
     CompletableFuture<Void> stopMessage(String sessionId);
 

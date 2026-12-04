@@ -959,4 +959,52 @@ class MessageSenderTurnRoutesTest {
         Path file = Files.writeString(tempDir.resolve(name), "content of " + name);
         return new AttachedFile(file.toFile());
     }
+
+    @Test
+    void aKiroHarnessSteersInsteadOfQueueing() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(true);
+        input.append("hello");
+
+        sender.sendMessage();
+
+        verify(proc).kiroSteerMessage(SESSION, "hello");
+        verify(queue, never()).enqueue(anyString());
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void aKiroSteerWithAttachmentsFallsBackToQueueing() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(true);
+        input.append("hello");
+        attachments.add(attachment("a.txt"));
+
+        sender.sendMessage();
+
+        verify(queue).enqueue("hello");
+        verify(proc, never()).kiroSteerMessage(anyString(), anyString());
+    }
+
+    @Test
+    void aFailedKiroSteerRestoresTheTextAndKeepsTheTurnAlive() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(false);
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
+        verify(chatPanel).removeMessageBubble(anyString());
+        verify(chatPanel, never()).stopStreaming();
+        verify(statusController).updateButtonState(true);
+        verify(statusController, never()).updateButtonState(false);
+        verify(statusController, never()).disarmRunWatchdog();
+        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
+        assertEquals(false, turnEndedCallbackRan.get());
+    }
 }
