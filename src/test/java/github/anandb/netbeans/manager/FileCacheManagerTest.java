@@ -171,6 +171,10 @@ class FileCacheManagerTest {
 
     @Test
     void returnsOnlyTheRequestedProjectsFiles() throws Exception {
+        // The initial asynchronous rebuild publishes after this test's publish and would
+        // drop entries it knew before the scan; wait for it to settle first.
+        await().atMost(10, TimeUnit.SECONDS).until(manager::isReady);
+
         FileSystem fs = FileUtil.createMemoryFileSystem();
         FileObject own = fs.getRoot().createData("Own.java");
         FileObject other = fs.getRoot().createData("Other.java");
@@ -186,6 +190,10 @@ class FileCacheManagerTest {
 
     @Test
     void recursiveListenerAddsDeletesRenamesAndIgnoresFiles(@TempDir Path rootPath) throws Exception {
+        // Same reason as returnsOnlyTheRequestedProjectsFiles: no publish may race the
+        // initial scan, which would remove the entries seeded below.
+        await().atMost(10, TimeUnit.SECONDS).until(manager::isReady);
+
         Files.createFile(rootPath.resolve("created.java"));
         Files.createFile(rootPath.resolve("ignored.java"));
         Files.createFile(rootPath.resolve("renamed.java"));
