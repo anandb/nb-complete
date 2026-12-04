@@ -6,6 +6,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -141,6 +144,36 @@ public class SessionLifecycleHandler implements SessionListener {
         this.sessionStateHandler = sessionStateHandler;
         this.optionsPanelToggler = optionsPanelToggler;
         this.pendingUiCleanup = pendingUiCleanup;
+    }
+
+    /**
+     * Provider retry text: "Retrying in 5s (attempt 2)" plus the provider's own message when
+     * it sent one. The countdown is advisory; an unparseable or past time is omitted.
+     */
+    private static String retryMessage(int attempt, String nextRetryAt, String detail) {
+        boolean hasDetail = detail != null && !detail.isBlank();
+        long seconds = secondsUntil(nextRetryAt);
+        if (seconds > 0) {
+            return hasDetail
+                    ? NbBundle.getMessage(UIBundle.class, "STATUS_RetryingInDetail", seconds, attempt, detail)
+                    : NbBundle.getMessage(UIBundle.class, "STATUS_RetryingIn", seconds, attempt);
+        }
+        return hasDetail
+                ? NbBundle.getMessage(UIBundle.class, "STATUS_RetryingDetail", attempt, detail)
+                : NbBundle.getMessage(UIBundle.class, "STATUS_Retrying", attempt);
+    }
+
+    /** Seconds until an ISO-8601 instant, or -1 when absent, unparseable or already past. */
+    private static long secondsUntil(String isoTimestamp) {
+        if (isoTimestamp == null || isoTimestamp.isBlank()) {
+            return -1;
+        }
+        try {
+            long millis = Duration.between(Instant.now(), Instant.parse(isoTimestamp)).toMillis();
+            return millis > 0 ? (millis + 999) / 1000 : -1;
+        } catch (DateTimeParseException invalid) {
+            return -1;
+        }
     }
 
     /**
@@ -355,6 +388,34 @@ public class SessionLifecycleHandler implements SessionListener {
                     chatPanel.setMessageQueued(messageId, queued);
                 });
             }
+
+            @Override
+            public void showRetryStatus(int attempt, String nextRetryAt, String detail) {
+                String sessionId = update.params() != null ? update.params().sessionId() : null;
+                if (attempt <= 0) {
+                    // The retry started: the turn is live again.
+                    runForSession(sessionId, () -> statusController.setStatus("STATUS_Responding"));
+                    return;
+                }
+                String message = retryMessage(attempt, nextRetryAt, detail);
+                runForSession(sessionId,
+                        () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
+            }
+
+            @Override
+            public void showCompactionStatus(String status, String detail) {
+                String sessionId = update.params() != null ? update.params().sessionId() : null;
+                if ("started".equals(status)) {
+                    runForSession(sessionId, () -> statusController.showStatusNotice(
+                            NbBundle.getMessage(UIBundle.class, "STATUS_Compacting"), STATUS_NOTICE_MS));
+                } else if ("failed".equals(status)) {
+                    String message = detail == null || detail.isBlank()
+                            ? NbBundle.getMessage(UIBundle.class, "STATUS_CompactionFailedUnknown")
+                            : NbBundle.getMessage(UIBundle.class, "STATUS_CompactionFailed", detail);
+                    runForSession(sessionId,
+                            () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
+                }
+            }
         });
 
         // Status updates
@@ -377,7 +438,7 @@ public class SessionLifecycleHandler implements SessionListener {
         // End of turn signals: responding_finished/end_turn (also authoritative
         // via the RPC result's stopReason — see MessageSender).
         // NOTE: available_commands_update is deliberately NOT an end-of-turn
-        // signal: queueing agents (goose, OpenCode v2) emit it at the START of a
+        // signal: queueing agents (goose, OpenCode 2.x before 2.2.7) emit it at the START of a
         // turn, and treating it as turn-end set turnEnded=true mid-stream — the next
         // user message then bypassed the queue guard and hit the agent while the
         // first prompt was still in flight, which drops the in-flight prompt and
@@ -675,8 +736,12 @@ public class SessionLifecycleHandler implements SessionListener {
                     // the closed combo would render blank (or keep the old title)
                     // until something rebuilds the list.
                     boolean wasSelected = sessionDropdown.getSelectedIndex() == i;
-                    String newTitle = sc.getCustomTitle(sessionId, item.session().title());
-                    SessionItem updated = new SessionItem(item.session(), newTitle);
+                    // The manager has already written the new server title into the
+                    // cache; the item still holds the old Session object.
+                    Session cached = sc.getSession(sessionId);
+                    Session source = cached != null ? cached : item.session();
+                    String newTitle = sc.getCustomTitle(sessionId, source.title());
+                    SessionItem updated = new SessionItem(source, newTitle);
                     sessionDropdown.insertItemAt(updated, i);
                     sessionDropdown.removeItemAt(i + 1);
                     if (wasSelected) {

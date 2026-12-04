@@ -17,9 +17,23 @@ Read this when: changing message rendering, streaming, steering, plans, scrollin
 
 ## Harness Version Capabilities (OpenCode v1 vs v2)
 Capabilities that vary by version belong in `HarnessCatalog.forAgentVersion()` and are applied
-after resolution. OpenCode v2 requires queueing; v1 keeps interleaved prompts. `OPENCODE_V2` shares
-the base id/name/binaries and stays out of `HarnessCatalog.ALL`. Unknown versions keep the catalog
-default; never guess.
+after resolution. The steering advertisement wins: OpenCode 2.2.7 and later offer
+`_session/steering` again (`_meta.steering.supported`), so they keep the base entry and steer;
+a 2.x build that does not advertise it queues (`OPENCODE_V2`) because it rejects a second
+`session/prompt`. `OPENCODE_V2` shares the base id/name/binaries and stays out of
+`HarnessCatalog.ALL`. Unknown versions keep the catalog default; never guess.
+
+## OpenCode `session_info_update` metadata
+
+- A rename arrives as `session_info_update.title`; `SessionManager` applies it to the cache and
+  fires `sessionRenamed` (do not re-fetch the list for it).
+- `_meta["opencode/retry"]` (`attempt`, `nextRetryAt`, `error{type,message}`) is a scheduled
+  provider retry; `_meta["opencode/retry"]: null` means it started. `StrategyRegistry` forwards
+  both to `UIHandler.showRetryStatus`.
+- `_meta["opencode/compaction"]` (`status` = started/completed/failed) drives
+  `UIHandler.showCompactionStatus`. `completed` is ignored so a load-time replay stays quiet.
+- Failable prompts answer `-32603` with `data.errorName` (`provider.rate-limit`, `provider.quota`,
+  …), `data.status` and `data.retryAfterMs`; classify those, never the message text.
 
 ## goose Mid-Turn Steering (`_goose/unstable/session/steer`)
 

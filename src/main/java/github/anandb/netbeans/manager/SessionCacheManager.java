@@ -96,6 +96,30 @@ final class SessionCacheManager {
                 .collect(Collectors.toCollection(HashSet::new));
     }
 
+    /** Replaces a cached session's server title; returns true when the title changed. */
+    boolean renameSession(String sessionId, String title) {
+        if (sessionId == null || title == null || title.isBlank()) {
+            return false;
+        }
+        Session cached = sessionCacheMap.get(sessionId);
+        if (cached == null || title.equals(cached.title())) {
+            return false;
+        }
+        Session renamed = new Session(cached.id(), title, cached.cwd(), cached.directory(),
+                cached.parentID(), cached.updatedAt(), cached.mcpServers(),
+                cached.configOptions(), cached.models(), cached.modes());
+        cacheSession(renamed);
+        List<Session> updated = new ArrayList<>(cachedSessions);
+        for (int i = 0; i < updated.size(); i++) {
+            if (sessionId.equals(updated.get(i).id())) {
+                updated.set(i, renamed);
+                break;
+            }
+        }
+        cachedSessions = new CopyOnWriteArrayList<>(updated);
+        return true;
+    }
+
     /** Returns the session for the given ID, or null. */
     Session getCachedSession(String sessionId) {
         return sessionCacheMap.get(sessionId);

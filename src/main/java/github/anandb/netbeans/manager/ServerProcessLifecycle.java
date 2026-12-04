@@ -544,10 +544,11 @@ class ServerProcessLifecycle {
                         // Resolve harness from stored preferences, ignoring the
                         // agent name from the initialize response.
                         capabilities = configuredHarness();
-                        // Version-dependent deltas win over the static catalog entry:
-                        // OpenCode v2 dropped mid-turn steering, so its messages
-                        // must be queued until turn end (used live by MessageSender).
-                        capabilities = HarnessCatalog.forAgentVersion(capabilities, agentVersion);
+                        // Version-dependent deltas win over the static catalog entry, but the
+                        // steering advertisement wins over both: OpenCode 2.x only queues when
+                        // it does not offer `_session/steering` (before 2.2.7).
+                        capabilities = HarnessCatalog.forAgentVersion(
+                                capabilities, agentVersion, sessionSteeringSupported);
                         if (capabilities != null && capabilities.supportsInterject()) {
                             probeInterject(client);
                         }

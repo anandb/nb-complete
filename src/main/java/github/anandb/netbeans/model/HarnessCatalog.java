@@ -44,10 +44,10 @@ public final class HarnessCatalog {
     public static final Harness GROK = CATALOG.require("grok");
     public static final Harness OPENHANDS = CATALOG.require("openhands");
 
-    /** OpenCode v2 capability variant: same identity as {@link #OPENCODE}, but without
-     *  mid-turn steering. Selected by {@link #forAgentVersion}; deliberately not in
-     *  {@link #ALL} so onboarding, install metadata and id/binary lookups keep
-     *  resolving the v1 base entry. */
+    /** OpenCode v2 build that does not advertise mid-turn steering (before 2.2.7): same
+     *  identity as {@link #OPENCODE}, but messages queue until turn end. Selected by
+     *  {@link #forAgentVersion}; deliberately not in {@link #ALL} so onboarding, install
+     *  metadata and id/binary lookups keep resolving the base entry. */
     public static final Harness OPENCODE_V2 = OPENCODE.withRequiresMessageQueue(true);
 
     /** Fallback for unknown harnesses. */
@@ -96,8 +96,8 @@ public final class HarnessCatalog {
         return harness != null ? harness : UNKNOWN;
     }
 
-    /** First OpenCode major version without mid-turn steering; v2 and later
-     *  require the client to queue messages until turn end. */
+    /** First OpenCode major version without mid-turn steering. Builds before 2.2.7 must
+     *  queue; 2.2.7 and later advertise {@code _meta.steering.supported} again. */
     private static final int OPENCODE_STEERING_REMOVED_MAJOR = 2;
 
     /**
@@ -105,19 +105,25 @@ public final class HarnessCatalog {
      * from stored preferences or the launch binary.
      *
      * <p>The catalog holds one entry per harness, but a harness's capabilities
-     * can change across major releases: OpenCode v2 dropped mid-turn steering,
-     * so its messages must be queued ({@link #OPENCODE_V2}) instead of delivered
-     * immediately. This is the single extension point for such deltas; call it
-     * with the {@code agentInfo.version} from the {@code initialize} response
-     * before publishing the resolved harness.</p>
+     * can change across major releases: OpenCode v2 dropped mid-turn steering and
+     * only restored it in 2.2.7 behind {@code _meta.steering.supported}. The
+     * handshake is authoritative, so an advertising build keeps the base entry;
+     * a 2.x build that does not advertise it queues ({@link #OPENCODE_V2}). Call
+     * this with the {@code agentInfo.version} and the steering flag from the
+     * {@code initialize} response before publishing the resolved harness.</p>
      *
-     * @param harness      the catalog harness resolved for this process
-     * @param agentVersion the reported agent version, or {@code null} when absent
+     * @param harness             the catalog harness resolved for this process
+     * @param agentVersion        the reported agent version, or {@code null} when absent
+     * @param steeringAdvertised  whether the agent advertised {@code _meta.steering.supported}
      * @return the runtime variant to use, or {@code harness} unchanged when the
      *         version is unknown or carries no delta
      */
-    public static Harness forAgentVersion(Harness harness, String agentVersion) {
+    public static Harness forAgentVersion(Harness harness, String agentVersion,
+                                          boolean steeringAdvertised) {
         if (harness == null || !OPENCODE.id().equals(harness.id())) {
+            return harness;
+        }
+        if (steeringAdvertised) {
             return harness;
         }
         return majorVersion(agentVersion) >= OPENCODE_STEERING_REMOVED_MAJOR ? OPENCODE_V2 : harness;

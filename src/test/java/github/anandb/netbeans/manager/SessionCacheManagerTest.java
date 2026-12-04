@@ -184,4 +184,30 @@ class SessionCacheManagerTest {
         assertEquals(1, cached.size());
         assertEquals("server-1", cached.get(0).id());
     }
+
+    @Test
+    void renameSessionReplacesTheCachedRowAndKeepsIdentity() {
+        Session original = new Session("s1", "Old", "/w", "/w", null, "t0", null, null, null, null);
+        cache.setCachedSessions(List.of(original), "opencode", false);
+        cache.cacheSession(original);
+
+        assertTrue(cache.renameSession("s1", "New"));
+
+        assertEquals("New", cache.getCachedSession("s1").title());
+        assertEquals("New", cache.getCachedSessions().get(0).title());
+        assertEquals("/w", cache.getCachedSession("s1").cwd(), "other fields survive the rename");
+        assertEquals("t0", cache.getCachedSession("s1").updatedAt());
+    }
+
+    @Test
+    void renameSessionIgnoresBlankEqualAndUnknownTitles() {
+        cache.setCachedSessions(List.of(sess("s1", "Same", null)), "opencode", false);
+        cache.cacheSession(sess("s1", "Same", null));
+
+        assertFalse(cache.renameSession("s1", " "));
+        assertFalse(cache.renameSession("s1", null));
+        assertFalse(cache.renameSession("s1", "Same"), "no event for an unchanged title");
+        assertFalse(cache.renameSession("missing", "New"));
+        assertEquals("Same", cache.getCachedSession("s1").title());
+    }
 }

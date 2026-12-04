@@ -43,6 +43,15 @@ public interface RpcFailure {
     String dataText();
 
     /**
+     * Numeric value of {@code data.<field>}, or {@code fallback} when the error carries no
+     * {@code data} object, or the field is absent or not a number. Opencode classifies
+     * provider failures with {@code data.status} and {@code data.retryAfterMs}.
+     */
+    default long dataLong(String field, long fallback) {
+        return fallback;
+    }
+
+    /**
      * The harness's own explanation, from wherever it put it: the object field {@code details},
      * else a bare-string {@code data}, else null. Harnesses disagree — Hermes answers
      * {@code details: unknown_execution}, goose a bare string ("missing required key …") — and

@@ -42,6 +42,21 @@ public interface UIHandler {
     }
 
     /**
+     * Shows a provider retry scheduled by the harness (opencode {@code _meta["opencode/retry"]}).
+     * {@code attempt <= 0} means the retry cleared. {@code nextRetryAt} is the ISO-8601 time of
+     * the next attempt, possibly null or blank; {@code detail} is the provider's own message.
+     */
+    default void showRetryStatus(int attempt, String nextRetryAt, String detail) {
+    }
+
+    /**
+     * Shows harness compaction progress (opencode {@code _meta["opencode/compaction"]}):
+     * {@code started}, {@code completed} or {@code failed}; {@code detail} is the failure text.
+     */
+    default void showCompactionStatus(String status, String detail) {
+    }
+
+    /**
      * Marks a steered user message as accepted-but-queued by the harness, or as delivered
      * when its echo arrives. goose announces an accepted steer on {@code session_info_update}
      * as {@code _meta.goose.queuedSteer}; until the echo lands the turn has not consumed it.

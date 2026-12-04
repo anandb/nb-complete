@@ -41,9 +41,12 @@ class HarnessCatalogParityTest {
     void openCodeV2IsDerivedAndNotListed() {
         assertEquals(true, HarnessCatalog.OPENCODE_V2.requiresMessageQueue());
         assertSame(HarnessCatalog.OPENCODE_V2,
-                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.0.20"));
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.0.20", false));
         assertSame(HarnessCatalog.OPENCODE,
-                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "1.27.0"));
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.4.4", true),
+                "an advertising build steers again");
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "1.27.0", false));
         assertEquals(false, HarnessCatalog.ALL.contains(HarnessCatalog.OPENCODE_V2));
     }
 

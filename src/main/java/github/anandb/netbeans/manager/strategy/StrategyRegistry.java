@@ -142,6 +142,7 @@ public class StrategyRegistry implements UpdateDispatcher {
                 // Session data is merged into SessionManager's cache before strategy
                 // dispatch. Do not refresh the list for retry metadata updates.
                 notifyQueuedSteer(update, handler);
+                showHarnessMetaStatus(update, handler);
             }
 
             case "current_mode_update" -> {
@@ -714,6 +715,32 @@ public class StrategyRegistry implements UpdateDispatcher {
             return;
         }
         handler.onSteerQueued(update.params() != null ? update.params().sessionId() : null, messageId, true);
+    }
+
+    /**
+     * Surfaces opencode's per-session {@code _meta} status: a scheduled provider retry and
+     * compaction progress. Other harnesses leave both keys out, so this is a no-op for them.
+     */
+    private static void showHarnessMetaStatus(SessionUpdate update, UIHandler handler) {
+        JsonNode meta = update.meta();
+        if (meta == null || !meta.isObject()) {
+            return;
+        }
+        JsonNode retry = meta.get("opencode/retry");
+        if (retry != null) {
+            if (retry.isNull()) {
+                handler.showRetryStatus(0, null, null);
+            } else {
+                handler.showRetryStatus(retry.path("attempt").asInt(0),
+                        retry.path("nextRetryAt").asText(""),
+                        retry.path("error").path("message").asText(""));
+            }
+        }
+        JsonNode compaction = meta.get("opencode/compaction");
+        if (compaction != null && compaction.isObject()) {
+            handler.showCompactionStatus(compaction.path("status").asText(""),
+                    compaction.path("error").path("message").asText(""));
+        }
     }
 
 }

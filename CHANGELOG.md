@@ -12,6 +12,24 @@
 - **PHPUnit results feed the agent loop**: `vendor/bin/phpunit --log-junit build/junit.xml` writes the report, and the new `php_test_report` MCP tool turns it into totals plus each failing test with its assertion message, file, line and the start of the trace, so the AI reads the failure instead of hundreds of console lines. The tool only reads the file — running the suite stays with `run_command`. The command whitelist dialog also gains **Add PHP tools**, which merges `php`, `composer`, `phpunit`, `phpstan`, `psalm`, `pint`, `artisan`, `phpcs` and `php-cs-fixer` into the allowed list without touching or duplicating entries you already typed.
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 
+### Fixes
+- **OpenCode 2.x steers again**: OpenCode 2.2.7 and later advertise `_session/steering` in the
+  handshake, but the plugin still forced every 2.x build to queue messages and said so in the
+  docs. The handshake now wins: a build that advertises steering keeps the interleaved entry and
+  mid-turn input is injected; only a 2.x build without the advertisement queues
+  (`OPENCODE_V2`), and `available_commands_update` again releases the preamble wait early for
+  advertising builds.
+- **OpenCode names and subagent sessions**: a live `session_info_update.title` now renames the
+  cached session and the dropdown without waiting for the next `session/list`, and a
+  `session/list` row whose parent sits in `_meta["opencode/child-session"]` is linked to its
+  parent so subagent updates route; subagent sessions no longer consume dropdown rows or the
+  20-row cap.
+- **Provider limits are named**: OpenCode reports provider failures as `-32603` with
+  `data.errorName` (`provider.rate-limit`, quotas), `status` and `retryAfterMs`; the failure now
+  reads as a rate limit with the provider text and, when sent, the wait time. Retry and
+  compaction progress (`_meta["opencode/retry"]`, `_meta["opencode/compaction"]`) show in the
+  status line instead of leaving the turn looking stuck.
+
 ### Housekeeping
 - Version bumped to 1.34.0-SNAPSHOT.
 

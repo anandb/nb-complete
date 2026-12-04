@@ -83,6 +83,64 @@ class StrategyRegistryDispatchTest {
     }
 
     @Test
+    void opencodeRetryMetaShowsTheRetryStatus() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        ObjectNode retry = meta.putObject("opencode/retry");
+        retry.put("attempt", 2);
+        retry.put("nextRetryAt", "2026-12-04T06:00:00Z");
+        retry.putObject("error").put("type", "provider.rate-limit").put("message", "slow down");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).showRetryStatus(2, "2026-12-04T06:00:00Z", "slow down");
+        verify(handler, never()).displayMessage(any());
+    }
+
+    @Test
+    void aClearedRetryMetaRestoresTheRunningStatus() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        meta.putNull("opencode/retry");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).showRetryStatus(0, null, null);
+    }
+
+    @Test
+    void opencodeCompactionMetaShowsProgress() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        meta.putObject("opencode/compaction").put("status", "started").put("reason", "auto");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).showCompactionStatus("started", "");
+    }
+
+    @Test
+    void aFailedCompactionCarriesItsReason() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        ObjectNode compaction = meta.putObject("opencode/compaction");
+        compaction.put("status", "failed");
+        compaction.putObject("error").put("message", "summary model unavailable");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).showCompactionStatus("failed", "summary model unavailable");
+    }
+
+    @Test
     void steerEchoClearsTheQueuedMarker() {
         SteerEchoes.expect("s1", "steer_1");
 

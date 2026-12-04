@@ -667,6 +667,60 @@ class MessageSenderTurnRoutesTest {
     }
 
     @Test
+    void anOpencodeProviderRateLimitIsNamed() throws Exception {
+        // opencode answers every provider failure with -32603 and classifies it in
+        // data.errorName, so the code alone cannot tell a rate limit from a real error.
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.sendMessage(anyString(), anyString(), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
+                        RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
+                        Map.of("errorName", "provider.rate-limit"))));
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        String text = lastErrorText();
+        assertTrue(text.contains("Rate limited"), "opencode's errorName must classify it: " + text);
+        assertTrue(text.contains("Provider rate limit exceeded"), "the provider text stays: " + text);
+    }
+
+    @Test
+    void anOpencodeRetryDelayBecomesAWaitTime() throws Exception {
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.sendMessage(anyString(), anyString(), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
+                        RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
+                        Map.of("errorName", "provider.rate-limit"), Map.of("retryAfterMs", 5_000L))));
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertTrue(lastErrorText().contains("5 seconds"),
+                "retryAfterMs must become a wait the user can act on: " + lastErrorText());
+    }
+
+    @Test
+    void aProviderQuotaWithA429StatusIsNamed() throws Exception {
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.sendMessage(anyString(), anyString(), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
+                        RpcFailure.INTERNAL_ERROR, "Too many requests",
+                        Map.of("errorName", "provider.unknown"), Map.of("status", 429L))));
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertTrue(lastErrorText().contains("Rate limited"),
+                "an HTTP 429 is a rate limit even without a known errorName: " + lastErrorText());
+    }
+
+    @Test
     void anUnclassifiedFailureKeepsThePlainServerMessage() throws Exception {
         session(true);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
@@ -711,7 +765,7 @@ class MessageSenderTurnRoutesTest {
         when(proc.sendMessage(anyString(), anyString(), any(), any()))
                 .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
                         RpcFailure.INTERNAL_ERROR, "Internal error",
-                        Map.of("details", "unknown_execution"), null)));
+                        Map.of("details", "unknown_execution"))));
         input.append("hello");
 
         sender.sendMessage();
@@ -739,16 +793,27 @@ class MessageSenderTurnRoutesTest {
         private final int code;
         private final Map<String, String> data;
         private final String dataText;
+        private final Map<String, Long> numbers;
 
         FakeRpcFailure(int code, String message, Map<String, String> data) {
-            this(code, message, data, null);
+            this(code, message, data, null, Map.of());
         }
 
         FakeRpcFailure(int code, String message, Map<String, String> data, String dataText) {
+            this(code, message, data, dataText, Map.of());
+        }
+
+        FakeRpcFailure(int code, String message, Map<String, String> data, Map<String, Long> numbers) {
+            this(code, message, data, null, numbers);
+        }
+
+        FakeRpcFailure(int code, String message, Map<String, String> data, String dataText,
+                       Map<String, Long> numbers) {
             super(message);
             this.code = code;
             this.data = data;
             this.dataText = dataText;
+            this.numbers = numbers;
         }
 
         @Override
@@ -764,6 +829,12 @@ class MessageSenderTurnRoutesTest {
         @Override
         public String dataText() {
             return dataText;
+        }
+
+        @Override
+        public long dataLong(String field, long fallback) {
+            Long value = numbers.get(field);
+            return value != null ? value : fallback;
         }
     }
 

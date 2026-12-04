@@ -19,7 +19,8 @@
 ## Known Issues/Limitations
 
 - The plugin supports only one active session at a time; switching sessions or reloading the conversation while awaiting a response will cancel the current request.
-- OpenCode doesn't always relay permission requests from subagents (delegated agents) back to the UI. If a subagent makes a tool call that requires permission, the request may hang and eventually time out because you never receive the Accept/Deny prompt. To mitigate this, instruct the agent to perform file modifications or commands directly rather than asking it to delegate those tasks to a subagent. The mini-assistant also shows permission prompts — check whether that is visible if the main sidebar doesn't show one.
+- OpenCode 2.x before 2.2.7 rejects a second `session/prompt` mid-turn; 2.2.7 and later advertise
+  `_session/steering` again, so the handshake (not the version) decides between steering and queueing.
 - A few harnesses like Pi write directly to files; the pi-permission extension can gate some of those actions.
 - A lot of the functionality relies on the harness; some like Gemini don't support changing the model once the session has begun, others like OpenClaw implement a very barebones subset of the specification.
 

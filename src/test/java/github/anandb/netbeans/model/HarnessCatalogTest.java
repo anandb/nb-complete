@@ -148,17 +148,25 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void opencodeV2QueuesMessages() {
+    void opencodeV2WithoutSteeringAdvertisementQueuesMessages() {
         assertSame(HarnessCatalog.OPENCODE_V2,
-                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.0.20"));
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.0.20", false));
         assertTrue(HarnessCatalog.OPENCODE_V2.requiresMessageQueue());
+    }
+
+    @Test
+    void opencodeV2WithSteeringAdvertisementKeepsTheBaseEntry() {
+        // 2.2.7 restored `_session/steering` and advertises it; the handshake wins.
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.4.4", true));
+        assertFalse(HarnessCatalog.OPENCODE.requiresMessageQueue());
     }
 
     @Test
     void opencodeV1SteersMessages() {
         assertFalse(HarnessCatalog.OPENCODE.requiresMessageQueue());
         assertSame(HarnessCatalog.OPENCODE,
-                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "1.9.3"));
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "1.9.3", false));
     }
 
     @Test
@@ -191,18 +199,25 @@ class HarnessCatalogTest {
 
     @Test
     void unknownVersionKeepsCatalogCapabilities() {
-        assertSame(HarnessCatalog.OPENCODE, HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, null));
-        assertSame(HarnessCatalog.OPENCODE, HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "  "));
-        assertSame(HarnessCatalog.OPENCODE, HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "v2.0"));
-        assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.forAgentVersion(HarnessCatalog.UNKNOWN, "2.0.0"));
-        assertNull(HarnessCatalog.forAgentVersion(null, "2.0.0"));
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, null, false));
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "  ", false));
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "v2.0", false));
+        assertSame(HarnessCatalog.UNKNOWN,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.UNKNOWN, "2.0.0", false));
+        assertNull(HarnessCatalog.forAgentVersion(null, "2.0.0", false));
     }
 
     @Test
     void versionOverrideLeavesSteeringHarnessesUntouched() {
-        assertSame(HarnessCatalog.GOOSE, HarnessCatalog.forAgentVersion(HarnessCatalog.GOOSE, "2.0.0"));
-        assertSame(HarnessCatalog.CLAUDE, HarnessCatalog.forAgentVersion(HarnessCatalog.CLAUDE, "9.9.9"));
-        assertSame(HarnessCatalog.CURSOR, HarnessCatalog.forAgentVersion(HarnessCatalog.CURSOR, "2.0.0"));
+        assertSame(HarnessCatalog.GOOSE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.GOOSE, "2.0.0", false));
+        assertSame(HarnessCatalog.CLAUDE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.CLAUDE, "9.9.9", false));
+        assertSame(HarnessCatalog.CURSOR,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.CURSOR, "2.0.0", false));
     }
 
     @Test

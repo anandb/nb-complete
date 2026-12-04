@@ -67,6 +67,7 @@ import github.anandb.netbeans.manager.strategy.StrategyRegistry;
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.ContextReport;
+import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.Logger;
@@ -503,6 +504,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
 
         String updateSessionId = update.params() != null ? update.params().sessionId() : null;
+        applySessionTitle(update, updateSessionId);
 
         // A background transcript capture owns the replay stream for its session:
         // collect it for export instead of routing it to the display pipeline.
@@ -528,6 +530,22 @@ public class SessionManager implements SessionQuery, SessionControl,
             events.sessionUpdate(update);
         } else {
             LOG.fine("Ignoring update for background session: {0}", updateSessionId);
+        }
+    }
+
+    /**
+     * Applies a live rename ({@code session_info_update.title}) to the id-keyed cache and the
+     * dropdown. OpenCode reports a generated or model-chosen name this way; without it the
+     * title changes only on the next {@code session/list}.
+     */
+    private void applySessionTitle(SessionUpdate update, String sessionId) {
+        SessionUpdate.UpdateData data = update.update();
+        if (data == null || data.type() != MessageType.session_info_update || sessionId == null) {
+            return;
+        }
+        if (cacheManager.renameSession(sessionId, data.title())) {
+            LOG.fine("Session renamed by the harness: {0}", sessionId);
+            events.sessionRenamed(sessionId);
         }
     }
 
@@ -611,6 +629,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .thenCompose(v -> rpcClient.getSessions(directory, null))
                 .thenApply(res -> parseSessionPage(res, directory))
                 .thenApply(SessionManager::distinctById)
+                .thenApply(SessionManager::rootSessionsOnly)
                 .thenApply(SessionManager::limitSessions);
     }
 
@@ -648,7 +667,16 @@ public class SessionManager implements SessionQuery, SessionControl,
             }
             List<Session> rawSessions = MAPPER.readValue(sessionsNode.traverse(), new TypeReference<List<Session>>() {});
             List<Session> sessions = new ArrayList<>();
-            for (Session s : rawSessions) {
+            for (int i = 0; i < rawSessions.size(); i++) {
+                Session s = rawSessions.get(i);
+                // Some adapters list subagent sessions as roots and put the hierarchy in
+                // `_meta` instead of a top-level parentID; lift it so descendants resolve.
+                String metaParent = metaParentId(sessionsNode.get(i));
+                if (s.parentID() == null && metaParent != null) {
+                    s = new Session(s.id(), s.title(), s.cwd(), s.directory(), metaParent,
+                                    s.updatedAt(), s.mcpServers(), s.configOptions(),
+                                    s.models(), s.modes());
+                }
                 Session resolved = s;
                 if (s.effectiveDirectory() == null) {
                     // Preserve models/modes — session/load has no configOptions for
@@ -679,6 +707,31 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.warn("getSessions: failed to deserialize: {0}", ExceptionUtils.getMessage(e), e);
             return new ArrayList<>();
         }
+    }
+
+    /**
+     * Parent id from an adapter's child-session marker (opencode
+     * {@code _meta["opencode/child-session"]}), or null when the row is a root.
+     */
+    static String metaParentId(JsonNode node) {
+        JsonNode child = node != null ? node.path("_meta").path("opencode/child-session") : null;
+        if (child == null || !child.isObject()) {
+            return null;
+        }
+        String parent = child.path("parentID").asText("");
+        return isBlank(parent) ? null : parent;
+    }
+
+    /** Subagent sessions stay in the id-keyed cache for descendant lookups, but they are
+     *  not dropdown rows: the picker lists root sessions only. */
+    private static List<Session> rootSessionsOnly(List<Session> sessions) {
+        List<Session> roots = new ArrayList<>(sessions.size());
+        for (Session s : sessions) {
+            if (s.parentID() == null) {
+                roots.add(s);
+            }
+        }
+        return roots;
     }
 
     public CompletableFuture<List<Session>> getSessionsForDirectories(List<String> directories) {

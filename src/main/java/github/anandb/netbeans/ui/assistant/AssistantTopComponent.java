@@ -280,7 +280,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         // Message queue button — left of the attachment button, visible only when
         // messages are queued.
         // Queueing is enabled only for agents that cannot steer a running turn
-        // (goose, OpenCode v2); for the rest the button stays hidden once the
+        // (goose, OpenCode 2.x before 2.2.7); for the rest the button stays hidden once the
         // harness capabilities are known (see applyHarnessCapabilities).
         queueManager = new MessageQueueManager();
         layoutBuilder.getRightStatusPanel().add(queueManager.getButton(), 0);

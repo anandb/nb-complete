@@ -97,14 +97,16 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 - Only `deferStartupSessionLoad()` calls `session/list` at startup (after
   `SESSION_LOAD_STARTUP_GRACE_MS`). Do NOT re-add `refreshSessions()` to `initChat()` or the
   immediate `componentOpened()` path — that caused three duplicate RPC calls at startup.
-- Session titles can change without any event this panel can apply: a harness may
-  rename a session itself (OpenCode sends no title in `session_info_update`), and
-  the only source of titles is `session/list`. `DefaultSlashCommandInterceptor`
-  therefore calls `refreshSessions()` when the `/title`-without-arguments turn
-  completes — that turn is what produces an LLM-chosen name. Do NOT remove it:
-  without it the dropdown keeps the old title until the IDE restarts, and do NOT
-  move it to a timer or to `session_info_update` (that is the refresh storm this
-  optimization removed).
+- Session titles can change without a `session/list`: OpenCode sends a live rename as
+  `session_info_update.title`, which `SessionManager` writes into the cache and
+  `SessionLifecycleHandler.onSessionRenamed` repaints. A harness that renames only through
+  `session/list` still needs `DefaultSlashCommandInterceptor`'s `refreshSessions()` after the
+  `/title`-without-arguments turn — that turn is what produces an LLM-chosen name. Do NOT remove
+  it, and do NOT move it to a timer (that is the refresh storm this optimization removed).
+- A `session/list` row may carry its parent in `_meta["opencode/child-session"]` (OpenCode lists
+  subagent sessions as roots and puts the hierarchy there). `SessionManager.parseSessionPage`
+  lifts `parentID` so descendant updates route; the dropdown keeps root sessions only and the
+  20-row cap counts roots, not subagents.
 - `session/list` loads the **first page only** and caps the dropdown at
   `SESSION_LIST_LIMIT` (20) rows: `SessionManager.getSessionsOnce` calls
   `rpcClient.getSessions(directory, null)` once, `distinctById` drops a duplicate id

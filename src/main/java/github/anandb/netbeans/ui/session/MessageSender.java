@@ -481,10 +481,14 @@ public class MessageSender {
         if (failure.code() == RpcFailure.AUTH_REQUIRED) {
             return NbBundle.getMessage(UIBundle.class, "MSG_AuthRequired", reason);
         }
-        if (failure.code() == RpcFailure.RATE_LIMITED) {
+        if (isProviderLimit(failure)) {
             String detail = failure.dataField("message");
-            return NbBundle.getMessage(UIBundle.class, "MSG_RateLimited",
-                    detail != null && !detail.isBlank() ? detail : reason);
+            String text = detail != null && !detail.isBlank() ? detail : reason;
+            long retryAfterMs = failure.dataLong("retryAfterMs", 0);
+            return retryAfterMs > 0
+                    ? NbBundle.getMessage(UIBundle.class, "MSG_RateLimitedRetry", text,
+                            Math.max(1, (retryAfterMs + 999) / 1000))
+                    : NbBundle.getMessage(UIBundle.class, "MSG_RateLimited", text);
         }
         if (RpcFailure.REASON_CREDITS_EXHAUSTED.equals(failure.dataField("reason"))) {
             String url = failure.dataField("url");
@@ -493,6 +497,26 @@ public class MessageSender {
                     : NbBundle.getMessage(UIBundle.class, "MSG_CreditsExhaustedWithUrl", reason, url);
         }
         return NbBundle.getMessage(UIBundle.class, "STATUS_Error", reason);
+    }
+
+    /**
+     * Provider usage limits. Opencode reports the failure type in {@code data.errorName}
+     * ({@code provider.rate-limit}, provider quotas) and may add {@code status: 429};
+     * grok answers with {@code -32003}. Classify on those fields, never on the message text.
+     */
+    private static boolean isProviderLimit(RpcFailure failure) {
+        if (failure.code() == RpcFailure.RATE_LIMITED || failure.dataLong("status", 0) == 429) {
+            return true;
+        }
+        String errorName = failure.dataField("errorName");
+        if (errorName == null) {
+            return false;
+        }
+        return switch (errorName) {
+            case "provider.rate-limit", "provider.quota", "provider.free-limit",
+                 "provider.chatgpt-limit", "provider.chatgpt-workspace-limit" -> true;
+            default -> false;
+        };
     }
 
     /**

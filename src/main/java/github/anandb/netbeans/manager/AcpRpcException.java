@@ -60,6 +60,15 @@ public final class AcpRpcException extends RuntimeException implements RpcFailur
         return data != null && data.isTextual() ? data.asText() : null;
     }
 
+    @Override
+    public long dataLong(String field, long fallback) {
+        if (data == null || field == null) {
+            return fallback;
+        }
+        JsonNode value = data.get(field);
+        return value != null && value.isNumber() ? value.asLong() : fallback;
+    }
+
     /** True when the server does not implement the requested method. */
     public boolean isMethodNotFound() {
         return code == METHOD_NOT_FOUND;

@@ -729,6 +729,53 @@ class SessionManagerTest {
     }
 
     @Test
+    void getSessionsLiftsChildSessionsFromMetaAndListsRootsOnly() throws Exception {
+        ObjectNode page = mapper.createObjectNode();
+        ArrayNode rows = mapper.createArrayNode();
+        rows.add(mapper.createObjectNode().put("sessionId", "root").put("cwd", "/test/cwd")
+                .put("title", "Root"));
+        ObjectNode child = mapper.createObjectNode().put("sessionId", "kid").put("cwd", "/test/cwd")
+                .put("title", "Kid");
+        // opencode lists subagent sessions as roots and puts the hierarchy in _meta.
+        child.putObject("_meta").putObject("opencode/child-session")
+                .put("id", "kid").put("parentID", "root").put("title", "Kid");
+        rows.add(child);
+        page.set("sessions", rows);
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions("/test/cwd").get(5, TimeUnit.SECONDS);
+
+        assertEquals(List.of("root"), sessions.stream().map(Session::id).toList(),
+                "subagent sessions are not dropdown rows");
+        Session cachedChild = sessionManager.getSession("kid");
+        assertNotNull(cachedChild, "the child stays cached so descendant updates route");
+        assertEquals("root", cachedChild.parentID());
+    }
+
+    @Test
+    void aLiveSessionTitleUpdateRenamesTheCachedSession() throws Exception {
+        ObjectNode page = mapper.createObjectNode();
+        page.set("sessions", mapper.createArrayNode().add(
+                mapper.createObjectNode().put("sessionId", "s1").put("cwd", "/test/cwd")
+                        .put("title", "Old")));
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+        sessionManager.getSessions("/test/cwd").get(5, TimeUnit.SECONDS);
+
+        ArgumentCaptor<Consumer<SessionUpdate>> listener = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(listener.capture());
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, "New", null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        listener.getValue().accept(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
+                SessionUpdate.METHOD, new SessionUpdate.Params("s1", data)));
+
+        assertEquals("New", sessionManager.getSession("s1").title(),
+                "a live rename must reach the cached row without a list refresh");
+    }
+
+    @Test
     void testGetSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
