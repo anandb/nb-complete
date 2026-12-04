@@ -346,6 +346,19 @@ class PermissionDialogManagerTest {
     }
 
     @Test
+    void testCancelledQueuedRequestIsNotShown() throws Exception {
+        CompletableFuture<String> cancelled = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("r1", cancelled, () -> {}));
+        cancelled.completeExceptionally(new RuntimeException("cancelled by the agent"));
+
+        processNextOnEDT();
+
+        assertEquals(0, permissionPanel.showRequestCount());
+        assertFalse(isRequestShowing());
+        assertTrue(requestQueue.isEmpty());
+    }
+
+    @Test
     void testProcessNextRequestDoesNothingWhenQueueEmpty() throws Exception {
         processNextOnEDT();
         assertEquals(0, permissionPanel.showRequestCount());

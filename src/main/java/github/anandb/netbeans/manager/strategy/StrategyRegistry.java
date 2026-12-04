@@ -11,6 +11,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -507,7 +508,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             extractedTitle = SubAgentTitleResolver.resolve(extractedTitle,
                     update.params() != null ? update.params().sessionId() : null,
                     "Sub-Agent", extractedTitle);
-            tt = data.setTitle(extractedTitle);
+            tt = data.setTitle(titleWithIntent(extractedTitle, update));
             kind = data.setKind(kind);
         }
 
@@ -521,6 +522,26 @@ public class StrategyRegistry implements UpdateDispatcher {
                 .streaming(true)
                 .status(defaultString(update.status()))
                 .build();
+    }
+
+    /**
+     * Appends omp's brief intent label ({@code _meta.intent}) to the tool title. omp puts
+     * the command or eval cell text in the title, so the intent would otherwise be
+     * invisible; when the title already is the intent, nothing is appended.
+     */
+    private static String titleWithIntent(String title, SessionUpdate update) {
+        JsonNode meta = update.meta();
+        JsonNode intentNode = meta != null ? meta.get("intent") : null;
+        if (intentNode == null || !intentNode.isTextual()) {
+            return title;
+        }
+        String intent = intentNode.asText().trim();
+        String current = defaultString(title).trim();
+        if (intent.isEmpty()
+                || current.toLowerCase(Locale.ROOT).contains(intent.toLowerCase(Locale.ROOT))) {
+            return title;
+        }
+        return current.isEmpty() ? intent : title + " · " + intent;
     }
 
     /** Appends ContentPart display text to a StringBuilder with a separator. */

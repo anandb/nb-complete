@@ -36,12 +36,23 @@ class ExternalMcpToolCaptureTest {
     @Test
     void recordsAnOmpExternalMcpExecution() {
         ExternalMcpToolCapture.setHarnessForTest("omp");
-        capture(start("s1", "call-1", "xd://mcp__dukeoff_workspace_status"));
+        capture(start("s1", "call-1", "mcp__dukeoff__workspace_status"));
         capture(ompDone("s1", "call-1", "dukeoff", "workspace_status", false));
 
         assertEquals(1, recorder.rows.size());
         assertEquals("dukeoff/workspace_status", recorder.rows.get(0).toolName());
         assertEquals(ToolCallStatus.OK, recorder.rows.get(0).status());
+    }
+
+    @Test
+    void recordsAnOmpExecutionFromTheLegacyXdevEnvelope() {
+        ExternalMcpToolCapture.setHarnessForTest("omp");
+        capture(start("s1", "call-1", "xd://mcp__dukeoff_workspace_status"));
+        capture(ompLegacyDone("s1", "call-1", "dukeoff", "workspace_status", true));
+
+        assertEquals(1, recorder.rows.size());
+        assertEquals("dukeoff/workspace_status", recorder.rows.get(0).toolName());
+        assertEquals(ToolCallStatus.ERROR, recorder.rows.get(0).status());
     }
 
     @Test
@@ -194,6 +205,17 @@ class ExternalMcpToolCaptureTest {
     private static SessionUpdate ompDone(String sessionId, String toolCallId, String server,
             String tool, boolean error, String status) {
         ObjectNode update = base(toolCallId, "tool_call_update", status);
+        ObjectNode details = update.putObject("rawOutput").putObject("details");
+        details.put("serverName", server);
+        details.put("mcpToolName", tool);
+        details.put("isError", error);
+        return update(sessionId, update);
+    }
+
+    /** Pre-19.1.0 omp: MCP tools were dispatched as {@code xd://} devices. */
+    private static SessionUpdate ompLegacyDone(String sessionId, String toolCallId, String server,
+            String tool, boolean error) {
+        ObjectNode update = base(toolCallId, "tool_call_update", "completed");
         update.putObject("rawOutput").putObject("details").putObject("xdev")
                 .set("inner", inner(server, tool, error));
         return update(sessionId, update);

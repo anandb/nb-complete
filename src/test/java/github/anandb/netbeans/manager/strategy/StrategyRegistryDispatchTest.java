@@ -1,6 +1,7 @@
 package github.anandb.netbeans.manager.strategy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -401,6 +402,25 @@ class StrategyRegistryDispatchTest {
         verify(handler, times(1)).displayMessage(any());
     }
 
+    @Test
+    void toolTitleCarriesTheHarnessIntentLabel() {
+        ObjectNode meta = MAPPER.createObjectNode().put("intent", "List workspace files");
+        registry.handle(update("s1", toolCall("m1", "s1", "ls -la", "in_progress", meta)), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertTrue(pm.toolTitle().contains("List workspace files"), pm.toolTitle());
+        assertTrue(pm.toolTitle().contains("ls -la"), pm.toolTitle());
+    }
+
+    @Test
+    void toolTitleDoesNotRepeatAnIntentThatIsAlreadyTheTitle() {
+        ObjectNode meta = MAPPER.createObjectNode().put("intent", "ls -la");
+        registry.handle(update("s1", toolCall("m1", "s1", "ls -la", "in_progress", meta)), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertFalse(pm.toolTitle().contains(" · "), pm.toolTitle());
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     private ProcessedMessage captureDisplayed() {
@@ -434,6 +454,12 @@ class StrategyRegistryDispatchTest {
 
     private static SessionUpdate.UpdateData toolCall(String messageId, String toolCallId,
                                                      String command, String status) {
+        return toolCall(messageId, toolCallId, command, status, null);
+    }
+
+    /** A tool call whose {@code _meta} carries the harness extras (omp's intent label). */
+    private static SessionUpdate.UpdateData toolCall(String messageId, String toolCallId,
+                                                     String command, String status, JsonNode meta) {
         ObjectNode rawInput = MAPPER.createObjectNode();
         rawInput.put("command", command);
         ObjectNode part = MAPPER.createObjectNode();
@@ -442,6 +468,6 @@ class StrategyRegistryDispatchTest {
         var content = MAPPER.createArrayNode().add(part);
         return new SessionUpdate.UpdateData(MessageType.tool_call, command, rawInput, messageId, content,
                 null, null, null, null, text(status), "execute", toolCallId, null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, null, meta, null);
     }
 }

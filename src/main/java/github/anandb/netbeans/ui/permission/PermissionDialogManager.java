@@ -288,7 +288,7 @@ public final class PermissionDialogManager {
             SwingUtilities.invokeLater(this::processNextRequest);
             return;
         }
-        PendingRequest next = requestQueue.poll();
+        PendingRequest next = pollPending();
         // Break mode can be armed after these requests were queued: answer the backlog in
         // place instead of surfacing it one prompt after another.
         while (next != null && PermissionAutoAllow.isEnabled()) {
@@ -296,7 +296,7 @@ public final class PermissionDialogManager {
                 next.response().complete(
                         answerInBreakMode(next.options(), next.sessionId()));
             }
-            next = requestQueue.poll();
+            next = pollPending();
         }
         if (next != null) {
             isRequestShowing = true;
@@ -305,6 +305,19 @@ public final class PermissionDialogManager {
         } else {
             isRequestShowing = false;
         }
+    }
+
+    /**
+     * Polls the next request that still needs a decision. A request can be answered or
+     * cancelled ({@code $/cancel_request}) while it sits in the queue: never surface a
+     * dialog for a decision that no longer exists.
+     */
+    private PendingRequest pollPending() {
+        PendingRequest next = requestQueue.poll();
+        while (next != null && next.response().isDone()) {
+            next = requestQueue.poll();
+        }
+        return next;
     }
 
     /**

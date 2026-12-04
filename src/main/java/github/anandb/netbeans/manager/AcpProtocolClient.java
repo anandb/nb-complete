@@ -97,6 +97,8 @@ public class AcpProtocolClient implements Closeable {
 
     private final Map<String, Consumer<JsonNode>> notificationListeners = new ConcurrentHashMap<>();
     private final Map<String, RequestHandler> requestHandlers = new ConcurrentHashMap<>();
+    /** Incoming agent requests by id, so {@code $/cancel_request} can stop the handler. */
+    private final Map<String, CompletableFuture<JsonNode>> inboundRequests = new ConcurrentHashMap<>();
     private final BufferedWriter writer;
     private final WireLogger wireLogger;
 
@@ -443,10 +445,14 @@ public class AcpProtocolClient implements Closeable {
         } else if (node.has("method")) {
             // Incoming Notification
             String method = node.get("method").asText();
+            JsonNode params = node.has("params") ? node.get("params") : MAPPER.createObjectNode();
+            if ("$/cancel_request".equals(method)) {
+                cancelInboundRequest(params);
+                return;
+            }
             Consumer<JsonNode> listener = notificationListeners.get(method);
             if (listener != null) {
                 try {
-                    JsonNode params = node.has("params") ? node.get("params") : MAPPER.createObjectNode();
                     listener.accept(params);
                 } catch (Exception e) {
                     LOG.warn("Notification handler error for method: {0}", method, e);
@@ -479,6 +485,10 @@ public class AcpProtocolClient implements Closeable {
             sendError(idNode, -32603, ExceptionUtils.getRootCauseMessage(ex));
             return;
         }
+        String inboundKey = requestKey(idNode);
+        if (inboundKey != null) {
+            inboundRequests.put(inboundKey, future);
+        }
 
         // Use whenCompleteAsync so the response goes out on a background thread: a blocking
         // writer.flush() on EDT would deadlock permission panels until Stop is pressed.
@@ -487,11 +497,19 @@ public class AcpProtocolClient implements Closeable {
         // that throws after a normal result is a real bug and still logs.
         AtomicBoolean handledFailure = new AtomicBoolean();
         future.whenCompleteAsync((result, ex) -> {
+            if (inboundKey != null) {
+                inboundRequests.remove(inboundKey, future);
+            }
             if (ex != null) {
                 handledFailure.set(true);
             }
             if (isPermission) setPermissionRequestPending(false);
-            if (ex != null) {
+            if (findCause(ex, InboundRequestCancelled.class) != null) {
+                // The peer withdrew the request ($/cancel_request): answer JSON-RPC's
+                // request-cancelled code, which it ignores, instead of a decision.
+                LOG.fine("Request {0} ({1}) cancelled by the agent", method, idNode.toString());
+                sendError(idNode, -32800, "Request cancelled");
+            } else if (ex != null) {
                 if (ex instanceof RequestRejectedException) {
                     // Expected, client-facing rejection: log concisely (no stack
                     // trace) and return the error to the client.
@@ -511,6 +529,49 @@ public class AcpProtocolClient implements Closeable {
             }
             return null;
         });
+    }
+
+    /**
+     * Stops an incoming request whose peer no longer wants the answer (ACP
+     * {@code $/cancel_request}, e.g. a steer superseding a permission dialog). The
+     * handler's future completes with {@link InboundRequestCancelled}, so the pending
+     * dialog closes through its own {@code whenComplete} and the watchdog stops
+     * treating the permission as pending.
+     */
+    private void cancelInboundRequest(JsonNode params) {
+        JsonNode requestId = params != null ? params.get("requestId") : null;
+        String key = requestKey(requestId);
+        CompletableFuture<JsonNode> pending = key != null ? inboundRequests.get(key) : null;
+        if (pending == null) {
+            LOG.fine("Ignoring $/cancel_request for unknown or finished request {0}", requestId);
+            return;
+        }
+        pending.completeExceptionally(new InboundRequestCancelled());
+    }
+
+    /** Canonical registry key for a JSON-RPC id; null when the id is absent. */
+    private static String requestKey(JsonNode id) {
+        if (id == null || id.isNull() || id.isMissingNode()) {
+            return null;
+        }
+        return (id.isTextual() ? "s:" : id.isNumber() ? "n:" : "o:") + id.asText();
+    }
+
+    /** First cause of {@code ex} of {@code type}, including {@code ex} itself. */
+    private static Throwable findCause(Throwable ex, Class<? extends Throwable> type) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (type.isInstance(cause)) {
+                return cause;
+            }
+        }
+        return null;
+    }
+
+    /** Marker completing a handler future when the agent cancels its request. */
+    private static final class InboundRequestCancelled extends RuntimeException {
+        InboundRequestCancelled() {
+            super("request cancelled by the agent");
+        }
     }
 
     private void sendJsonMessage(ObjectNode message) {

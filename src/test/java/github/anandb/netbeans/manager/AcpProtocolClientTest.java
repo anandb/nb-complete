@@ -190,6 +190,46 @@ class AcpProtocolClientTest {
         assertEquals(stringId, responseId.asText());
     }
 
+    @Test
+    void cancelRequestStopsTheHandlerAndAnswersRequestCancelled() throws Exception {
+        AtomicReference<CompletableFuture<JsonNode>> pending = new AtomicReference<>();
+        // The permission router returns a chained future (thenApply), so cancellation must
+        // be recognized through the CompletionException wrapper too.
+        client.onRequest("test", params -> {
+            CompletableFuture<JsonNode> source = new CompletableFuture<>();
+            pending.set(source);
+            return source.thenApply(result -> result);
+        });
+
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":77,\"method\":\"test\",\"params\":{}}\n");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (pending.get() == null && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        assertNotNull(pending.get(), "handler must receive the request before it can be cancelled");
+
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"method\":\"$/cancel_request\","
+                + "\"params\":{\"requestId\":77}}\n");
+
+        JsonNode response = server.readFromClient();
+        assertEquals(77, response.get("id").asInt());
+        assertEquals(-32800, response.get("error").get("code").asInt());
+    }
+
+    @Test
+    void cancelRequestForAnUnknownIdIsIgnored() throws Exception {
+        client.onRequest("test", params ->
+                CompletableFuture.completedFuture(mapper.createObjectNode().put("status", "ok")));
+
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"method\":\"$/cancel_request\","
+                + "\"params\":{\"requestId\":404}}\n");
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"test\",\"params\":{}}\n");
+
+        JsonNode response = server.readFromClient();
+        assertEquals(5, response.get("id").asInt());
+        assertEquals("ok", response.get("result").get("status").asText());
+    }
+
     // --- Permission pending: idle-clock handling -------------------------------------
     //
     // The watchdog is deliberately suppressed while a permission is pending, so lastDataTime

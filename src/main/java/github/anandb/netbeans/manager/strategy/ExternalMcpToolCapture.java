@@ -30,15 +30,14 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
  * Captures MCP executions that the plugin does not own, for the harnesses whose ACP stream
  * names the server: goose ({@code _meta.goose.toolCall}), codex-acp
  * ({@code _meta.is_mcp_tool_call} + {@code rawInput.server/tool}), opencode (the tool name is
- * {@code <server>_<tool>}) and omp (xdev {@code details.xdev.inner}). The internal {@code nb}
- * server is skipped because {@code McpTools} already records it.
+ * {@code <server>_<tool>}) and omp (the result's {@code details.serverName/mcpToolName}).
+ * The internal {@code nb} server is skipped because {@code McpTools} already records it.
  */
 final class ExternalMcpToolCapture {
 
     private static final Logger LOG = Logger.from(ExternalMcpToolCapture.class);
 
     private static final String INTERNAL_SERVER = ExtraMcpServers.INTERNAL_SERVER_NAME;
-    private static final String OMP_PATH_PREFIX = "xd://mcp__";
     private static final Set<String> SUPPORTED_HARNESSES = Set.of("omp", "goose", "codex", "opencode");
     private static final Set<String> GOOSE_BUILTINS =
             Set.of("developer", "summon", "extensionmanager");
@@ -138,18 +137,23 @@ final class ExternalMcpToolCapture {
         };
     }
 
-    /** omp reports an MCP execution only in the result's xdev envelope. */
+    /**
+     * omp reports an MCP execution through the tool result's {@code details}
+     * ({@code serverName}/{@code mcpToolName}/{@code isError}). Builds before 19.1.0
+     * dispatched MCP tools through {@code xd://} devices and nested the same object
+     * under {@code details.xdev.inner}; keep that fallback for older CLIs.
+     */
     private static Descriptor ompDescriptor(SessionUpdate.UpdateData data) {
-        JsonNode inner = inner(data.rawOutput());
-        if (inner == null) {
+        JsonNode details = mcpDetails(data.rawOutput());
+        if (details == null) {
             return null;
         }
-        String server = text(inner, "serverName");
-        String tool = text(inner, "mcpToolName");
+        String server = text(details, "serverName");
+        String tool = text(details, "mcpToolName");
         if (isBlank(server) || isBlank(tool)) {
             return null;
         }
-        return new Descriptor(server, tool, inner.path("isError").asBoolean(false));
+        return new Descriptor(server, tool, details.path("isError").asBoolean(false));
     }
 
     /** goose names the extension and its fully prefixed tool ({@code nb__run_command}). */
@@ -221,13 +225,20 @@ final class ExternalMcpToolCapture {
         return knownServers;
     }
 
-    /** The {@code details.xdev.inner} object of a completed xdev execution, or null. */
-    private static JsonNode inner(JsonNode rawOutput) {
+    /**
+     * The MCP details object of a completed omp execution, or null: current builds put it
+     * at {@code details}, pre-19.1.0 builds under {@code details.xdev.inner}.
+     */
+    private static JsonNode mcpDetails(JsonNode rawOutput) {
         if (rawOutput == null) {
             return null;
         }
-        JsonNode inner = rawOutput.path("details").path("xdev").path("inner");
-        return inner.isObject() ? inner : null;
+        JsonNode details = rawOutput.path("details");
+        if (details.isObject() && details.hasNonNull("serverName")) {
+            return details;
+        }
+        JsonNode legacy = details.path("xdev").path("inner");
+        return legacy.isObject() ? legacy : null;
     }
 
     private static JsonNode meta(SessionUpdate.UpdateData data) {

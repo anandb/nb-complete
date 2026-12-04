@@ -132,8 +132,10 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   second prompt. It must stay **before** the queue: an agent that advertises steering must not
   have its mid-turn input parked until turn end just because its catalog entry says
   `requiresMessageQueue` (pi still does, as the fallback for adapters without the extension).
-  It must also stay before the second-prompt path: omp's `session/prompt` **implicitly cancels**
-  the running turn when one arrives mid-turn, and its catalog entry has no `requiresMessageQueue`.
+  It must also stay before the second-prompt path: otherwise the text waits for the running
+  turn to end instead of joining it. omp used to cancel the running turn on a mid-turn
+  `session/prompt`; 19.4.1 and later queue it instead (its catalog entry has no
+  `requiresMessageQueue`, so the fallback is reachable only on old builds).
 - `support/SteeringRequest` owns the wire shape (`{sessionId, prompt, _meta}`, no `expectedRunId`)
   and the reply. The request MUST carry `_meta.steering.idleBehavior = promptRequired`:
   claude-agent-acp otherwise starts a detached turn when the steer loses the race to turn end,
@@ -144,6 +146,12 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   `user_message_chunk`, so the local echo is registered by text (`SteerEchoes.expectText`) and
   `StrategyRegistry` drops the matching echo. Do NOT key this on `seenMessageIdsBySession`, and
   do NOT skip the local echo — adapters without the echo (the pi forks) would then render nothing.
+- An agent can withdraw one of its own pending client requests with the `$/cancel_request`
+  notification (`params.requestId`). `AcpProtocolClient` completes that inbound request's future
+  with its internal cancellation marker and answers `-32800`; do not treat it as a user decision.
+  `PermissionDialogManager` must skip queued requests whose response is already done, or a
+  cancelled permission dialog would be surfaced after the tool call is gone. omp sends this when
+  steering supersedes an open permission dialog.
 - The extension answers with an outcome, not a stop reason: this route must never bump the send
   generation or wire turn-end handlers, or the original prompt's completion would be lost.
 - `/steering` (the pi-adapter slash command) is unrelated: it only sets pi's queue-drain mode.
