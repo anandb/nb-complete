@@ -964,6 +964,7 @@ class MessageSenderTurnRoutesTest {
     void aKiroHarnessSteersInsteadOfQueueing() throws Exception {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.supportsKiroSteering()).thenReturn(true);
         when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(true);
         input.append("hello");
 
@@ -978,6 +979,7 @@ class MessageSenderTurnRoutesTest {
     void aKiroSteerWithAttachmentsFallsBackToQueueing() throws Exception {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.supportsKiroSteering()).thenReturn(true);
         when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(true);
         input.append("hello");
         attachments.add(attachment("a.txt"));
@@ -992,6 +994,7 @@ class MessageSenderTurnRoutesTest {
     void aFailedKiroSteerRestoresTheTextAndKeepsTheTurnAlive() throws Exception {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.supportsKiroSteering()).thenReturn(true);
         when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(false);
         input.append("hello");
 
@@ -1006,5 +1009,18 @@ class MessageSenderTurnRoutesTest {
         verify(statusController, never()).disarmRunWatchdog();
         assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
         assertEquals(false, turnEndedCallbackRan.get());
+    }
+
+    @Test
+    void aKiroHarnessWithoutTheSteerAdvertisementQueues() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);
+        when(proc.supportsKiroSteering()).thenReturn(false);
+        input.append("hello");
+
+        sender.sendMessage();
+
+        verify(queue).enqueue("hello");
+        verify(proc, never()).kiroSteerMessage(anyString(), anyString());
     }
 }

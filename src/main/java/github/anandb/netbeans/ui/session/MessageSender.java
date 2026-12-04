@@ -707,7 +707,7 @@ public class MessageSender {
         if (caps != null && caps.supportsWhisperSteer() && proc.supportsWhisperSteering()) {
             return tryWhisperSteer(text, proc);
         }
-        if (caps != null && caps.supportsKiroSteer()) {
+        if (caps != null && caps.supportsKiroSteer() && proc.supportsKiroSteering()) {
             return tryKiroSteer(text, proc);
         }
         return false;
@@ -893,9 +893,11 @@ public class MessageSender {
     /**
      * Steers through Kiro's {@code _session/steer} notification. Sent without a JSON-RPC
      * {@code id} so the server's {@code end_turn} reply never reaches the client and cannot
-     * interfere with the running turn's SSE stream. Text-only: messages with attachments fall
-     * back to the queue route. Kiro does not echo the guidance back, so no {@code SteerEchoes}
-     * expectation is registered.
+     * interfere with the running turn's SSE stream. Only attempted when the running build
+     * advertises {@code _session/steer} in {@code agentCapabilities._meta.kiro.extensionMethods};
+     * builds that omit it silently drop the notification and fall back to the queue route.
+     * Text-only: messages with attachments fall back to the queue route. Kiro does not echo
+     * the guidance back, so no {@code SteerEchoes} expectation is registered.
      */
     private boolean tryKiroSteer(String text, ProcessControl proc) {
         if (text == null || text.isBlank() || !attachmentManager.getAttachments().isEmpty()) {

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -26,5 +27,28 @@ public final class KiroSteerRequest {
         params.put("sessionId", sessionId);
         params.put("message", text == null ? "" : text);
         return params;
+    }
+
+    /**
+     * True when an {@code initialize} result advertises {@code _session/steer}.
+     * Kiro lists supported vendor methods in
+     * {@code agentCapabilities._meta.kiro.extensionMethods}; builds that omit it
+     * silently drop the notification.
+     */
+    public static boolean advertised(JsonNode initializeResult) {
+        if (initializeResult == null) {
+            return false;
+        }
+        JsonNode methods = initializeResult
+                .path("agentCapabilities").path("_meta").path("kiro").path("extensionMethods");
+        if (!methods.isArray()) {
+            return false;
+        }
+        for (JsonNode m : methods) {
+            if (METHOD.equals(m.asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

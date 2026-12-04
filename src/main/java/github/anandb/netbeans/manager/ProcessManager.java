@@ -509,6 +509,11 @@ public class ProcessManager implements ProcessControl {
     }
 
     @Override
+    public boolean supportsKiroSteering() {
+        return serverLifecycle.isKiroSteerSupported();
+    }
+
+    @Override
     public boolean whisperMessage(String sessionId, String text) {
         AcpProtocolClient client = rpcClient.get();
         // sendNotification drops everything after close(), so report that as "no connection"

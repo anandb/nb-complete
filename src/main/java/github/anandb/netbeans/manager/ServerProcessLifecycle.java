@@ -30,6 +30,7 @@ import github.anandb.netbeans.support.ProcessTerminator;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.support.TimingConstants;
+import github.anandb.netbeans.support.KiroSteerRequest;
 import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
@@ -103,6 +104,7 @@ class ServerProcessLifecycle {
      * older builds ignore the notification, so mid-turn input queues until it is advertised.
      */
     private volatile boolean whisperSteeringSupported;
+    private volatile boolean kiroSteerSupported;
     /** Listener fired once the harness is resolved after the initialize handshake. */
     private volatile Consumer<Harness> harnessListener;
     private RequestProcessor reconnectRP;
@@ -154,6 +156,10 @@ class ServerProcessLifecycle {
     /** Whether the agent advertised Dirac's {@code dev.dirac/whisper} guidance notification. */
     boolean isWhisperSteeringSupported() {
         return whisperSteeringSupported;
+    }
+
+    boolean isKiroSteerSupported() {
+        return kiroSteerSupported;
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.delete}. */
@@ -374,6 +380,7 @@ class ServerProcessLifecycle {
             embeddedContextSupported = false;
             sessionSteeringSupported = false;
             whisperSteeringSupported = false;
+            kiroSteerSupported = false;
 
             AcpProtocolClient client = new AcpProtocolClient(serverProcess);
             this.rpcClient.set(client);
@@ -586,6 +593,7 @@ class ServerProcessLifecycle {
                         // not at the top level, and only a build that advertises whisper
                         // accepts the guidance notification.
                         whisperSteeringSupported = WhisperRequest.advertised(res);
+                        kiroSteerSupported = KiroSteerRequest.advertised(res);
                         // Prompt capabilities decide how an attachment reaches the
                         // agent: embedded resources need embeddedContext, otherwise
                         // the client inlines text or sends a resource link.

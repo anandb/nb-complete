@@ -81,6 +81,14 @@ public interface ProcessControl {
     boolean whisperMessage(String sessionId, String text);
 
     /**
+     * Whether the agent advertised Kiro's {@code _session/steer} notification
+     * in {@code agentCapabilities._meta.kiro.extensionMethods} during the
+     * {@code initialize} handshake. Per connection: false before the handshake
+     * completes and after a restart until the new process answers.
+     */
+    boolean supportsKiroSteering();
+
+    /**
      * Adds text to the running turn through Kiro's {@code _session/steer} notification.
      * Sent without a JSON-RPC {@code id} so the server's {@code end_turn} reply never
      * reaches the client. Carries no attachment blocks.
