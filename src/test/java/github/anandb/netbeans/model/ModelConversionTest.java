@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModelConversionTest {
 
@@ -49,6 +50,37 @@ class ModelConversionTest {
         assertEquals("code", options.get(1).currentValue());
         assertNull(ConfigOptionConverter.fromModelsAndModes(null, null));
         assertNull(ConfigOptionConverter.fromModelsAndModes(new ModelsInfo(null, null), new ModesInfo(null, null)));
+    }
+
+    @Test
+    void keepsTheCurrentModelSelectableWhenTheServerOmitsIt() {
+        ModelsInfo models = new ModelsInfo(List.of(new AvailableModel("acme:model-a", "Model A", null)),
+                "acme:model-b");
+        List<SessionConfigOption> options = ConfigOptionConverter.fromModelsAndModes(models, null);
+        assertEquals(1, options.size());
+        assertEquals("acme:model-b", options.get(0).currentValue());
+        assertEquals(2, options.get(0).options().size());
+        assertTrue(options.get(0).options().stream()
+                .anyMatch(o -> "acme:model-b".equals(o.value())));
+    }
+
+    @Test
+    void keepsTheCurrentModelWhenTheServerSendsNoRows() {
+        List<SessionConfigOption> options = ConfigOptionConverter.fromModelsAndModes(
+                new ModelsInfo(List.of(), "acme:model-b"), null);
+        assertEquals(1, options.size());
+        assertEquals(1, options.get(0).options().size());
+        assertEquals("model-b", options.get(0).options().get(0).name());
+    }
+
+    @Test
+    void keepsTheCurrentModelWhenTheServerOmitsTheList() {
+        List<SessionConfigOption> options = ConfigOptionConverter.fromModelsAndModes(
+                new ModelsInfo(null, "acme:model-b"), null);
+        assertEquals(1, options.size());
+        assertEquals("acme:model-b", options.get(0).currentValue());
+        assertEquals(1, options.get(0).options().size());
+        assertEquals("acme:model-b", options.get(0).options().get(0).value());
     }
 
     @Test

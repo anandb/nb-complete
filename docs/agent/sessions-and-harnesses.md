@@ -25,6 +25,19 @@ Read this when: working on session lifecycle, session/load, harness identity, wo
   a text-only `/discard` past the pending turn. The gateway keeps the session's previously
   bound MCP servers, so the read-only attach does not strip the `nb` tools.
 
+## Session Model State May Omit The Current Model
+
+- ACP does not require `currentModelId` to appear in `availableModels`, and the list
+  may be absent entirely. `ConfigOptionConverter` always emits a row for the current
+  model. Keep that rule generic: without the row the combo falls back to the first
+  listed model and displays it as active while the session runs the omitted one.
+  Observed trigger: Hermes 0.23.2+ leaves a discovery-gated Codex model (Astra /
+  GPT-6.2) out of the list.
+- Hermes 0.23.1+ replays a safety-refused turn as a `user_message_chunk` tagged
+  `_meta.hermes.contentRefused`, followed by the harness's refusal notice as an
+  agent message. `SessionUpdate` ignores unknown `_meta` on purpose (the pair still
+  renders: the user's ask plus the notice). Do not start filtering that chunk out.
+
 ## Harness Identity For Custom Binaries And Containers
 - `acpHarnessId` is written only by onboarding (`AssistantTopComponent.onHarnessSelected`)
   and `ACPOptionsPanel.store()`. The Options **Harness** combo

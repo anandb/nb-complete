@@ -167,7 +167,7 @@ harnesses:
     iconBase: "hermes"
     binaryNames: ["hermes"]
     launchArgs: "acp"
-    prerequisites: "Requires Python 3.10+. Enable ACP with: cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'."
+    prerequisites: "Requires Python 3.11+. Enable ACP with: hermes pm install --extra acp."
     docsUrl: "https://hermes-agent.nousresearch.com/docs/user-guide/features/acp"
     requiresMessageQueue: true
     injectsEditorContext: false

@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Converts Claude's models/modes response format to SessionConfigOption format
- * for use by ConfigPanelController.
+ * Converts the structured {@code models}/{@code modes} fields of a session
+ * response into the {@code SessionConfigOption} list used by
+ * {@code ConfigPanelController}.
  */
 public final class ConfigOptionConverter {
 
@@ -22,17 +23,29 @@ public final class ConfigOptionConverter {
 
         List<SessionConfigOption> options = new ArrayList<>();
 
-        if (models != null && models.availableModels() != null) {
-            List<SessionConfigSelectOption> modelOptions = models.availableModels().stream()
-                    .map(m -> new SessionConfigSelectOption(m.modelId(), m.name(), m.description()))
-                    .toList();
+        String currentModel = models == null ? null : models.currentModelId();
+        if (models != null && (models.availableModels() != null || !isBlank(currentModel))) {
+            List<SessionConfigSelectOption> modelOptions = new ArrayList<>();
+            if (models.availableModels() != null) {
+                for (AvailableModel m : models.availableModels()) {
+                    modelOptions.add(new SessionConfigSelectOption(m.modelId(), m.name(), m.description()));
+                }
+            }
+            // ACP does not require currentModelId to appear in availableModels (a harness
+            // may list only what it can offer). Keep the running model in the combo, or it
+            // falls back to the first row and names a model the session is not using.
+            if (!isBlank(currentModel)
+                    && modelOptions.stream().noneMatch(o -> currentModel.equals(o.value()))) {
+                modelOptions.add(new SessionConfigSelectOption(
+                        currentModel, modelDisplayName(currentModel), null));
+            }
             options.add(new SessionConfigOption(
                     "model",
                     "Model",
                     "Select the AI model",
                     "model",
                     "select",
-                    models.currentModelId(),
+                    currentModel,
                     modelOptions));
         }
 
@@ -51,5 +64,17 @@ public final class ConfigOptionConverter {
         }
 
         return options.isEmpty() ? null : options;
+    }
+
+    /** Display name for a current model the harness listed without one: the id after its
+     *  provider qualifier ({@code provider:model}, {@code custom:name:model}). */
+    private static String modelDisplayName(String modelId) {
+        int sep = modelId.lastIndexOf(':');
+        String tail = sep >= 0 && sep < modelId.length() - 1 ? modelId.substring(sep + 1) : modelId;
+        return tail.isBlank() ? modelId : tail;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

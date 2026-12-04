@@ -15,10 +15,9 @@
 
 After installing, enable ACP support:
 
-<pre><code>cd ~/.hermes/hermes-agent
-uv pip install -e '.&#91;acp&#93;'</code></pre>
+<pre><code>hermes pm install --extra acp</code></pre>
 
-Requires Python 3.10+.
+Requires Python 3.11+.
 
 #### About
 
