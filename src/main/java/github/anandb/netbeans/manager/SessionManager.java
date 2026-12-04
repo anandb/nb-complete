@@ -524,9 +524,14 @@ public class SessionManager implements SessionQuery, SessionControl,
         // equality check and the descendant query, routing updates to the wrong
         // session (TOCTOU).
         String currentSid = this.currentSessionId;
-        if (updateSessionId != null
-                && (updateSessionId.equals(currentSid)
-                    || cacheManager.isDescendantOfCurrent(updateSessionId, currentSid))) {
+        // A harness system notice (Kiro rate-limit pauses) is account-wide and carries no
+        // session id; it belongs to the panel the user is looking at, not to a background one.
+        boolean globalSystemNotice = update.update() != null
+                && update.update().type() == MessageType.system_notice;
+        if (globalSystemNotice
+                || (updateSessionId != null
+                    && (updateSessionId.equals(currentSid)
+                        || cacheManager.isDescendantOfCurrent(updateSessionId, currentSid)))) {
             events.sessionUpdate(update);
         } else {
             LOG.fine("Ignoring update for background session: {0}", updateSessionId);

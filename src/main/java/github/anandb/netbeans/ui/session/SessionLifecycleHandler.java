@@ -374,6 +374,17 @@ public class SessionLifecycleHandler implements SessionListener {
             }
 
             @Override
+            public void onSystemNotice(String level, String message) {
+                if (message == null || message.isBlank()) {
+                    return;
+                }
+                // Global notices carry no session id; runForSession(null, ...) still fires.
+                String noticeSessionId = update.params() != null ? update.params().sessionId() : null;
+                runForSession(noticeSessionId,
+                        () -> chatPanel.addMessage(ProcessedMessage.createInfo(message)));
+            }
+
+            @Override
             public void onSteerQueued(String sessionId, String messageId, boolean queued) {
                 if (messageId == null) {
                     return;

@@ -27,6 +27,11 @@
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 
 ### Fixes
+- **Kiro rate-limit notices reach the thread**: `_kiro/system/notify` is now handled instead of
+  dropped. A message such as "You're using credits faster than your rate limit allows. Retrying
+  in 5 minutes." becomes a persistent info bubble, so a long account-level pause no longer looks
+  like a frozen Sending/Stop panel. The notice is account-wide, so it is routed to the active
+  panel rather than filtered away as a background-session update.
 - **No ACP write before the agent is listening**: every spawned harness now waits five
   seconds before the `initialize` handshake, so a runtime that boots its own CLI (Dirac's
   Node process takes a few seconds) cannot miss or misread the first message. The reader

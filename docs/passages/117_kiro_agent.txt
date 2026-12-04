@@ -32,6 +32,7 @@ Kiro in BeanBot supports:
 #### Notes
 
 - **Credits, not tokens**: Kiro reports context percentage and credit usage, not per-turn token counts, so the token panel stays empty for this harness.
+- **Rate-limit notices**: when Kiro pauses for an account limit, its warning appears in the chat as an info card (for example, "Retrying in 5 minutes"), so the still-running turn does not look frozen.
 - **MCP tools**: Kiro accepts the plugin's MCP servers over HTTP or SSE and forwards the Bearer header, so the IDE's tools are offered beside Kiro's built-in tools.
 - **Provider switching stays in the CLI**: to change account or identity provider, run <code>kiro-cli login</code> again.
 

@@ -776,6 +776,29 @@ class SessionManagerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void accountWideSystemNoticeReachesTheActivePanelWithoutASessionId() throws Exception {
+        driveToStreaming("s1");
+        ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(sse.capture());
+        AtomicBoolean routed = new AtomicBoolean();
+        sessionManager.addSessionListener(new SessionListener() {
+            @Override public void onSessionListUpdated(List<Session> sessions) {}
+            @Override public void onSessionStarted(String sessionId) {}
+            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
+            @Override public void onSessionLoading(boolean loading) {}
+            @Override public void onSessionError(String message) {}
+            @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
+        });
+
+        sse.getValue().accept(SessionUpdate.syntheticSystemNotice(
+                "warning", "Retrying in 5 minutes."));
+
+        assertTrue(routed.get(),
+                "a global notice must not be dropped as a background-session update");
+    }
+
+    @Test
     void testGetSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));

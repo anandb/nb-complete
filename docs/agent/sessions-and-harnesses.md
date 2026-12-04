@@ -171,6 +171,13 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   `context_usage`, `turn_completion`, `session_usage` in credits, `focus_update` titles).
   Only the standard `title` field drives a live rename; unknown `_meta.kiro.kind` values must
   be ignored. Credit usage is not token usage, so the token panel stays empty.
+- `_kiro/system/notify` (`{level, message}`) reports account-level pauses such as a rate-limit
+  wait. `ServerProcessLifecycle.decodeKiroSystemNotice` turns it into a synthetic
+  `system_notice` update with no session id; `SessionManager` routes that type to the active
+  panel even without an id, `StrategyRegistry` calls `UIHandler.onSystemNotice`, and the thread
+  renders `ProcessedMessage.createInfo(message)`. Do not treat the following stream silence as
+  a retry signal or drop the notice: the prompt stays open while Kiro waits, and this bubble is
+  the only explanation the user gets.
 
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as

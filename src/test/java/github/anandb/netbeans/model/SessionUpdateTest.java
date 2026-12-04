@@ -20,10 +20,23 @@ class SessionUpdateTest {
     }
 
     @Test
+    void syntheticSystemNoticeCarriesLevelAndTextWithoutASession() {
+        SessionUpdate update = SessionUpdate.syntheticSystemNotice(
+                "warning", "You're using credits faster than your rate limit allows.");
+
+        assertEquals(MessageType.system_notice, update.update().type());
+        assertEquals("warning", update.kind());
+        assertEquals("You're using credits faster than your rate limit allows.",
+                update.content().asText());
+        assertNull(update.params().sessionId(),
+                "account-wide notices belong to the active panel, not a session");
+    }
+
+    @Test
     void testNestedMessageInUpdate() {
         Message msg = new Message("m1", "thought", null, null, "thinking");
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-            MessageType.message, null, null, "m1", null, msg, null, null, true, null, null, null, null, null, 
+            MessageType.message, null, null, "m1", null, msg, null, null, true, null, null, null, null, null,
                 null, null, null, null, null, null, null
         );
         SessionUpdate.Params params = new SessionUpdate.Params("s1", data);

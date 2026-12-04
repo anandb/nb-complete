@@ -3,6 +3,7 @@ package github.anandb.netbeans.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import github.anandb.netbeans.model.ModelRecords.Agent;
 
 import java.util.List;
@@ -29,6 +30,19 @@ public record SessionUpdate(
         UpdateData data = new UpdateData(type, null, null, null, null, null, null, null, null, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null);
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(sessionId, data));
+    }
+
+    /**
+     * Builds the plugin-synthesized update for a harness system notice (Kiro
+     * {@code _kiro/system/notify}). System notices are global, so the update carries no
+     * session id; {@code SessionManager} routes it to the active panel. The notice level
+     * travels in {@code kind}, and the text in {@code content}.
+     */
+    public static SessionUpdate syntheticSystemNotice(String level, String message) {
+        UpdateData data = new UpdateData(MessageType.system_notice, null, null, null,
+                TextNode.valueOf(message == null ? "" : message), null, null, null, null, null,
+                level, null, null, null, null, null, null, null, null, null, null);
+        return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(null, data));
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

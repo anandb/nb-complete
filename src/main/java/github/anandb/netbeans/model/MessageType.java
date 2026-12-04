@@ -26,6 +26,8 @@ public enum MessageType {
     info,
     /** Plugin-authored card in the thread (session notices); never arrives from the wire. */
     notice,
+    /** Plugin-synthesized harness system notice (Kiro {@code _kiro/system/notify}); never on the wire. */
+    system_notice,
     responding_finished,
     end_turn;
 

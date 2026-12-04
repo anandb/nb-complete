@@ -1,11 +1,15 @@
 package github.anandb.netbeans.manager;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
+import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,6 +134,30 @@ class ServerProcessLifecycleTest {
                     () -> server.readFromClient(600, TimeUnit.MILLISECONDS),
                     "a stopped process must not receive the deferred handshake");
         }
+    }
+
+    @Test
+    void kiroSystemNoticeBecomesAPersistentNoticeWithItsLevel() {
+        ObjectNode params = MapperSupplier.get().createObjectNode()
+                .put("level", "warning")
+                .put("message", "You're using credits faster than your rate limit allows. Retrying in 5 minutes.");
+
+        SessionUpdate notice = ServerProcessLifecycle.decodeKiroSystemNotice(params);
+
+        assertNotNull(notice);
+        assertEquals(MessageType.system_notice, notice.update().type());
+        assertEquals("warning", notice.kind());
+        assertEquals("You're using credits faster than your rate limit allows. Retrying in 5 minutes.",
+                notice.content().asText());
+        assertNull(notice.params().sessionId(), "the notice is account-wide, not session-scoped");
+    }
+
+    @Test
+    void kiroSystemNoticeWithoutTextIsDropped() {
+        ObjectNode params = MapperSupplier.get().createObjectNode().put("level", "warning");
+
+        assertNull(ServerProcessLifecycle.decodeKiroSystemNotice(params));
+        assertNull(ServerProcessLifecycle.decodeKiroSystemNotice(null));
     }
 
     @Test

@@ -138,6 +138,15 @@ public class StrategyRegistry implements UpdateDispatcher {
                 handler.showStatus(message);
             }
 
+            case "system_notice" -> {
+                String message = extractText(update.content());
+                if (isBlank(message)) {
+                    LOG.fine("Ignoring system_notice without a message, update={0}", update);
+                    return;
+                }
+                handler.onSystemNotice(update.kind(), message);
+            }
+
             case "session_info_update" -> {
                 // Session data is merged into SessionManager's cache before strategy
                 // dispatch. Do not refresh the list for retry metadata updates.

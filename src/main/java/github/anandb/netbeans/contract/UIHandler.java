@@ -57,6 +57,15 @@ public interface UIHandler {
     }
 
     /**
+     * Shows a harness system notice as a persistent info bubble in the thread. Kiro sends
+     * {@code _kiro/system/notify} for account-level events such as a rate-limit pause; dropping
+     * it leaves the user staring at a stalled turn with no explanation. {@code level} is the
+     * harness's own severity ({@code warning}, {@code error}, ...), {@code message} its text.
+     */
+    default void onSystemNotice(String level, String message) {
+    }
+
+    /**
      * Marks a steered user message as accepted-but-queued by the harness, or as delivered
      * when its echo arrives. goose announces an accepted steer on {@code session_info_update}
      * as {@code _meta.goose.queuedSteer}; until the echo lands the turn has not consumed it.

@@ -41,6 +41,8 @@ import github.anandb.netbeans.model.McpAuthMode;
  */
 class ServerProcessLifecycle {
     private static final Logger LOG = Logger.from(ServerProcessLifecycle.class);
+    /** Kiro's account-level notice channel (rate limits, quota pauses). */
+    private static final String KIRO_SYSTEM_NOTIFY = "_kiro/system/notify";
 
     private final AtomicReference<AcpProtocolClient> rpcClient;
     private final ToolExecutor toolExecutor;
@@ -433,6 +435,18 @@ class ServerProcessLifecycle {
                     "Dirac steering status {0} for session {1}",
                     new Object[]{params.path("status").asText(""), params.path("sessionId").asText("")}));
 
+            // Kiro reports account-level pauses here (rate limits, quota warnings). The prompt
+            // stays open while Kiro waits, so the notice must reach the thread instead of being
+            // dropped: otherwise the panel sits in Sending/Stop with no explanation.
+            client.onNotification(KIRO_SYSTEM_NOTIFY, params -> {
+                SessionUpdate notice = decodeKiroSystemNotice(params);
+                if (notice == null) {
+                    LOG.fine("Ignoring empty Kiro system notice");
+                    return;
+                }
+                onNotify.accept(notice);
+            });
+
             // Wait before the first write: a harness that boots its own runtime may
             // not have attached its stdio yet. The reader is already running above,
             // so nothing sent by the agent during the wait is lost.
@@ -473,6 +487,22 @@ class ServerProcessLifecycle {
         fsCaps.put("writeTextFile", policy == AcpFsPolicy.ALLOW
                 || policy == AcpFsPolicy.READ_ANY_WRITE_PROJECT);
         return fsCaps;
+    }
+
+    /**
+     * Decodes Kiro's {@code _kiro/system/notify} params ({@code {level, message}}) into the
+     * update the UI renders as an info bubble. Returns {@code null} for an empty message so the
+     * caller can ignore it; a missing level is allowed.
+     */
+    static SessionUpdate decodeKiroSystemNotice(JsonNode params) {
+        if (params == null) {
+            return null;
+        }
+        String message = params.path("message").asText("");
+        if (message.isBlank()) {
+            return null;
+        }
+        return SessionUpdate.syntheticSystemNotice(params.path("level").asText(""), message);
     }
 
     /**

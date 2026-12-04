@@ -278,6 +278,28 @@ class StrategyRegistryDispatchTest {
     }
 
     @Test
+    void systemNoticeIsForwardedAsAPersistentNotice() {
+        SessionUpdate notice = SessionUpdate.syntheticSystemNotice(
+                "warning", "Retrying in 5 minutes.");
+
+        registry.handle(update("s1", notice.update()), handler);
+
+        verify(handler).onSystemNotice("warning", "Retrying in 5 minutes.");
+        verify(handler, never()).displayMessage(any());
+        verify(handler, never()).showStatus(any());
+    }
+
+    @Test
+    void systemNoticeWithoutTextRendersNothing() {
+        SessionUpdate notice = SessionUpdate.syntheticSystemNotice("warning", " ");
+
+        registry.handle(update("s1", notice.update()), handler);
+
+        verify(handler, never()).onSystemNotice(any(), any());
+        verify(handler, never()).displayMessage(any());
+    }
+
+    @Test
     void statusMessageWithoutTextRendersNothing() {
         ObjectNode status = MAPPER.createObjectNode().put("type", "notice");
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
