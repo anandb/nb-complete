@@ -38,7 +38,7 @@ final class McpSessionStatusBuilder {
 
         if (rejected) {
             List<McpServerStatus> rows = new ArrayList<>();
-            if (embeddedEnabled) {
+            if (embeddedEnabled && embedded != null) {
                 rows.add(notAttached(embedded));
             }
             for (Map<String, Object> extra : extrasSafe) {
@@ -53,13 +53,15 @@ final class McpSessionStatusBuilder {
             McpServerStatus row = rowFor(entry);
             if ("nb".equals(row.name())) {
                 embeddedAccepted = true;
-                rows.add(embedded.state() == McpServerStatus.State.READY ? embedded : row);
+                // Surface the embedded server's own state: it may have failed to start
+                // or still be binding, and a generic ATTACHED row would hide that.
+                rows.add(embedded != null ? embedded : row);
             } else {
                 rows.add(new McpServerStatus(row.name(), row.transport(),
                         McpServerStatus.State.ATTACHED, ""));
             }
         }
-        if (!embeddedAccepted) {
+        if (!embeddedAccepted && embedded != null) {
             boolean needsAttention = embeddedEnabled && embedded.state() != McpServerStatus.State.READY;
             boolean explainMissing = !embeddedEnabled && !rows.isEmpty();
             if (needsAttention || explainMissing) {
@@ -71,15 +73,20 @@ final class McpSessionStatusBuilder {
     }
 
     private static McpServerStatus notAttached(McpServerStatus row) {
-        return new McpServerStatus(row.name(), row.transport(), McpServerStatus.State.NOT_ATTACHED, "");
+        // Keep the detail: an embedded FAILED row explains the empty receipt,
+        // and extras carry no detail anyway.
+        return new McpServerStatus(row.name(), row.transport(), McpServerStatus.State.NOT_ATTACHED,
+                row.detail());
     }
 
     private static McpServerStatus rowFor(Map<String, Object> entry) {
         Object name = entry == null ? null : entry.get("name");
         Object type = entry == null ? null : entry.get("type");
+        String nameText = name == null ? "" : name.toString().strip();
+        String typeText = type == null ? "" : type.toString().strip();
         return new McpServerStatus(
-                name == null ? "" : name.toString(),
-                type == null ? "stdio" : type.toString(),
+                nameText.isEmpty() ? "(unnamed server)" : nameText,
+                typeText.isEmpty() ? "stdio" : typeText,
                 McpServerStatus.State.ATTACHED,
                 "");
     }

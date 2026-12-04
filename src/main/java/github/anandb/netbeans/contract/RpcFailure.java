@@ -44,7 +44,8 @@ public interface RpcFailure {
 
     /**
      * Numeric value of {@code data.<field>}, or {@code fallback} when the error carries no
-     * {@code data} object, or the field is absent or not a number. Opencode classifies
+     * {@code data} object, or the field is absent or not numeric. Numeric strings count:
+     * harnesses disagree on the JSON type ("429" vs 429). Opencode classifies
      * provider failures with {@code data.status} and {@code data.retryAfterMs}.
      */
     default long dataLong(String field, long fallback) {

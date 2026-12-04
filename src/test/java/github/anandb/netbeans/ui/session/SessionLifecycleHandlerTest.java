@@ -241,6 +241,26 @@ class SessionLifecycleHandlerTest {
     }
 
     @Test
+    void aCompletedCompactionRestoresTheLiveStatus() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        UpdateDispatcher dispatcher = (update, ui) -> ui.showCompactionStatus("completed", "");
+        PlatformBridge bridge = mock(PlatformBridge.class);
+        when(bridge.service(UpdateDispatcher.class)).thenReturn(dispatcher);
+        platformBridgeMock.when(PlatformBridge::get).thenReturn(bridge);
+        SessionLifecycleHandler handler = newHandler();
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.session_info_update,
+                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null);
+
+        handler.onSessionUpdate(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
+                SessionUpdate.METHOD, new SessionUpdate.Params("s1", data)));
+        flushEdt();
+
+        verify(statusController).setStatus("STATUS_Responding");
+    }
+
+    @Test
     void showArchivedKeepsArchivedCurrentSessionSelected() throws Exception {
         setUpMocks(true);
         stubCurrent("arch-1");

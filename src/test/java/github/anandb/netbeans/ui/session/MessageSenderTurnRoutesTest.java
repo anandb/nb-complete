@@ -721,6 +721,43 @@ class MessageSenderTurnRoutesTest {
     }
 
     @Test
+    void aFutureProviderLimitNameIsNamed() throws Exception {
+        // The errorName vocabulary grows; a limit-like word under provider.* classifies
+        // without an allowlist update.
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.sendMessage(anyString(), anyString(), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
+                        RpcFailure.INTERNAL_ERROR, "Server overloaded",
+                        Map.of("errorName", "provider.overloaded"))));
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertTrue(lastErrorText().contains("Rate limited"),
+                "a limit-like provider.* name must classify: " + lastErrorText());
+    }
+
+    @Test
+    void aNonLimitProviderNameStaysGeneric() throws Exception {
+        // The prefix alone must not swallow unrelated provider failures (auth, config).
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.sendMessage(anyString(), anyString(), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
+                        RpcFailure.INTERNAL_ERROR, "Bad provider credentials",
+                        Map.of("errorName", "provider.auth"))));
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertTrue(!lastErrorText().contains("Rate limited"),
+                "a non-limit provider.* name must not classify as a limit: " + lastErrorText());
+    }
+
+    @Test
     void anUnclassifiedFailureKeepsThePlainServerMessage() throws Exception {
         session(true);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);

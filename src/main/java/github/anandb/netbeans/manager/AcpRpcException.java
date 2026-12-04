@@ -66,7 +66,21 @@ public final class AcpRpcException extends RuntimeException implements RpcFailur
             return fallback;
         }
         JsonNode value = data.get(field);
-        return value != null && value.isNumber() ? value.asLong() : fallback;
+        if (value == null || value.isNull()) {
+            return fallback;
+        }
+        if (value.isNumber()) {
+            return value.asLong();
+        }
+        // Some harnesses encode numeric fields as strings ("429").
+        if (value.isTextual()) {
+            try {
+                return Long.parseLong(value.asText().strip());
+            } catch (NumberFormatException notNumeric) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 
     /** True when the server does not implement the requested method. */

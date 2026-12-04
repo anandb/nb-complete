@@ -152,13 +152,19 @@ class HarnessCatalogTest {
         assertSame(HarnessCatalog.OPENCODE_V2,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.0.20", false));
         assertTrue(HarnessCatalog.OPENCODE_V2.requiresMessageQueue());
+        // A stale V2 input normalizes to the same variant, not a third one.
+        assertSame(HarnessCatalog.OPENCODE_V2,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE_V2, "2.0.20", false));
     }
 
     @Test
     void opencodeV2WithSteeringAdvertisementKeepsTheBaseEntry() {
-        // 2.2.7 restored `_session/steering` and advertises it; the handshake wins.
+        // 2.2.7 restored `_session/steering` and advertises it; the handshake wins,
+        // and a stale V2 input collapses back to the base entry.
         assertSame(HarnessCatalog.OPENCODE,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "2.4.4", true));
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE_V2, "2.4.4", true));
         assertFalse(HarnessCatalog.OPENCODE.requiresMessageQueue());
     }
 
@@ -198,13 +204,18 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void unknownVersionKeepsCatalogCapabilities() {
-        assertSame(HarnessCatalog.OPENCODE,
+    void unknownVersionWithoutSteeringAdvertisementQueuesSafely() {
+        // No advertisement and nothing parseable to contradict it: queueing only
+        // delays delivery, while steering into a non-steering turn drops the
+        // in-flight prompt. v1 keeps steering; other harnesses pass through.
+        assertSame(HarnessCatalog.OPENCODE_V2,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, null, false));
-        assertSame(HarnessCatalog.OPENCODE,
+        assertSame(HarnessCatalog.OPENCODE_V2,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "  ", false));
-        assertSame(HarnessCatalog.OPENCODE,
+        assertSame(HarnessCatalog.OPENCODE_V2,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "v2.0", false));
+        assertSame(HarnessCatalog.OPENCODE,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.OPENCODE, "1.9.3", true));
         assertSame(HarnessCatalog.UNKNOWN,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.UNKNOWN, "2.0.0", false));
         assertNull(HarnessCatalog.forAgentVersion(null, "2.0.0", false));

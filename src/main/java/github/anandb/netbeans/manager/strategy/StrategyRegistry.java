@@ -720,6 +720,8 @@ public class StrategyRegistry implements UpdateDispatcher {
     /**
      * Surfaces opencode's per-session {@code _meta} status: a scheduled provider retry and
      * compaction progress. Other harnesses leave both keys out, so this is a no-op for them.
+     * A retry object without a positive attempt is malformed, not cleared: only an explicit
+     * null clears the indicator, so a bad payload cannot wipe a live countdown.
      */
     private static void showHarnessMetaStatus(SessionUpdate update, UIHandler handler) {
         JsonNode meta = update.meta();
@@ -730,10 +732,17 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (retry != null) {
             if (retry.isNull()) {
                 handler.showRetryStatus(0, null, null);
+            } else if (retry.isObject()) {
+                long attempt = metaLong(retry, "attempt", -1);
+                if (attempt <= 0) {
+                    LOG.fine("Ignoring opencode/retry without a positive attempt: {0}", retry);
+                } else {
+                    handler.showRetryStatus((int) Math.min(attempt, Integer.MAX_VALUE),
+                            retry.path("nextRetryAt").asText(""),
+                            retry.path("error").path("message").asText(""));
+                }
             } else {
-                handler.showRetryStatus(retry.path("attempt").asInt(0),
-                        retry.path("nextRetryAt").asText(""),
-                        retry.path("error").path("message").asText(""));
+                LOG.fine("Ignoring malformed opencode/retry: {0}", retry);
             }
         }
         JsonNode compaction = meta.get("opencode/compaction");
@@ -741,6 +750,25 @@ public class StrategyRegistry implements UpdateDispatcher {
             handler.showCompactionStatus(compaction.path("status").asText(""),
                     compaction.path("error").path("message").asText(""));
         }
+    }
+
+    /** Numeric-or-numeric-string field reader; {@code fallback} when absent or not numeric. */
+    private static long metaLong(JsonNode node, String field, long fallback) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return fallback;
+        }
+        if (value.isNumber()) {
+            return value.asLong();
+        }
+        if (value.isTextual()) {
+            try {
+                return Long.parseLong(value.asText().strip());
+            } catch (NumberFormatException notNumeric) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 
 }

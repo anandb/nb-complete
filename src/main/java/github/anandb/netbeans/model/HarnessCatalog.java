@@ -107,16 +107,19 @@ public final class HarnessCatalog {
      * <p>The catalog holds one entry per harness, but a harness's capabilities
      * can change across major releases: OpenCode v2 dropped mid-turn steering and
      * only restored it in 2.2.7 behind {@code _meta.steering.supported}. The
-     * handshake is authoritative, so an advertising build keeps the base entry;
-     * a 2.x build that does not advertise it queues ({@link #OPENCODE_V2}). Call
-     * this with the {@code agentInfo.version} and the steering flag from the
+     * handshake is authoritative, so an advertising build keeps the base entry
+     * (a {@code V2} input collapses back to it); a 2.x build that does not
+     * advertise it queues ({@link #OPENCODE_V2}). An unknown version without the
+     * advertisement queues as well: delayed delivery is safe, while a second
+     * prompt into a non-steering turn drops the in-flight prompt. Call this with
+     * the {@code agentInfo.version} and the steering flag from the
      * {@code initialize} response before publishing the resolved harness.</p>
      *
      * @param harness             the catalog harness resolved for this process
      * @param agentVersion        the reported agent version, or {@code null} when absent
      * @param steeringAdvertised  whether the agent advertised {@code _meta.steering.supported}
-     * @return the runtime variant to use, or {@code harness} unchanged when the
-     *         version is unknown or carries no delta
+     * @return the runtime variant to use: the base entry, or {@link #OPENCODE_V2}
+     *         when the handshake rules steering out
      */
     public static Harness forAgentVersion(Harness harness, String agentVersion,
                                           boolean steeringAdvertised) {
@@ -124,9 +127,10 @@ public final class HarnessCatalog {
             return harness;
         }
         if (steeringAdvertised) {
-            return harness;
+            return OPENCODE;
         }
-        return majorVersion(agentVersion) >= OPENCODE_STEERING_REMOVED_MAJOR ? OPENCODE_V2 : harness;
+        int major = majorVersion(agentVersion);
+        return major >= OPENCODE_STEERING_REMOVED_MAJOR || major < 0 ? OPENCODE_V2 : OPENCODE;
     }
 
     /**

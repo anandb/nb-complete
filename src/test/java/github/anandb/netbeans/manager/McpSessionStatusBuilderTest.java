@@ -127,6 +127,36 @@ class McpSessionStatusBuilderTest {
         assertEquals("", row.detail());
     }
 
+    @Test
+    void anAcceptedNbEntrySurfacesTheEmbeddedFailureInsteadOfClaimingAttached() {
+        McpSessionStatus status = build(List.of(entry("nb", "http"), entry("laravel-boost", "stdio")),
+                new McpServerStatus("nb", "http", McpServerStatus.State.FAILED, "Address already in use"),
+                List.of(), true, false, false, true);
+
+        assertEquals(McpServerStatus.State.FAILED, status.servers().get(0).state());
+        assertEquals("Address already in use", status.servers().get(0).detail());
+        assertEquals(McpServerStatus.State.ATTACHED, status.servers().get(1).state());
+    }
+
+    @Test
+    void theRejectedLayoutKeepsTheEmbeddedFailureReason() {
+        McpSessionStatus status = build(List.of(),
+                new McpServerStatus("nb", "http", McpServerStatus.State.FAILED, "Address already in use"),
+                List.of(entry("laravel-boost", "stdio")), true, true, false, true);
+
+        assertTrue(status.rejected());
+        assertEquals(McpServerStatus.State.NOT_ATTACHED, status.servers().get(0).state());
+        assertEquals("Address already in use", status.servers().get(0).detail());
+    }
+
+    @Test
+    void anUnnamedEntryRendersAPlaceholderInsteadOfABlankBullet() {
+        McpSessionStatus status = build(List.of(Map.of("type", "stdio")), NB_READY,
+                List.of(), true, false, false, true);
+
+        assertEquals("(unnamed server)", status.servers().get(0).name());
+    }
+
     private static McpSessionStatus build(List<Map<String, Object>> accepted, McpServerStatus embedded,
             List<Map<String, Object>> extras, boolean accepts, boolean rejected, boolean latch,
             boolean embeddedEnabled) {

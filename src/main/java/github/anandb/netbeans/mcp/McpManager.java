@@ -226,8 +226,8 @@ public class McpManager {
 
     /**
      * Read-only state of the embedded server for the session-start receipt. The detail is a
-     * bound host and port with any query string stripped (the QUERY auth mode puts the token
-     * there) or the start failure reason, truncated for one chat line.
+     * bound host and port with any query string, fragment and userinfo stripped (auth modes
+     * can carry the token in any of them) or the start failure reason, truncated for one chat line.
      */
     public McpServerStatus embeddedServerStatus() {
         if (!PluginSettings.isMcpServerEnabled()) {
@@ -251,8 +251,27 @@ public class McpManager {
         if (url == null) {
             return "";
         }
+        // Cut the query (QUERY auth mode puts the token there) and any fragment.
+        int end = url.length();
         int query = url.indexOf('?');
-        return query < 0 ? url : url.substring(0, query);
+        int fragment = url.indexOf('#');
+        if (query >= 0) {
+            end = query;
+        }
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        String base = url.substring(0, end);
+        // Strip credentials: userinfo survives the query cut and would leak a token.
+        int scheme = base.indexOf("://");
+        if (scheme >= 0) {
+            int slash = base.indexOf('/', scheme + 3);
+            int at = base.indexOf('@');
+            if (at > scheme + 3 && (slash < 0 || at < slash)) {
+                base = base.substring(0, scheme + 3) + base.substring(at + 1);
+            }
+        }
+        return base;
     }
 
     private static String truncate(String message) {

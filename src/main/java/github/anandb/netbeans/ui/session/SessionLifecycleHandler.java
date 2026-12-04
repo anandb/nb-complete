@@ -393,7 +393,7 @@ public class SessionLifecycleHandler implements SessionListener {
             public void showRetryStatus(int attempt, String nextRetryAt, String detail) {
                 String sessionId = update.params() != null ? update.params().sessionId() : null;
                 if (attempt <= 0) {
-                    // The retry started: the turn is live again.
+                    // The retry cleared: the scheduled attempt fired and the turn is live again.
                     runForSession(sessionId, () -> statusController.setStatus("STATUS_Responding"));
                     return;
                 }
@@ -408,6 +408,10 @@ public class SessionLifecycleHandler implements SessionListener {
                 if ("started".equals(status)) {
                     runForSession(sessionId, () -> statusController.showStatusNotice(
                             NbBundle.getMessage(UIBundle.class, "STATUS_Compacting"), STATUS_NOTICE_MS));
+                } else if ("completed".equals(status)) {
+                    // The transient "Compacting..." notice persists while the turn runs
+                    // (notices do not auto-reset mid-turn), so restore the live label.
+                    runForSession(sessionId, () -> statusController.setStatus("STATUS_Responding"));
                 } else if ("failed".equals(status)) {
                     String message = detail == null || detail.isBlank()
                             ? NbBundle.getMessage(UIBundle.class, "STATUS_CompactionFailedUnknown")

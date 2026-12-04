@@ -3,6 +3,7 @@ package github.anandb.netbeans.manager.strategy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -138,6 +139,33 @@ class StrategyRegistryDispatchTest {
         registry.handle(update("s1", data), handler);
 
         verify(handler).showCompactionStatus("failed", "summary model unavailable");
+    }
+
+    @Test
+    void aRetryWithoutAnAttemptIsIgnoredInsteadOfClearing() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        meta.putObject("opencode/retry").put("nextRetryAt", "2026-12-04T06:00:00Z");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler, never()).showRetryStatus(anyInt(), any(), any());
+        verify(handler, never()).displayMessage(any());
+    }
+
+    @Test
+    void aCompletedCompactionIsForwarded() {
+        ObjectNode meta = MAPPER.createObjectNode();
+        meta.putObject("opencode/compaction").put("status", "completed");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).showCompactionStatus("completed", "");
     }
 
     @Test

@@ -782,7 +782,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         final long start = System.nanoTime();
         explicitSessionOps.incrementAndGet();
         return withMcpFallback("session/new",
-                () -> sendCreateSessionRequest(finalCwd, start), start)
+                () -> sendCreateSessionRequest(finalCwd, start), start, true)
                 .whenComplete((res, ex) -> explicitSessionOps.decrementAndGet());
     }
 
@@ -942,7 +942,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 retry -> sendLoadSessionRequest(sessionId, targetCwd, start,
                                         forceLoad, false, retry == 0),
                                 0, start),
-                        0), start);
+                        0), start, false);
         return attempt.handle((res, ex) -> {
                     if (ex != null && isLostTurn(ex)) {
                         // Hermes' gateway refuses the editor-MCP mutation of an attach while the
@@ -1174,7 +1174,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         explicitSessionOps.incrementAndGet();
         CompletableFuture<List<SessionConfigOption>> loadFuture = withMcpFallback("session/load (export)",
                 () -> withStartupRetry("session/load (export)",
-                        () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start)
+                        () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start, false)
                 .handle((res, ex) -> {
                     if (ex != null && isLostTurn(ex)) {
                         // Same recovery as a display load: re-attach read-only so
@@ -1183,7 +1183,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 + "retrying without editor MCP servers", sessionId);
                         return withMcpFallback("session/load (export retry)",
                                 () -> withStartupRetry("session/load (export retry)",
-                                        () -> sendExportLoad(capture, sessionId, targetCwd, start, true), 0), start);
+                                        () -> sendExportLoad(capture, sessionId, targetCwd, start, true), 0), start,
+                                false);
                     }
                     return ex == null ? CompletableFuture.completedFuture(res)
                             : CompletableFuture.<List<SessionConfigOption>>failedFuture(ex);
@@ -2042,6 +2043,10 @@ public class SessionManager implements SessionQuery, SessionControl,
     private void publishMcpStatus(String sessionId) {
         try {
             ToolExecutor tools = processManager.getToolExecutor();
+            if (tools == null) {
+                LOG.warn("MCP status receipt skipped for {0}: no tool executor", sessionId);
+                return;
+            }
             Harness caps = processManager.getCapabilities();
             events.mcpServersStatus(McpSessionStatusBuilder.build(
                     sessionId,
@@ -2052,8 +2057,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                     lastSessionRejectedMcp,
                     tools.isDisabled(),
                     PluginSettings.isMcpServerEnabled()));
-        } catch (RuntimeException e) {
-            LOG.fine("MCP status receipt failed: {0}", e.getMessage());
+        } catch (Exception e) {
+            LOG.warn("MCP status receipt failed for {0}: {1}", sessionId, ExceptionUtils.getMessage(e));
         }
     }
 
@@ -2071,11 +2076,17 @@ public class SessionManager implements SessionQuery, SessionControl,
     /**
      * Executes a request function with automatic retry on InvalidParams errors
      * by disabling MCP server support and retrying once.
+     *
+     * @param reportRejection when true, a rejection arms the session-start receipt flag;
+     *                        only session/new passes true. Load paths must not touch it:
+     *                        a background export retry would otherwise stamp the flag for
+     *                        an unrelated later session.
      */
     private <T> CompletableFuture<T> withMcpFallback(
             String operationName,
             Supplier<CompletableFuture<T>> requestFn,
-            long startNanos) {
+            long startNanos,
+            boolean reportRejection) {
         return requestFn.get().handle((res, ex) -> {
             if (ex == null) return CompletableFuture.completedFuture(res);
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000;
@@ -2087,7 +2098,9 @@ public class SessionManager implements SessionQuery, SessionControl,
             Throwable cause = (ex instanceof CompletionException) ? ex.getCause() : ex;
             if (isInvalidParamsError(cause) && !processManager.getToolExecutor().isDisabled()) {
                 LOG.warn("{0} failed with Invalid Params, retrying without MCP", operationName);
-                lastSessionRejectedMcp = true;
+                if (reportRejection) {
+                    lastSessionRejectedMcp = true;
+                }
                 processManager.getToolExecutor().disable();
                 return requestFn.get();
             }

@@ -96,8 +96,14 @@ final class SessionCacheManager {
                 .collect(Collectors.toCollection(HashSet::new));
     }
 
-    /** Replaces a cached session's server title; returns true when the title changed. */
-    boolean renameSession(String sessionId, String title) {
+    /**
+     * Replaces a cached session's server title; returns true when the title changed.
+     * Blank titles are refused: the dropdown renders a blank row when the cached title
+     * is empty (see the wasSelected guard in the rename listener), so a blank rename
+     * must leave the last good title in place. The server timestamp is preserved: it
+     * orders the dropdown, and a local rename is not a server update.
+     */
+    synchronized boolean renameSession(String sessionId, String title) {
         if (sessionId == null || title == null || title.isBlank()) {
             return false;
         }

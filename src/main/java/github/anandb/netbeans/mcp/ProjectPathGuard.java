@@ -97,16 +97,24 @@ final class ProjectPathGuard {
     /**
      * Returns a single-element array for the open project whose directory is {@code projectPath},
      * or {@code null} when no open project matches it. Tools that accept a {@code projectPath}
-     * argument share this so the canonical-path comparison cannot drift.
+     * argument share this so the canonical-path comparison cannot drift. The comparison is
+     * case-insensitive on Windows and macOS, whose filesystems normally ignore case while
+     * canonical paths preserve it.
      */
     static Project[] restrictToOpenProject(Project[] projects, String projectPath) {
+        if (projects == null || projectPath == null || projectPath.isBlank()) {
+            return null;
+        }
         File requested = new File(projectPath);
         try {
             String canonical = requested.getCanonicalPath();
             for (Project project : projects) {
+                if (project == null) {
+                    continue;
+                }
                 FileObject dir = project.getProjectDirectory();
                 File root = dir == null ? null : FileUtil.toFile(dir);
-                if (root != null && root.getCanonicalPath().equals(canonical)) {
+                if (root != null && pathsEqual(root.getCanonicalPath(), canonical)) {
                     return new Project[] {project};
                 }
             }
@@ -114,6 +122,16 @@ final class ProjectPathGuard {
             LOG.fine("Project path check failed for {0}: {1}", projectPath, e.getMessage());
         }
         return null;
+    }
+
+    /** Canonical-path equality, case-insensitive where the filesystem is. */
+    private static boolean pathsEqual(String a, String b) {
+        return a.equals(b) || (isCaseInsensitiveFs() && a.equalsIgnoreCase(b));
+    }
+
+    private static boolean isCaseInsensitiveFs() {
+        String os = System.getProperty("os.name", "");
+        return os.startsWith("Windows") || os.startsWith("Mac");
     }
 
     /** True when {@code path} is {@code root} itself or a path beneath it. */

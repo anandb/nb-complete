@@ -57,7 +57,9 @@ public class BubbleThemeApplier {
             case "user" -> theme.bubbleUser();
             case "error" -> theme.errorBackground();
             case "info" -> theme.sunkenBackground();
-            case "notice" -> theme.permissionBg();
+            // Notices are plugin-authored cards, not permission prompts: the neutral
+            // raised surface keeps them distinct from both info text and approvals.
+            case "notice" -> theme.base2() != null ? theme.base2() : theme.sunkenBackground();
             default -> TRANSPARENT;
         };
 

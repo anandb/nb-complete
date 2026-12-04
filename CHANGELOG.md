@@ -29,6 +29,17 @@
   reads as a rate limit with the provider text and, when sent, the wait time. Retry and
   compaction progress (`_meta["opencode/retry"]`, `_meta["opencode/compaction"]`) show in the
   status line instead of leaving the turn looking stuck.
+- **Review hardening for the receipt, retry and rename paths**: an accepted `nb` entry now
+  surfaces the embedded server's own state instead of flattening a failure to `attached`, the
+  rejected layout keeps the start-failure reason, and unnamed entries render a placeholder row;
+  the embedded URL detail also strips userinfo and fragments, not just the query. The
+  session-start rejection flag is set only by the `session/new` fallback, so a background export
+  retry can no longer stamp it for a later session, and the receipt no longer vanishes silently
+  when the executor is missing. A retry object without a positive `attempt` is ignored rather
+  than clearing a live countdown, `completed` compaction restores the live status, unknown
+  OpenCode versions without the steering advertisement queue instead of guessing, numeric
+  strings count for `data.status`/`data.retryAfterMs`, and project matching tolerates
+  case-insensitive filesystems and null inputs.
 
 ### Housekeeping
 - Version bumped to 1.34.0-SNAPSHOT.
