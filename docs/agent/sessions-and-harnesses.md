@@ -83,6 +83,12 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   are independent of this option.
 
 ## Connection & Lifecycle
+- Every spawned harness gets a `PROCESS_STARTUP_GRACE_MS` (5 s) wait before the
+  `initialize` handshake is written: a runtime that boots its own CLI (Node-based
+  Dirac takes a few seconds) may not have attached stdin yet. The reader starts immediately,
+  so nothing is lost, and the delayed task captures the client/ready future and skips a
+  process that was stopped or superseded during the wait. Do NOT replace it with a blocking
+  sleep in `startServer()` — that holds the lifecycle monitor and delays stop/restart.
 - Read and write loops catch `IOException` themselves: pending futures are failed with that
   exception, and `notifyConnectionError`/`notifyDisconnection` run their handlers. A write
   failure triggers reconnection unless the client is closing; do not add a second reconnection

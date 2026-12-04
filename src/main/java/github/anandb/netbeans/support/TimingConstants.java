@@ -35,4 +35,10 @@ public final class TimingConstants {
      *  Lets the IDE and any running installer wizard finish settling before the
      *  initial session/load is issued, so startup never races the install flow. */
     public static final int SESSION_LOAD_STARTUP_GRACE_MS = 5000;
+
+    /** Delay after spawning an ACP server before the first write (milliseconds).
+     *  Every harness gets it: a runtime that boots its own CLI (Node-based agents
+     *  such as Dirac take a few seconds) may not have attached its stdio yet. The
+     *  reader starts immediately, so responses are never missed. */
+    public static final int PROCESS_STARTUP_GRACE_MS = 5000;
 }

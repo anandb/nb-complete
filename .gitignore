@@ -105,3 +105,4 @@ package-lock.json
 
 # Build artifact (empty file created by a Windows-style NUL redirect during the build)
 /NUL
+.dirac-cache

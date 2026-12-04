@@ -20,6 +20,11 @@
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 
 ### Fixes
+- **No ACP write before the agent is listening**: every spawned harness now waits five
+  seconds before the `initialize` handshake, so a runtime that boots its own CLI (Dirac's
+  Node process takes a few seconds) cannot miss or misread the first message. The reader
+  starts immediately, readiness still gates every session call, and a stop or restart
+  during the wait skips the stale handshake instead of targeting the new process.
 - **Mode controls stay separate from the agent selector**: when a harness reports several
   config options in the `mode` category (Dirac before 0.6.4 listed Auto-approve and YOLO there
   beside Plan/Act), the panel now binds the combo to the option identified as `mode` and skips

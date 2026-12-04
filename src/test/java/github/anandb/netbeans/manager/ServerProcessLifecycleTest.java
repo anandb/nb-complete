@@ -1,5 +1,6 @@
 package github.anandb.netbeans.manager;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
@@ -17,11 +18,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
@@ -87,6 +91,45 @@ class ServerProcessLifecycleTest {
     @Test
     void readyFutureIsNonNull() {
         assertNotNull(lifecycle.readyFuture());
+    }
+
+    @Test
+    void initializeHandshakeWaitsForTheSpawnGrace() throws Exception {
+        try (MockAcpServer server = new MockAcpServer()) {
+            rpcClient.set(server.client());
+            lifecycle.setStartupGraceMsForTest(50);
+
+            lifecycle.scheduleInitialize();
+
+            JsonNode request = server.readFromClient();
+            assertEquals("initialize", request.get("method").asText(),
+                    "the first ACP write is the initialize handshake");
+            long id = request.get("id").asLong();
+            server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"result\":{}}");
+
+            lifecycle.readyFuture().get(5, TimeUnit.SECONDS);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (!readyCalled.get() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            assertTrue(readyCalled.get(),
+                    "the deferred handshake must still complete readiness");
+        }
+    }
+
+    @Test
+    void initializeIsSkippedWhenTheSpawnIsStoppedDuringTheGrace() throws Exception {
+        try (MockAcpServer server = new MockAcpServer()) {
+            rpcClient.set(server.client());
+            lifecycle.setStartupGraceMsForTest(200);
+
+            lifecycle.scheduleInitialize();
+            lifecycle.stopServer();
+
+            assertThrows(IOException.class,
+                    () -> server.readFromClient(600, TimeUnit.MILLISECONDS),
+                    "a stopped process must not receive the deferred handshake");
+        }
     }
 
     @Test

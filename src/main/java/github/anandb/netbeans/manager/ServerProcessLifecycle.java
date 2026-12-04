@@ -29,6 +29,7 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.ProcessTerminator;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
+import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
@@ -106,6 +107,13 @@ class ServerProcessLifecycle {
     private volatile Consumer<Harness> harnessListener;
     private RequestProcessor reconnectRP;
     private RequestProcessor.Task reconnectTask;
+    /**
+     * Wait between the process spawn and the first ACP write. A harness that boots
+     * its own runtime may need seconds before its stdin is attached; the reader is
+     * already running, so only the handshake is deferred. Test hook: shorten it so
+     * a unit test need not wait five seconds.
+     */
+    private volatile long startupGraceMs = TimingConstants.PROCESS_STARTUP_GRACE_MS;
 
     ServerProcessLifecycle(AtomicReference<AcpProtocolClient> rpcClient,
                            ToolExecutor toolExecutor,
@@ -418,8 +426,10 @@ class ServerProcessLifecycle {
                     "Dirac steering status {0} for session {1}",
                     new Object[]{params.path("status").asText(""), params.path("sessionId").asText("")}));
 
-            // Initialize ACP
-            initializeProtocol();
+            // Wait before the first write: a harness that boots its own runtime may
+            // not have attached its stdio yet. The reader is already running above,
+            // so nothing sent by the agent during the wait is lost.
+            scheduleInitialize();
 
             LOG.fine("ACP server process started successfully");
         } catch (Exception e) {
@@ -498,20 +508,37 @@ class ServerProcessLifecycle {
         return false;
     }
 
-    private void initializeProtocol() {
+    /**
+     * Starts the {@code initialize} handshake after {@link #startupGraceMs}. The
+     * client and ready future are captured now so a task that outlives a restart
+     * or shutdown cannot initialize a process it does not own.
+     */
+    void scheduleInitialize() {
+        AcpProtocolClient client = rpcClient.get();
+        CompletableFuture<Void> generation = readyFuture;
+        if (client == null) {
+            LOG.severe("Cannot initialize protocol — rpcClient is null");
+            generation.completeExceptionally(new IllegalStateException("rpcClient not set"));
+            return;
+        }
+        CompletableFuture.delayedExecutor(startupGraceMs, TimeUnit.MILLISECONDS)
+                .execute(() -> initializeProtocol(client, generation));
+    }
+
+    /** Test hook: shrinks the post-spawn wait so a test need not wait five seconds. */
+    void setStartupGraceMsForTest(long graceMs) {
+        startupGraceMs = graceMs;
+    }
+
+    private void initializeProtocol(AcpProtocolClient client, CompletableFuture<Void> generation) {
+        if (isClosing || !isCurrentGeneration(client, generation)) {
+            LOG.fine("Skipping initialize for a closed or superseded server generation");
+            return;
+        }
         Map<String, Object> params = Map.of(
                 "protocolVersion", 1,
                 "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy())
         );
-        AcpProtocolClient client = rpcClient.get();
-        if (client == null) {
-            LOG.severe("Cannot initialize protocol — rpcClient is null");
-            readyFuture.completeExceptionally(new IllegalStateException("rpcClient not set"));
-            return;
-        }
-        // Bind this handshake to the generation it belongs to. A restart swaps
-        // both fields; this callback must then leave the new process alone.
-        CompletableFuture<Void> generation = readyFuture;
         client.sendRequest("initialize", params)
                 // Exception to the no-orTimeout rule: initialize must complete fast
                 // and does not stream long-running data.
