@@ -48,6 +48,9 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.Locale;
 import javax.swing.BorderFactory;
@@ -60,8 +63,12 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.DefaultListModel;
+import javax.swing.JDialog;
+import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.ListCellRenderer;
 import javax.swing.Scrollable;
 import javax.swing.JScrollPane;
@@ -79,6 +86,8 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.HyperlinkEvent;
+import javax.swing.text.BadLocationException;
 
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.HarnessCatalog;
@@ -86,6 +95,7 @@ import github.anandb.netbeans.support.Logger;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import github.anandb.netbeans.support.PreferenceKeys;
+import org.openide.awt.HtmlBrowser;
 import org.openide.awt.NotificationDisplayer;
 import org.openide.awt.ColorComboBox;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -148,6 +158,8 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private RSyntaxTextArea extraMcpServersArea;
     private RTextScrollPane extraMcpScroll;
     private JLabel extraMcpValidationLabel;
+    private boolean extraMcpLoading;
+    private boolean extraMcpFormatting;
     private JCheckBox useWslCheckbox;
     private JCheckBox projectSwitchRestartCheckbox;
     private JSpinner idleTimeoutSpinner;
@@ -495,19 +507,24 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         JButton httpExampleButton = new JButton(
                 NbBundle.getMessage(UIBundle.class, "LBL_InsertHttpMcpExample"));
         httpExampleButton.setToolTipText(tooltip("TT_InsertHttpMcpExample"));
-        httpExampleButton.addActionListener(evt -> insertMcpExample(ExtraMcpServers.HTTP_EXAMPLE));
+        httpExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.HTTP_EXAMPLE));
         JButton stdioExampleButton = new JButton(
                 NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample"));
         stdioExampleButton.setToolTipText(tooltip("TT_InsertStdioMcpExample"));
-        stdioExampleButton.addActionListener(evt -> insertMcpExample(ExtraMcpServers.STDIO_EXAMPLE));
-        JPanel mcpExampleButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        mcpExampleButtons.setOpaque(false);
-        mcpExampleButtons.add(httpExampleButton);
-        mcpExampleButtons.add(stdioExampleButton);
+        stdioExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.STDIO_EXAMPLE));
+        JButton insertTemplateButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate"));
+        insertTemplateButton.setToolTipText(tooltip("TT_InsertMcpTemplate"));
+        insertTemplateButton.addActionListener(evt -> showMcpTemplateChooser());
+        JPanel mcpButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        mcpButtons.setOpaque(false);
+        mcpButtons.add(httpExampleButton);
+        mcpButtons.add(stdioExampleButton);
+        mcpButtons.add(insertTemplateButton);
         GridBagConstraints exampleButtonsGbc = UIUtils.createGbc(2, 4, 0.0, 0,
                 GridBagConstraints.NONE, GridBagConstraints.EAST, new Insets(4, 0, 2, 12));
         exampleButtonsGbc.gridwidth = 2;
-        systemPanel.add(mcpExampleButtons, exampleButtonsGbc);
+        systemPanel.add(mcpButtons, exampleButtonsGbc);
 
         extraMcpServersArea = new RSyntaxTextArea(8, 60);
         extraMcpServersArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_JSON);
@@ -1325,22 +1342,245 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         }
     }
 
-    /** Loads the example as the most recent server entry, keeping the editor a valid ACP array. */
-    private void insertMcpExample(String example) {
-        SyntaxAreaEdits.replaceAll(extraMcpServersArea,
-                ExtraMcpServers.insertExample(extraMcpServersArea.getText(), example));
+    /**
+     * Chooses a common service. A list plus filter keeps twenty templates usable;
+     * every choice is appended, never replacing a configured server.
+     */
+    private void showMcpTemplateChooser() {
+        List<ExtraMcpServers.Template> all = ExtraMcpServers.TEMPLATES;
+
+        DefaultListModel<ExtraMcpServers.Template> model = new DefaultListModel<>();
+        all.forEach(model::addElement);
+        JList<ExtraMcpServers.Template> list = new JList<>(model);
+        list.setVisibleRowCount(10);
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                if (value instanceof ExtraMcpServers.Template template) {
+                    setText(template.label());
+                }
+                return this;
+            }
+        });
+
+        JEditorPane description = new JEditorPane();
+        description.setContentType("text/html");
+        description.setEditable(false);
+        description.setOpaque(false);
+        description.setFont(UIManager.getFont("Label.font"));
+        description.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        description.addHyperlinkListener(evt -> {
+            if (evt.getEventType() == HyperlinkEvent.EventType.ACTIVATED && evt.getURL() != null) {
+                HtmlBrowser.URLDisplayer.getDefault().showURL(evt.getURL());
+            }
+        });
+
+        // Measure every description at a width below the real viewport so the
+        // tallest one fits without a vertical scroll bar.
+        int descriptionHeight = 0;
+        for (ExtraMcpServers.Template template : all) {
+            description.setText(descriptionHtml(template.description()));
+            description.setSize(new Dimension(360, Integer.MAX_VALUE));
+            description.doLayout();
+            try {
+                Rectangle2D end = description.modelToView2D(description.getDocument().getLength());
+                if (end != null) {
+                    descriptionHeight = Math.max(descriptionHeight, (int) Math.ceil(end.getMaxY()));
+                }
+            } catch (BadLocationException e) {
+                // Keep the minimum height; the description still renders.
+            }
+        }
+        descriptionHeight = Math.max(60, descriptionHeight + 16);
+
+        JTextField filter = new JTextField();
+        Runnable syncDescription = () -> {
+            ExtraMcpServers.Template selected = list.getSelectedValue();
+            description.setText(descriptionHtml(selected == null ? "" : selected.description()));
+            description.setCaretPosition(0);
+        };
+        list.addListSelectionListener(evt -> {
+            if (!evt.getValueIsAdjusting()) {
+                syncDescription.run();
+            }
+        });
+        Runnable applyFilter = () -> {
+            String query = filter.getText().trim().toLowerCase(Locale.ROOT);
+            ExtraMcpServers.Template previous = list.getSelectedValue();
+            model.clear();
+            ExtraMcpServers.Template first = null;
+            for (ExtraMcpServers.Template choice : all) {
+                if (choice.label().toLowerCase(Locale.ROOT).contains(query)
+                        || choice.description().toLowerCase(Locale.ROOT).contains(query)) {
+                    model.addElement(choice);
+                    if (first == null) {
+                        first = choice;
+                    }
+                }
+            }
+            if (previous != null && model.contains(previous)) {
+                list.setSelectedValue(previous, true);
+            } else if (first != null) {
+                list.setSelectedValue(first, true);
+            }
+            syncDescription.run();
+        };
+        filter.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent evt) {
+                applyFilter.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent evt) {
+                applyFilter.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent evt) {
+                applyFilter.run();
+            }
+        });
+        list.setSelectedIndex(0);
+
+        JPanel filterRow = new JPanel(new BorderLayout(6, 0));
+        filterRow.add(new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateFilter")),
+                BorderLayout.WEST);
+        filterRow.add(filter, BorderLayout.CENTER);
+        JPanel body = new JPanel(new BorderLayout(0, 6));
+        body.add(filterRow, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(list);
+        scroll.setPreferredSize(new Dimension(420, 220));
+        body.add(scroll, BorderLayout.CENTER);
+        JScrollPane descriptionScroll = new JScrollPane(description);
+        descriptionScroll.setBorder(new EmptyBorder(6, 2, 0, 2));
+        descriptionScroll.setPreferredSize(new Dimension(420, descriptionHeight));
+        descriptionScroll.setOpaque(false);
+        descriptionScroll.getViewport().setOpaque(false);
+        descriptionScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        descriptionScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        body.add(descriptionScroll, BorderLayout.SOUTH);
+
+        JButton insertButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateInsert"));
+        insertButton.setEnabled(list.getSelectedValue() != null);
+        list.addListSelectionListener(evt -> {
+            if (!evt.getValueIsAdjusting()) {
+                insertButton.setEnabled(list.getSelectedValue() != null);
+            }
+        });
+        JButton cancelButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateCancel"));
+        JOptionPane pane = new JOptionPane(body, JOptionPane.PLAIN_MESSAGE,
+                JOptionPane.OK_CANCEL_OPTION, null, new Object[]{insertButton, cancelButton},
+                insertButton);
+        JDialog dialog = pane.createDialog(this,
+                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateDialogTitle"));
+        // Components passed in the options array get no JOptionPane listener, so
+        // set the value and close the dialog here.
+        insertButton.addActionListener(evt -> {
+            pane.setValue(insertButton);
+            dialog.setVisible(false);
+        });
+        cancelButton.addActionListener(evt -> {
+            pane.setValue(cancelButton);
+            dialog.setVisible(false);
+        });
+        list.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent evt) {
+                if (evt.getClickCount() == 2 && list.getSelectedValue() != null) {
+                    pane.setValue(insertButton);
+                    dialog.setVisible(false);
+                }
+            }
+        });
+        dialog.setVisible(true);
+        if (pane.getValue() == insertButton) {
+            ExtraMcpServers.Template choice = list.getSelectedValue();
+            if (choice != null) {
+                insertMcpServers(choice.json());
+            }
+        }
+        dialog.dispose();
+    }
+
+    private static String descriptionHtml(String html) {
+        return "<html><body style='margin:0'>" + html + "</body></html>";
+    }
+
+    private void insertMcpServers(String json) {
+        String result;
+        try {
+            // Always append; appendTemplate validates both sides and renames a
+            // collision, so the editor never receives invalid JSON.
+            result = ExtraMcpServers.appendTemplate(extraMcpServersArea.getText(), json);
+        } catch (IllegalArgumentException e) {
+            warnMcpTemplateInvalid();
+            return;
+        }
+        SyntaxAreaEdits.replaceAll(extraMcpServersArea, result);
         extraMcpServersArea.setCaretPosition(extraMcpServersArea.getDocument().getLength());
     }
 
+    private void warnMcpTemplateInvalid() {
+        String title = NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate");
+        String message = NbBundle.getMessage(UIBundle.class, "MSG_McpTemplateInvalid");
+        SwingUtilities.invokeLater(() -> NotificationDisplayer.getDefault().notify(
+                title, NotificationDisplayer.Priority.LOW.getIcon(), message, null,
+                NotificationDisplayer.Priority.LOW));
+    }
+
     private void onExtraMcpEdited() {
-        updateExtraMcpValidation();
+        if (extraMcpFormatting) {
+            return;
+        }
+        if (updateExtraMcpValidation()) {
+            scheduleExtraMcpFormat();
+        }
         controller.changed();
     }
 
-    /** Mirrors the store-time validation so a broken draft is visible while typing. */
-    private void updateExtraMcpValidation() {
-        if (extraMcpValidationLabel == null || extraMcpServersArea == null) {
+    /** Pretty-prints a valid draft with Jackson. */
+    private void scheduleExtraMcpFormat() {
+        if (!extraMcpLoading) {
+            SwingUtilities.invokeLater(this::formatExtraMcpIfPossible);
+        }
+    }
+
+    private void formatExtraMcpIfPossible() {
+        if (extraMcpServersArea == null) {
             return;
+        }
+        String text = extraMcpServersArea.getText();
+        if (text.isBlank() || text.length() > Preferences.MAX_VALUE_LENGTH) {
+            return;
+        }
+        String formatted;
+        try {
+            formatted = ExtraMcpServers.pretty(ExtraMcpServers.parse(text));
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        if (formatted.equals(text)) {
+            return;
+        }
+        int caret = extraMcpServersArea.getCaretPosition();
+        extraMcpFormatting = true;
+        try {
+            SyntaxAreaEdits.replaceAll(extraMcpServersArea, formatted);
+            extraMcpServersArea.setCaretPosition(Math.min(caret, formatted.length()));
+        } finally {
+            extraMcpFormatting = false;
+        }
+    }
+
+    /** Mirrors the store-time validation so a broken draft is visible while typing. */
+    private boolean updateExtraMcpValidation() {
+        if (extraMcpValidationLabel == null || extraMcpServersArea == null) {
+            return false;
         }
         ColorTheme theme = ThemeManager.getCurrentTheme();
         boolean dark = SyntaxEditorTheme.isDarkSurface();
@@ -1353,7 +1593,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
             extraMcpValidationLabel.setForeground(
                     SyntaxEditorTheme.uiColor("Label.disabledForeground", theme.mutedForeground()));
             extraMcpValidationLabel.setToolTipText(null);
-            return;
+            return false;
         }
         try {
             int count = ExtraMcpServers.parse(text).size();
@@ -1365,13 +1605,14 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
                         "MSG_McpJsonTooLong", Preferences.MAX_VALUE_LENGTH));
                 extraMcpValidationLabel.setForeground(invalidColor);
                 extraMcpValidationLabel.setToolTipText(null);
-                return;
+                return false;
             }
             extraMcpValidationLabel.setIcon(ThemeManager.getIcon("check.svg", 14));
             extraMcpValidationLabel.setText(NbBundle.getMessage(UIBundle.class,
                     count == 1 ? "MSG_McpJsonValidOne" : "MSG_McpJsonValidMany", count));
             extraMcpValidationLabel.setForeground(validColor);
             extraMcpValidationLabel.setToolTipText(null);
+            return true;
         } catch (IllegalArgumentException e) {
             String reason = e.getMessage();
             String compact = reason == null ? "" : reason.replace('\n', ' ').trim();
@@ -1383,6 +1624,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
                     + (compact.isEmpty() ? "" : " \u00b7 " + compact));
             extraMcpValidationLabel.setForeground(invalidColor);
             extraMcpValidationLabel.setToolTipText(reason);
+            return false;
         }
     }
 
@@ -1543,7 +1785,12 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         diffIdeFontCheckbox.setSelected(PluginSettings.isDiffIdeFontEnabled());
         mcpServerCheckbox.setSelected(PluginSettings.isMcpServerEnabled());
         mcpPortSpinner.setValue(PluginSettings.getMcpServerPort());
-        extraMcpServersArea.setText(PluginSettings.getExtraMcpServers());
+        extraMcpLoading = true;
+        try {
+            extraMcpServersArea.setText(PluginSettings.getExtraMcpServers());
+        } finally {
+            extraMcpLoading = false;
+        }
         extraMcpServersArea.discardAllEdits();
         extraMcpServersArea.setCaretPosition(0);
         useWslCheckbox.setSelected(PluginSettings.isUseWsl());

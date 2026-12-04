@@ -1,0 +1,193 @@
+{
+    "templates": [
+        {
+            "id": "github",
+            "label": "GitHub",
+            "description": "Uses the GitHub API for issues, pull requests and code search. Needs Docker. Replace YOUR_GITHUB_TOKEN with a personal access token. <a href=\"https://github.com/github/github-mcp-server\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "github",
+                    "command": "docker",
+                    "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN",
+                        "ghcr.io/github/github-mcp-server"],
+                    "env": [
+                        {
+                            "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+                            "value": "YOUR_GITHUB_TOKEN"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "playwright",
+            "label": "Playwright",
+            "description": "Drives a browser: navigation, clicks, forms and screenshots. Needs Node.js (<a href=\"https://nodejs.org\">npx</a>). Nothing to configure. <a href=\"https://github.com/microsoft/playwright-mcp\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "playwright",
+                    "command": "npx",
+                    "args": ["-y", "@playwright/mcp@latest"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "graymatter",
+            "label": "GrayMatter",
+            "description": "Persistent project memory for agents: recall facts, save checkpoints and search past work. Runs the local graymatter binary. Adjust the command path if your install differs. <a href=\"https://github.com/angelnicolasc/graymatter\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "graymatter",
+                    "type": "stdio",
+                    "command": "/home/user/go/bin/graymatter",
+                    "args": ["mcp", "serve"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "javadocs",
+            "label": "Javadocs",
+            "description": "Looks up Java API documentation from Maven Central, with source and symbol details. HTTP server, nothing to configure. <a href=\"https://www.javadocs.dev\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "javadocs",
+                    "type": "http",
+                    "url": "https://www.javadocs.dev/mcp",
+                    "headers": []
+                }
+            ]
+        },
+        {
+            "id": "context7",
+            "label": "Context7",
+            "description": "Fetches current library documentation by package name. Replace TOKEN with a Context7 API key. <a href=\"https://github.com/upstash/context7\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "context7",
+                    "type": "http",
+                    "url": "https://mcp.context7.com/mcp",
+                    "headers": [
+                        {
+                            "name": "CONTEXT7_API_KEY",
+                            "value": "YOUR_TOKEN_HERE"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "svgrepo",
+            "label": "SVG Repo",
+            "description": "Searches SVG Repo icons and returns their SVG source, author and license. HTTP server, nothing to configure. <a href=\"https://www.svgrepo.com\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "svgrepo",
+                    "type": "http",
+                    "url": "https://mcp.svgrepo.com",
+                    "headers": []
+                }
+            ]
+        },
+        {
+            "id": "dukeoff",
+            "label": "Dukeoff Java",
+            "description": "Semantic Java intelligence for the agent: find symbols, references and implementations and refactor safely. Adjust the binary path and JAVA_HOME if your JDK install differs. <a href=\"https://github.com/dukehoff-gmbh/dukehoff-mcp\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "dukeoff",
+                    "type": "stdio",
+                    "command": "/home/user/dukehoffmcp/bin/dukehoff-mcp",
+                    "args": ["--jdk", "/usr/lib64/jvm/java-21-openjdk-21"],
+                    "env": [
+                        {
+                            "name": "JAVA_HOME",
+                            "value": "/usr/lib64/jvm/java-21-openjdk-21"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "brave-search",
+            "label": "Brave Search",
+            "description": "Searches the web, news, images and videos through the Brave Search API. Needs Node.js (npx) and a Brave Search API key. Replace YOUR_BRAVE_API_KEY. <a href=\"https://github.com/brave/brave-search-mcp-server\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "brave-search",
+                    "command": "npx",
+                    "args": ["-y", "@brave/brave-search-mcp-server", "--transport", "stdio"],
+                    "env": [
+                        { "name": "BRAVE_API_KEY", "value": "YOUR_BRAVE_API_KEY" }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "exa",
+            "label": "Exa",
+            "description": "Searches the web and fetches page content through Exa. Hosted HTTP; works anonymously with rate limits, or add an API key header for higher limits. <a href=\"https://docs.exa.ai/reference/exa-mcp\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "exa",
+                    "type": "http",
+                    "url": "https://mcp.exa.ai/mcp",
+                    "headers": []
+                }
+            ]
+        },
+        {
+            "id": "firecrawl",
+            "label": "Firecrawl",
+            "description": "Searches, scrapes and crawls the web into Markdown through Firecrawl. Hosted HTTP; the keyless tier covers scrape, search and parse, or add an Authorization header for the full tool set. <a href=\"https://docs.firecrawl.dev/mcp-server\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "firecrawl",
+                    "type": "http",
+                    "url": "https://mcp.firecrawl.dev/v2/mcp",
+                    "headers": []
+                }
+            ]
+        },
+        {
+            "id": "sequential-thinking",
+            "label": "Sequential Thinking",
+            "description": "Breaks complex problems into revisable thought steps and branches. Needs Node.js (npx). Nothing to configure. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "sequential-thinking",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "serena",
+            "label": "Serena",
+            "description": "Semantic code retrieval, editing and refactoring over language servers, plus project memory. Install first with uv (uv tool install -p 3.13 serena-agent), then run serena init. <a href=\"https://oraios.github.io/serena/02-usage/030_clients.html\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "serena",
+                    "command": "serena",
+                    "args": ["start-mcp-server", "--context=ide", "--project-from-cwd"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "deepwiki",
+            "label": "DeepWiki",
+            "description": "Reads documentation for public GitHub repositories and answers questions about them. Hosted HTTP, no authentication. <a href=\"https://docs.devin.ai/work-with-devin/deepwiki-mcp\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "deepwiki",
+                    "type": "http",
+                    "url": "https://mcp.deepwiki.com/mcp",
+                    "headers": []
+                }
+            ]
+        }
+    ]
+}

@@ -1,7 +1,9 @@
 package github.anandb.netbeans.support;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,6 +53,62 @@ public final class ExtraMcpServers {
                 ]
               }
             ]""";
+
+    /** One built-in server template read from {@code mcp-templates.json}. */
+    public record Template(String id, String label, String description, String json) { }
+
+    private static final String TEMPLATES_RESOURCE = "mcp-templates.json";
+
+    /** Built-in templates, in file order; empty when the resource is missing or broken. */
+    public static final List<Template> TEMPLATES = loadTemplates();
+
+    private static List<Template> loadTemplates() {
+        try (InputStream in = ExtraMcpServers.class.getResourceAsStream(TEMPLATES_RESOURCE)) {
+            if (in == null) {
+                Logger.from(ExtraMcpServers.class).warn(
+                        "MCP templates resource not found: {0}", TEMPLATES_RESOURCE);
+                return List.of();
+            }
+            JsonNode root = MAPPER.readTree(in);
+            JsonNode templates = root == null ? null : root.get("templates");
+            if (templates == null || !templates.isArray()) {
+                throw new IllegalArgumentException("mcp-templates.json needs a templates array.");
+            }
+            List<Template> loaded = new ArrayList<>();
+            for (JsonNode node : templates) {
+                try {
+                    loaded.add(readTemplate(node));
+                } catch (IllegalArgumentException e) {
+                    Logger.from(ExtraMcpServers.class).warn(
+                            "Ignoring invalid MCP template: {0}", e.getMessage());
+                }
+            }
+            return List.copyOf(loaded);
+        } catch (Exception e) {
+            Logger.from(ExtraMcpServers.class).warn(
+                    "Cannot load MCP templates: {0}", rootMessage(e));
+            return List.of();
+        }
+    }
+
+    private static Template readTemplate(JsonNode node) {
+        String id = requireText(node, "id", "Template");
+        String where = "Template \"" + id + "\"";
+        String label = requireText(node, "label", where);
+        String description = requireText(node, "description", where);
+        JsonNode servers = node.get("servers");
+        if (servers == null || !servers.isArray() || servers.isEmpty()) {
+            throw new IllegalArgumentException(where + ": \"servers\" must be a non-empty array.");
+        }
+        String json;
+        try {
+            json = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(servers);
+        } catch (Exception e) {
+            throw new IllegalArgumentException(where + ": " + rootMessage(e), e);
+        }
+        parse(json);
+        return new Template(id, label, description, json);
+    }
 
     private ExtraMcpServers() {
     }
@@ -116,31 +174,31 @@ public final class ExtraMcpServers {
     }
 
     /**
-     * Appends an example to the editor text while keeping the result a valid ACP
-     * array. Blank or invalid text is replaced by the example; entries whose name
-     * the example reuses are dropped first, so a repeated example click updates
-     * the example without discarding the user's other servers.
+     * Appends every template entry to a valid current array and returns formatted,
+     * valid JSON. A name already in use gets a numeric suffix ({@code github-2}),
+     * so nothing is overwritten and the duplicate-name rule still holds.
+     *
+     * @throws IllegalArgumentException when the current text or the template is
+     *                                  not a valid ACP server array
      */
-    public static String insertExample(String currentJson, String exampleJson) {
-        if (currentJson == null || currentJson.isBlank()) {
-            return exampleJson;
+    public static String appendTemplate(String currentJson, String templateJson) {
+        List<Map<String, Object>> combined = new ArrayList<>(parse(currentJson));
+        Set<String> names = new HashSet<>();
+        for (Map<String, Object> server : combined) {
+            names.add((String) server.get("name"));
         }
-        try {
-            Set<String> exampleNames = new HashSet<>();
-            for (Map<String, Object> server : parse(exampleJson)) {
-                if (server.get("name") instanceof String name) {
-                    exampleNames.add(name);
-                }
+        for (Map<String, Object> server : parse(templateJson)) {
+            Map<String, Object> copy = new LinkedHashMap<>(server);
+            String requested = (String) copy.get("name");
+            String unique = requested;
+            for (int suffix = 2; names.contains(unique); suffix++) {
+                unique = requested + "-" + suffix;
             }
-            List<Map<String, Object>> merged = new ArrayList<>(parse(currentJson));
-            // Drop only the entries the example replaces; unrelated servers survive.
-            merged.removeIf(server -> server.get("name") instanceof String name
-                    && exampleNames.contains(name));
-            merged.addAll(parse(exampleJson));
-            return pretty(merged);
-        } catch (IllegalArgumentException e) {
-            return exampleJson;
+            copy.put("name", unique);
+            names.add(unique);
+            combined.add(copy);
         }
+        return pretty(combined);
     }
 
     private static void validateServer(JsonNode node, String where) {

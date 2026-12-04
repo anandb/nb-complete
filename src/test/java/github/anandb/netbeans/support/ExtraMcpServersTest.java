@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -89,46 +91,50 @@ class ExtraMcpServersTest {
     }
 
     @Test
-    void insertExampleKeepsExistingServers() {
-        String combined = ExtraMcpServers.insertExample(ExtraMcpServers.HTTP_EXAMPLE, ExtraMcpServers.STDIO_EXAMPLE);
+    void appendTemplateAlwaysAppendsAndRenamesACollision() {
+        List<Map<String, Object>> servers = ExtraMcpServers.parse(
+                ExtraMcpServers.appendTemplate(ExtraMcpServers.HTTP_EXAMPLE, ExtraMcpServers.HTTP_EXAMPLE));
 
-        List<Map<String, Object>> servers = ExtraMcpServers.parse(combined);
         assertEquals(2, servers.size());
         assertEquals("example-http", servers.get(0).get("name"));
-        assertEquals("example-stdio", servers.get(1).get("name"));
+        assertEquals("example-http-2", servers.get(1).get("name"));
+        assertEquals("https://mcp.example.com/mcp", servers.get(1).get("url"));
     }
 
     @Test
-    void insertExampleReplacesBlankOrInvalidText() {
-        assertEquals(ExtraMcpServers.STDIO_EXAMPLE,
-                ExtraMcpServers.insertExample("", ExtraMcpServers.STDIO_EXAMPLE));
-        assertEquals(ExtraMcpServers.STDIO_EXAMPLE,
-                ExtraMcpServers.insertExample("not json", ExtraMcpServers.STDIO_EXAMPLE));
-        // A duplicate name no longer wipes the draft: the example replaces its
-        // own entry, so the result is the refreshed example content.
-        List<Map<String, Object>> refreshed = ExtraMcpServers.parse(
-                ExtraMcpServers.insertExample(ExtraMcpServers.HTTP_EXAMPLE, ExtraMcpServers.HTTP_EXAMPLE));
-        assertEquals(1, refreshed.size());
-        assertEquals("example-http", refreshed.get(0).get("name"));
-        assertEquals("https://mcp.example.com/mcp", refreshed.get(0).get("url"));
+    void appendTemplateKeepsExistingEntriesAndAcceptsAnEmptyDraft() {
+        List<Map<String, Object>> fresh = ExtraMcpServers.parse(
+                ExtraMcpServers.appendTemplate("", ExtraMcpServers.STDIO_EXAMPLE));
+        assertEquals(1, fresh.size());
+        assertEquals("example-stdio", fresh.get(0).get("name"));
+
+        String current = "[{\"name\":\"mine\",\"type\":\"http\","
+                + "\"url\":\"https://my.example/mcp\",\"headers\":[]}]";
+        List<Map<String, Object>> merged = ExtraMcpServers.parse(
+                ExtraMcpServers.appendTemplate(current, ExtraMcpServers.STDIO_EXAMPLE));
+        assertEquals(2, merged.size());
+        assertEquals("mine", merged.get(0).get("name"));
+        assertEquals("example-stdio", merged.get(1).get("name"));
     }
 
     @Test
-    void insertExampleUpdatesTheDuplicateAndKeepsUnrelatedServers() {
-        String current = "[{\"name\":\"example-http\",\"type\":\"http\","
-                + "\"url\":\"https://old.example/mcp\",\"headers\":[]},"
-                + "{\"name\":\"mine\",\"type\":\"http\",\"url\":\"https://my.example/mcp\",\"headers\":[]}]";
+    void appendTemplateRejectsAnInvalidDraft() {
+        assertThrows(IllegalArgumentException.class,
+                () -> ExtraMcpServers.appendTemplate("not json", ExtraMcpServers.HTTP_EXAMPLE));
+    }
 
-        List<Map<String, Object>> servers =
-                ExtraMcpServers.parse(ExtraMcpServers.insertExample(current, ExtraMcpServers.HTTP_EXAMPLE));
-
-        assertEquals(2, servers.size());
-        Map<String, Object> updated = servers.stream()
-                .filter(s -> "example-http".equals(s.get("name"))).findFirst().orElseThrow();
-        assertEquals("https://mcp.example.com/mcp", updated.get("url"),
-                "the example replaces the stale entry, not the whole draft");
-        assertTrue(servers.stream().anyMatch(s -> "mine".equals(s.get("name"))),
-                "unrelated servers survive a repeated example click");
+    @Test
+    void everyCommonServiceTemplateIsValidAndUniquelyIdentified() {
+        Set<String> ids = new HashSet<>();
+        for (ExtraMcpServers.Template template : ExtraMcpServers.TEMPLATES) {
+            assertTrue(ids.add(template.id()), "duplicate template id " + template.id());
+            assertFalse(template.label().isBlank(), template.id());
+            assertFalse(template.description().isBlank(), template.id());
+            assertTrue(template.description().contains("<a href="),
+                    "each description links to its documentation: " + template.id());
+            assertEquals(1, ExtraMcpServers.parse(template.json()).size(), template.id());
+        }
+        assertEquals(13, ExtraMcpServers.TEMPLATES.size());
     }
 
     @Test
