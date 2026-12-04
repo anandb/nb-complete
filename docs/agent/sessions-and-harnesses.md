@@ -38,6 +38,15 @@ Read this when: working on session lifecycle, session/load, harness identity, wo
   agent message. `SessionUpdate` ignores unknown `_meta` on purpose (the pair still
   renders: the user's ask plus the notice). Do not start filtering that chunk out.
 
+## Fork On A Harness Without session/list
+
+- Jcode advertises `session/fork` but not `session/list`. `SessionManager.forkSession`
+  calls `registerForkedSession` before `refreshSessions()`: it writes the fork to the
+  local metadata store and cache. Without that row the next local-list rebuild drops
+  the fork and `onSessionListUpdated` switches the user to another session. Keep the
+  registration ahead of the refresh, and keep the synthetic title (`LBL_ForkTitle`)
+  localized.
+
 ## Harness Identity For Custom Binaries And Containers
 - `acpHarnessId` is written only by onboarding (`AssistantTopComponent.onHarnessSelected`)
   and `ACPOptionsPanel.store()`. The Options **Harness** combo

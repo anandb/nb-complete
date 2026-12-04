@@ -24,9 +24,10 @@ The executable you configure in BeanBot is <code>jcode</code>, run with the defa
 Jcode in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] Seamlessly injects the active editor state into agent prompts.
 - **Model Selection**: Exposed as an ACP config option, so the in-session model dropdown works.
-- **Thinking Level**: Jcode reports the provider's reasoning efforts as an <code>effort</code> config option, so the thinking-level dropdown works with it.
+- **Thinking Level**: Jcode reports the provider's reasoning efforts as a config option, so the thinking-level dropdown works with it.
 - **Queued messages**: Jcode rejects a second <code>session/prompt</code> while a turn runs ("already processing a prompt"), so a message you send mid-turn waits in the [[Queuing Messages]] toolbar queue until the turn ends.
-- **Session reload**: Jcode implements <code>session/load</code> and advertises <code>session/close</code>/<code>session/resume</code>, so [[Reloading a Session]] works for sessions Jcode has already persisted.
+- **Session reload**: Jcode implements <code>session/load</code> and advertises <code>session/close</code>/<code>session/resume</code>/<code>session/fork</code>, so [[Reloading a Session]] works for sessions Jcode has already persisted.
+- **Forking**: Jcode advertises <code>session/fork</code>; BeanBot opens the fork and keeps it in the Session dropdown itself, because Jcode has no <code>session/list</code>.
 - **Slash Commands**: Jcode advertises its slash-command set over the protocol, so its commands appear in the command palette with their descriptions.
 - **Token statistics**: Jcode sends <code>usage&#95;update</code> notifications and per-turn token figures, so context size and token counts are recorded; cost stays empty because Jcode reports no price.
 
@@ -39,7 +40,7 @@ The harness chooser labels Jcode <b>Limited</b>; the items below are what that b
 - **No agent/mode selector**: Jcode exposes no mode request and no mode config option; only the model and reasoning-effort dropdowns are offered. Its approval and sandbox behavior is controlled by Jcode's own configuration.
 - **No IDE permission prompts**: Jcode's ACP adapter never sends <code>session/request&#95;permission</code>, so BeanBot's **Allow Once / Always Allow / Reject** panel does not appear for its edits and commands. Keep the project under version control and review changes with your VCS, or use Jcode's own approval settings.
 - **Queued messages**: Jcode rejects a prompt sent during a running turn instead of folding it in, so BeanBot holds the message until turn end (see [[Queuing Messages]]). Interleaved agents such as [[OpenCode]] send immediately instead.
-- **Model switching path**: BeanBot changes the model through Jcode's <code>model</code> config option and the thinking level through <code>effort</code>, not the dedicated model request. Both dropdowns show the options Jcode reports back, not a fixed list.
+- **Model switching path**: BeanBot changes the model through Jcode's <code>model</code> config option and the thinking level through its reasoning-effort option, not the dedicated model request. Both dropdowns show the options Jcode reports back, not a fixed list.
 
 > [[Post Install]]
 > [[Starting a Session]]

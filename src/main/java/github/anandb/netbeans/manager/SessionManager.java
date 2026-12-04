@@ -1756,10 +1756,40 @@ public class SessionManager implements SessionQuery, SessionControl,
                 LOG.warn("session/fork for {0} returned no sessionId", sessionId);
                 return null;
             }
+            registerForkedSession(sessionId, forkedId, res, cwd);
             // The dropdown must know the new row before it is selected.
             refreshSessions();
             return forkedId;
         });
+    }
+
+    /**
+     * Puts a fork into the local session list. A harness without {@code session/list}
+     * cannot report the fork later, so the next list refresh would drop it and switch
+     * the user away; the metadata row also gives the load path its cwd.
+     */
+    private void registerForkedSession(String parentId, String forkedId, JsonNode response, String cwd) {
+        if (!tracksSessionsLocally()) {
+            return;
+        }
+        Session parent = cacheManager.getCachedSession(parentId);
+        String parentTitle = parent != null && !isBlank(parent.title()) ? parent.title() : parentId;
+        String title = NbBundle.getMessage(SessionManager.class, "LBL_ForkTitle", parentTitle);
+        String directory = cwd != null ? cwd : parent != null ? parent.effectiveDirectory() : null;
+        Session reported = null;
+        try {
+            reported = MAPPER.treeToValue(response, Session.class);
+        } catch (Exception e) {
+            LOG.fine("Fork response is not a session: {0}", ExceptionUtils.getMessage(e));
+        }
+        Session forked = new Session(forkedId, title, directory, directory, parentId,
+                reported != null ? reported.updatedAt() : null,
+                reported != null ? reported.mcpServers() : null,
+                reported != null ? reported.configOptions() : null,
+                reported != null ? reported.models() : null,
+                reported != null ? reported.modes() : null);
+        cacheManager.addLocallyCreated(forked, agentName());
+        metadata.update(forkedId, m -> new SessionMetadata(title, m.usage(), m.hidden(), directory));
     }
 
     /** Cached working directory for a session, falling back to the last project dir. */

@@ -2258,6 +2258,31 @@ class SessionManagerTest {
     }
 
     @Test
+    void aForkOnAHarnessWithoutSessionListIsRegisteredLocally() throws Exception {
+        // Jcode advertises session/fork but not session/list: a fork the local list
+        // does not know about would be dropped by the next refresh.
+        NbPreferences.forModule(PreferenceKeys.class).put(PreferenceKeys.ACP_HARNESS_ID, "jcode");
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.JCODE);
+        when(processManager.isSessionForkSupported()).thenReturn(true);
+        // Hold the refresh so it cannot rebuild the list from the (empty) project set.
+        when(processManager.whenReady()).thenReturn(new CompletableFuture<>());
+        ObjectNode response = mapper.createObjectNode().put("sessionId", "s1-fork");
+        when(processManager.sendRequest(eq("session/fork"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(response));
+        cacheManager().addLocallyCreated(cachedSession("s1", "/p"), "jcode");
+
+        assertEquals("s1-fork", sessionManager.forkSession("s1").get(5, TimeUnit.SECONDS));
+
+        assertTrue(cacheManager().getCachedSessions().stream().anyMatch(s -> "s1-fork".equals(s.id())),
+                "the fork must be in the dropdown list");
+        assertEquals("Fork of s1", metadataStore().customTitle("s1-fork", null));
+        // The rebuild a later refresh runs must keep it.
+        metadataStore().loadLocallyCreatedSessions(cacheManager());
+        assertTrue(cacheManager().getCachedSessions().stream().anyMatch(s -> "s1-fork".equals(s.id())),
+                "the persisted fork must survive a local-list rebuild");
+    }
+
+    @Test
     void aFailedForkReturnsNoSessionId() throws Exception {
         when(processManager.isSessionForkSupported()).thenReturn(true);
         when(processManager.sendRequest(eq("session/fork"), any(), eq(2L), eq(TimeUnit.MINUTES)))
