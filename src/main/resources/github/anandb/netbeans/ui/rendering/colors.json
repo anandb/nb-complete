@@ -57,6 +57,12 @@
     "light": "#B4B4B4"
   },
   {
+    "name": "noticeBackground",
+    "property": "beanbot.color.noticeBackground",
+    "dark": "#272C33",
+    "light": "#E9EDF1"
+  },
+  {
     "name": "assistantForeground",
     "property": "beanbot.color.assistantForeground",
     "key": "TextArea.foreground",

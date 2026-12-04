@@ -582,9 +582,10 @@ public class UIUtils {
             case "user" -> theme.bubbleUser();
             case "error" -> theme.errorBackground();
             case "info" -> theme.sunkenBackground();
-            // Plugin-authored session cards share the neutral raised surface, not the
+            // Plugin-authored session cards share the dedicated notice tint, not the
             // permission color: a notice never asks for approval.
-            case "notice" -> theme.base2() != null ? theme.base2() : theme.sunkenBackground();
+            case "notice" -> theme.noticeBackground() != null
+                    ? theme.noticeBackground() : theme.sunkenBackground();
             default -> theme.sunkenBackground();
         };
     }

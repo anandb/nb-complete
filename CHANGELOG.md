@@ -29,6 +29,10 @@
   reads as a rate limit with the provider text and, when sent, the wait time. Retry and
   compaction progress (`_meta["opencode/retry"]`, `_meta["opencode/compaction"]`) show in the
   status line instead of leaving the turn looking stuck.
+- **Notice cards get their own tint**: the receipt and preamble cards no longer borrow the
+  permission-prompt fill or `base2` (which is `controlShadow` — brown in FlatLaf Light
+  Cupertino). `noticeBackground` is a fixed light/dark pair like the chat bubbles, with a
+  `beanbot.color.noticeBackground` system-property override.
 - **Review hardening for the receipt, retry and rename paths**: an accepted `nb` entry now
   surfaces the embedded server's own state instead of flattening a failure to `attached`, the
   rejected layout keeps the start-failure reason, and unnamed entries render a placeholder row;

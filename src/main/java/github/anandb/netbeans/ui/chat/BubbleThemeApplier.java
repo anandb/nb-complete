@@ -57,9 +57,10 @@ public class BubbleThemeApplier {
             case "user" -> theme.bubbleUser();
             case "error" -> theme.errorBackground();
             case "info" -> theme.sunkenBackground();
-            // Notices are plugin-authored cards, not permission prompts: the neutral
-            // raised surface keeps them distinct from both info text and approvals.
-            case "notice" -> theme.base2() != null ? theme.base2() : theme.sunkenBackground();
+            // Notices are plugin-authored cards, not permission prompts: a dedicated
+            // fixed tint (like the chat bubbles) that no LaF key can turn brown or grey.
+            case "notice" -> theme.noticeBackground() != null
+                    ? theme.noticeBackground() : theme.sunkenBackground();
             default -> TRANSPARENT;
         };
 

@@ -20,6 +20,7 @@ public enum ColorKey {
     bubble_user("bubbleUser"),
     bubble_assistant("bubbleAssistant"),
     bubble_border("bubbleBorder"),
+    notice_background("noticeBackground"),
     assistant_foreground("assistantForeground"),
     panel_header("panelHeader"),
     base1("base1"),

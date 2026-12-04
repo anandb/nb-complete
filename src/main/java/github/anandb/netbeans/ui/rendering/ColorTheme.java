@@ -146,6 +146,7 @@ public final class ColorTheme {
     public Color  bubbleUser()                                   { return registry.get(ColorKey.bubble_user); }
     public Color  bubbleAssistant()                              { return registry.get(ColorKey.bubble_assistant); }
     public Color  bubbleBorder()                                 { return registry.get(ColorKey.bubble_border); }
+    public Color  noticeBackground()                           { return registry.get(ColorKey.notice_background); }
     public Color  assistantForeground()                          { return registry.get(ColorKey.assistant_foreground); }
     public Color  panelHeader()                                  { return registry.get(ColorKey.panel_header); }
     public Color  base1()                                        { return registry.get(ColorKey.base1); }
