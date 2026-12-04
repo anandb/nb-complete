@@ -90,6 +90,41 @@ class ConfigPanelControllerModeOptionTest {
         });
     }
 
+    /**
+     * The new-session path calls {@code applyPreSelectedConfigValues} before the queued
+     * populate runs, so {@code modeConfigId} is still null (the load-start reset cleared it).
+     * The skip must come from the option list itself or Auto-approve/YOLO receive the mode
+     * value.
+     */
+    @Test
+    void preSelectionBeforeTheQueuedPopulateSkipsSecondaryModeOptions() throws Exception {
+        ModeAgentMapping.populate(new ModesInfo(List.of(
+                new AvailableMode("plan", "Plan", null),
+                new AvailableMode("act", "Act", null)), "act"));
+
+        List<SessionConfigOption> options = diracOptions();
+        SwingUtilities.invokeAndWait(() -> {
+            ConfigPanelController panel = newPanel();
+            controller.set(panel);
+            panel.updateConfigControls(options);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                ConfigPanelController panel = controller.get();
+                // What onSessionLoading does before a session reports its own options.
+                panel.clearSessionConfig();
+                panel.applyPreSelectedConfigValues("s1", options);
+
+                verify(sessionRef.get(), never()).setSessionConfigOption(eq("s1"), eq("yolo"), anyString());
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("auto_approve"), anyString());
+            } finally {
+                closeStaticMocks();
+            }
+        });
+    }
+
     /** The installed 0.6.0 shape: booleans converted to select rows in the mode category. */
     private static List<SessionConfigOption> diracOptions() {
         return List.of(

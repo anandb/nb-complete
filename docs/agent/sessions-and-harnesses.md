@@ -132,12 +132,16 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   `requiresMessageQueue` stays true. The running build advertises `dev.dirac/whisper` at
   `agentCapabilities._meta`; `WhisperRequest.advertised` gates the notification and
   `MessageSender.tryWhisperSteer` sends it. Whisper is text-only and has no reply; Dirac confirms
-  acceptance on `dev.dirac/steering_status` (`queued`, then `sent`). Attachments, and builds
-  without the flag, keep the queue route.
+  acceptance on `dev.dirac/steering_status` (`queued`, then `sent`). Because nothing answers the
+  notification itself, a turn that ends in the gap loses the guidance and BeanBot cannot restore
+  the draft — the local echo is the only record. Attachments, and builds without the flag, keep
+  the queue route.
 - Before Dirac 0.6.4, Auto-approve and YOLO also carried `category: "mode"` beside Plan/Act.
-  `ConfigPanelController` therefore prefers the option whose id is `mode` and skips the other
-  mode-category options in `applyPreSelectedConfigValues` and `sendCurrentSelections`; without
-  that, a boolean control is sent with the mode value or the mode value as `true`/`false`.
+  `ConfigPanelController` resolves the primary mode from the option list (id `mode`, else the
+  first mode-category entry) and skips the rest in `updateConfigControls`,
+  `applyPreSelectedConfigValues` and `sendCurrentSelections`; without that, a boolean control is
+  sent with the mode value or the mode value as `true`/`false`. Resolve it from the list, not
+  from `modeConfigId`: pre-selection runs before the queued populate sets that field.
 - Modes are Plan/Act through `session/set_mode`; provider, model, reasoning effort and thinking
   budget arrive as config options. `session/list` respects `cwd`.
 

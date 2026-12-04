@@ -220,6 +220,14 @@ public class AcpProtocolClient implements Closeable {
         return future;
     }
 
+    /**
+     * True once {@link #close()} ran. Notifications posted after that are dropped
+     * without writing, so a caller that needs delivery must check this first.
+     */
+    public boolean isClosed() {
+        return closed.get();
+    }
+
     public void sendNotification(String method, Object params) {
         if (closed.get()) return;
         ObjectNode notification = MAPPER.createObjectNode();

@@ -29,7 +29,7 @@ Dirac in BeanBot supports:
 - **Model and thinking selection**: the model, reasoning-effort and thinking-budget options come from the server, so the model and thinking dropdowns follow the configured provider.
 - **Session list and reload**: Dirac implements <code>session/list</code>, <code>session/load</code>, <code>session/resume</code>, <code>session/close</code> and <code>session/delete</code>. [[Reloading a Session]] replays the agent and tool transcript from Dirac's own journal, and sessions created in another Dirac client appear in the dropdown.
 - **[[Check token usage]]**: standard <code>usage&#95;update</code> frames report context use, so the context meter and per-turn token figures fill in.
-- **Mid-turn messages**: text sent while a turn is running steers it through Dirac's <code>dev.dirac/whisper</code> notification, which the running build advertises in the handshake. The bubble is drawn once, locally, because Dirac does not echo the guidance back. Whisper carries text only, so a message with attachments keeps the [[Queuing Messages]] queue route, as does any build that does not advertise whisper.
+- **Mid-turn messages**: text sent while a turn is running steers it through Dirac's <code>dev.dirac/whisper</code> notification, which the running build advertises in the handshake. The bubble is drawn once, locally, because Dirac does not echo the guidance back. Whisper has no reply, so there is no delivery confirmation: if the turn ends in that moment, Dirac ignores the guidance and the local bubble is all you see. Whisper carries text only, so a message with attachments keeps the [[Queuing Messages]] queue route, as does any build that does not advertise whisper.
 
 #### Limitations
 

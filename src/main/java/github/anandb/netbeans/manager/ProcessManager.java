@@ -510,7 +510,9 @@ public class ProcessManager implements ProcessControl {
     @Override
     public boolean whisperMessage(String sessionId, String text) {
         AcpProtocolClient client = rpcClient.get();
-        if (client == null) {
+        // sendNotification drops everything after close(), so report that as "no connection"
+        // instead of letting the caller clear the composer and echo text nobody will receive.
+        if (client == null || client.isClosed()) {
             return false;
         }
         client.sendNotification(WhisperRequest.METHOD, WhisperRequest.params(sessionId, text));

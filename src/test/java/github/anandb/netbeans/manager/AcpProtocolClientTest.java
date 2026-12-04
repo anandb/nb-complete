@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import github.anandb.netbeans.support.MapperSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -231,5 +232,12 @@ class AcpProtocolClientTest {
         assertEquals(0, pendingPermissions(),
                 "counter must return to zero, or the watchdog stays suppressed for the "
                         + "rest of the connection and dead-server detection is lost");
+    }
+
+    @Test
+    void isClosedReportsTheClose() {
+        assertFalse(client.isClosed(), "a running client accepts notifications");
+        client.close();
+        assertTrue(client.isClosed(), "callers must be able to tell that a write would be dropped");
     }
 }

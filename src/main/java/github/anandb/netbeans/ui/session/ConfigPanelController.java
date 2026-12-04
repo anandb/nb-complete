@@ -443,8 +443,12 @@ public class ConfigPanelController {
 
     public void applyPreSelectedConfigValues(String sessionId, List<SessionConfigOption> configOptions) {
         if (configOptions == null) return;
+        // Resolve the mode control from the list, not from modeConfigId: this runs before the
+        // queued updateConfigControls pass reports a session's options, so the field is still
+        // null (or the previous session's) at this point.
+        SessionConfigOption primaryMode = primaryModeOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
-            if (isSecondaryModeOption(opt)) continue;
+            if (isSecondaryModeOption(opt, primaryMode)) continue;
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
 
             if (combo != null && combo.getSelectedItem() instanceof ConfigItem selectedItem) {
@@ -465,8 +469,9 @@ public class ConfigPanelController {
      * the initial defaults are sent even when the user didn't interact with a combo.
      */
     public void sendCurrentSelections(String sessionId, List<SessionConfigOption> configOptions) {
+        SessionConfigOption primaryMode = primaryModeOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
-            if (isSecondaryModeOption(opt)) continue;
+            if (isSecondaryModeOption(opt, primaryMode)) continue;
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
             if (combo == null) continue;
             ConfigItem selected = (ConfigItem) combo.getSelectedItem();
@@ -529,20 +534,20 @@ public class ConfigPanelController {
                 // model id's trailing segment only counts as a thinking variant when
                 // the server accepts it as an effort level.
                 SessionConfigOption modelOption = null;
-                SessionConfigOption modeOpt = null;
+                SessionConfigOption modeOpt = primaryModeOption(options);
                 boolean thinkingDeclared = false;
                 for (SessionConfigOption opt : options) {
                     if ("model".equals(opt.category())) {
                         modelOption = opt;
                         modelConfigId = nonBlank(opt.id());
-                    } else if ("mode".equals(opt.category()) && preferModeOption(opt, modeOpt)) {
-                        modeOpt = opt;
-                        modeConfigId = nonBlank(opt.id());
                     } else if (isThinkingCategory(opt.category())) {
                         thinkingDeclared = true;
                         thinkingConfigOption = opt;
                         thinkingConfigId = nonBlank(opt.id());
                     }
+                }
+                if (modeOpt != null) {
+                    modeConfigId = nonBlank(modeOpt.id());
                 }
                 // Label follows the source the mode values came from (modes field
                 // vs configOptions), so it can't drift from the combos. Called
@@ -559,7 +564,7 @@ public class ConfigPanelController {
 
                 // Second pass: populate all combos with variants already resolved.
                 for (SessionConfigOption opt : options) {
-                    if (isSecondaryModeOption(opt)) {
+                    if (isSecondaryModeOption(opt, modeOpt)) {
                         continue;
                     }
                     JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
@@ -767,28 +772,44 @@ public class ConfigPanelController {
     }
 
     /**
-     * A harness may report several options in the {@code mode} category. Dirac before
-     * 0.6.4 placed its boolean Auto-approve and YOLO controls there too, next to the
-     * Plan/Act selector; taking the last entry bound the combo to YOLO and sent
-     * {@code true}/{@code false} as a mode. Prefer the option identified as
-     * {@code mode}, and keep the first entry otherwise.
+     * The option that owns the mode control when a harness reports several options in the
+     * {@code mode} category. Dirac before 0.6.4 placed its boolean Auto-approve and YOLO
+     * controls there too, next to the Plan/Act selector; taking the last entry bound the
+     * combo to YOLO and sent {@code true}/{@code false} as a mode. Prefer the option
+     * identified as {@code mode}, and keep the first entry otherwise.
      */
-    private static boolean preferModeOption(SessionConfigOption candidate, SessionConfigOption current) {
-        if (current == null) {
-            return true;
+    private static SessionConfigOption primaryModeOption(List<SessionConfigOption> options) {
+        if (options == null) {
+            return null;
         }
-        return "mode".equals(candidate.id()) && !"mode".equals(current.id());
+        SessionConfigOption first = null;
+        for (SessionConfigOption opt : options) {
+            if (!"mode".equals(opt.category())) {
+                continue;
+            }
+            if ("mode".equals(nonBlank(opt.id()))) {
+                return opt;
+            }
+            if (first == null) {
+                first = opt;
+            }
+        }
+        return first;
     }
 
     /**
      * True for a {@code mode}-category option that is not the selected mode control.
      * Dirac before 0.6.4 reported Auto-approve and YOLO in the same category as
      * Plan/Act; treating them as mode controls sent their option id with the mode
-     * value (or vice versa).
+     * value (or vice versa). Matches by id, falling back to identity when the
+     * primary option has no usable id.
      */
-    private boolean isSecondaryModeOption(SessionConfigOption opt) {
-        return "mode".equals(opt.category()) && modeConfigId != null
-                && !modeConfigId.equals(nonBlank(opt.id()));
+    private static boolean isSecondaryModeOption(SessionConfigOption opt, SessionConfigOption primaryMode) {
+        if (!"mode".equals(opt.category()) || primaryMode == null) {
+            return false;
+        }
+        String primaryId = nonBlank(primaryMode.id());
+        return primaryId != null ? !primaryId.equals(nonBlank(opt.id())) : opt != primaryMode;
     }
 
     /** Lowercase values the server accepts for the thinking/effort option, or an empty set when it declares none. */

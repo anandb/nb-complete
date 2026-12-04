@@ -74,7 +74,9 @@ public interface ProcessControl {
      * Adds text to the running turn through {@code dev.dirac/whisper}. The notification has
      * no reply and carries no attachment blocks.
      *
-     * @return false when there is no connection to write to
+     * @return false when the connection is gone (never started or already closed). The write
+     *         itself is asynchronous and acceptance arrives later on
+     *         {@code dev.dirac/steering_status}, so true only means it was queued for writing.
      */
     boolean whisperMessage(String sessionId, String text);
 
