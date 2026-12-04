@@ -477,7 +477,7 @@ class SessionLifecycleHandlerTest {
     }
 
     @Test
-    void preambleStartedPostsBubbleForCurrentSession() throws Exception {
+    void preambleStartedPostsNoticeCardForCurrentSession() throws Exception {
         setUpMocks(false);
         stubCurrent("sess-1");
         SessionLifecycleHandler handler = newHandler();
@@ -485,7 +485,11 @@ class SessionLifecycleHandlerTest {
         handler.onPreambleStarted("sess-1");
         flushEdt();
 
-        verify(chatPanel).addMessage(any(ProcessedMessage.class));
+        org.mockito.ArgumentCaptor<ProcessedMessage> bubble =
+                org.mockito.ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(bubble.capture());
+        assertEquals(MessageType.notice, bubble.getValue().messageType(),
+                "the preamble marker must render in the notice card, not as bare info text");
     }
 
     @Test
@@ -501,7 +505,7 @@ class SessionLifecycleHandlerTest {
     }
 
     @Test
-    void preambleSkippedShowsMarkerForCurrentSession() throws Exception {
+    void preambleSkippedShowsNoticeCardForCurrentSession() throws Exception {
         setUpMocks(false);
         stubCurrent("sess-1");
         SessionLifecycleHandler handler = newHandler();
@@ -509,7 +513,11 @@ class SessionLifecycleHandlerTest {
         handler.onPreambleSkipped("sess-1");
         flushEdt();
 
-        verify(chatPanel).addMessage(any(ProcessedMessage.class));
+        org.mockito.ArgumentCaptor<ProcessedMessage> bubble =
+                org.mockito.ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(bubble.capture());
+        assertEquals(MessageType.notice, bubble.getValue().messageType(),
+                "the session-ready marker must render in the notice card, not as bare info text");
     }
 
     @Test

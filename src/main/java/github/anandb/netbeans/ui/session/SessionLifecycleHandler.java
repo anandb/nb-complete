@@ -647,13 +647,13 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onPreambleStarted(String sessionId) {
-        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createInfo(
+        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createNotice(
                 NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"))));
     }
 
     @Override
     public void onPreambleSkipped(String sessionId) {
-        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createInfo(
+        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createNotice(
                 NbBundle.getMessage(UIBundle.class, "INFO_SessionReady"))));
     }
 
