@@ -19,14 +19,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(19, HarnessCatalog.ALL.size());
+        assertEquals(20, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "cursor", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands")));
+                "grok", "openhands", "dirac")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "cursor", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands"),
+                "openhands", "dirac"),
                 allIds);
     }
 
@@ -283,7 +283,7 @@ class HarnessCatalogTest {
 
     @Test
     void onlyTheCuratedSetHasLimitedSupport() {
-        Set<String> limitedIds = Set.of("openclaw", "jcode", "gemini", "pi", "cline", "openhands");
+        Set<String> limitedIds = Set.of("openclaw", "jcode", "gemini", "pi", "cline", "openhands", "dirac");
         for (Harness h : HarnessCatalog.ALL) {
             boolean limited = limitedIds.contains(h.id());
             assertEquals(limited, h.hasLimitedSupport(), h.id() + " support tier");
@@ -568,6 +568,39 @@ class HarnessCatalogTest {
         assertEquals("openhands.svg", HarnessCatalog.harnessIconName("openhands"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/openhands.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/openhands_dark.svg"));
+    }
+
+    @Test
+    void diracCapabilitiesMatchHandshake() {
+        // Dirac's initialize advertises loadSession, sessionCapabilities list/resume/close/
+        // delete/fork, image+embeddedContext and standard usage updates. It exposes no MCP
+        // capability and newSession ignores mcpServers, so the plugin server is not sent.
+        // A second session/prompt while busy throws; steering uses dev.dirac/whisper, so
+        // mid-turn input queues. Modes are Plan/Act through session/set_mode; model,
+        // provider, reasoning and thinking arrive as session config options.
+        assertEquals(List.of("dirac"), HarnessCatalog.DIRAC.binaryNames());
+        assertEquals("--acp", HarnessCatalog.DIRAC.launchArgs());
+        assertEquals(HarnessCatalog.DIRAC, HarnessCatalog.byBinaryName("dirac"));
+        assertEquals(HarnessCatalog.DIRAC, HarnessCatalog.byBinaryName("dirac.exe"));
+        assertTrue(HarnessCatalog.DIRAC.requiresMessageQueue());
+        assertFalse(HarnessCatalog.DIRAC.sendsMcpServerConfig());
+        assertFalse(HarnessCatalog.DIRAC.supportsMcpServer());
+        assertTrue(HarnessCatalog.DIRAC.injectsEditorContext());
+        assertFalse(HarnessCatalog.DIRAC.supportsMessageIds());
+        assertTrue(HarnessCatalog.DIRAC.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.DIRAC.supportsSessionSetConfigOption());
+        assertFalse(HarnessCatalog.DIRAC.supportsSessionSetModel());
+        assertTrue(HarnessCatalog.DIRAC.supportsModelSelection());
+        assertTrue(HarnessCatalog.DIRAC.supportsSessionList());
+        assertTrue(HarnessCatalog.DIRAC.supportsAgentList());
+        assertTrue(HarnessCatalog.DIRAC.supportsWhisperSteer());
+        assertTrue(HarnessCatalog.DIRAC.hasLimitedSupport());
+        assertFalse(HarnessCatalog.DIRAC.limitations().isBlank());
+        assertEquals("https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp",
+                HarnessCatalog.DIRAC.docsUrl());
+        assertEquals("dirac.svg", HarnessCatalog.harnessIconName("dirac"));
+        assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/dirac.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/dirac_dark.svg"));
     }
 
     @Test

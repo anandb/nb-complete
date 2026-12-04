@@ -444,6 +444,7 @@ public class ConfigPanelController {
     public void applyPreSelectedConfigValues(String sessionId, List<SessionConfigOption> configOptions) {
         if (configOptions == null) return;
         for (SessionConfigOption opt : configOptions) {
+            if (isSecondaryModeOption(opt)) continue;
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
 
             if (combo != null && combo.getSelectedItem() instanceof ConfigItem selectedItem) {
@@ -465,6 +466,7 @@ public class ConfigPanelController {
      */
     public void sendCurrentSelections(String sessionId, List<SessionConfigOption> configOptions) {
         for (SessionConfigOption opt : configOptions) {
+            if (isSecondaryModeOption(opt)) continue;
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
             if (combo == null) continue;
             ConfigItem selected = (ConfigItem) combo.getSelectedItem();
@@ -533,7 +535,7 @@ public class ConfigPanelController {
                     if ("model".equals(opt.category())) {
                         modelOption = opt;
                         modelConfigId = nonBlank(opt.id());
-                    } else if ("mode".equals(opt.category())) {
+                    } else if ("mode".equals(opt.category()) && preferModeOption(opt, modeOpt)) {
                         modeOpt = opt;
                         modeConfigId = nonBlank(opt.id());
                     } else if (isThinkingCategory(opt.category())) {
@@ -557,6 +559,9 @@ public class ConfigPanelController {
 
                 // Second pass: populate all combos with variants already resolved.
                 for (SessionConfigOption opt : options) {
+                    if (isSecondaryModeOption(opt)) {
+                        continue;
+                    }
                     JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
                     if (combo == null) continue;
 
@@ -759,6 +764,31 @@ public class ConfigPanelController {
 
     private static boolean isThinkingCategory(String category) {
         return category != null && (category.contains("thinking") || category.contains("thought"));
+    }
+
+    /**
+     * A harness may report several options in the {@code mode} category. Dirac before
+     * 0.6.4 placed its boolean Auto-approve and YOLO controls there too, next to the
+     * Plan/Act selector; taking the last entry bound the combo to YOLO and sent
+     * {@code true}/{@code false} as a mode. Prefer the option identified as
+     * {@code mode}, and keep the first entry otherwise.
+     */
+    private static boolean preferModeOption(SessionConfigOption candidate, SessionConfigOption current) {
+        if (current == null) {
+            return true;
+        }
+        return "mode".equals(candidate.id()) && !"mode".equals(current.id());
+    }
+
+    /**
+     * True for a {@code mode}-category option that is not the selected mode control.
+     * Dirac before 0.6.4 reported Auto-approve and YOLO in the same category as
+     * Plan/Act; treating them as mode controls sent their option id with the mode
+     * value (or vice versa).
+     */
+    private boolean isSecondaryModeOption(SessionConfigOption opt) {
+        return "mode".equals(opt.category()) && modeConfigId != null
+                && !modeConfigId.equals(nonBlank(opt.id()));
     }
 
     /** Lowercase values the server accepts for the thinking/effort option, or an empty set when it declares none. */

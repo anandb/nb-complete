@@ -247,6 +247,70 @@ class MessageSenderTurnRoutesTest {
     }
 
     @Test
+    void aDiracHarnessWhispersInsteadOfQueueing() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.DIRAC);
+        when(proc.supportsWhisperSteering()).thenReturn(true);
+        when(proc.whisperMessage(anyString(), anyString())).thenReturn(true);
+        input.append("hello");
+
+        sender.sendMessage();
+
+        verify(proc).whisperMessage(SESSION, "hello");
+        // Dirac requiresMessageQueue for older builds; the advertised whisper wins.
+        verify(queue, never()).enqueue(anyString());
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void aDiracHarnessWithoutTheWhisperAdvertisementQueues() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.DIRAC);
+        when(proc.supportsWhisperSteering()).thenReturn(false);
+        input.append("hello");
+
+        sender.sendMessage();
+
+        verify(queue).enqueue("hello");
+        verify(proc, never()).whisperMessage(anyString(), anyString());
+    }
+
+    @Test
+    void aWhisperWithAttachmentsFallsBackToQueueing() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.DIRAC);
+        when(proc.supportsWhisperSteering()).thenReturn(true);
+        input.append("hello");
+        attachments.add(attachment("a.txt"));
+
+        sender.sendMessage();
+
+        verify(queue).enqueue("hello");
+        verify(proc, never()).whisperMessage(anyString(), anyString());
+    }
+
+    @Test
+    void aFailedWhisperRestoresTheTextAndKeepsTheTurnAlive() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.DIRAC);
+        when(proc.supportsWhisperSteering()).thenReturn(true);
+        when(proc.whisperMessage(anyString(), anyString())).thenReturn(false);
+        input.append("hello");
+
+        sender.sendMessage();
+        drainEdt();
+
+        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
+        verify(chatPanel).removeMessageBubble(anyString());
+        verify(chatPanel, never()).stopStreaming();
+        verify(statusController).updateButtonState(true);
+        verify(statusController, never()).updateButtonState(false);
+        verify(statusController, never()).disarmRunWatchdog();
+        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
+        assertEquals(false, turnEndedCallbackRan.get());
+    }
+
+    @Test
     void aFailedProtocolSteerRestoresTheTextAndKeepsTheTurnAlive() throws Exception {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.PI);

@@ -393,6 +393,33 @@ harnesses:
       command: "openhands"
       hint: "Run it once to configure an LLM provider (or launch with --override-with-envs)."
 
+  # Dirac (`dirac --acp`), an autonomous agent with its own file, shell and AST tools.
+  # Its ACP adapter ignores per-session MCP servers and advertises no MCP capability,
+  # so BeanBot's IDE tools are unavailable. A second prompt during a turn is rejected;
+  # builds that advertise `dev.dirac/whisper` steer text mid-turn, and the queue remains
+  # for attachments and older builds. Model, provider, reasoning and thinking arrive as
+  # config options; modes are Plan/Act.
+  - id: "dirac"
+    displayName: "Dirac"
+    iconBase: "dirac"
+    binaryNames: ["dirac"]
+    launchArgs: "--acp"
+    prerequisites: "Requires Node.js 22.13 up to 24.x (Node 25+ is not supported). Run dirac auth once to configure a provider; the ACP entry point is dirac --acp."
+    docsUrl: "https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp"
+    requiresMessageQueue: true
+    sendsMcpServerConfig: false
+    supportsMcpServer: false
+    supportsSessionSetMode: true
+    supportTier: LIMITED
+    limitationsKey: "Harness.Limitations.Dirac"
+    install:
+      windows: "npm install -g dirac-cli"
+      mac: "npm install -g dirac-cli"
+      linux: "npm install -g dirac-cli"
+    activation:
+      command: "dirac auth"
+      hint: "Configure a provider and model once."
+
   - id: "unknown"
     displayName: "Agent"
     iconBase: "agent"

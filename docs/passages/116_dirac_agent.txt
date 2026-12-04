@@ -1,0 +1,47 @@
+:: Dirac Agent {"position":"3100,1400","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Dirac Agent</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+#### Install
+
+- **macOS / Linux / Windows**: `npm install -g dirac-cli`
+
+Dirac needs **Node.js 22.13 up to 24.x**; Node 25 and later are not supported. CLI docs: <a href="https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp" target="_blank" rel="noopener">github.com/dirac-run/dirac</a>.
+
+#### About
+
+<a href="https://dirac.run" target="_blank" rel="noopener">Dirac</a> is an open-source coding agent that runs in VS Code, in the terminal and through ACP clients. Running <code>dirac --acp</code> makes the CLI act as an **ACP server** over stdio, so it is spawned by BeanBot and is not a command to run yourself.
+
+The executable you configure in BeanBot is <code>dirac</code>, run with the default launch argument <code>--acp</code>.
+
+**Configuration** happens in the CLI, not in the chat. Run <code>dirac auth</code> once to choose a provider and model. For a scripted setup, start the process with <code>DIRAC&#95;PROVIDER</code>, <code>DIRAC&#95;MODEL</code> and <code>DIRAC&#95;API&#95;KEY</code> set. Without a configured provider, <code>session/new</code> fails and no chat starts.
+
+Dirac in BeanBot supports:
+- [[Editor Context->Automatic Context Capture]] Injects the active editor state into agent prompts, and file reads and writes go through the editor when the filesystem policy allows it.
+- **Agent / Mode List**: Dirac reports Plan and Act modes, and they switch through the protocol's mode request, so the agent dropdown works in an open session.
+- **[[Permission Requests]]**: Dirac sends the standard permission request for commands and tools; the panel behaves like every other harness.
+- **Model and thinking selection**: the model, reasoning-effort and thinking-budget options come from the server, so the model and thinking dropdowns follow the configured provider.
+- **Session list and reload**: Dirac implements <code>session/list</code>, <code>session/load</code>, <code>session/resume</code>, <code>session/close</code> and <code>session/delete</code>. [[Reloading a Session]] replays the agent and tool transcript from Dirac's own journal, and sessions created in another Dirac client appear in the dropdown.
+- **[[Check token usage]]**: standard <code>usage&#95;update</code> frames report context use, so the context meter and per-turn token figures fill in.
+- **Mid-turn messages**: text sent while a turn is running steers it through Dirac's <code>dev.dirac/whisper</code> notification, which the running build advertises in the handshake. The bubble is drawn once, locally, because Dirac does not echo the guidance back. Whisper carries text only, so a message with attachments keeps the [[Queuing Messages]] queue route, as does any build that does not advertise whisper.
+
+#### Limitations
+
+The harness chooser labels Dirac <b>Limited</b>; the items below are what that badge points to. See [[Onboarding]].
+
+- **No plugin MCP tools**: Dirac's ACP adapter advertises no MCP capability and ignores the <code>mcpServers</code> list in <code>session/new</code>, so BeanBot cannot hand it the internal server. Dirac uses its own file, shell and AST tools instead; configure any extra MCP servers inside Dirac itself.
+- **Provider switching stays in the CLI**: the model dropdown lists the models for the provider configured in Dirac. To change provider, run <code>dirac auth</code> or start with different <code>DIRAC&#95;*</code> values.
+
+> [[Post Install]]
+> [[Starting a Session]]
+> [[Onboarding]]
+> [[Permission Requests]]
+> [[Picking an Agent, Model and Thinking Level]]
+> [[Queuing Messages]]
+> [[Reloading a Session]]
+> [[Check token usage]]
+> [[Archiving Sessions]]

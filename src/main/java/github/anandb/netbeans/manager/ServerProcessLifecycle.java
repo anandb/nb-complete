@@ -29,6 +29,7 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.ProcessTerminator;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
+import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
 
@@ -95,6 +96,12 @@ class ServerProcessLifecycle {
      * injected into the running turn instead of being queued.
      */
     private volatile boolean sessionSteeringSupported;
+    /**
+     * Whether Dirac advertised {@code dev.dirac/whisper} at
+     * {@code agentCapabilities._meta} in the {@code initialize} response. Per connection:
+     * older builds ignore the notification, so mid-turn input queues until it is advertised.
+     */
+    private volatile boolean whisperSteeringSupported;
     /** Listener fired once the harness is resolved after the initialize handshake. */
     private volatile Consumer<Harness> harnessListener;
     private RequestProcessor reconnectRP;
@@ -134,6 +141,11 @@ class ServerProcessLifecycle {
      *  ({@code _meta.steering.supported}). */
     boolean isSessionSteeringSupported() {
         return sessionSteeringSupported;
+    }
+
+    /** Whether the agent advertised Dirac's {@code dev.dirac/whisper} guidance notification. */
+    boolean isWhisperSteeringSupported() {
+        return whisperSteeringSupported;
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.delete}. */
@@ -353,6 +365,7 @@ class ServerProcessLifecycle {
             sessionLoadUnsupported = false;
             embeddedContextSupported = false;
             sessionSteeringSupported = false;
+            whisperSteeringSupported = false;
 
             AcpProtocolClient client = new AcpProtocolClient(serverProcess);
             this.rpcClient.set(client);
@@ -398,6 +411,12 @@ class ServerProcessLifecycle {
             // Grok Build never sends a standard usage_update; per-turn usage arrives
             // in _x.ai/session_notification turn_completed frames (and the prompt result _meta).
             client.onNotification("_x.ai/session_notification", GrokUsageCapture::onNotification);
+
+            // Dirac confirms an accepted whisper here (queued, then sent). Logging the
+            // status is the only acknowledgement the notification route gets.
+            client.onNotification(WhisperRequest.STATUS_METHOD, params -> LOG.fine(
+                    "Dirac steering status {0} for session {1}",
+                    new Object[]{params.path("status").asText(""), params.path("sessionId").asText("")}));
 
             // Initialize ACP
             initializeProtocol();
@@ -536,6 +555,10 @@ class ServerProcessLifecycle {
                         // captured here like session/close rather than read from the catalog.
                         sessionSteeringSupported = res.path("_meta").path("steering")
                                 .path("supported").asBoolean(false);
+                        // Dirac nests its vendor capability inside agentCapabilities._meta,
+                        // not at the top level, and only a build that advertises whisper
+                        // accepts the guidance notification.
+                        whisperSteeringSupported = WhisperRequest.advertised(res);
                         // Prompt capabilities decide how an attachment reaches the
                         // agent: embedded resources need embeddedContext, otherwise
                         // the client inlines text or sends a resource link.

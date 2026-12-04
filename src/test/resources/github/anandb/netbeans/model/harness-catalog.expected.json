@@ -588,6 +588,37 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : true
+  }, {
+    "id" : "dirac",
+    "displayName" : "Dirac",
+    "iconBase" : "dirac",
+    "binaryNames" : [ "dirac" ],
+    "launchArgs" : "--acp",
+    "requiresMessageQueue" : true,
+    "sendsMcpServerConfig" : false,
+    "injectsEditorContext" : true,
+    "supportsMessageIds" : false,
+    "supportsMcpServer" : false,
+    "supportsSessionSetMode" : true,
+    "supportsSessionSetConfigOption" : true,
+    "supportsSessionSetModel" : false,
+    "supportsModelSelection" : true,
+    "supportsSessionList" : true,
+    "supportsAgentList" : true,
+    "separateBubblesPerReplayChunk" : false,
+    "supportTier" : "LIMITED",
+    "limitationsKey" : "Harness.Limitations.Dirac",
+    "unsupportedModelSelectionMessage" : "",
+    "unsupportedModelSelectionPlaceholder" : "",
+    "installWindows" : "npm install -g dirac-cli",
+    "installMac" : "npm install -g dirac-cli",
+    "installLinux" : "npm install -g dirac-cli",
+    "prerequisites" : "Requires Node.js 22.13 up to 24.x (Node 25+ is not supported). Run dirac auth once to configure a provider; the ACP entry point is dirac --acp.",
+    "docsUrl" : "https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp",
+    "windowsInstallSubDirs" : [ ],
+    "mcpAuth" : "BEARER",
+    "stripsSystemReminders" : false,
+    "sendsSystemPromptAsThought" : false
   } ],
   "unknown" : {
     "id" : "unknown",
@@ -645,6 +676,10 @@
     "devin" : {
       "hint" : "Sign in once, or set WINDSURF_API_KEY.",
       "command" : "devin auth login"
+    },
+    "dirac" : {
+      "hint" : "Configure a provider and model once.",
+      "command" : "dirac auth"
     },
     "gemini" : {
       "hint" : "The first run opens the Google sign-in flow; set GEMINI_API_KEY to skip it.",
@@ -708,6 +743,7 @@
     "copilot" : "copilot",
     "cursor-agent" : "cursor",
     "devin" : "devin",
+    "dirac" : "dirac",
     "gemini" : "gemini",
     "goose" : "goose",
     "grok" : "grok",
@@ -727,5 +763,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "claude", "cline", "codex", "copilot", "cursor", "devin", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "claude", "cline", "codex", "copilot", "cursor", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

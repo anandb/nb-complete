@@ -44,6 +44,7 @@ import github.anandb.netbeans.support.InterjectRequest;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.support.SteerRequest;
 import github.anandb.netbeans.support.SteeringRequest;
+import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.RpcFailure;
@@ -499,6 +500,21 @@ public class ProcessManager implements ProcessControl {
         return client.sendRequest(InterjectRequest.METHOD,
                 InterjectRequest.params(sessionId, text, additionalBlocks),
                 idleTimeoutSec, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public boolean supportsWhisperSteering() {
+        return serverLifecycle.isWhisperSteeringSupported();
+    }
+
+    @Override
+    public boolean whisperMessage(String sessionId, String text) {
+        AcpProtocolClient client = rpcClient.get();
+        if (client == null) {
+            return false;
+        }
+        client.sendNotification(WhisperRequest.METHOD, WhisperRequest.params(sessionId, text));
+        return true;
     }
 
     /**

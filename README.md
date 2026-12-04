@@ -91,7 +91,7 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) | [Gemini](https://geminicli.com/docs/get-started/installation/) | [Devin](https://docs.devin.ai/cli) |
 | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) | [Cline](https://docs.cline.bot/usage/acp) | [Jcode](https://jcode.sh/docs) |
 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) | [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Grok](https://x.ai/cli) |
-| [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) | | |
+| [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) | [Dirac](https://github.com/dirac-run/dirac#install-dirac) | |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The catalog
 is defined in `src/main/resources/github/anandb/netbeans/model/harness-catalog.yaml`.

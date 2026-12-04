@@ -62,6 +62,22 @@ public interface ProcessControl {
      */
     CompletableFuture<JsonNode> interjectMessage(String sessionId, String text, List<Map<String, Object>> additionalBlocks);
 
+    /**
+     * Whether the agent advertised Dirac's {@code dev.dirac/whisper} guidance notification
+     * in the {@code initialize} handshake
+     * ({@code agentCapabilities._meta["dev.dirac/whisper"]}). Per connection: false before
+     * the handshake completes and after a restart until the new process answers.
+     */
+    boolean supportsWhisperSteering();
+
+    /**
+     * Adds text to the running turn through {@code dev.dirac/whisper}. The notification has
+     * no reply and carries no attachment blocks.
+     *
+     * @return false when there is no connection to write to
+     */
+    boolean whisperMessage(String sessionId, String text);
+
     /** Stops the current message being processed. */
     CompletableFuture<Void> stopMessage(String sessionId);
 

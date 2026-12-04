@@ -156,6 +156,16 @@ public record Harness(
         return "grok".equals(id);
     }
 
+    /**
+     * True when the harness adds input to a running turn through Dirac's
+     * {@code dev.dirac/whisper} notification. The running build must also advertise
+     * it at the handshake; {@code ProcessControl.supportsWhisperSteering()} is the
+     * per-connection check.
+     */
+    public boolean supportsWhisperSteer() {
+        return "dirac".equals(id);
+    }
+
     /** True when the harness retitles a session server-side
      *  ({@code _goose/unstable/session/rename}); ACP itself has no rename. */
     public boolean supportsSessionRename() {

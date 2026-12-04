@@ -3,6 +3,13 @@
 ## Unreleased (Changes since v1.33.0)
 
 ### Features
+- **Dirac harness**: Dirac joins the catalog with its `dirac --acp` entry point. Plan/Act modes,
+  model and thinking config options, session list/load/delete, permission requests, standard token
+  usage and live titles all work. It is marked **Limited** because its ACP adapter advertises no MCP
+  capability and ignores `mcpServers`, so the plugin's own IDE tools are not available. Mid-turn
+  text steers through Dirac's `dev.dirac/whisper` notification when the running build advertises it;
+  that route is text-only, so a message with attachments queues. Configure a provider once with
+  `dirac auth`; Node.js 22.13–24 is required.
 - **BeanBot toolbar**: one toolbar of the plugin's own now carries **Open as Markdown Project**, **Diff Stash** and a **BeanBot** button that shows or hides the assistant sidebar. It is a new toolbar name, so NetBeans creates it visible on install; the two buttons no longer sit on the *File* and *Git* toolbars (the *Git* toolbar is hidden by default), so nothing needs dragging or enabling first.
 - **Jump to File opens several files at once**: the result list accepts Ctrl/Shift multi-select, so `Ctrl + Alt + J`, type, then Ctrl-click the files you want and press `Enter` (or double-click) to open them all in one go instead of repeating the dialog per file. The picker mode behind **Reference Project File...** keeps its own behaviour — Enter confirms the selection and the dialog stays open for more picks.
 - **Every new chat shows which MCP servers it got**: one notice card above the preamble line lists the servers the accepted `session/new` carried — Beanbot's own tools first, then your extra servers — with `ready` and the local port for the embedded server, `starting`, `off`, `failed` with the reason, or `attached` for an extra server. A footer confirms the list was posted and says plainly that the agent does not report whether each server connected; when the agent rejects the configuration, the session is retried without servers and every row reads `not attached`. The bubble describes what that session actually received, so changing the setting later never rewrites it.
@@ -13,6 +20,11 @@
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
 
 ### Fixes
+- **Mode controls stay separate from the agent selector**: when a harness reports several
+  config options in the `mode` category (Dirac before 0.6.4 listed Auto-approve and YOLO there
+  beside Plan/Act), the panel now binds the combo to the option identified as `mode` and skips
+  the other entries when it applies pre-selected values or confirms the initial choices. Before,
+  the shared-category controls could be sent with the mode value (or the mode value as a boolean).
 - **OpenCode 2.x steers again**: OpenCode 2.2.7 and later advertise `_session/steering` in the
   handshake, but the plugin still forced every 2.x build to queue messages and said so in the
   docs. The handshake now wins: a build that advertises steering keeps the interleaved entry and

@@ -205,10 +205,11 @@ public class MessageSender {
 
         ProcessControl proc = processService.get();
 
-        // Mid-turn delivery has four routes: a harness with its own steering extension (goose)
+        // Mid-turn delivery routes: a harness with its own steering extension (goose)
         // adds the text to the running turn; Hermes steers through /steer; an agent that
-        // advertises `_session/steering` injects it; a queueing harness holds it until turn end;
-        // the rest accept a second prompt.
+        // advertises `_session/steering` injects it; Dirac whispers through
+        // `dev.dirac/whisper`; a queueing harness holds it until turn end; the rest
+        // accept a second prompt.
         boolean turnEnded = turnEndedCheck != null ? turnEndedCheck.getAsBoolean() : true;
         boolean midTurn = isMidTurn(turnEnded);
 
@@ -682,8 +683,9 @@ public class MessageSender {
      * steer right now, leaving the caller to queue or to start a new prompt.
      * The mechanisms are: a dedicated extension (goose), a slash command the
      * harness interprets as guidance (Hermes {@code /steer}), the cross-adapter
-     * {@code _session/steering} extension the agent advertises, and Grok Build's
-     * {@code x.ai/interject} extension.
+     * {@code _session/steering} extension the agent advertises, Grok Build's
+     * {@code x.ai/interject} extension, and Dirac's {@code dev.dirac/whisper}
+     * notification.
      */
     private boolean trySteer(String text, ProcessControl proc) {
         if (proc == null) {
@@ -701,6 +703,9 @@ public class MessageSender {
         }
         if (caps != null && caps.supportsInterject() && InterjectSupport.isSupported()) {
             return tryInterject(text, proc);
+        }
+        if (caps != null && caps.supportsWhisperSteer() && proc.supportsWhisperSteering()) {
+            return tryWhisperSteer(text, proc);
         }
         return false;
     }
@@ -852,6 +857,33 @@ public class MessageSender {
                     onSteerFailure(ex, draft);
                     return null;
                 });
+        return true;
+    }
+
+    /**
+     * Steers through Dirac's {@code dev.dirac/whisper} notification. It carries text only and
+     * has no reply (a status notification reports acceptance), so attachments keep the queue
+     * route and a missing connection restores the draft as a delivery failure. Dirac does not
+     * echo the guidance back, so the local echo is the only renderer and no
+     * {@code SteerEchoes} expectation is registered.
+     */
+    private boolean tryWhisperSteer(String text, ProcessControl proc) {
+        if (text == null || text.isBlank() || !attachmentManager.getAttachments().isEmpty()) {
+            return false;
+        }
+        String sessionId = sessionService.get().getCurrentSessionId();
+        if (sessionId == null) {
+            return false;
+        }
+        SteerDraft draft = prepareSteerDraft(text, proc);
+        if (draft == null) {
+            return false;
+        }
+        if (!proc.whisperMessage(sessionId, draft.echoText())) {
+            onSteerFailure(new IllegalStateException("No ACP connection"), draft);
+            return true;
+        }
+        LOG.info("Whispered guidance into running turn for session {0}", sessionId);
         return true;
     }
 

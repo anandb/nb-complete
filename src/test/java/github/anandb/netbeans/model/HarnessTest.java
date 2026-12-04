@@ -81,9 +81,11 @@ class HarnessTest {
         assertTrue(Harness.builder("goose", "goose", "goose").build().supportsContextReport());
         assertTrue(Harness.builder("hermes", "Hermes", "hermes").build().supportsSlashSteer());
         assertTrue(Harness.builder("grok", "Grok", "grok").build().supportsInterject());
+        assertTrue(Harness.builder("dirac", "Dirac", "dirac").build().supportsWhisperSteer());
         assertFalse(Harness.builder("other", "Other", "other").build().supportsSessionSteer());
         assertFalse(Harness.builder("other", "Other", "other").build().supportsSlashSteer());
         assertFalse(Harness.builder("other", "Other", "other").build().supportsInterject());
+        assertFalse(Harness.builder("other", "Other", "other").build().supportsWhisperSteer());
         assertEquals("", Harness.builder("other", "Other", "other").build().limitationsKey());
     }
 }

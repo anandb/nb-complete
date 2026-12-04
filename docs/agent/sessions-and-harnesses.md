@@ -117,6 +117,24 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   item: the replacement removes the object that was selected, which clears the
   combo selection, and the closed dropdown then renders blank or the old title.
 
+## Dirac ACP Quirks
+
+- `dirac --acp` advertises no MCP capability and its `newSession` ignores `mcpServers`, so the
+  catalog sets `sendsMcpServerConfig: false` and `supportsMcpServer: false`. Do not send the
+  embedded server; Dirac uses its own tools.
+- A second `session/prompt` during a turn throws `Session is busy with another operation`, so
+  `requiresMessageQueue` stays true. The running build advertises `dev.dirac/whisper` at
+  `agentCapabilities._meta`; `WhisperRequest.advertised` gates the notification and
+  `MessageSender.tryWhisperSteer` sends it. Whisper is text-only and has no reply; Dirac confirms
+  acceptance on `dev.dirac/steering_status` (`queued`, then `sent`). Attachments, and builds
+  without the flag, keep the queue route.
+- Before Dirac 0.6.4, Auto-approve and YOLO also carried `category: "mode"` beside Plan/Act.
+  `ConfigPanelController` therefore prefers the option whose id is `mode` and skips the other
+  mode-category options in `applyPreSelectedConfigValues` and `sendCurrentSelections`; without
+  that, a boolean control is sent with the mode value or the mode value as `true`/`false`.
+- Modes are Plan/Act through `session/set_mode`; provider, model, reasoning effort and thinking
+  budget arrive as config options. `session/list` respects `cwd`.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies
