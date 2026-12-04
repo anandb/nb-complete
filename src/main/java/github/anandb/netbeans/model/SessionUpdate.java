@@ -27,21 +27,22 @@ public record SessionUpdate(
 
     /** Centralizes textual turn-end synthesis; avoids positional construction at call sites. */
     public static SessionUpdate syntheticTurnEnd(String sessionId, MessageType type) {
-        UpdateData data = new UpdateData(type, null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, null, null, null, null, null, null);
+        UpdateData data = new UpdateData.Builder().type(type).build();
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(sessionId, data));
     }
 
     /**
      * Builds the plugin-synthesized update for a harness system notice (Kiro
      * {@code _kiro/system/notify}). System notices are global, so the update carries no
-     * session id; {@code SessionManager} routes it to the active panel. The notice level
-     * travels in {@code kind}, and the text in {@code content}.
+     * session id; {@code SessionManager} routes a session-less one to the active panel.
+     * The notice level travels in {@code kind}, and the text in {@code content}.
      */
     public static SessionUpdate syntheticSystemNotice(String level, String message) {
-        UpdateData data = new UpdateData(MessageType.system_notice, null, null, null,
-                TextNode.valueOf(message == null ? "" : message), null, null, null, null, null,
-                level, null, null, null, null, null, null, null, null, null, null);
+        UpdateData data = new UpdateData.Builder()
+                .type(MessageType.system_notice)
+                .content(TextNode.valueOf(message == null ? "" : message))
+                .kind(level)
+                .build();
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(null, data));
     }
 
@@ -103,6 +104,158 @@ public record SessionUpdate(
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
                     entries, locations, cost, usage, meta, null);
+        }
+
+        /**
+         * Named construction for synthetic updates. The positional convenience
+         * constructors above stay for Jackson round-trips and existing tests; new
+         * synthetic shapes should read as named deviations, not a null run.
+         */
+        public static class Builder {
+            private MessageType type;
+            private String title;
+            private JsonNode rawInput;
+            private String messageId;
+            private JsonNode content;
+            private Message message;
+            private List<Agent> agents;
+            private List<Session> sessions;
+            private Boolean isThinking;
+            private JsonNode status;
+            private String kind;
+            private String toolCallId;
+            private JsonNode rawOutput;
+            private List<AvailableCommand> availableCommands;
+            private List<SessionConfigOption> configOptions;
+            private Long used;
+            private Long size;
+            private JsonNode entries;
+            private JsonNode locations;
+            private JsonNode cost;
+            private JsonNode usage;
+            private JsonNode meta;
+            private String name;
+
+            public Builder type(MessageType type) {
+                this.type = type;
+                return this;
+            }
+
+            public Builder title(String title) {
+                this.title = title;
+                return this;
+            }
+
+            public Builder rawInput(JsonNode rawInput) {
+                this.rawInput = rawInput;
+                return this;
+            }
+
+            public Builder messageId(String messageId) {
+                this.messageId = messageId;
+                return this;
+            }
+
+            public Builder content(JsonNode content) {
+                this.content = content;
+                return this;
+            }
+
+            public Builder message(Message message) {
+                this.message = message;
+                return this;
+            }
+
+            public Builder agents(List<Agent> agents) {
+                this.agents = agents;
+                return this;
+            }
+
+            public Builder sessions(List<Session> sessions) {
+                this.sessions = sessions;
+                return this;
+            }
+
+            public Builder isThinking(Boolean isThinking) {
+                this.isThinking = isThinking;
+                return this;
+            }
+
+            public Builder status(JsonNode status) {
+                this.status = status;
+                return this;
+            }
+
+            public Builder kind(String kind) {
+                this.kind = kind;
+                return this;
+            }
+
+            public Builder toolCallId(String toolCallId) {
+                this.toolCallId = toolCallId;
+                return this;
+            }
+
+            public Builder rawOutput(JsonNode rawOutput) {
+                this.rawOutput = rawOutput;
+                return this;
+            }
+
+            public Builder availableCommands(List<AvailableCommand> availableCommands) {
+                this.availableCommands = availableCommands;
+                return this;
+            }
+
+            public Builder configOptions(List<SessionConfigOption> configOptions) {
+                this.configOptions = configOptions;
+                return this;
+            }
+
+            public Builder used(Long used) {
+                this.used = used;
+                return this;
+            }
+
+            public Builder size(Long size) {
+                this.size = size;
+                return this;
+            }
+
+            public Builder entries(JsonNode entries) {
+                this.entries = entries;
+                return this;
+            }
+
+            public Builder locations(JsonNode locations) {
+                this.locations = locations;
+                return this;
+            }
+
+            public Builder cost(JsonNode cost) {
+                this.cost = cost;
+                return this;
+            }
+
+            public Builder usage(JsonNode usage) {
+                this.usage = usage;
+                return this;
+            }
+
+            public Builder meta(JsonNode meta) {
+                this.meta = meta;
+                return this;
+            }
+
+            public Builder name(String name) {
+                this.name = name;
+                return this;
+            }
+
+            public UpdateData build() {
+                return new UpdateData(type, title, rawInput, messageId, content, message, agents,
+                        sessions, isThinking, status, kind, toolCallId, rawOutput, availableCommands,
+                        configOptions, used, size, entries, locations, cost, usage, meta, name);
+            }
         }
 
         /**

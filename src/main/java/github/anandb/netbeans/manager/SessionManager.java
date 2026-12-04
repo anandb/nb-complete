@@ -526,7 +526,10 @@ public class SessionManager implements SessionQuery, SessionControl,
         String currentSid = this.currentSessionId;
         // A harness system notice (Kiro rate-limit pauses) is account-wide and carries no
         // session id; it belongs to the panel the user is looking at, not to a background one.
-        boolean globalSystemNotice = update.update() != null
+        // The null-session requirement keeps a wire-sent system_notice scoped to its own
+        // session from bypassing the background filter through this synthetic-only route.
+        boolean globalSystemNotice = updateSessionId == null
+                && update.update() != null
                 && update.update().type() == MessageType.system_notice;
         if (globalSystemNotice
                 || (updateSessionId != null

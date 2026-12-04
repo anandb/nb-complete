@@ -480,15 +480,16 @@ public class AcpProtocolClient implements Closeable {
             return;
         }
 
-        // Use whenCompleteAsync to ensure the response/error is sent on a
-        // background thread, not EDT. The future chain for permission requests
-        // originates from button clicks on EDT; if writer.flush() blocks
-        // (server pipe buffer full), it would deadlock the EDT — preventing
-        // subsequent permission panels from appearing until Stop is pressed.
-        // whenCompleteAsync returns a new future that re-completes exceptionally when
-        // the original does; appending exceptionally(e -> null) silences it so the JVM
-        // does not report the handled error as an uncaught exception to the IDE.
+        // Use whenCompleteAsync so the response goes out on a background thread: a blocking
+        // writer.flush() on EDT would deadlock permission panels until Stop is pressed.
+        // whenCompleteAsync re-propagates the original exception even after it was handled,
+        // so exceptionally(e -> null) silences that — but only the handled case: a handler
+        // that throws after a normal result is a real bug and still logs.
+        AtomicBoolean handledFailure = new AtomicBoolean();
         future.whenCompleteAsync((result, ex) -> {
+            if (ex != null) {
+                handledFailure.set(true);
+            }
             if (isPermission) setPermissionRequestPending(false);
             if (ex != null) {
                 if (ex instanceof RequestRejectedException) {
@@ -503,7 +504,13 @@ public class AcpProtocolClient implements Closeable {
             } else {
                 sendResponse(idNode, result);
             }
-        }).exceptionally(e -> null);
+        }).exceptionally(e -> {
+            if (!handledFailure.get()) {
+                LOG.warn("Response handler for request {0} threw after a normal result",
+                        idNode.toString(), e);
+            }
+            return null;
+        });
     }
 
     private void sendJsonMessage(ObjectNode message) {

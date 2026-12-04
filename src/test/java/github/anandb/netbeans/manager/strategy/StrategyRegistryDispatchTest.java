@@ -300,6 +300,20 @@ class StrategyRegistryDispatchTest {
     }
 
     @Test
+    void dcpTextInsideASystemNoticeDoesNotReclassifyIt() {
+        // reClassify's tool heuristics run on update text; a synthetic notice whose
+        // message happens to mention DCP must stay a notice, not become a tool bubble.
+        SessionUpdate notice = SessionUpdate.syntheticSystemNotice(
+                "warning", "DCP Sweep finished while the turn waits.");
+
+        registry.handle(update("s1", notice.update()), handler);
+
+        verify(handler).onSystemNotice("warning", "DCP Sweep finished while the turn waits.");
+        verify(handler, never()).displayMessage(any());
+        verify(handler, never()).showStatus(any());
+    }
+
+    @Test
     void statusMessageWithoutTextRendersNothing() {
         ObjectNode status = MAPPER.createObjectNode().put("type", "notice");
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(

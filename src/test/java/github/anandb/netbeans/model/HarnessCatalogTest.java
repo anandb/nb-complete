@@ -614,7 +614,8 @@ class HarnessCatalogTest {
         // contentCollection}; model and effort switch through set_config_option, and
         // session/set_model is absent. Chunks carry no top-level messageId. A plain
         // second prompt steers the running turn but answers end_turn immediately, so
-        // the client queues mid-turn input; the text-only `_session/steer` is not wired.
+        // the client queues mid-turn input; the text-only `_session/steer` notification is
+        // wired (`MessageSender.tryKiroSteer`) and gated on this advertisement.
         assertEquals(List.of("kiro-cli"), HarnessCatalog.KIRO.binaryNames());
         assertEquals("acp --agent-engine=v3", HarnessCatalog.KIRO.launchArgs());
         assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));

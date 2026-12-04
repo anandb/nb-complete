@@ -390,6 +390,11 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (update.update() == null) {
             return type;
         }
+        // Synthetic harness notices are account-wide, not tool output: the DCP and other
+        // text heuristics below must not reclassify them into tool bubbles.
+        if (update.update().type() == MessageType.system_notice) {
+            return type;
+        }
         try {
             JsonNode content = update.content();
             String text = (content != null && content.isObject() && content.has("text"))

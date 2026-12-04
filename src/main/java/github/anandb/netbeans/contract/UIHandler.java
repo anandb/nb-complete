@@ -57,10 +57,12 @@ public interface UIHandler {
     }
 
     /**
-     * Shows a harness system notice as a persistent info bubble in the thread. Kiro sends
+     * Shows a harness system notice as a persistent bubble in the thread. Kiro sends
      * {@code _kiro/system/notify} for account-level events such as a rate-limit pause; dropping
      * it leaves the user staring at a stalled turn with no explanation. {@code level} is the
      * harness's own severity ({@code warning}, {@code error}, ...), {@code message} its text.
+     * An {@code error} level renders the red error bubble; every other level renders the calm
+     * info bubble (no warning bubble type exists).
      */
     default void onSystemNotice(String level, String message) {
     }

@@ -5,9 +5,11 @@
 ### Features
 - **Kiro harness**: Kiro joins the catalog with its `kiro-cli acp --agent-engine=v3` entry
   point. Modes, model selection through session config options, session list/load/close/delete,
-  live titles, permission requests and MCP server attachment all work. Mid-turn messages queue
-  because a second prompt steers Kiro's running turn but answers `end_turn` immediately. Sign in
-  once with `kiro-cli login`; Kiro CLI 3.x is required.
+  live titles, permission requests and MCP server attachment all work. Mid-turn text steers
+  the running turn through Kiro's `_session/steer` notification when the build advertises it;
+  attachments, and unadvertised builds, queue — a second prompt steers the turn but answers
+  `end_turn` immediately, so it is never sent. Sign in once with `kiro-cli login`; Kiro CLI
+  3.x is required.
 - **Dirac harness**: Dirac joins the catalog with its `dirac --acp` entry point. Plan/Act modes,
   model and thinking config options, session list/load/delete, permission requests, standard token
   usage and live titles all work. It is marked **Limited** because its ACP adapter advertises no MCP

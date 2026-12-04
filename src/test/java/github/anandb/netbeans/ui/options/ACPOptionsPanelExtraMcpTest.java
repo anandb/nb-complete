@@ -140,7 +140,9 @@ class ACPOptionsPanelExtraMcpTest {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         panel.load();
 
-        area(panel).setText(ExtraMcpServers.STDIO_EXAMPLE);
+        RSyntaxTextArea textArea = area(panel);
+        SwingUtilities.invokeAndWait(() -> textArea.setText(ExtraMcpServers.STDIO_EXAMPLE));
+        SwingUtilities.invokeAndWait(() -> { }); // drain the invokeLater for formatExtraMcpIfPossible
         panel.store();
 
         assertEquals(1, ExtraMcpServers.parse(PluginSettings.getExtraMcpServers()).size());

@@ -27,7 +27,7 @@ Kiro in BeanBot supports:
 - **[[Permission Requests]]**: Kiro sends the standard permission request for commands and tools; the panel behaves like every other harness.
 - **Model selection**: models arrive as a session config option, so the model dropdown switches models without restarting the server. The default entry is <code>auto</code>, which lets Kiro choose a model per task.
 - **Session list and reload**: Kiro implements <code>session/list</code>, <code>session/load</code>, <code>session/close</code> and <code>session/delete</code>. [[Reloading a Session]] replays the conversation from Kiro's own session store, and live titles update the dropdown while a turn runs.
-- **[[Queuing Messages]]**: a message sent while a turn is running is queued and posted when the turn ends. A plain second prompt would steer the running turn but answer <code>end&#95;turn</code> immediately, which would make the panel show the turn as finished while Kiro keeps working.
+- **[[Queuing Messages]]**: a text-only message sent while a turn is running steers that turn through Kiro's <code>&#95;session/steer</code> notification when the build advertises it; attachments, and builds that do not advertise the extension, are queued and posted when the turn ends. A plain second prompt would steer the running turn but answer <code>end&#95;turn</code> immediately, which would make the panel show the turn as finished while Kiro keeps working.
 
 #### Notes
 

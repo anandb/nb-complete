@@ -799,6 +799,33 @@ class SessionManagerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void sessionScopedSystemNoticeDoesNotBypassTheBackgroundFilter() throws Exception {
+        driveToStreaming("s1");
+        ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(sse.capture());
+        AtomicBoolean routed = new AtomicBoolean();
+        sessionManager.addSessionListener(new SessionListener() {
+            @Override public void onSessionListUpdated(List<Session> sessions) {}
+            @Override public void onSessionStarted(String sessionId) {}
+            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
+            @Override public void onSessionLoading(boolean loading) {}
+            @Override public void onSessionError(String message) {}
+            @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
+        });
+
+        SessionUpdate notice = SessionUpdate.syntheticSystemNotice(
+                "warning", "Retrying in 5 minutes.");
+        // A harness echoing the type back on the wire carries its own session id; it must
+        // flow through the ordinary session filter, not the synthetic global bypass.
+        sse.getValue().accept(new SessionUpdate(notice.jsonrpc(), notice.method(),
+                new SessionUpdate.Params("bg-session", notice.update())));
+
+        assertFalse(routed.get(),
+                "a wire-sent system_notice with a session id is that session's update, not a global one");
+    }
+
+    @Test
     void testGetSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));

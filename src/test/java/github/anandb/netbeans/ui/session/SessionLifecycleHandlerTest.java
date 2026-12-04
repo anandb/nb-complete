@@ -26,6 +26,7 @@ import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.openide.util.NbPreferences;
 
@@ -258,6 +259,50 @@ class SessionLifecycleHandlerTest {
         flushEdt();
 
         verify(statusController).setStatus("STATUS_Responding");
+    }
+
+    @Test
+    void aSystemNoticeWithoutASessionIdStillRendersOnTheActivePanel() throws Exception {
+        // The whole point of a global notice: the update carries no session id, so the
+        // render must key on the currently selected panel, not on the update's session.
+        setUpMocks(false);
+        stubCurrent("some-other-session");
+        UpdateDispatcher dispatcher = (update, ui) ->
+                ui.onSystemNotice("warning", "Retrying in 5 minutes.");
+        PlatformBridge bridge = mock(PlatformBridge.class);
+        when(bridge.service(UpdateDispatcher.class)).thenReturn(dispatcher);
+        platformBridgeMock.when(PlatformBridge::get).thenReturn(bridge);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onSessionUpdate(SessionUpdate.syntheticSystemNotice(
+                "warning", "Retrying in 5 minutes."));
+        flushEdt();
+
+        ArgumentCaptor<ProcessedMessage> bubble = ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(bubble.capture());
+        assertEquals("Retrying in 5 minutes.", bubble.getValue().text());
+        assertEquals(MessageType.info, bubble.getValue().messageType(),
+                "a warning-level notice stays in the calm info style");
+    }
+
+    @Test
+    void anErrorLevelSystemNoticeRendersTheErrorBubble() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        UpdateDispatcher dispatcher = (update, ui) -> ui.onSystemNotice("error", "Quota exhausted.");
+        PlatformBridge bridge = mock(PlatformBridge.class);
+        when(bridge.service(UpdateDispatcher.class)).thenReturn(dispatcher);
+        platformBridgeMock.when(PlatformBridge::get).thenReturn(bridge);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onSessionUpdate(SessionUpdate.syntheticSystemNotice("error", "Quota exhausted."));
+        flushEdt();
+
+        ArgumentCaptor<ProcessedMessage> bubble = ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(bubble.capture());
+        assertEquals("Quota exhausted.", bubble.getValue().text());
+        assertEquals(MessageType.error_response, bubble.getValue().messageType(),
+                "an error-level notice must not hide in the info style");
     }
 
     @Test

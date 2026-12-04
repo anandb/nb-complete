@@ -379,9 +379,15 @@ public class SessionLifecycleHandler implements SessionListener {
                     return;
                 }
                 // Global notices carry no session id; runForSession(null, ...) still fires.
+                // Honor the harness's severity where a bubble type exists: "error" renders
+                // the red error bubble, every other level (warning, info, absent) stays in
+                // the calm info style because no warning bubble type exists and the red
+                // fill would overstate a rate-limit wait.
                 String noticeSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(noticeSessionId,
-                        () -> chatPanel.addMessage(ProcessedMessage.createInfo(message)));
+                boolean isError = "error".equalsIgnoreCase(level);
+                runForSession(noticeSessionId, () -> chatPanel.addMessage(isError
+                        ? ProcessedMessage.createError(MessageType.error_response, message, null, null)
+                        : ProcessedMessage.createInfo(message)));
             }
 
             @Override

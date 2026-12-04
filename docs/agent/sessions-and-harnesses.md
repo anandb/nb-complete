@@ -162,8 +162,11 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 - A plain second `session/prompt` mid-turn steers the running turn but its RPC answers
   `end_turn` immediately. Do not route it as an interleaved send: the panel would show the
   turn as finished while Kiro keeps streaming. `requiresMessageQueue: true` keeps mid-turn
-  input honest. Kiro also has a text-only `_session/steer` request (`{sessionId, message}` →
-  `{queued, messageId}`), which is not wired.
+  input honest. Kiro also has a text-only `_session/steer` notification
+  (`{sessionId, message}`, no id): `MessageSender.tryKiroSteer` uses it for text-only
+  messages when the build advertises the method in
+  `agentCapabilities._meta.kiro.extensionMethods` (`KiroSteerRequest.advertised`,
+  per-connection flag like Dirac whisper); attachments and unadvertised builds queue.
 - `_kiro/terminal/shell_type` is an agent-to-client request sent before `session/new` when
   the client does not advertise terminal support. The router answers `-32601`, which Kiro
   tolerates; do not advertise `terminal: true` without implementing the terminal methods.
@@ -173,10 +176,14 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   be ignored. Credit usage is not token usage, so the token panel stays empty.
 - `_kiro/system/notify` (`{level, message}`) reports account-level pauses such as a rate-limit
   wait. `ServerProcessLifecycle.decodeKiroSystemNotice` turns it into a synthetic
-  `system_notice` update with no session id; `SessionManager` routes that type to the active
-  panel even without an id, `StrategyRegistry` calls `UIHandler.onSystemNotice`, and the thread
-  renders `ProcessedMessage.createInfo(message)`. Do not treat the following stream silence as
-  a retry signal or drop the notice: the prompt stays open while Kiro waits, and this bubble is
+  `system_notice` update with no session id; `SessionManager` routes a session-less one to the
+  active panel (a wire-sent `system_notice` carrying a session id goes through the ordinary
+  filter), `StrategyRegistry` calls `UIHandler.onSystemNotice`, and the thread renders the
+  message as the info bubble, or the red error bubble when the level is `error`. The
+  notification itself resets the connection idle watchdog (`handleMessage` touches on any
+  inbound JSON), so the retry window restarts when it arrives; a pause longer than the session
+  idle timeout still closes the connection. Do not treat the following stream silence as a
+  retry signal or drop the notice: the prompt stays open while Kiro waits, and this bubble is
   the only explanation the user gets.
 
 ## Session Rename And Delete
