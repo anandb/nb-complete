@@ -19,14 +19,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(20, HarnessCatalog.ALL.size());
+        assertEquals(21, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "cursor", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands", "dirac")));
+                "grok", "openhands", "dirac", "kiro")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "cursor", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands", "dirac"),
+                "openhands", "dirac", "kiro"),
                 allIds);
     }
 
@@ -70,6 +70,7 @@ class HarnessCatalogTest {
         assertEquals("copilot login", HarnessCatalog.activation("copilot").command());
         assertEquals("cline auth", HarnessCatalog.activation("cline").command());
         assertEquals("jcode login", HarnessCatalog.activation("jcode").command());
+        assertEquals("kiro-cli login", HarnessCatalog.activation("kiro").command());
         // Unknown ids and the fallback harness yield an empty activation.
         assertTrue(HarnessCatalog.activation("nope").hint().isBlank());
         assertTrue(HarnessCatalog.activation(null).hint().isBlank());
@@ -88,6 +89,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.GEMINI, HarnessCatalog.byBinaryName("gemini"));
         assertEquals(HarnessCatalog.OMP, HarnessCatalog.byBinaryName("omp"));
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode"));
+        assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("unknown-bin"));
     }
 
@@ -601,6 +603,44 @@ class HarnessCatalogTest {
         assertEquals("dirac.svg", HarnessCatalog.harnessIconName("dirac"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/dirac.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/dirac_dark.svg"));
+    }
+
+    @Test
+    void kiroCapabilitiesMatchHandshake() {
+        // Pinned against the live Kiro CLI 3.8.1 `acp --agent-engine=v3` initialize:
+        // loadSession, sessionCapabilities {list,close,delete,fork}, prompt
+        // image+embeddedContext, MCP http+sse. session/new returns seven modes and
+        // configOptions {mode,model,memoryReflection,autopilot,sessionToolsMessaging,
+        // contentCollection}; model and effort switch through set_config_option, and
+        // session/set_model is absent. Chunks carry no top-level messageId. A plain
+        // second prompt steers the running turn but answers end_turn immediately, so
+        // the client queues mid-turn input; the text-only `_session/steer` is not wired.
+        assertEquals(List.of("kiro-cli"), HarnessCatalog.KIRO.binaryNames());
+        assertEquals("acp --agent-engine=v3", HarnessCatalog.KIRO.launchArgs());
+        assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));
+        assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli.exe"));
+        assertTrue(HarnessCatalog.KIRO.requiresMessageQueue());
+        assertTrue(HarnessCatalog.KIRO.sendsMcpServerConfig());
+        assertTrue(HarnessCatalog.KIRO.injectsEditorContext());
+        assertFalse(HarnessCatalog.KIRO.supportsMessageIds());
+        assertTrue(HarnessCatalog.KIRO.supportsMcpServer());
+        assertTrue(HarnessCatalog.KIRO.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.KIRO.supportsSessionSetConfigOption());
+        assertFalse(HarnessCatalog.KIRO.supportsSessionSetModel());
+        assertTrue(HarnessCatalog.KIRO.supportsModelSelection());
+        assertTrue(HarnessCatalog.KIRO.supportsSessionList());
+        assertTrue(HarnessCatalog.KIRO.supportsAgentList());
+        assertFalse(HarnessCatalog.KIRO.hasLimitedSupport());
+        assertTrue(HarnessCatalog.KIRO.limitations().isBlank());
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.KIRO.mcpAuth());
+        assertEquals("curl -fsSL https://cli.kiro.dev/install | bash",
+                HarnessCatalog.KIRO.installLinux());
+        assertEquals("https://kiro.dev/docs/cli/acp/", HarnessCatalog.KIRO.docsUrl());
+        assertEquals("kiro.svg", HarnessCatalog.harnessIconName("kiro-cli"));
+        assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/kiro.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/kiro_dark.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/support/critical_rules/kiro.md"));
     }
 
     @Test

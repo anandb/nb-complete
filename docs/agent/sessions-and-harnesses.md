@@ -145,6 +145,33 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 - Modes are Plan/Act through `session/set_mode`; provider, model, reasoning effort and thinking
   budget arrive as config options. `session/list` respects `cwd`.
 
+## Kiro ACP Quirks
+
+- The catalog pins `kiro-cli acp --agent-engine=v3`. Kiro 3.0+ already defaults ACP to V3,
+  but an explicit engine keeps capability flags deterministic: V2 uses `session/set_model`,
+  has no `session/list`, and settles turns with a `TurnEnd` update, none of which this
+  catalog entry declares.
+- V3 initialize advertises `loadSession`, `sessionCapabilities`
+  `{list,close,delete,fork}`, prompt `image` + `embeddedContext`, MCP `http` + `sse`, and
+  vendor methods under `agentCapabilities._meta.kiro.extensionMethods`. Session modes and
+  config options (`mode`, `model`, `effortLevel`, `autopilot`, …) are the authority for
+  switching; there is no `session/set_model`.
+- Chunks carry no top-level `messageId`; Kiro puts `messageId`, `turnId`, `executionId` and
+  `replay` in `_meta.kiro`. Keep `supportsMessageIds: false` so streaming chunks merge, and do
+  not treat `_meta.kiro.messageId` as a replay bubble id.
+- A plain second `session/prompt` mid-turn steers the running turn but its RPC answers
+  `end_turn` immediately. Do not route it as an interleaved send: the panel would show the
+  turn as finished while Kiro keeps streaming. `requiresMessageQueue: true` keeps mid-turn
+  input honest. Kiro also has a text-only `_session/steer` request (`{sessionId, message}` →
+  `{queued, messageId}`), which is not wired.
+- `_kiro/terminal/shell_type` is an agent-to-client request sent before `session/new` when
+  the client does not advertise terminal support. The router answers `-32601`, which Kiro
+  tolerates; do not advertise `terminal: true` without implementing the terminal methods.
+- `session/update` reuses `session_info_update` for vendor state (`turn_start`, `turn_end`,
+  `context_usage`, `turn_completion`, `session_usage` in credits, `focus_update` titles).
+  Only the standard `title` field drives a live rename; unknown `_meta.kiro.kind` values must
+  be ignored. Credit usage is not token usage, so the token panel stays empty.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies

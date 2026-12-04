@@ -50,6 +50,7 @@ This is a complete list of topics in this guide, use it to directly jump to that
 > [[Keyboard shortcuts inside the Mini Assistant]]
 > [[Kilo Code Agent]]
 > [[Kimi Code Agent]]
+> [[Kiro Agent]]
 > [[Markdown Project Type]]
 > [[MCP Tools]]
 > [[Message History]]

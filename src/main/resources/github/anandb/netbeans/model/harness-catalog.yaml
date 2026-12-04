@@ -420,6 +420,29 @@ harnesses:
       command: "dirac auth"
       hint: "Configure a provider and model once."
 
+  # Kiro CLI V3 ACP (`kiro-cli acp --agent-engine=v3`). initialize advertises
+  # loadSession, sessionCapabilities list/close/delete/fork, prompt image+embeddedContext,
+  # MCP http+sse, and a `_meta.kiro.extensionMethods` list. session/list, set_mode and
+  # set_config_option work; model and effort are config options (no set_model in V3).
+  # Chunks carry no top-level messageId (ids live in _meta.kiro). A plain second prompt
+  # steers the running turn but answers end_turn immediately, so the client queues instead.
+  - id: "kiro"
+    displayName: "Kiro"
+    iconBase: "kiro"
+    binaryNames: ["kiro-cli"]
+    launchArgs: "acp --agent-engine=v3"
+    prerequisites: "Requires Kiro CLI 3.x (Linux needs glibc 2.34+ or musl). Run kiro-cli login once before connecting; the ACP entry point is kiro-cli acp."
+    docsUrl: "https://kiro.dev/docs/cli/acp/"
+    requiresMessageQueue: true
+    supportsSessionSetMode: true
+    install:
+      windows: "powershell -c \"irm https://cli.kiro.dev/install.ps1 | iex\""
+      mac: "curl -fsSL https://cli.kiro.dev/install | bash"
+      linux: "curl -fsSL https://cli.kiro.dev/install | bash"
+    activation:
+      command: "kiro-cli login"
+      hint: "Sign in once with a Kiro account (GitHub, Google, AWS Builder ID or Identity Center)."
+
   - id: "unknown"
     displayName: "Agent"
     iconBase: "agent"

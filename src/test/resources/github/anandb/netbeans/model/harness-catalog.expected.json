@@ -619,6 +619,37 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false
+  }, {
+    "id" : "kiro",
+    "displayName" : "Kiro",
+    "iconBase" : "kiro",
+    "binaryNames" : [ "kiro-cli" ],
+    "launchArgs" : "acp --agent-engine=v3",
+    "requiresMessageQueue" : true,
+    "sendsMcpServerConfig" : true,
+    "injectsEditorContext" : true,
+    "supportsMessageIds" : false,
+    "supportsMcpServer" : true,
+    "supportsSessionSetMode" : true,
+    "supportsSessionSetConfigOption" : true,
+    "supportsSessionSetModel" : false,
+    "supportsModelSelection" : true,
+    "supportsSessionList" : true,
+    "supportsAgentList" : true,
+    "separateBubblesPerReplayChunk" : false,
+    "supportTier" : "FULL",
+    "limitationsKey" : "",
+    "unsupportedModelSelectionMessage" : "",
+    "unsupportedModelSelectionPlaceholder" : "",
+    "installWindows" : "powershell -c \"irm https://cli.kiro.dev/install.ps1 | iex\"",
+    "installMac" : "curl -fsSL https://cli.kiro.dev/install | bash",
+    "installLinux" : "curl -fsSL https://cli.kiro.dev/install | bash",
+    "prerequisites" : "Requires Kiro CLI 3.x (Linux needs glibc 2.34+ or musl). Run kiro-cli login once before connecting; the ACP entry point is kiro-cli acp.",
+    "docsUrl" : "https://kiro.dev/docs/cli/acp/",
+    "windowsInstallSubDirs" : [ ],
+    "mcpAuth" : "BEARER",
+    "stripsSystemReminders" : false,
+    "sendsSystemPromptAsThought" : false
   } ],
   "unknown" : {
     "id" : "unknown",
@@ -709,6 +740,10 @@
       "hint" : "Sign in once to connect Kimi Code OAuth or a Moonshot API key.",
       "command" : "kimi login"
     },
+    "kiro" : {
+      "hint" : "Sign in once with a Kiro account (GitHub, Google, AWS Builder ID or Identity Center).",
+      "command" : "kiro-cli login"
+    },
     "omp" : {
       "hint" : "Start it once and use /login to connect a model provider.",
       "command" : "omp"
@@ -752,6 +787,7 @@
     "kilo" : "kilo",
     "kilocode" : "kilo",
     "kimi" : "kimi",
+    "kiro-cli" : "kiro",
     "missing-agent" : "unknown",
     "omp" : "omp",
     "omp.exe" : "omp",
@@ -763,5 +799,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "claude", "cline", "codex", "copilot", "cursor", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "claude", "cline", "codex", "copilot", "cursor", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

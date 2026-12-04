@@ -1,0 +1,45 @@
+:: Kiro Agent {"position":"3300,1400","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Kiro Agent</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+#### Install
+
+- **macOS / Linux**: `curl -fsSL https://cli.kiro.dev/install | bash`
+- **Windows**: `powershell -c "irm https://cli.kiro.dev/install.ps1 | iex"`
+
+Kiro CLI 3.x is required. On Linux it needs glibc 2.34+ or the musl build; macOS and Windows always run the V3 harness. CLI docs: <a href="https://kiro.dev/docs/cli/acp/" target="_blank" rel="noopener">kiro.dev/docs/cli/acp</a>.
+
+#### About
+
+<a href="https://kiro.dev" target="_blank" rel="noopener">Kiro</a> is AWS's agentic coding tool. Its CLI runs the same unified agent harness as the Kiro IDE and includes an ACP server. Running <code>kiro-cli acp --agent-engine=v3</code> makes the CLI act as an **ACP server** over stdio, so it is spawned by BeanBot and is not a command to run yourself.
+
+The executable you configure in BeanBot is <code>kiro-cli</code>, run with the default arguments <code>acp --agent-engine=v3</code>. The engine flag pins the V3 harness, whose capabilities the catalog targets.
+
+**Sign-in** happens in the CLI, not in the chat. Run <code>kiro-cli login</code> once and choose GitHub, Google, AWS Builder ID or AWS IAM Identity Center. The ACP server uses that saved login; if it starts signed out, every request answers with an authentication-required error until you sign in and reconnect.
+
+Kiro in BeanBot supports:
+- [[Editor Context->Automatic Context Capture]] Injects the active editor state into prompts, and file reads and writes go through the editor when the filesystem policy allows it.
+- **Agent / Mode List**: Kiro reports Default, Spec, Quick Spec, Bug Fix, Plan, Autonomous and semantic reviewer modes, and they switch through the protocol's mode request, so the agent dropdown works in an open session.
+- **[[Permission Requests]]**: Kiro sends the standard permission request for commands and tools; the panel behaves like every other harness.
+- **Model selection**: models arrive as a session config option, so the model dropdown switches models without restarting the server. The default entry is <code>auto</code>, which lets Kiro choose a model per task.
+- **Session list and reload**: Kiro implements <code>session/list</code>, <code>session/load</code>, <code>session/close</code> and <code>session/delete</code>. [[Reloading a Session]] replays the conversation from Kiro's own session store, and live titles update the dropdown while a turn runs.
+- **[[Queuing Messages]]**: a message sent while a turn is running is queued and posted when the turn ends. A plain second prompt would steer the running turn but answer <code>end&#95;turn</code> immediately, which would make the panel show the turn as finished while Kiro keeps working.
+
+#### Notes
+
+- **Credits, not tokens**: Kiro reports context percentage and credit usage, not per-turn token counts, so the token panel stays empty for this harness.
+- **MCP tools**: Kiro accepts the plugin's MCP servers over HTTP or SSE and forwards the Bearer header, so the IDE's tools are offered beside Kiro's built-in tools.
+- **Provider switching stays in the CLI**: to change account or identity provider, run <code>kiro-cli login</code> again.
+
+> [[Post Install]]
+> [[Starting a Session]]
+> [[Onboarding]]
+> [[Permission Requests]]
+> [[Picking an Agent, Model and Thinking Level]]
+> [[Queuing Messages]]
+> [[Reloading a Session]]
+> [[Archiving Sessions]]
