@@ -151,7 +151,7 @@ harnesses:
     displayName: "Claude"
     iconBase: "claude"
     binaryNames: ["claude-agent-acp"]
-    prerequisites: "Requires Node.js 18+. Bundles the Claude Agent SDK, so a separate claude CLI install is not needed."
+    prerequisites: "Requires Node.js 22+. Bundles the Claude Agent SDK, so a separate claude CLI install is not needed."
     docsUrl: "https://github.com/agentclientprotocol/claude-agent-acp"
     supportsMessageIds: true
     supportsSessionSetMode: true
