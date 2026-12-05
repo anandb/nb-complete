@@ -134,7 +134,7 @@ class ExtraMcpServersTest {
                     "each description links to its documentation: " + template.id());
             assertEquals(1, ExtraMcpServers.parse(template.json()).size(), template.id());
         }
-        assertEquals(13, ExtraMcpServers.TEMPLATES.size());
+        assertEquals(25, ExtraMcpServers.TEMPLATES.size());
     }
 
     @Test

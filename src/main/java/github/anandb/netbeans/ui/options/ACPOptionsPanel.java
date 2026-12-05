@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.options;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1347,7 +1348,10 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
      * every choice is appended, never replacing a configured server.
      */
     private void showMcpTemplateChooser() {
-        List<ExtraMcpServers.Template> all = ExtraMcpServers.TEMPLATES;
+        List<ExtraMcpServers.Template> all = ExtraMcpServers.TEMPLATES.stream()
+                .sorted(Comparator.comparing(ExtraMcpServers.Template::label,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
 
         DefaultListModel<ExtraMcpServers.Template> model = new DefaultListModel<>();
         all.forEach(model::addElement);

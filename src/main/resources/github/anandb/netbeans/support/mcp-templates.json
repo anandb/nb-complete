@@ -188,6 +188,164 @@
                     "headers": []
                 }
             ]
+        },
+        {
+            "id": "filesystem",
+            "label": "Filesystem",
+            "description": "Reads, writes and lists files in the directories you allow. Needs Node.js (npx). Replace /path/to/allowed/dir with each directory the agent may touch. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "filesystem",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "memory",
+            "label": "Memory",
+            "description": "A knowledge graph the agent builds across sessions: entities, relations and observations. Needs Node.js (npx). Nothing to configure. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/memory\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "memory",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-memory"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "fetch",
+            "label": "Fetch",
+            "description": "Fetches a URL and returns its content as Markdown, for pages the agent needs to read. Needs uv (uvx). Nothing to configure. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/fetch\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "fetch",
+                    "command": "uvx",
+                    "args": ["mcp-server-fetch"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "git",
+            "label": "Git",
+            "description": "Reads git history, status and diffs for one repository through git commands. Needs uv (uvx). Replace /path/to/git/repo with the repository root. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/git\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "git",
+                    "command": "uvx",
+                    "args": ["mcp-server-git", "--repository", "/path/to/git/repo"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "time",
+            "label": "Time",
+            "description": "Returns the current time and converts between timezones, so the agent stops guessing dates. Needs Node.js (npx). Nothing to configure. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/time\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "time",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-time"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "puppeteer",
+            "label": "Puppeteer",
+            "description": "Drives a real Chrome: navigation, clicks, forms and screenshots for pages that need JavaScript. Needs Node.js (npx). Nothing to configure. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/puppeteer\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "puppeteer",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-puppeteer"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "sqlite",
+            "label": "SQLite",
+            "description": "Reads and writes a local SQLite database: schema, rows and queries. Needs uv (uvx). Replace /path/to/database.db with your database file. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/sqlite\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "sqlite",
+                    "command": "uvx",
+                    "args": ["mcp-server-sqlite", "--db-path", "/path/to/database.db"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "postgres",
+            "label": "Postgres",
+            "description": "Runs read-only SQL against a Postgres database: schema, tables and queries. Needs Node.js (npx). Replace the connection string with your database. <a href=\"https://github.com/modelcontextprotocol/servers/tree/main/src/postgres\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "postgres",
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-postgres", "postgresql://user:password@localhost:5432/dbname"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "tavily",
+            "label": "Tavily",
+            "description": "Searches the web and extracts page content through the Tavily API. Needs Node.js (npx) and a Tavily API key. Replace YOUR_TAVILY_API_KEY. <a href=\"https://docs.tavily.com/documentation/mcp\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "tavily",
+                    "command": "npx",
+                    "args": ["-y", "tavily-mcp@latest"],
+                    "env": [
+                        { "name": "TAVILY_API_KEY", "value": "YOUR_TAVILY_API_KEY" }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "kubernetes",
+            "label": "Kubernetes",
+            "description": "Manages Kubernetes clusters: pods, deployments, logs and resources through your kubeconfig. Needs Node.js (npx) and cluster access. <a href=\"https://github.com/Flux159/mcp-server-kubernetes\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "kubernetes",
+                    "command": "npx",
+                    "args": ["-y", "mcp-server-kubernetes"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "docker",
+            "label": "Docker",
+            "description": "Manages containers and images on the local Docker daemon: run, logs, inspect and cleanup. Needs Node.js (npx) and a running Docker daemon. <a href=\"https://github.com/ckreiling/mcp-server-docker\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "docker",
+                    "command": "npx",
+                    "args": ["-y", "docker-mcp"],
+                    "env": []
+                }
+            ]
+        },
+        {
+            "id": "debugger",
+            "label": "Debugger",
+            "description": "Debugs running programs in seven languages including Java (launch and attach via JDI): breakpoints, locals, stack and expression evaluation. Needs Node.js (npx); launch your app with debug flags or attach to its debug port. <a href=\"https://github.com/debugmcp/mcp-debugger\">Documentation</a>",
+            "servers": [
+                {
+                    "name": "debugger",
+                    "command": "npx",
+                    "args": ["-y", "@debugmcp/mcp-debugger", "stdio"],
+                    "env": []
+                }
+            ]
         }
     ]
 }
