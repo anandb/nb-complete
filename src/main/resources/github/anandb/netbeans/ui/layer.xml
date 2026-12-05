@@ -7,7 +7,7 @@
                 <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
                 <attr name="delegate" newvalue="github.anandb.netbeans.ui.editor.GoToFileAction"/>
                 <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_GoToFileAction"/>
-                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/file.svg"/>
+                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/jump-to-file.svg"/>
             </file>
         </folder>
         <folder name="Tools">
@@ -102,6 +102,10 @@
             <file name="github-anandb-netbeans-ui-StashDiffAction.shadow">
                 <attr name="originalFile" stringvalue="Actions/Tools/github-anandb-netbeans-ui-StashDiffAction.instance"/>
                 <attr name="position" intvalue="200"/>
+            </file>
+            <file name="github-anandb-netbeans-ui-GoToFileAction.shadow">
+                <attr name="originalFile" stringvalue="Actions/Navigate/github-anandb-netbeans-ui-GoToFileAction.instance"/>
+                <attr name="position" intvalue="250"/>
             </file>
             <file name="github-anandb-netbeans-ui-mdproject-UseAsMarkdownProjectAction.shadow">
                 <attr name="originalFile" stringvalue="Actions/Project/github-anandb-netbeans-ui-mdproject-UseAsMarkdownProjectAction.instance"/>

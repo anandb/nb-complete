@@ -8,7 +8,7 @@
 
 ![Jump to File dialog for searching files across open projects](../images/ide_enhancements-1.webp){style="max-width:100%;"}
 
-The **Jump to File** dialog (`Ctrl + Alt + J`, or `Cmd + Option + J` on Mac) lets you open any file across all open projects by typing part of its name. It matches case-insensitively by filename prefix, path substring, or glob patterns. Navigate with the arrow keys and press `Enter` to open. Hold `Ctrl` (or `Cmd` on Mac) while clicking to select several files, or `Shift` to select a range — `Enter` then opens all of them.
+The **Jump to File** dialog (`Ctrl + Alt + J`, or `Cmd + Option + J` on Mac, or the **Jump to File** button on the BeanBot toolbar) lets you open any file across all open projects by typing part of its name. It matches case-insensitively by filename prefix, path substring, or glob patterns. Navigate with the arrow keys and press `Enter` to open. Hold `Ctrl` (or `Cmd` on Mac) while clicking to select several files, or `Shift` to select a range — `Enter` then opens all of them.
 
 The dialog is backed by an in-memory index that rebuilds in the background and updates live as files change. It first looks for a project-root `.bbignore` — same syntax as `.gitignore`, but tuned for what you want to see rather than what version control tracks — and when one exists it uses only that file, skipping `.gitignore`/`.hgignore`. Without a `.bbignore` it falls back to the project's VCS ignore file. Enable or disable it under `Options > BeanBot`.
 
