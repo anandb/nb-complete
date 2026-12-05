@@ -30,7 +30,6 @@ public final class HarnessCatalog {
     public static final Harness OPENCLAW = CATALOG.require("openclaw");
     public static final Harness PI = CATALOG.require("pi");
     public static final Harness GOOSE = CATALOG.require("goose");
-    public static final Harness CURSOR = CATALOG.require("cursor");
     public static final Harness COPILOT = CATALOG.require("copilot");
     public static final Harness CLAUDE = CATALOG.require("claude");
     public static final Harness HERMES = CATALOG.require("hermes");
@@ -92,8 +91,13 @@ public final class HarnessCatalog {
         return activation != null ? activation : NO_ACTIVATION;
     }
 
-    /** Looks up a harness by catalog id; {@link #UNKNOWN} when not found. */
+    /** Looks up a harness by catalog id; {@link #UNKNOWN} when not found. The
+     *  removed {@code "cursor"} id resolves to Grok Build so stored preferences
+     *  and historical session attribution keep working after the merge. */
     public static Harness byId(String id) {
+        if ("cursor".equals(id)) {
+            return GROK;
+        }
         Harness harness = id == null ? null : CATALOG.byId().get(id);
         return harness != null ? harness : UNKNOWN;
     }

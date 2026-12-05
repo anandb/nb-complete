@@ -19,12 +19,12 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(21, HarnessCatalog.ALL.size());
+        assertEquals(20, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
-        assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "cursor", "claude", "hermes",
+        assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
                 "grok", "openhands", "dirac", "kiro")));
     }
@@ -33,7 +33,7 @@ class HarnessCatalogTest {
     void allHarnessesExposeTheKnownIdSet() {
         Set<String> allIds = new HashSet<>(HarnessCatalog.ALL.stream()
                 .map(Harness::id).toList());
-        assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "cursor", "copilot",
+        assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
                 "openhands", "dirac", "kiro"),
                 allIds);
@@ -66,7 +66,7 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.activation("codex").hint().contains("OPENAI_API_KEY"));
         // Concrete, copyable commands for the harnesses that have one.
         assertEquals("kilo auth login", HarnessCatalog.activation("kilo").command());
-        assertEquals("agent login", HarnessCatalog.activation("cursor").command());
+        assertEquals("grok login", HarnessCatalog.activation("grok").command());
         assertEquals("copilot login", HarnessCatalog.activation("copilot").command());
         assertEquals("cline auth", HarnessCatalog.activation("cline").command());
         assertEquals("jcode login", HarnessCatalog.activation("jcode").command());
@@ -80,12 +80,13 @@ class HarnessCatalogTest {
     @Test
     void lookupsByIdAndBinaryName() {
         assertEquals(HarnessCatalog.OPENCODE, HarnessCatalog.byId("opencode"));
+        assertSame(HarnessCatalog.GROK, HarnessCatalog.byId("cursor"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byId("nope"));
         assertEquals(HarnessCatalog.CLAUDE, HarnessCatalog.byBinaryName("claude-agent-acp"));
         assertEquals(HarnessCatalog.CODEX, HarnessCatalog.byBinaryName("codex-acp"));
         assertEquals(HarnessCatalog.HERMES, HarnessCatalog.byBinaryName("hermes"));
         assertEquals(HarnessCatalog.GOOSE, HarnessCatalog.byBinaryName("goose"));
-        assertEquals(HarnessCatalog.CURSOR, HarnessCatalog.byBinaryName("agent"));
+        assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("agent"));
         assertEquals(HarnessCatalog.GEMINI, HarnessCatalog.byBinaryName("gemini"));
         assertEquals(HarnessCatalog.OMP, HarnessCatalog.byBinaryName("omp"));
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode"));
@@ -108,8 +109,8 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.PI, HarnessCatalog.byBinaryName("openma-pi-acp.exe"));
         assertEquals(HarnessCatalog.HERMES, HarnessCatalog.byBinaryName("hermes.exe"));
         assertEquals(HarnessCatalog.GOOSE, HarnessCatalog.byBinaryName("GOOSE.EXE"));
-        assertEquals(HarnessCatalog.CURSOR, HarnessCatalog.byBinaryName("cursor-agent.cmd"));
-        assertEquals(HarnessCatalog.CURSOR, HarnessCatalog.byBinaryName("agent.exe"));
+        assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("cursor-agent.cmd"));
+        assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("agent.exe"));
         // Unknown names stay unknown with or without an extension.
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("unknown-bin.exe"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName(""));
@@ -229,8 +230,10 @@ class HarnessCatalogTest {
                 HarnessCatalog.forAgentVersion(HarnessCatalog.GOOSE, "2.0.0", false));
         assertSame(HarnessCatalog.CLAUDE,
                 HarnessCatalog.forAgentVersion(HarnessCatalog.CLAUDE, "9.9.9", false));
-        assertSame(HarnessCatalog.CURSOR,
-                HarnessCatalog.forAgentVersion(HarnessCatalog.CURSOR, "2.0.0", false));
+        assertSame(HarnessCatalog.GROK,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.GROK, "1.0.104", false));
+        assertSame(HarnessCatalog.GROK,
+                HarnessCatalog.forAgentVersion(HarnessCatalog.GROK, "2.0.13", false));
     }
 
     @Test
@@ -254,7 +257,7 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void allHarnessesExceptOpenclawAndJcodeSupportAgentList() {
+    void allHarnessesExceptModelessOnesSupportAgentList() {
         for (Harness h : HarnessCatalog.ALL) {
             if ("openclaw".equals(h.id()) || "jcode".equals(h.id())) {
                 continue;
@@ -262,6 +265,7 @@ class HarnessCatalogTest {
             assertTrue(h.supportsAgentList(), h.id() + " should support agent list");
         }
         assertFalse(HarnessCatalog.JCODE.supportsAgentList());
+        assertTrue(HarnessCatalog.GROK.supportsAgentList());
         assertTrue(HarnessCatalog.UNKNOWN.supportsAgentList());
     }
 
@@ -511,20 +515,24 @@ class HarnessCatalogTest {
 
     @Test
     void grokCapabilitiesMatchHandshake() {
-        // Pinned against the Grok Build acp_agent source: loadSession, session
-        // capabilities {list,close,resume} (no delete/fork), prompt embeddedContext,
-        // mcp http+sse. session/set_mode and set_config_option are implemented and
-        // session/new returns models. Mid-turn messages queue.
-        assertEquals(List.of("grok"), HarnessCatalog.GROK.binaryNames());
+        // Pinned against live Grok Build 2.0.13 (and its 1.0.104 predecessor):
+        // loadSession, session capabilities {list,close,resume} (no delete/fork),
+        // prompt image+embeddedContext, mcp http+sse. 2.x returns modes via
+        // session/set_mode; 1.0.x returns none, so the Agent combo stays empty.
+        // x.ai/interject answers method-not-found, so mid-turn messages queue.
+        assertEquals(List.of("grok", "cursor-agent"), HarnessCatalog.GROK.binaryNames());
         assertEquals("agent stdio", HarnessCatalog.GROK.launchArgs());
         assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("grok"));
         assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("grok.exe"));
+        assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("cursor-agent"));
+        assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("agent"));
         assertTrue(HarnessCatalog.GROK.requiresMessageQueue());
         assertTrue(HarnessCatalog.GROK.sendsMcpServerConfig());
         assertTrue(HarnessCatalog.GROK.injectsEditorContext());
         assertFalse(HarnessCatalog.GROK.supportsMessageIds());
         assertTrue(HarnessCatalog.GROK.supportsMcpServer());
         assertTrue(HarnessCatalog.GROK.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.GROK.supportsAgentList());
         assertTrue(HarnessCatalog.GROK.supportsSessionSetConfigOption());
         assertTrue(HarnessCatalog.GROK.supportsModelSelection());
         assertTrue(HarnessCatalog.GROK.supportsSessionList());

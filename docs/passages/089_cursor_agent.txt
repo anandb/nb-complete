@@ -2,30 +2,13 @@
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Cursor Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Cursor (now Grok Build)</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
-<i style="opacity: 0.7;">Experimental — BeanBot's support for this harness is under active development and may change without notice.</i>
+Cursor's CLI and desktop app were renamed to **Grok Build**. BeanBot no longer offers a separate Cursor harness: the unified CLI is supported as [[Grok Agent]], whichever of the <code>grok</code> or <code>cursor-agent</code> commands you launch.
 
-#### Install
-
-- **macOS / Linux**: `curl https://cursor.com/install -fsSL | bash`
-- **Windows (PowerShell)**: `irm 'https://cursor.com/install?win32=true' | iex`
-
-Register once with the CLI (`agent login`, or set `CURSOR_API_KEY`) before connecting.
-
-#### About
-
-<a href="https://cursor.com" target="_blank" rel="noopener">Cursor</a> is an AI-powered code editor with a built-in coding agent. Its CLI exposes an ACP entry point that BeanBot can drive.
-
-The executable you configure in BeanBot is <code>cursor-agent</code>. The ACP entry point is the CLI itself, run with `agent acp`. Cursor sends MCP server config and editor context automatically.
-
-Cursor is **interleaved**: you can send another message while a turn is still running. The new prompt is issued immediately (it is not held in the [[Queuing Messages]] toolbar queue). The previous request finishes as cancelled; the input stays busy until the latest prompt completes.
+Migrate a Cursor CLI install with <code>cursor-agent update --channel grok</code> (or <code>grok update --channel unified</code>), then sign in once with <code>grok login</code>. Your Cursor sessions, MCP servers, skills, hooks and settings are imported.
 
 > [[Post Install]]
-> [[Starting a Session]]
-> [[MCP Tools]]
-> [[Permission Requests]]
-> [[Picking an Agent, Model and Thinking Level]]
-> [[Queuing Messages]]
+> [[Grok Agent]]

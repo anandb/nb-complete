@@ -186,37 +186,6 @@
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false
   }, {
-    "id" : "cursor",
-    "displayName" : "Cursor",
-    "iconBase" : "cursor",
-    "binaryNames" : [ "agent", "cursor-agent" ],
-    "launchArgs" : "acp",
-    "requiresMessageQueue" : false,
-    "sendsMcpServerConfig" : true,
-    "injectsEditorContext" : true,
-    "supportsMessageIds" : false,
-    "supportsMcpServer" : true,
-    "supportsSessionSetMode" : false,
-    "supportsSessionSetConfigOption" : true,
-    "supportsSessionSetModel" : false,
-    "supportsModelSelection" : true,
-    "supportsSessionList" : true,
-    "supportsAgentList" : true,
-    "separateBubblesPerReplayChunk" : false,
-    "supportTier" : "FULL",
-    "limitationsKey" : "",
-    "unsupportedModelSelectionMessage" : "",
-    "unsupportedModelSelectionPlaceholder" : "",
-    "installWindows" : "powershell -c \"irm 'https://cursor.com/install?win32=true' | iex\"",
-    "installMac" : "curl https://cursor.com/install -fsSL | bash",
-    "installLinux" : "curl https://cursor.com/install -fsSL | bash",
-    "prerequisites" : "The ACP entry point is the cursor-agent CLI itself (run with \"agent acp\").",
-    "docsUrl" : "https://cursor.com/docs/cli/acp",
-    "windowsInstallSubDirs" : [ ],
-    "mcpAuth" : "BEARER",
-    "stripsSystemReminders" : false,
-    "sendsSystemPromptAsThought" : false
-  }, {
     "id" : "copilot",
     "displayName" : "Copilot",
     "iconBase" : "copilot",
@@ -272,7 +241,7 @@
     "installWindows" : "npm install -g @agentclientprotocol/claude-agent-acp",
     "installMac" : "npm install -g @agentclientprotocol/claude-agent-acp",
     "installLinux" : "npm install -g @agentclientprotocol/claude-agent-acp",
-    "prerequisites" : "Requires Node.js 18+. Bundles the Claude Agent SDK, so a separate claude CLI install is not needed.",
+    "prerequisites" : "Requires Node.js 22+. Bundles the Claude Agent SDK, so a separate claude CLI install is not needed.",
     "docsUrl" : "https://github.com/agentclientprotocol/claude-agent-acp",
     "windowsInstallSubDirs" : [ ],
     "mcpAuth" : "BEARER",
@@ -303,7 +272,7 @@
     "installWindows" : "powershell -c \"iex (irm https://hermes-agent.nousresearch.com/install.ps1)\"",
     "installMac" : "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
     "installLinux" : "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
-    "prerequisites" : "Requires Python 3.10+. Enable ACP with: cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'.",
+    "prerequisites" : "Requires Python 3.11+. Enable ACP with: hermes pm install --extra acp.",
     "docsUrl" : "https://hermes-agent.nousresearch.com/docs/user-guide/features/acp",
     "windowsInstallSubDirs" : [ "%LOCALAPPDATA%\\hermes\\bin" ],
     "mcpAuth" : "BEARER",
@@ -489,7 +458,7 @@
     "installWindows" : "npm install -g @qwen-code/qwen-code",
     "installMac" : "npm install -g @qwen-code/qwen-code",
     "installLinux" : "npm install -g @qwen-code/qwen-code",
-    "prerequisites" : "Requires Node.js 20+. Set OPENAI_API_KEY (or DASHSCOPE_API_KEY for Qwen models) before the first session.",
+    "prerequisites" : "Requires Node.js 22+. Set OPENAI_API_KEY (or DASHSCOPE_API_KEY for Qwen models) before the first session.",
     "docsUrl" : "https://qwenlm.github.io/qwen-code-docs/",
     "windowsInstallSubDirs" : [ ],
     "mcpAuth" : "BEARER",
@@ -530,7 +499,7 @@
     "id" : "grok",
     "displayName" : "Grok",
     "iconBase" : "grok",
-    "binaryNames" : [ "grok" ],
+    "binaryNames" : [ "grok", "cursor-agent" ],
     "launchArgs" : "agent stdio",
     "requiresMessageQueue" : true,
     "sendsMcpServerConfig" : true,
@@ -700,10 +669,6 @@
       "hint" : "Sign in with an account that has Copilot access, or set GITHUB_TOKEN.",
       "command" : "copilot login"
     },
-    "cursor" : {
-      "hint" : "Register once, or set CURSOR_API_KEY.",
-      "command" : "agent login"
-    },
     "devin" : {
       "hint" : "Sign in once, or set WINDSURF_API_KEY.",
       "command" : "devin auth login"
@@ -771,12 +736,11 @@
   },
   "binaryLookups" : {
     "OMP.EXE" : "omp",
-    "agent" : "cursor",
     "claude-agent-acp" : "claude",
     "cline" : "cline",
     "codex-acp" : "codex",
     "copilot" : "copilot",
-    "cursor-agent" : "cursor",
+    "cursor-agent" : "grok",
     "devin" : "devin",
     "dirac" : "dirac",
     "gemini" : "gemini",
@@ -799,5 +763,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "claude", "cline", "codex", "copilot", "cursor", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

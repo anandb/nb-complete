@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.model.Harness;
 
@@ -34,9 +35,11 @@ class BinaryResolverTest {
         assertTrue(BinaryResolver.KNOWN_HARNESSES.contains("jetbrains-pi-acp"));
         assertTrue(BinaryResolver.KNOWN_HARNESSES.contains("openma-pi-acp"));
         assertTrue(BinaryResolver.KNOWN_HARNESSES.contains("goose"));
-        assertTrue(BinaryResolver.KNOWN_HARNESSES.contains("agent"));
-        // `agent` is Cursor's bare ACP binary.
-        assertEquals(HarnessCatalog.CURSOR, HarnessCatalog.byBinaryName("agent"));
+        assertTrue(BinaryResolver.KNOWN_HARNESSES.contains("cursor-agent"));
+        // `cursor-agent` is the distinctive alias the unified Grok Build installer
+        // creates; the generic `agent` name is deliberately left unclaimed.
+        assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("cursor-agent"));
+        assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("agent"));
     }
 
     @Test
@@ -79,7 +82,7 @@ class BinaryResolverTest {
                 assertFalse(name.endsWith(".exe"), name);
                 assertFalse(name.endsWith(".cmd"), name);
             }
-            if (name.startsWith("agent") || "cursor-agent.cmd".equals(name)) {
+            if ("cursor-agent".equals(name) || "cursor-agent.cmd".equals(name)) {
                 sawAgent = true;
             }
         }
@@ -104,7 +107,7 @@ class BinaryResolverTest {
             if ("cursor-agent.cmd".equals(name)) {
                 sawCmd = true;
             }
-            if ("agent.exe".equals(name)) {
+            if ("cursor-agent.exe".equals(name)) {
                 sawAgentExe = true;
             }
         }

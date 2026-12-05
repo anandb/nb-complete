@@ -117,21 +117,6 @@ harnesses:
       command: "goose configure"
       hint: "Connect a model provider once."
 
-  - id: "cursor"
-    displayName: "Cursor"
-    iconBase: "cursor"
-    binaryNames: ["agent", "cursor-agent"]
-    launchArgs: "acp"
-    prerequisites: "The ACP entry point is the cursor-agent CLI itself (run with \"agent acp\")."
-    docsUrl: "https://cursor.com/docs/cli/acp"
-    install:
-      windows: "powershell -c \"irm 'https://cursor.com/install?win32=true' | iex\""
-      mac: "curl https://cursor.com/install -fsSL | bash"
-      linux: "curl https://cursor.com/install -fsSL | bash"
-    activation:
-      command: "agent login"
-      hint: "Register once, or set CURSOR_API_KEY."
-
   - id: "copilot"
     displayName: "Copilot"
     iconBase: "copilot"
@@ -335,17 +320,21 @@ harnesses:
       command: "kimi login"
       hint: "Sign in once to connect Kimi Code OAuth or a Moonshot API key."
 
-  # Grok Build (`grok agent stdio`). ACP v1 over stdio; advertises loadSession,
-  # session list/close/resume, embeddedContext and MCP http+sse; model switching goes
-  # through set_mode / set_config_option. Mid-turn messages queue. No standard
-  # usage_update: token usage arrives only in _x.ai/session_notification frames.
+  # Grok Build (`grok agent stdio`, or the `cursor-agent` alias the 2.x installer
+  # creates when free). One profile covers both generations: the handshake decides
+  # what is available. 2.x reports session modes (set_mode) and model config; 1.0.x
+  # has no modes, so the Agent dropdown stays empty and disabled. Both queue
+  # mid-turn messages (no interject extension), both advertise embeddedContext and
+  # session list/close/resume, and both report usage in the prompt result plus
+  # _x.ai/session_notification frames.
   - id: "grok"
     displayName: "Grok"
     iconBase: "grok"
-    binaryNames: ["grok"]
+    binaryNames: ["grok", "cursor-agent"]
     launchArgs: "agent stdio"
     requiresMessageQueue: true
     supportsSessionSetMode: true
+    supportsAgentList: true
     prerequisites: "Requires the Grok CLI. Sign in with grok login (or set XAI_API_KEY) before the first session."
     docsUrl: "https://x.ai/cli"
     install:

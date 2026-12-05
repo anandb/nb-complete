@@ -140,7 +140,7 @@ class ConfigPanelControllerModeLabelTest {
         // configOptions carry the harness's own terminology in the option's
         // name field; the label mirrors it verbatim (plus the : style of the
         // static labels when missing).
-        for (Harness harness : List.of(HarnessCatalog.OPENCODE, HarnessCatalog.CURSOR,
+        for (Harness harness : List.of(HarnessCatalog.OPENCODE, HarnessCatalog.GOOSE,
                 HarnessCatalog.HERMES)) {
             Rendered rendered = renderFor(harness);
             assertEquals("Mode:", rendered.text(), "server-declared name for harness " + harness.id());

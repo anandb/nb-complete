@@ -36,7 +36,7 @@ between applications.
 
 | | |
 | --- | --- |
-| **One assistant, many agents** | Pick the harness you already pay for — Claude, OpenCode, Codex, Gemini, Goose, Cursor, Copilot, Cline and more — without changing editors. |
+| **One assistant, many agents** | Pick the harness you already pay for — Claude, OpenCode, Codex, Gemini, Goose, Copilot, Cline and more — without changing editors. |
 | **Agentic, not autocomplete** | Agents read project context, navigate the editor, run tools and return diffs instead of suggesting a few lines. |
 | **The IDE is the toolbelt** | An embedded MCP server exposes open projects, editor context, file search, Git/Mercurial and stash diffs to the agent. |
 | **Understand what it costs** | Per-turn usage that the harness reports is persisted locally and broken down by model and agent. |
@@ -87,11 +87,11 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 | --- | --- | --- |
 | [Oh My Pi](https://omp.sh/docs/acp) | [OpenCode](https://opencode.ai/docs/) | [Codex](https://github.com/agentclientprotocol/codex-acp) |
 | [OpenClaw](https://docs.openclaw.ai/install) | [Pi](https://github.com/georgeharker/pi-acp) | [Goose](https://goose-docs.ai/docs/getting-started/installation) |
-| [Cursor](https://cursor.com/docs/cli/acp) | [Copilot](https://github.com/github/copilot-cli) | [Claude](https://github.com/agentclientprotocol/claude-agent-acp) |
-| [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) | [Gemini](https://geminicli.com/docs/get-started/installation/) | [Devin](https://docs.devin.ai/cli) |
-| [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) | [Cline](https://docs.cline.bot/usage/acp) | [Jcode](https://jcode.sh/docs) |
-| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) | [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Grok](https://x.ai/cli) |
-| [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) | [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Kiro](https://kiro.dev/docs/cli/acp/) |
+| [Copilot](https://github.com/github/copilot-cli) | [Claude](https://github.com/agentclientprotocol/claude-agent-acp) | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) |
+| [Gemini](https://geminicli.com/docs/get-started/installation/) | [Devin](https://docs.devin.ai/cli) | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) |
+| [Cline](https://docs.cline.bot/usage/acp) | [Jcode](https://jcode.sh/docs) | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) |
+| [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Grok](https://x.ai/cli) | [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) |
+| [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Kiro](https://kiro.dev/docs/cli/acp/) | |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The catalog
 is defined in `src/main/resources/github/anandb/netbeans/model/harness-catalog.yaml`.

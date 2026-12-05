@@ -52,7 +52,7 @@ public final class BinaryResolver {
     }
 
     /** Native binary names for this OS ({@code .exe} suffix on Windows).
-     *  Native Windows also includes {@code cursor-agent.cmd} (Cursor Agent launcher).
+     *  Native Windows also includes {@code cursor-agent.cmd} (Grok Build alias launcher).
      *  WSL / Linux discovery does not use the {@code .cmd} name. */
     public static String[] nativeHarnessNames() {
         boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
@@ -335,8 +335,8 @@ public final class BinaryResolver {
     /**
      * True when the executable name is generic enough that another program can
      * own it system-wide: a same-named file exists in a system package directory.
-     * Matches {@code kilo} (Debian/Ubuntu text editor) and {@code agent} (Cursor
-     * CLI's binary name). Package-visible for tests.
+     * Matches {@code kilo} (Debian/Ubuntu text editor) and {@code agent} (the
+     * generic alias the Grok Build installer creates). Package-visible for tests.
      */
     static boolean isGenericBinaryName(String exeName) {
         for (String dir : SYSTEM_PACKAGE_DIRS) {

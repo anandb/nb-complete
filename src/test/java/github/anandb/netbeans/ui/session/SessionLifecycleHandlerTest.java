@@ -488,7 +488,7 @@ class SessionLifecycleHandlerTest {
 
         handler.onInternalMessageDone();
         assertEquals(false, handler.isTurnEnded(),
-                "Cursor cancels overlapping prompts; preamble done must not Ready the input");
+                "A harness cancels overlapping prompts; preamble done must not Ready the input");
     }
 
     @Test

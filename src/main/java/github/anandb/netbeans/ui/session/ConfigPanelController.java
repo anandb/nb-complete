@@ -638,7 +638,8 @@ public class ConfigPanelController {
                     }
                 }
 
-                boolean agentSelectable = caps != null && caps.supportsAgentList();
+                boolean agentSelectable = caps != null && caps.supportsAgentList()
+                        && modeCombo.getItemCount() > 0;
                 this.agentEnabled = agentSelectable;
 
                 this.thinkingEnabled = thinkingCombo.getItemCount() > 0;
