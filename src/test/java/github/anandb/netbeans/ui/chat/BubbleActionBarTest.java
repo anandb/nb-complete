@@ -164,7 +164,8 @@ class BubbleActionBarTest {
                 assertNotNull(overlay, "action overlay must exist");
                 JButton save = (JButton) overlay.getComponent(0);
                 assertTrue(save.isEnabled(), "save enables once a directory is configured");
-                assertEquals("Save Content", save.getToolTipText());
+                assertEquals("<html>Save content to<br>" + tempDir + "</html>",
+                        save.getToolTipText());
             });
         } finally {
             PluginSettings.setMessageSaveDirectory(previous);

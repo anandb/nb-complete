@@ -201,7 +201,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
         if (saveToDisk) {
             saveButton = UIUtils.createToolbarButton("save.svg", 20,
-                    NbBundle.getMessage(UIBundle.class, "HINT_SaveAssistantMessage"),
+                    AssistantMessageSaver.saveTooltip(PluginSettings.getMessageSaveDirectory()),
                     e -> saveContentToDisk());
             saveButton.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
             saveButton.setForeground(theme.foreground());
@@ -550,10 +550,12 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         if (saveButton == null) {
             return;
         }
-        boolean configured = !PluginSettings.getMessageSaveDirectory().isBlank();
+        String directory = PluginSettings.getMessageSaveDirectory();
+        boolean configured = !directory.isBlank();
         saveButton.setEnabled(configured);
-        String hint = NbBundle.getMessage(UIBundle.class,
-                configured ? "HINT_SaveAssistantMessage" : "HINT_SaveDirectoryNotConfigured");
+        String hint = configured
+                ? AssistantMessageSaver.saveTooltip(directory)
+                : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
         saveButton.setToolTipText(hint);
         saveButton.getAccessibleContext().setAccessibleName(hint);
         saveButton.getAccessibleContext().setAccessibleDescription(hint);

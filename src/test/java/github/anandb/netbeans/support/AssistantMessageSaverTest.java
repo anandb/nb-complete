@@ -58,4 +58,31 @@ class AssistantMessageSaverTest {
         }
         assertEquals(2, files.size());
     }
+
+    @Test
+    void saveTooltipPutsAbbreviatedPathOnSecondLine() {
+        assertEquals("<html>Save content to<br>/tmp/x</html>",
+                AssistantMessageSaver.saveTooltip("/tmp/x"));
+        String longDir = "/home/user/Documents/notes/vault/projects/beanbot-exports/archive/2026";
+        String tip = AssistantMessageSaver.saveTooltip(longDir);
+        assertTrue(tip.startsWith("<html>Save content to<br>"), tip);
+        assertTrue(tip.endsWith("</html>"), tip);
+        String pathLine = tip.substring("<html>Save content to<br>".length(), tip.length() - "</html>".length());
+        assertTrue(pathLine.length() <= AssistantMessageSaver.TOOLTIP_PATH_CHARS, pathLine);
+        assertTrue(pathLine.contains("..."), pathLine);
+    }
+
+    @Test
+    void saveTooltipShortensHomeDirectory() {
+        String home = System.getProperty("user.home", "");
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        String marker = windows ? "%USERPROFILE%" : "~";
+        assertEquals(marker, AssistantMessageSaver.shortenHome(home));
+        assertEquals(marker + "/docs", AssistantMessageSaver.shortenHome(home + "/docs"));
+        assertEquals("/other/docs", AssistantMessageSaver.shortenHome("/other/docs"));
+        assertEquals(home + "2/docs", AssistantMessageSaver.shortenHome(home + "2/docs"));
+        if (!home.isEmpty()) {
+            assertTrue(AssistantMessageSaver.saveTooltip(home + "/docs").contains(marker + "/docs"));
+        }
+    }
 }

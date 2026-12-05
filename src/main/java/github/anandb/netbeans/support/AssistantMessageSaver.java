@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import org.apache.commons.lang3.StringUtils;
+
 /**
  * Writes assistant-bubble content to the configured save directory. Pure filesystem
  * helper: the caller runs it off the EDT and reports the returned path.
@@ -17,6 +19,41 @@ public final class AssistantMessageSaver {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     private AssistantMessageSaver() {
+    }
+
+    /** Maximum tooltip path length; longer directories are shortened in the middle. */
+    static final int TOOLTIP_PATH_CHARS = 60;
+
+    /**
+     * Two-line HTML tooltip for the bubble Save button: the action on the first
+     * line, the (home- and middle-abbreviated) directory on the second.
+     */
+    public static String saveTooltip(String directory) {
+        String dir = directory == null ? "" : directory;
+        return "<html>Save content to<br>"
+                + XmlUtils.escapeHtml(StringUtils.abbreviateMiddle(shortenHome(dir), "...", TOOLTIP_PATH_CHARS))
+                + "</html>";
+    }
+
+    /** Replaces the user's home prefix with {@code ~} (Unix) or {@code %USERPROFILE%} (Windows). */
+    static String shortenHome(String directory) {
+        String home = System.getProperty("user.home", "");
+        if (home.isEmpty() || !directory.startsWith(home)) {
+            return directory;
+        }
+        String rest = directory.substring(home.length());
+        if (rest.isEmpty()) {
+            return homeMarker();
+        }
+        if (rest.charAt(0) != '/' && rest.charAt(0) != '\\' && rest.charAt(0) != java.io.File.separatorChar) {
+            return directory;
+        }
+        return homeMarker() + rest;
+    }
+
+    private static String homeMarker() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")
+                ? "%USERPROFILE%" : "~";
     }
 
     /**

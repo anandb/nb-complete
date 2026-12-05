@@ -233,7 +233,7 @@ class BubbleActionBar {
      */
     private JButton createSaveButton(ColorTheme theme) {
         JButton btn = UIUtils.createToolbarButton("save.svg", ACTION_ICON_SIZE,
-                NbBundle.getMessage(UIBundle.class, "HINT_SaveAssistantMessage"),
+                AssistantMessageSaver.saveTooltip(PluginSettings.getMessageSaveDirectory()),
                 e -> saveMessageToDisk());
         btn.setBorder(BorderFactory.createEmptyBorder());
         btn.setContentAreaFilled(false);
@@ -247,10 +247,12 @@ class BubbleActionBar {
 
     /** Enables the save button only when a directory is configured; always sets the hint. */
     private void applySaveState(JButton btn) {
-        boolean configured = !PluginSettings.getMessageSaveDirectory().isBlank();
+        String directory = PluginSettings.getMessageSaveDirectory();
+        boolean configured = !directory.isBlank();
         btn.setEnabled(configured);
-        String hintKey = configured ? "HINT_SaveAssistantMessage" : "HINT_SaveDirectoryNotConfigured";
-        String hint = NbBundle.getMessage(UIBundle.class, hintKey);
+        String hint = configured
+                ? AssistantMessageSaver.saveTooltip(directory)
+                : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
         btn.setToolTipText(hint);
         btn.getAccessibleContext().setAccessibleName(hint);
         btn.getAccessibleContext().setAccessibleDescription(hint);
