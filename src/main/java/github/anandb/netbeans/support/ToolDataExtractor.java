@@ -100,10 +100,6 @@ public final class ToolDataExtractor {
         return new MessageClassification(type, kind);
     }
 
-    public static MessageClassification classify(MessageType type, String text, String kind) {
-        return classify(type, text, kind, "");
-    }
-
     public static boolean isDcpCleanup(String text) {
         return text != null && (
             text.contains("▣ DCP") ||

@@ -8,8 +8,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.pattern.HunkHeaderPattern;
 
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
-
 /**
  * Parses tool call JSON data from permission requests into file change
  * records suitable for display in the NetBeans diff viewer.
@@ -143,7 +141,7 @@ public final class ToolCallDiffParser {
         // 2. rawInput.diff
         if (toolCall.has("rawInput")) {
             JsonNode ri = toolCall.get("rawInput");
-            if (ri.has("diff") && isNotBlank(ri.get("diff").asText())) {
+            if (JsonFields.text(ri, "diff") != null) {
                 String diffText = ri.get("diff").asText();
                 String fp = extractFilePath(toolCall);
                 List<DiffPair> dps = parseUnifiedDiff(diffText);
@@ -246,11 +244,7 @@ public final class ToolCallDiffParser {
 
     /** Reads a text field from a JSON node, returning null if absent or blank. */
     private static String textField(JsonNode node, String field) {
-        if (node.has(field)) {
-            String val = node.get(field).asText();
-            return isNotBlank(val) ? val : null;
-        }
-        return null;
+        return JsonFields.text(node, field);
     }
 
     /**

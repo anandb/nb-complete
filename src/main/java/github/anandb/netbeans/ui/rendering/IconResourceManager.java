@@ -58,10 +58,6 @@ public final class IconResourceManager {
             .maximumSize(256)
             .build();
 
-    static void clearIconCache() {
-        ICON_CACHE.invalidateAll();
-    }
-
     static Icon getIcon(String name, int size) {
         if (name == null) {
             return null;

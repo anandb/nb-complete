@@ -117,6 +117,14 @@ class MdProjectIgnoredFilesTest {
     }
 
     @Test
+    void doubleStarDoesNotMatchSubstring() throws IOException {
+        stubContent("**/log\n");
+        FileObject file = fileUnder(projectDir, "catalog.md");
+
+        assertFalse(MdProjectIgnoredFiles.isIgnored(project, file));
+    }
+
+    @Test
     void unrelatedFileIsNotIgnored() throws IOException {
         stubContent("build\nsecrets.md\n");
         FileObject file = fileUnder(projectDir, "README.md");

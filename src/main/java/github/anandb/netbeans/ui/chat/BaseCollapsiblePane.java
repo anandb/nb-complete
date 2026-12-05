@@ -695,9 +695,6 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     public abstract void appendContent(String text);
 
-    protected static String translateTag(String tag) {
-        return CollapsibleHeaderRenderer.translateTag(tag);
-    }
 
 
 

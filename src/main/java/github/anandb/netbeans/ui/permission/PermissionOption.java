@@ -6,14 +6,25 @@ import java.util.Locale;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import github.anandb.netbeans.support.JsonFields;
+
 /**
  * Parsed option from a permission request payload.
  */
 public record PermissionOption(String id, String name, String kind) {
     static PermissionOption fromJson(JsonNode opt) {
-        String optionId = opt.has("optionId") ? opt.get("optionId").asText() : "";
-        String name = opt.has("name") ? opt.get("name").asText() : optionId;
-        String kind = opt.has("kind") ? opt.get("kind").asText() : "";
+        String optionId = JsonFields.firstText(opt, "optionId");
+        if (optionId == null) {
+            optionId = "";
+        }
+        String name = JsonFields.firstText(opt, "name");
+        if (name == null) {
+            name = optionId;
+        }
+        String kind = JsonFields.firstText(opt, "kind");
+        if (kind == null) {
+            kind = "";
+        }
         return new PermissionOption(optionId, name, kind);
     }
 

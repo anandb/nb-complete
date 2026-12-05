@@ -288,11 +288,6 @@ public class ChatThreadPanel extends JPanel {
         scrollController.setScrollBlocker(scrollBlocker);
     }
 
-    /** Registers a message ID as queued (not yet posted to the server). */
-    public void addQueuedMessageId(String messageId) {
-        setMessageQueued(messageId, true);
-    }
-
     /**
      * Applies or clears the queued indicator on a message, whether the bubble is already drawn
      * or arrives later. A steer the harness queued is drawn while the turn has not consumed it,
@@ -1065,12 +1060,6 @@ public class ChatThreadPanel extends JPanel {
         return null;
     }
 
-    /** Shows the harness onboarding bubble (detection + choice + install) as a sidebar bubble. */
-    public void addOnboardingBubble(List<BinaryResolver.FoundBinary> found,
-            OnboardingBubble.SelectionCallback selectionCallback) {
-        addOnboardingBubble(found, selectionCallback, null);
-    }
-
     /** Shows the harness onboarding bubble with an optional Close button
      *  ({@code dismissCallback == null} hides it). */
     public void addOnboardingBubble(List<BinaryResolver.FoundBinary> found,
@@ -1328,10 +1317,6 @@ public class ChatThreadPanel extends JPanel {
             }
         }
         return 0;
-    }
-
-    public String getConversationAsMarkdown() {
-        return getConversationAsMarkdown(null);
     }
 
     public String getConversationAsMarkdown(String sessionTitle) {

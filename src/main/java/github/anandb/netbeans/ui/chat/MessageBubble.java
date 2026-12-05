@@ -37,7 +37,6 @@ import static org.apache.commons.lang3.StringUtils.length;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.components.AccordionGroup;
 import github.anandb.netbeans.ui.components.UIUtils;
 import github.anandb.netbeans.ui.components.RoundedPanel;
 
@@ -363,15 +362,6 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     public boolean flushUpdate(boolean force) {
         return streamer.flushUpdate(force);
-    }
-
-    /**
-     * Registers the tool/activity pane inside this bubble with an accordion group,
-     * so it participates in cross-bubble accordion behavior.
-     * No-op if this bubble does not contain a tool/thought pane.
-     */
-    public void registerWithAccordionGroup(AccordionGroup group) {
-        accordionManager.registerWithAccordionGroup(group);
     }
 
     private void updateContent(ColorTheme theme, boolean expanded) {

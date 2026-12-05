@@ -116,10 +116,6 @@ class BubbleStreamer {
         return ta;
     }
 
-    JTextArea getStreamingTextArea() {
-        return streamingTextArea;
-    }
-
     /**
      * Returns true if the streaming JTextArea still exists in the component
      * tree. This is the physical source of truth — unlike {@link #isStreaming()}

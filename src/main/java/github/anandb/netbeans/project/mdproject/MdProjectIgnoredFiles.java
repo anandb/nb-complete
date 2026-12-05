@@ -116,14 +116,19 @@ public final class MdProjectIgnoredFiles {
                  || relPath.startsWith(pattern + "\\"))) {
             return true;
         }
-        // Glob: **/pattern matches anywhere in the path
+        // Glob: **/pattern matches whole path segments anywhere in the path
         if (pattern.startsWith("**/")) {
             String suffix = pattern.substring(3);
-            if (name.equals(suffix)) {
-                return true;
-            }
-            if (relPath != null && relPath.contains(suffix)) {
-                return true;
+            if (!suffix.isEmpty() && !suffix.contains("*") && !suffix.contains("?")) {
+                if (name.equals(suffix)) {
+                    return true;
+                }
+                if (relPath != null
+                        && (relPath.equals(suffix)
+                         || relPath.endsWith("/" + suffix)
+                         || relPath.contains("/" + suffix + "/"))) {
+                    return true;
+                }
             }
         }
         return false;

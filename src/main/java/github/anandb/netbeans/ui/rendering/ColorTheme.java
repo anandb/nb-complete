@@ -50,7 +50,6 @@ public final class ColorTheme {
         CssGenerator.clearGeneratedCss();
         CssGenerator.clearHexCache();
         CssGenerator.clearCssTemplateCache();
-        StyleResolver.clearCache();
         HtmlContentPreparer.clearCache();
     }
 
@@ -175,7 +174,6 @@ public final class ColorTheme {
     public Color  placeholderForeground()                        { return registry.get(ColorKey.placeholder_foreground); }
     public Color  collapsedHeaderForeground()                    { return registry.get(ColorKey.collapsed_header_foreground); }
     public Color  secondary2()                                    { return registry.get(ColorKey.secondary2); }
-    public Color  inlineCodeForeground()                         { return registry.get(ColorKey.inline_code_foreground); }
     public Color  permissionGrantFg()                            { return registry.get(ColorKey.permission_grant_fg); }
     public Color  permissionGrantBg()                            { return registry.get(ColorKey.permission_grant_bg); }
     public Color  permissionGrantBorder()                        { return registry.get(ColorKey.permission_grant_border); }

@@ -16,10 +16,6 @@ public class ThemeManager {
 
     private ThemeManager() {}
 
-    public static void clearIconCache() {
-        IconResourceManager.clearIconCache();
-    }
-
     /** Drops the cached Swing font after the font-family setting changes. */
     public static void clearFontCache() {
         IconResourceManager.clearFontCache();
@@ -28,10 +24,6 @@ public class ThemeManager {
     /** Rebuilds the theme and its CSS after a colour setting changes. */
     public static void reloadTheme() {
         ColorTheme.invalidate();
-    }
-
-    public static Icon getIcon(String name) {
-        return getIcon(name, 0);
     }
 
     public static Icon getIcon(String name, int size) {

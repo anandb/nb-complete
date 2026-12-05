@@ -103,8 +103,7 @@ class MessageServlet extends HttpServlet {
                     mode, expected);
             response.setStatus(403);
             response.setContentType("application/json");
-            response.getWriter().write(
-                    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"Unauthorized\"}}");
+            response.getWriter().write(MAPPER.writeValueAsString(jsonRpcError(-32001, "Unauthorized")));
             return;
         }
 
@@ -137,7 +136,8 @@ class MessageServlet extends HttpServlet {
                     HttpServletResponse httpResp = (HttpServletResponse) asyncContext.getResponse();
                     httpResp.setContentType("application/json");
                     httpResp.setStatus(400);
-                    httpResp.getWriter().write("{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Missing required field: method\"}}");
+                    httpResp.getWriter().write(MAPPER.writeValueAsString(
+                            jsonRpcError(-32600, "Missing required field: method")));
                     return;
                 }
                 String method = req.get("method").asText();
@@ -189,7 +189,8 @@ class MessageServlet extends HttpServlet {
                     HttpServletResponse httpResp = (HttpServletResponse) asyncContext.getResponse();
                     httpResp.setContentType("application/json");
                     httpResp.setStatus(500);
-                    httpResp.getWriter().write("{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"}}");
+                    httpResp.getWriter().write(MAPPER.writeValueAsString(
+                            jsonRpcError(-32603, "Internal error")));
                 } catch (IOException ex) {
                     LOG.log(Level.WARNING, "Failed to write error response", ex);
                 }
@@ -393,6 +394,16 @@ class MessageServlet extends HttpServlet {
         error.put("code", -32602);
         error.put("message", "Unknown resource: " + uri);
         resp.set("error", error);
+    }
+
+    private static ObjectNode jsonRpcError(int code, String message) {
+        ObjectNode root = MAPPER.createObjectNode();
+        root.put("jsonrpc", "2.0");
+        ObjectNode error = MAPPER.createObjectNode();
+        error.put("code", code);
+        error.put("message", message);
+        root.set("error", error);
+        return root;
     }
 
     private void writeResponse(AsyncContext asyncContext, ObjectNode resp) throws IOException {

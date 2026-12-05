@@ -198,13 +198,6 @@ public final class BinaryResolver {
     }
 
     /**
-     * Searches the system PATH for the first known ACP harness binary.
-     */
-    public static String findOnPath() {
-        return findFirstKnownOnPath();
-    }
-
-    /**
      * Returns every executable candidate for {@code exeName}, ordered like
      * {@code which -a}: harness-owned install directories first (e.g. Oh My Pi's
      * %LOCALAPPDATA%\omp, Kilo Code's {@code ~/.kilo/bin}), then candidates owned
