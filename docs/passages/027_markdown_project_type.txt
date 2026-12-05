@@ -11,7 +11,7 @@
 Create one in whichever way suits the moment:
 
 * **File > New Project** and pick *Coding Assistant > Markdown Project* — creates a fresh folder.
-* **Open as Markdown Project** in the **File** menu or the **main toolbar** (next to *Open Project*) — converts a folder you already have, leaving its content untouched. It asks for the folder, so it works for any directory on disk. If the folder already belongs to a project of another type, that project is simply opened instead.
+* **Open as Markdown Project** in the **File** menu or the **BeanBot toolbar** — converts a folder you already have, leaving its content untouched. It asks for the folder, so it works for any directory on disk. If the folder already belongs to a project of another type, that project is simply opened instead.
 * `touch .mdproject` in a terminal, for the shortest path.
 
 The project renders a clean directory tree in the Projects tab, filters OS junk and editor swap files, and can be closed or deleted from the project node's right-click menu. It is a handy workspace for chatting about a folder of text files — and for managing configuration.

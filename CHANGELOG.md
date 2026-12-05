@@ -18,6 +18,7 @@
   that route is text-only, so a message with attachments queues. Configure a provider once with
   `dirac auth`; Node.js 22.13–24 is required.
 - **BeanBot toolbar**: one toolbar of the plugin's own now carries **Open as Markdown Project**, **Diff Stash** and a **BeanBot** button that shows or hides the assistant sidebar. It is a new toolbar name, so NetBeans creates it visible on install; the two buttons no longer sit on the *File* and *Git* toolbars (the *Git* toolbar is hidden by default), so nothing needs dragging or enabling first.
+- **Uniform branding**: the sprout mark is now the logo everywhere — the assistant toggle button, the welcome screen, the support button and the BeanBot Options category all share it, replacing the mixed generic icons.
 - **Jump to File opens several files at once**: the result list accepts Ctrl/Shift multi-select, so `Ctrl + Alt + J`, type, then Ctrl-click the files you want and press `Enter` (or double-click) to open them all in one go instead of repeating the dialog per file. The picker mode behind **Reference Project File...** keeps its own behaviour — Enter confirms the selection and the dialog stays open for more picks.
 - **Every new chat shows which MCP servers it got**: one notice card above the preamble line lists the servers the accepted `session/new` carried — Beanbot's own tools first, then your extra servers — with `ready` and the local port for the embedded server, `starting`, `off`, `failed` with the reason, or `attached` for an extra server. A footer confirms the list was posted and says plainly that the agent does not report whether each server connected; when the agent rejects the configuration, the session is retried without servers and every row reads `not attached`. The bubble describes what that session actually received, so changing the setting later never rewrites it.
 - **Extra MCP servers pretty-print as you type**: once the Options editor holds a valid `mcpServers` array, it is reformatted with Jackson, so a pasted minified configuration becomes readable without leaving the panel.
@@ -118,9 +119,6 @@
   a rebuild re-reads only changed files, and a `kind=regexp` query is capped at 200 characters.
 
 ### UI
-- **Sprout mark everywhere the assistant is toggled**: the BeanBot toolbar button, the Window
-  menu action and the Options category now share `sprout.svg`; both variants declare 32x32 so
-  NetBeans draws the options category at its own icon size while sized callers downscale.
 - **Markdown tool icon fills its slot**: the document artwork was 74x95 in a 100x100 viewBox, so
   a 24 px toolbar slot drew it at 18x23. The viewBox is trimmed and the icon renders 20x24, the
   same asset used by the File menu, project tree and New Project wizard.
