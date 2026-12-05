@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased (Changes since v1.33.0)
+## v1.34.0 (Changes since v1.33.0)
 
 ### Features
 - **Kiro harness**: Kiro joins the catalog with its `kiro-cli acp --agent-engine=v3` entry
@@ -117,11 +117,11 @@
   from braced-namespace imports or loses declarations after a broken import; `find_php_type`
   fails when the index is unready instead of answering zero matches, its snapshot map is bounded,
   a rebuild re-reads only changed files, and a `kind=regexp` query is capped at 200 characters.
+- **Markdown project ignores match whole path segments**: a `**/` ignore suffix is matched on
+  whole path segments instead of substrings, so an entry like `target/` no longer hides a
+  directory named `mytarget/`.
 
 ### UI
-- **Markdown tool icon fills its slot**: the document artwork was 74x95 in a 100x100 viewBox, so
-  a 24 px toolbar slot drew it at 18x23. The viewBox is trimmed and the icon renders 20x24, the
-  same asset used by the File menu, project tree and New Project wizard.
 - **Composer keeps focus after a dismissed window**: on X11 a closed dialog or popup could keep
   keystroke delivery while the composer stayed enabled with no caret. The assistant now restores
   focus when the focus owner is null or no longer showing, without stealing it from a window
@@ -130,6 +130,12 @@
   body with a 9 pt floor, instead of at or above it.
 - **Task priority tooltip explains the letter**: the dropdown still shows NATO words, and its
   tooltip now says todo.txt stores one letter A-Z while the word is only a readable label.
+- **Save tooltip names the folder**: the assistant bubble's Save icon now shows the configured
+  message-saving directory on a second tooltip line, home-shortened and middle-abbreviated, so
+  you can see where the file will land without opening Options.
+
+### Dependencies
+- **Unused `java-diff-utils` removed**: the dependency had no usages and is gone from `pom.xml`.
 
 ### Documentation
 - **Architecture decisions 0006–0046**: the ADR set now records the remaining decisions since
@@ -161,7 +167,11 @@
   project actions now resolve through their module `Bundle.properties` anchors.
 - **Simplification passes**: simple loops use stream pipelines, pure data holders are records, and
   `find_java_type`/`find_php_type` share one open-project restriction in `ProjectPathGuard`.
-- Version bumped to 1.34.0-SNAPSHOT.
+- **Dead code removed**: the orphaned StyledDocument markdown pipeline
+  (`MarkdownStyledRenderer`, `MarkdownTokenizer`, `StyleResolver`) and unused chat/support
+  methods are gone; a `JsonFields` helper replaces hand-rolled Jackson null checks, and MCP error
+  responses are built with `ObjectMapper` instead of hand-escaped JSON.
+- Version bumped to 1.34.0.
 
 ## v1.33.0 (Changes since v1.32.1)
 
