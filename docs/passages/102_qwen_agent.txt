@@ -11,7 +11,7 @@
 - **macOS / Linux / WSL (npm)**: `npm install -g @qwen-code/qwen-code`
 - **Windows (npm)**: `npm install -g @qwen-code/qwen-code`
 
-The npm route requires **Node.js 20 or newer**. CLI docs: <a href="https://qwenlm.github.io/qwen-code-docs/" target="_blank" rel="noopener">qwenlm.github.io/qwen-code-docs</a>.
+The npm route requires **Node.js 22 or newer**. CLI docs: <a href="https://qwenlm.github.io/qwen-code-docs/" target="_blank" rel="noopener">qwenlm.github.io/qwen-code-docs</a>.
 
 #### About
 
@@ -27,14 +27,14 @@ Qwen Code in BeanBot supports:
 - **Model Selection**: Exposed as an ACP config option, so the in-session model dropdown works.
 - **Agent / Mode List**: The agent selector is offered, and mode changes go through the protocol's mode request, so the dropdown works in an open session.
 - **Session List**: Sessions come from Qwen Code itself, so the dropdown reflects its own list and needs no local tracking.
-- **Session reload**: Qwen Code implements <code>session/load</code>, so [[Reloading a Session]] works for sessions it has already persisted.
-- **Queued messages**: a message sent while a turn is running is held in the [[Queuing Messages]] toolbar queue until the turn ends. Qwen Code accepts a second prompt but that supersedes the running turn (the first execution is cancelled with an internal error), so sending immediately would cut the turn short.
+- **Session reload**: Qwen Code implements <code>session/load</code> and advertises <code>session/resume</code>, so [[Reloading a Session]] works for sessions it has already persisted.
+- **Queued messages**: a message sent while a turn is running is held in the [[Queuing Messages]] toolbar queue until the turn ends. Qwen Code aborts the running turn when a second prompt arrives (the first resolves <code>cancelled</code>), so sending immediately would cut the turn short.
 
 #### Limitations
 
 - **No session close or delete**: Qwen Code advertises neither <code>session/close</code> nor <code>session/delete</code>, so the dropdown has no **Delete Session…** item and a session stays in the list after you leave it. [[Archiving Sessions]] is local only.
 - **Model switching path**: BeanBot changes the model through Qwen Code's <code>model</code> config option and mode request, not the dedicated model request. The dropdown shows the options Qwen Code reports back, not a fixed list.
-- **Queued messages**: a second prompt mid-turn supersedes the running turn, so BeanBot holds the message until turn end (see [[Queuing Messages]]). Interleaved agents such as [[OpenCode]] send immediately instead.
+- **Queued messages**: a second prompt mid-turn aborts the running turn, so BeanBot holds the message until turn end (see [[Queuing Messages]]). Interleaved agents such as [[OpenCode]] send immediately instead.
 
 > [[Post Install]]
 > [[Starting a Session]]

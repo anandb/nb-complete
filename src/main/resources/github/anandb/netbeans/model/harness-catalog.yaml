@@ -295,8 +295,8 @@ harnesses:
   # qwen-code speaks ACP v1 over stdio (qwen --acp). No session close/delete and no
   # message ids on chunks (the client's deterministic fallback ids them); model
   # selection goes through session/set_mode + session/set_config_option. A second
-  # session/prompt mid-turn supersedes the running turn (first result -32603), so
-  # messages queue.
+  # session/prompt mid-turn aborts the running turn (its prompt resolves cancelled),
+  # so messages queue.
   - id: "qwen"
     displayName: "Qwen Code"
     iconBase: "qwen"
@@ -304,7 +304,7 @@ harnesses:
     launchArgs: "--acp"
     requiresMessageQueue: true
     supportsSessionSetMode: true
-    prerequisites: "Requires Node.js 20+. Set OPENAI_API_KEY (or DASHSCOPE_API_KEY for Qwen models) before the first session."
+    prerequisites: "Requires Node.js 22+. Set OPENAI_API_KEY (or DASHSCOPE_API_KEY for Qwen models) before the first session."
     docsUrl: "https://qwenlm.github.io/qwen-code-docs/"
     install:
       windows: "npm install -g @qwen-code/qwen-code"
