@@ -27,6 +27,8 @@
 - **`find_php_type` finds PHP declarations**: the PHP counterpart of `find_java_type` returns the fully qualified name, kind, file and line for a class, interface, trait, enum or top-level function, so "where is `App\Services\Billing` declared" stops being a grep. It indexes the project's own sources through the existing file cache — `vendor/` is already hidden in Composer projects, and dependency directories are skipped in every project — and needs no NetBeans PHP module: nbiothing depends on `php.editor`, whose symbol index is not API. A plain query matches camel-case initials (`HC` finds `HomeController`) or the start of a name; `exact`, `regexp` and a class/interface/trait/enum/function filter narrow it, and the index re-reads only the files that changed. Methods and properties are not indexed, and neither are Composer packages.
 - **PHPUnit results feed the agent loop**: `vendor/bin/phpunit --log-junit build/junit.xml` writes the report, and the new `php_test_report` MCP tool turns it into totals plus each failing test with its assertion message, file, line and the start of the trace, so the AI reads the failure instead of hundreds of console lines. The tool only reads the file — running the suite stays with `run_command`. The command whitelist dialog also gains **Add PHP tools**, which merges `php`, `composer`, `phpunit`, `phpstan`, `psalm`, `pint`, `artisan`, `phpcs` and `php-cs-fixer` into the allowed list without touching or duplicating entries you already typed.
 - **`open_pos` is now `open_file`**: the MCP tool that opens a file in the editor was renamed so it matches what you actually ask for — say "open the pom" or "open Foo.java" and the agent opens it in the IDE instead of quoting its contents in chat. The tool description now spells out that flow, including resolving the path with `find_file`/`find_java_type` first, and the `line` argument is optional (it defaults to the first line). `focus=true` fires for any explicit request to open or see a location, not just "take me to line X".
+- **Grok Build 2.0 unifies Cursor**: Cursor's CLI is now Grok Build, and BeanBot has one Grok harness instead of separate Cursor and Grok entries. It launches through `grok` or the `cursor-agent` alias, adapts modes from the handshake (2.x reports Agent/Plan/Ask and uses `session/set_mode`; 1.0.x reports none), and keeps queueing, embedded context, session reload and token usage. Stored Cursor preferences and historical sessions resolve to Grok; the generic `agent` binary name is no longer claimed. Cursor users migrate with `cursor-agent update --channel grok`, then `grok login`.
+- **MCP Bearer authentication**: the embedded server switches from a URL token to `Authorization: Bearer <token>` by default. The catalog expresses the transport as `none`, `query` or `bearer`; Bearer is used by most harnesses, `query` keeps the URL form for adapters that cannot send headers, and `none` covers omp, Pi and Jcode. The servlet verifies exactly the configured mode, CORS allows the header, and an unset mode fails closed.
 
 ### Fixes
 - **Kiro rate-limit notices reach the thread**: `_kiro/system/notify` is now handled instead of
@@ -44,6 +46,8 @@
   beside Plan/Act), the panel now binds the combo to the option identified as `mode` and skips
   the other entries when it applies pre-selected values or confirms the initial choices. Before,
   the shared-category controls could be sent with the mode value (or the mode value as a boolean).
+  A Dirac whisper sent after its ACP client closed now reports a failed delivery instead of
+  clearing the composer for a notification that would be dropped.
 - **OpenCode 2.x steers again**: OpenCode 2.2.7 and later advertise `_session/steering` in the
   handshake, but the plugin still forced every 2.x build to queue messages and said so in the
   docs. The handshake now wins: a build that advertises steering keeps the interleaved entry and
@@ -75,8 +79,90 @@
   OpenCode versions without the steering advertisement queue instead of guessing, numeric
   strings count for `data.status`/`data.retryAfterMs`, and project matching tolerates
   case-insensitive filesystems and null inputs.
+- **Oh My Pi 19.x ACP changes**: a pending permission request can be withdrawn by the agent
+  through `$/cancel_request`; the inbound request is completed with a cancellation marker,
+  answered as `-32800`, and a queued dialog that no longer needs a decision is skipped instead
+  of being surfaced later. OMP now reports external MCP executions through the result's
+  `details.serverName`/`mcpToolName` (the old `details.xdev.inner` envelope remains as a
+  fallback), and builds from 19.4.1 queue a mid-turn prompt rather than cancelling the running
+  turn.
+- **Forked sessions stay in the dropdown**: a harness without `session/list` (Jcode) cannot
+  report a fork on the next refresh, so the fork is written to the local metadata store before
+  the list rebuilds instead of disappearing and switching the user away.
+- **The running model stays selected**: ACP may name a `currentModelId` that is absent from
+  `availableModels`, or omit the list entirely. The dropdown now inserts a row for the running
+  model instead of showing another model as active; Hermes 0.23.x is documented with that wire
+  behaviour.
+- **Reload skips a redundant working-directory move**: a session already in the requested
+  directory no longer sends `_goose/unstable/session/working-dir/update`, avoiding the
+  extension re-wire, rejected Bearer token and retry delay before `session/load`. An uncached
+  session keeps the old move-not-assume behaviour.
+- **Break mode drains queued permission requests**: arming break mode now answers requests
+  that were queued before it was enabled, using each entry's own options and session, instead
+  of leaving a chain of prompts to click through. A request already answered or cancelled while
+  queued is never surfaced.
+- **Long tokens wrap inside chat bubbles**: a path, URL or launch option with no break
+  opportunity no longer sets the paragraph's minimum width (or a table column's widest span) and
+  hangs off the sidebar edge. A custom HTML kit lowers content-run and paragraph minimum spans
+  to zero, so Swing breaks between characters; preformatted runs keep their stock views.
+- **Status text uses the room it has**: collapsing the options panel now allows 120 characters
+  instead of 50, and expanding re-cuts from the raw message rather than an already shortened
+  one. The stalled-agent text is shortened to "No response from agent yet. Wait or Stop to
+  cancel..." so it no longer wraps and pushes the header controls.
+- **PHP tools stopped guessing**: `php_test_report` resolves relative paths against the
+  session's working directory (refusing when several projects are open), rejects reports above
+  20 MB before parsing, reports a truncated-looking file as still being written, and counts a
+  testcase with both `<failure>` and `<error>`. The PHP source parser no longer invents functions
+  from braced-namespace imports or loses declarations after a broken import; `find_php_type`
+  fails when the index is unready instead of answering zero matches, its snapshot map is bounded,
+  a rebuild re-reads only changed files, and a `kind=regexp` query is capped at 200 characters.
+
+### UI
+- **Sprout mark everywhere the assistant is toggled**: the BeanBot toolbar button, the Window
+  menu action and the Options category now share `sprout.svg`; both variants declare 32x32 so
+  NetBeans draws the options category at its own icon size while sized callers downscale.
+- **Markdown tool icon fills its slot**: the document artwork was 74x95 in a 100x100 viewBox, so
+  a 24 px toolbar slot drew it at 18x23. The viewBox is trimmed and the icon renders 20x24, the
+  same asset used by the File menu, project tree and New Project wizard.
+- **Composer keeps focus after a dismissed window**: on X11 a closed dialog or popup could keep
+  keystroke delivery while the composer stayed enabled with no caret. The assistant now restores
+  focus when the focus owner is null or no longer showing, without stealing it from a window
+  that took it in the meantime.
+- **Code reads smaller than prose**: monospace `code` and `pre` now sit one point below the chat
+  body with a 9 pt floor, instead of at or above it.
+- **Task priority tooltip explains the letter**: the dropdown still shows NATO words, and its
+  tooltip now says todo.txt stores one letter A-Z while the word is only a readable label.
+
+### Documentation
+- **Architecture decisions 0006–0046**: the ADR set now records the remaining decisions since
+  the initial five, including MCP Bearer-header authentication and the Cursor-to-Grok-Build
+  consolidation.
+- **User guide reorganized**: the options reference is split into section pages, a status-line
+  page and update-dialog screenshot were added, the theme toggle is drawn with SVG icons, and
+  tables stay inside the passage width.
+- **Harness pages refreshed**: Claude requires Node.js 22 and documents session list/resume/
+  fork/close/delete; Qwen requires Node.js 22 and documents resume plus mid-turn cancellation;
+  Hermes requires Python 3.11 with `hermes pm install --extra acp` and records its 0.23.x wire
+  notes; Grok and Cursor are documented as one Grok Build harness with a Cursor migration note.
+- **Onboarding states the sign-in boundary**: the note now says BeanBot starts a session only
+  against a CLI or environment that is already signed in, through existing login state, tokens
+  or API keys.
+
+### Tests
+- **Opt-in OMP live smoke test**: `OmpLiveAcpSmokeTest` drives the installed `omp acp` binary
+  through the real client when run with `-Domp.live=true`, covering handshake, session lifecycle,
+  steering, prompt streaming, tool calls, permissions, fork and close; CI skips it.
+- **File cache readiness before publishing**: the rebuild test now awaits the initial rebuild
+  instead of racing the publish step.
+- **Regression coverage for the new paths**: fork registration, missing/current model conversion,
+  OMP request cancellation and external MCP details, long-token wrapping, status re-cutting,
+  break-mode backlog draining and the unified Grok profile all have focused tests.
 
 ### Housekeeping
+- **UI literals moved into bundles**: permission labels, session messages, task strings and
+  project actions now resolve through their module `Bundle.properties` anchors.
+- **Simplification passes**: simple loops use stream pipelines, pure data holders are records, and
+  `find_java_type`/`find_php_type` share one open-project restriction in `ProjectPathGuard`.
 - Version bumped to 1.34.0-SNAPSHOT.
 
 ## v1.33.0 (Changes since v1.32.1)
