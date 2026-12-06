@@ -16,15 +16,17 @@ import github.anandb.netbeans.ui.UIBundle;
 class McpStatusTextTest {
 
     @Test
-    void allAttachedRendersOneGreenRowPerServerAndThePostedFooter() {
+    void allAttachedKeepsTheEmbeddedRowAndGroupsTheGreenExtras() {
         String text = McpStatusText.render(new McpSessionStatus("s1", List.of(
                 ready("nb", "http", "http://127.0.0.1:51234/mcp"),
-                attached("laravel-boost", "stdio")), true, false, false, 2));
+                attached("laravel-boost", "stdio"),
+                attached("playwright", "stdio"),
+                attached("context7", "http")), true, false, false, 4));
 
-        String expected = msg("INFO_McpTitleAll", 2)
-                + "\n\n- ✓ " + msg("INFO_McpServerNb") + " · " + msg("INFO_McpStateReady")
+        String expected = msg("INFO_McpTitleAll", 4)
+                + "\n\n- " + msg("INFO_McpServerNb") + " · " + msg("INFO_McpStateReady")
                 + " · http://127.0.0.1:51234/mcp"
-                + "\n- ✓ laravel-boost · " + msg("INFO_McpStateAttached")
+                + "\n- laravel-boost, playwright, context7"
                 + "\n\n" + msg("INFO_McpFooterPosted");
         assertEquals(expected, text);
     }
@@ -41,7 +43,8 @@ class McpStatusTextTest {
         assertEquals("", lines[1]);
         assertTrue(lines[2].startsWith("- ! playwright"), "the problem row is first");
         assertTrue(lines[2].contains("ENOENT"), "the failure reason is one line in the row");
-        assertTrue(lines[3].startsWith("- ✓ " + msg("INFO_McpServerNb")));
+        assertTrue(lines[3].startsWith("- " + msg("INFO_McpServerNb")));
+        assertEquals("- laravel-boost", lines[4], "a green extra carries no state word");
         assertEquals(msg("INFO_McpFooterPosted"), lines[6]);
     }
 
