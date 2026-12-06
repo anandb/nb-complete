@@ -43,6 +43,8 @@ class ServerProcessLifecycle {
     private static final Logger LOG = Logger.from(ServerProcessLifecycle.class);
     /** Kiro's account-level notice channel (rate limits, quota pauses). */
     private static final String KIRO_SYSTEM_NOTIFY = "_kiro/system/notify";
+    /** Delayed initialize handshake; a named processor keeps it off the shared default pool. */
+    private static final RequestProcessor STARTUP_RP = new RequestProcessor("ACP-Startup", 1);
 
     private final AtomicReference<AcpProtocolClient> rpcClient;
     private final ToolExecutor toolExecutor;
@@ -558,8 +560,8 @@ class ServerProcessLifecycle {
             generation.completeExceptionally(new IllegalStateException("rpcClient not set"));
             return;
         }
-        CompletableFuture.delayedExecutor(startupGraceMs, TimeUnit.MILLISECONDS)
-                .execute(() -> initializeProtocol(client, generation));
+        int delayMs = (int) Math.min(Math.max(startupGraceMs, 0), Integer.MAX_VALUE);
+        STARTUP_RP.post(() -> initializeProtocol(client, generation), delayMs);
     }
 
     /** Test hook: shrinks the post-spawn wait so a test need not wait five seconds. */

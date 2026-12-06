@@ -115,6 +115,121 @@ import github.anandb.netbeans.model.Harness;
 public class SessionManager implements SessionQuery, SessionControl,
         ContextReportQuery, SessionExportControl {
 
+    /**
+     * Model id per session, learned from the {@code model} config option. Harnesses
+     * that report the model as a config option (goose-style, e.g. omp) send neither
+     * a {@code models} object nor {@code session/set_model}, so the session record
+     * alone cannot answer {@link #getSessionModelId}.
+     */
+    private final Map<String, String> modelBySession = new ConcurrentHashMap<>();
+
+    private final SessionMetadataStore metadata = new SessionMetadataStore(SessionManager::agentName);
+
+    private static final Logger LOG = Logger.from(SessionManager.class);
+
+    /** Stop-recovery timer; a named processor keeps it off the shared default pool. */
+    private static final RequestProcessor STOP_RECOVERY_RP =
+            new RequestProcessor("ACP-StopRecovery", 1);
+    private static final RequestProcessor SESSION_REFRESH_RP =
+            new RequestProcessor("ACP-SessionRefresh", 1);
+    /** Delayed session timers and retries; keeps them off the shared default pool. */
+    private static final RequestProcessor TIMER_RP = new RequestProcessor("ACP-Timers", 2);
+    private static final int PROJECT_REFRESH_DELAY_MS = 250;
+
+    private static final ObjectMapper MAPPER = MapperSupplier.get();
+    private final SessionEventBus events = new SessionEventBus();
+    /**
+     * Explicit {@code createSession}/{@code loadSession} calls currently in flight.
+     * A restart they cause fires the ready handler; that handler must not schedule
+     * its own auto-load, or it can rebind back to the previous project and kill the
+     * session the explicit operation just started.
+     */
+    private final AtomicInteger explicitSessionOps = new AtomicInteger();
+
+    /**
+     * True between a fresh server process finishing its {@code initialize}
+     * handshake and the first session it actually opens. Only while this holds
+     * do {@code session/list} and {@code session/load} retry a failed call: a
+     * harness that has just been started (or switched to) answers them with a
+     * generic internal error until its own CLI/SDK, plugin and skill activation
+     * has finished (opencode#57204, claude-agent-acp bootstrap). Once the
+     * harness has opened a session it is warm, so later failures are real and
+     * must surface at once instead of being retried.
+     */
+    private volatile boolean harnessStartupPending;
+
+    /** Wall-clock end of the startup window opened by the ready handler. */
+    private volatile long harnessStartupDeadlineNanos;
+
+    /** How long after a fresh handshake a session call may still be retried. */
+    private static final long HARNESS_STARTUP_WINDOW_MS = 60_000;
+
+    /** The dropdown shows the first page only; goose pages at 50, so cap the list at 20 rows. */
+    private static final int SESSION_LIST_LIMIT = 20;
+
+    /**
+     * Delays before each startup retry. Startup activation can take tens of
+     * seconds on a large skill/plugin set, so the attempts are spread out rather
+     * than fired rapidly; nothing here runs on the EDT.
+     */
+    private volatile long[] startupRetryDelaysMs = {2_000, 4_000, 8_000};
+
+    /**
+     * Model-restore retries for OMP. Its model catalogue can arrive a few seconds after
+     * {@code initialize}; a session whose saved model is not there yet can be restored
+     * once the catalogue settles. The three waits cover ~10 s, then the real failure is
+     * reported. No other harness retries this answer — theirs is permanent.
+     */
+    private volatile long[] modelRestoreRetryDelaysMs = {2_000, 3_000, 5_000};
+
+    /**
+     * Wall-clock cap for one model-restore retry chain. The per-attempt {@code orTimeout}
+     * bounds a single RPC; this bounds their sum, so a hanging server cannot turn the
+     * ~10 s window into attempts × 2 min. Only binds when attempts themselves stall.
+     */
+    private volatile long modelRestoreRetryBudgetMs = 60_000;
+
+    /** OMP harness id, resolved once: the retry chain must not pay a catalog lookup per attempt. */
+    private static final String OMP_HARNESS_ID = "omp";
+
+    private final SessionStateMachine stateMachine = new SessionStateMachine();
+    private volatile String currentSessionId;
+    /** Server generation whose unsupported-load notice was already shown. */
+    private volatile long loadUnsupportedNoticeGeneration = -1;
+    private volatile String lastProjectDir;
+    private final SessionCacheManager cacheManager = new SessionCacheManager();
+    private final Consumer<SessionUpdate> sseListener = this::handleSseUpdate;
+    private final ProcessManager processManager;
+    private final SessionRpcClient rpcClient;
+    private final SlidingTask projectRefreshTask = new SlidingTask(
+            SESSION_REFRESH_RP, PROJECT_REFRESH_DELAY_MS, this::refreshSessions);
+    private final PreambleSender preambleSender;
+    /** True if a manual reconnect was initiated by the user. */
+    private volatile boolean manualReconnectPending;
+    /**
+     * True when the {@code session/new} or load currently in flight was rejected for its MCP
+     * config and retried without servers. Resets per request: the {@code ToolExecutor} latch
+     * persists for the process, this does not.
+     */
+    private volatile boolean lastSessionRejectedMcp;
+    /**
+     * Session loaded by the server process of {@link #loadedSessionGeneration}.
+     * Only that session needs cancel/close before a reload; other sessions are
+     * unknown to the process and cancelling them cancels the load that follows.
+     */
+    private volatile String loadedSessionId;
+    private volatile long loadedSessionGeneration = -1;
+
+    /**
+     * Active background transcript capture, or null. While set, replayed
+     * {@code session/update} notifications for its session are collected for
+     * export and never routed to the display pipeline.
+     */
+    private final AtomicReference<TranscriptCapture> transcriptCapture = new AtomicReference<>();
+    private volatile long transcriptCaptureMaxDrainMs = TranscriptCapture.DRAIN_MAX_MS;
+    private volatile long transcriptCaptureTimeoutMs = TimeUnit.MINUTES.toMillis(2);
+    private volatile boolean turnInFlight;
+    private final Object turnAdmissionLock = new Object();
 
     /** Returns the harness id configured for the current agent, or null. */
     @Override
@@ -236,16 +351,6 @@ public class SessionManager implements SessionQuery, SessionControl,
 
 
     /**
-     * Model id per session, learned from the {@code model} config option. Harnesses
-     * that report the model as a config option (goose-style, e.g. omp) send neither
-     * a {@code models} object nor {@code session/set_model}, so the session record
-     * alone cannot answer {@link #getSessionModelId}.
-     */
-    private final Map<String, String> modelBySession = new ConcurrentHashMap<>();
-
-    private final SessionMetadataStore metadata = new SessionMetadataStore(SessionManager::agentName);
-
-    /**
      * Overrides the store, bypassing the service registry. Tests use this so a
      * unit test never opens the real database under the user directory.
      */
@@ -319,70 +424,6 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     // -------------------------------------------------------------------------
 
-    private static final Logger LOG = Logger.from(SessionManager.class);
-
-    /** Stop-recovery timer; a named processor keeps it off the shared default pool. */
-    private static final RequestProcessor STOP_RECOVERY_RP =
-            new RequestProcessor("ACP-StopRecovery", 1);
-    private static final RequestProcessor SESSION_REFRESH_RP =
-            new RequestProcessor("ACP-SessionRefresh", 1);
-    private static final int PROJECT_REFRESH_DELAY_MS = 250;
-
-    private static final ObjectMapper MAPPER = MapperSupplier.get();
-    private final SessionEventBus events = new SessionEventBus();
-    /**
-     * Explicit {@code createSession}/{@code loadSession} calls currently in flight.
-     * A restart they cause fires the ready handler; that handler must not schedule
-     * its own auto-load, or it can rebind back to the previous project and kill the
-     * session the explicit operation just started.
-     */
-    private final AtomicInteger explicitSessionOps = new AtomicInteger();
-
-    /**
-     * True between a fresh server process finishing its {@code initialize}
-     * handshake and the first session it actually opens. Only while this holds
-     * do {@code session/list} and {@code session/load} retry a failed call: a
-     * harness that has just been started (or switched to) answers them with a
-     * generic internal error until its own CLI/SDK, plugin and skill activation
-     * has finished (opencode#57204, claude-agent-acp bootstrap). Once the
-     * harness has opened a session it is warm, so later failures are real and
-     * must surface at once instead of being retried.
-     */
-    private volatile boolean harnessStartupPending;
-
-    /** Wall-clock end of the startup window opened by the ready handler. */
-    private volatile long harnessStartupDeadlineNanos;
-
-    /** How long after a fresh handshake a session call may still be retried. */
-    private static final long HARNESS_STARTUP_WINDOW_MS = 60_000;
-
-    /** The dropdown shows the first page only; goose pages at 50, so cap the list at 20 rows. */
-    private static final int SESSION_LIST_LIMIT = 20;
-
-    /**
-     * Delays before each startup retry. Startup activation can take tens of
-     * seconds on a large skill/plugin set, so the attempts are spread out rather
-     * than fired rapidly; nothing here runs on the EDT.
-     */
-    private volatile long[] startupRetryDelaysMs = {2_000, 4_000, 8_000};
-
-    /**
-     * Model-restore retries for OMP. Its model catalogue can arrive a few seconds after
-     * {@code initialize}; a session whose saved model is not there yet can be restored
-     * once the catalogue settles. The three waits cover ~10 s, then the real failure is
-     * reported. No other harness retries this answer — theirs is permanent.
-     */
-    private volatile long[] modelRestoreRetryDelaysMs = {2_000, 3_000, 5_000};
-
-    /**
-     * Wall-clock cap for one model-restore retry chain. The per-attempt {@code orTimeout}
-     * bounds a single RPC; this bounds their sum, so a hanging server cannot turn the
-     * ~10 s window into attempts × 2 min. Only binds when attempts themselves stall.
-     */
-    private volatile long modelRestoreRetryBudgetMs = 60_000;
-
-    /** OMP harness id, resolved once: the retry chain must not pay a catalog lookup per attempt. */
-    private static final String OMP_HARNESS_ID = "omp";
     /** Test hook: shrinks the model-restore retry delays so tests need not wait. */
     void setModelRestoreRetryDelaysForTest(long[] delaysMs) {
         modelRestoreRetryDelaysMs = delaysMs;
@@ -399,45 +440,6 @@ public class SessionManager implements SessionQuery, SessionControl,
     void setStartupRetryDelaysForTest(long[] delaysMs) {
         startupRetryDelaysMs = delaysMs;
     }
-
-    private final SessionStateMachine stateMachine = new SessionStateMachine();
-    private volatile String currentSessionId;
-    /** Server generation whose unsupported-load notice was already shown. */
-    private volatile long loadUnsupportedNoticeGeneration = -1;
-    private volatile String lastProjectDir;
-    private final SessionCacheManager cacheManager = new SessionCacheManager();
-    private final Consumer<SessionUpdate> sseListener = this::handleSseUpdate;
-    private final ProcessManager processManager;
-    private final SessionRpcClient rpcClient;
-    private final SlidingTask projectRefreshTask = new SlidingTask(
-            SESSION_REFRESH_RP, PROJECT_REFRESH_DELAY_MS, this::refreshSessions);
-    private final PreambleSender preambleSender;
-    /** True if a manual reconnect was initiated by the user. */
-    private volatile boolean manualReconnectPending;
-    /**
-     * True when the {@code session/new} or load currently in flight was rejected for its MCP
-     * config and retried without servers. Resets per request: the {@code ToolExecutor} latch
-     * persists for the process, this does not.
-     */
-    private volatile boolean lastSessionRejectedMcp;
-    /**
-     * Session loaded by the server process of {@link #loadedSessionGeneration}.
-     * Only that session needs cancel/close before a reload; other sessions are
-     * unknown to the process and cancelling them cancels the load that follows.
-     */
-    private volatile String loadedSessionId;
-    private volatile long loadedSessionGeneration = -1;
-
-    /**
-     * Active background transcript capture, or null. While set, replayed
-     * {@code session/update} notifications for its session are collected for
-     * export and never routed to the display pipeline.
-     */
-    private final AtomicReference<TranscriptCapture> transcriptCapture = new AtomicReference<>();
-    private volatile long transcriptCaptureMaxDrainMs = TranscriptCapture.DRAIN_MAX_MS;
-    private volatile long transcriptCaptureTimeoutMs = TimeUnit.MINUTES.toMillis(2);
-    private volatile boolean turnInFlight;
-    private final Object turnAdmissionLock = new Object();
 
     /** Test hook for exercising the capture drain deadline without waiting ten seconds. */
     void setTranscriptCaptureMaxDrainMsForTest(long maxDrainMs) {
@@ -1169,15 +1171,14 @@ public class SessionManager implements SessionQuery, SessionControl,
             StrategyRegistry.invalidateSession(sessionId);
         }
 
-        CompletableFuture.delayedExecutor(transcriptCaptureTimeoutMs, TimeUnit.MILLISECONDS)
-                .execute(() -> {
-                    // Cancel the load too: a deadline that only fails the future leaves
-                    // the server replaying into the display pipeline and the usage DB.
-                    if (transcriptCapture.get() == capture) {
-                        abortTranscriptCapture(new TimeoutException(
-                                "transcript export exceeded capture deadline"));
-                    }
-                });
+        TIMER_RP.post(() -> {
+            // Cancel the load too: a deadline that only fails the future leaves
+            // the server replaying into the display pipeline and the usage DB.
+            if (transcriptCapture.get() == capture) {
+                abortTranscriptCapture(new TimeoutException(
+                        "transcript export exceeded capture deadline"));
+            }
+        }, delayMillis(transcriptCaptureTimeoutMs));
 
         explicitSessionOps.incrementAndGet();
         CompletableFuture<List<SessionConfigOption>> loadFuture = withMcpFallback("session/load (export)",
@@ -1245,41 +1246,40 @@ public class SessionManager implements SessionQuery, SessionControl,
      * then converts the collected updates to messages and completes the capture.
      */
     private void waitForQuietDrain(TranscriptCapture capture) {
-        CompletableFuture.delayedExecutor(TranscriptCapture.DRAIN_POLL_MS, TimeUnit.MILLISECONDS)
-                .execute(() -> {
-                    if (transcriptCapture.get() != capture) {
-                        // Aborted elsewhere (session switch, load failure); the
-                        // aborting side already failed the future.
-                        return;
-                    }
-                    if (capture.isExhausted()) {
-                        // Aborting, not just failing: the in-flight load must be
-                        // cancelled or its replay leaks into the display pipeline.
-                        if (transcriptCapture.get() == capture) {
-                            abortTranscriptCapture(new TimeoutException(
-                                    "session replay exceeded export drain deadline"));
-                        }
-                        return;
-                    }
-                    if (!capture.isQuiet()) {
-                        waitForQuietDrain(capture);
-                        return;
-                    }
-                    // Unregister before draining: an update landing between the snapshot
-                    // and the unregistration would be swallowed by a spent collector.
-                    // After the CAS a straggler falls through to the display path
-                    // instead of being silently lost from the export.
-                    if (!transcriptCapture.compareAndSet(capture, null)) {
-                        return;
-                    }
-                    try {
-                        capture.succeed(dispatchCaptured(capture.drain()));
-                    } catch (RuntimeException e) {
-                        LOG.warn("Transcript capture dispatch failed: {0}",
-                                ExceptionUtils.getMessage(e), e);
-                        capture.fail(e);
-                    }
-                });
+        TIMER_RP.post(() -> {
+            if (transcriptCapture.get() != capture) {
+                // Aborted elsewhere (session switch, load failure); the
+                // aborting side already failed the future.
+                return;
+            }
+            if (capture.isExhausted()) {
+                // Aborting, not just failing: the in-flight load must be
+                // cancelled or its replay leaks into the display pipeline.
+                if (transcriptCapture.get() == capture) {
+                    abortTranscriptCapture(new TimeoutException(
+                            "session replay exceeded export drain deadline"));
+                }
+                return;
+            }
+            if (!capture.isQuiet()) {
+                waitForQuietDrain(capture);
+                return;
+            }
+            // Unregister before draining: an update landing between the snapshot
+            // and the unregistration would be swallowed by a spent collector.
+            // After the CAS a straggler falls through to the display path
+            // instead of being silently lost from the export.
+            if (!transcriptCapture.compareAndSet(capture, null)) {
+                return;
+            }
+            try {
+                capture.succeed(dispatchCaptured(capture.drain()));
+            } catch (RuntimeException e) {
+                LOG.warn("Transcript capture dispatch failed: {0}",
+                        ExceptionUtils.getMessage(e), e);
+                capture.fail(e);
+            }
+        }, delayMillis(TranscriptCapture.DRAIN_POLL_MS));
     }
 
     /**
@@ -2187,11 +2187,9 @@ public class SessionManager implements SessionQuery, SessionControl,
                     + "retrying in {1}ms (retry {2} of {3}): {4}",
                     operationName, delayMs, attempt + 1, delaysMs.length,
                     ExceptionUtils.getMessage(ex));
-            return CompletableFuture.<T>completedFuture(null)
-                    .thenComposeAsync(
-                            v -> withModelRestoreRetry(operationName, requestFn, attempt + 1,
-                                    startNanos, delaysMs, budgetMs),
-                            CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS));
+            return retryAfter(delayMs,
+                    () -> withModelRestoreRetry(operationName, requestFn, attempt + 1,
+                            startNanos, delaysMs, budgetMs));
         }).thenCompose(f -> f);
     }
 
@@ -2223,10 +2221,33 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.log(Level.INFO, "{0} failed while the harness was still starting, "
                     + "retrying in {1}ms (attempt {2}): {3}",
                     operationName, delayMs, attempt + 2, ExceptionUtils.getMessage(ex));
-            return CompletableFuture.<T>completedFuture(null)
-                    .thenComposeAsync(v -> withStartupRetry(operationName, requestFn, attempt + 1),
-                            CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS));
+            return retryAfter(delayMs,
+                    () -> withStartupRetry(operationName, requestFn, attempt + 1));
         }).thenCompose(f -> f);
+    }
+
+    /** Runs {@code next} on the timer processor after {@code delayMs}, off the shared default pool. */
+    private <T> CompletableFuture<T> retryAfter(long delayMs, Supplier<CompletableFuture<T>> next) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        TIMER_RP.post(() -> {
+            try {
+                next.get().whenComplete((value, ex) -> {
+                    if (ex != null) {
+                        result.completeExceptionally(ex);
+                    } else {
+                        result.complete(value);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        }, delayMillis(delayMs));
+        return result;
+    }
+
+    /** RequestProcessor delays are int milliseconds; the settings and test hooks are long. */
+    private static int delayMillis(long millis) {
+        return (int) Math.min(Math.max(millis, 0), Integer.MAX_VALUE);
     }
 
     /**
