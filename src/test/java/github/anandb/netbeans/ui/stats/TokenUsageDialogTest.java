@@ -195,15 +195,15 @@ class TokenUsageDialogTest {
         assertTrue(html.contains("read_file"));
         assertTrue(html.contains("120 (79%)"), "counts render with the share of all calls");
         assertTrue(html.contains("30 (20%)"), "the share follows each count");
-        assertTrue(html.contains("3 failed"), "a tool that failed shows how many executions did");
+        assertFalse(html.contains("3 failed"), "failure counts are not shown, only the overall");
         // The bar is a percentage-width div: a block character would print as
         // tofu in Swing's HTML kit, which has no U+2588 coverage.
         assertTrue(html.contains("width:79%;"), "the most-called tool gets the widest bar");
         assertTrue(html.contains("width:1%;"), "a rare tool keeps the 1% floor");
         assertTrue(html.contains("height:10px;"), "bars are themed 10px divs");
-        assertTrue(html.contains("title='read_file — 120 (79%) · 3 failed'"),
+        assertTrue(html.contains("title='read_file — 120 (79%)'"),
                 "the row repeats its figure as a tooltip");
-        assertTrue(html.contains("<td style='text-align:right;white-space:nowrap;'>120 (79%) · 3 failed</td>"),
+        assertTrue(html.contains("<td style='text-align:right;white-space:nowrap;'>120 (79%)</td>"),
                 "the count keeps its own right-aligned third column");
         assertFalse(html.contains("\u2588"), "no block characters may reach the HTML");
     }

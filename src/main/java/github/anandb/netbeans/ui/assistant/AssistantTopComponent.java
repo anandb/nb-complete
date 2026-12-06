@@ -301,7 +301,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
         // Funding link: the toolbar is where users actually look, so the support mark takes the
         // slot left of the attachment button rather than hiding behind Help.
-        supportBtn = new HolidaySupportButton("sprout.svg", iconSize,
+        supportBtn = new HolidaySupportButton("sprout-support.svg", iconSize,
                 NbBundle.getMessage(UIBundle.class, "TT_SupportProject"),
                 e -> SupportLink.confirmAndOpen((url, key) -> setStatus(key, url)));
         JPanel rightPanel = layoutBuilder.getRightStatusPanel();

@@ -741,9 +741,8 @@ public class TokenUsageDialog extends JDialog {
      * Renders the per-tool MCP call list as one three-column table: tool name,
      * a themed bar sized by the tool's share of the window's calls, and the
      * count with that share on the right. Most-called first; a 1% floor keeps
-     * a rare tool's bar from rendering as empty. A tool whose executions did
-     * not all end OK also shows how many failed, and every row repeats the
-     * full figure as a tooltip.
+     * a rare tool's bar from rendering as empty. Every row repeats the full
+     * figure as a tooltip.
      *
      * <p>The bar is a percentage-width {@code div}, not a run of {@code █}
      * characters: the monospace stack has no block-glyph coverage in Swing's
@@ -759,7 +758,7 @@ public class TokenUsageDialog extends JDialog {
         boolean alt = false;
         for (ToolTotals tool : byTool) {
             int pct = toolPercent(tool.calls(), total);
-            String label = toolCallsLabel(tool, pct);
+            String label = UsageStatsFormat.thousands(tool.calls()) + " (" + pct + "%)";
             String style = alt ? " style='background-color: " + altBg + ";'" : "";
             // The tooltip repeats the full figure under the pointer.
             String title = " title='" + XmlUtils.escapeHtml(tool.toolName() + " — " + label) + "'";
@@ -779,16 +778,6 @@ public class TokenUsageDialog extends JDialog {
             alt = !alt;
         }
         sb.append("</table>");
-    }
-
-    /** "count (share)", with the failure count appended when any execution failed. */
-    static String toolCallsLabel(ToolTotals tool, int pct) {
-        String label = UsageStatsFormat.thousands(tool.calls()) + " (" + pct + "%)";
-        if (tool.failures() <= 0) {
-            return label;
-        }
-        return label + " · " + NbBundle.getMessage(UIBundle.class, "LBL_McpToolFailures",
-                UsageStatsFormat.thousands(tool.failures()));
     }
 
     /**
