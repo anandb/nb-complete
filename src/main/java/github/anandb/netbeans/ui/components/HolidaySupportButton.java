@@ -32,6 +32,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import org.openide.util.ImageUtilities;
+import org.openide.util.RequestProcessor;
 import org.openide.windows.WindowManager;
 
 import github.anandb.netbeans.support.HolidaySupport;
@@ -53,6 +54,9 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
 public final class HolidaySupportButton extends JButton {
 
     private static final long serialVersionUID = 1L;
+
+    /** Calendar load (bundled-resource read); keeps the common pool free. */
+    private static final RequestProcessor LOAD_RP = new RequestProcessor("HolidaySupport", 1);
 
     /** One expected celebration start per 30 active minutes. */
     private static final int CHANCE_PER_TICK = 30;
@@ -130,7 +134,7 @@ public final class HolidaySupportButton extends JButton {
         if (calendar != null) {
             support = calendar;
         } else {
-            CompletableFuture.supplyAsync(HolidaySupport::loadDefault).thenAccept(loaded ->
+            CompletableFuture.supplyAsync(HolidaySupport::loadDefault, LOAD_RP).thenAccept(loaded ->
                     SwingUtilities.invokeLater(() -> {
                         support = loaded;
                         refreshState();

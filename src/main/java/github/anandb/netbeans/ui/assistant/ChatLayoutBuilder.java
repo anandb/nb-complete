@@ -41,6 +41,7 @@ import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.ImageUtilities;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.AppLinks;
@@ -76,6 +77,9 @@ import github.anandb.netbeans.ui.components.UIUtils;
 // docs/agent/coding-rules.md. Construction body is the Phase 2 seam target (ChatLayoutSpec);
 // the debounce timer stays imperative.
 public final class ChatLayoutBuilder {
+
+    /** Harness binary scan; a PATH/WSL probe must not hold a common-pool thread. */
+    private static final RequestProcessor SCAN_RP = new RequestProcessor("ACP-HarnessScan", 1);
 
     private final AssistantTopComponent topComponent;
     private final ChatThreadPanel chatPanel;
@@ -487,7 +491,7 @@ public final class ChatLayoutBuilder {
                 CompletableFuture.runAsync(() -> {
                     List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
                     topComponent.showHarnessChooser(found);
-                }));
+                }, SCAN_RP));
             helpPopup.add(chooseAgentItem);
 
             if (Boolean.getBoolean(PreferenceKeys.HOLIDAY_TEST_PROP)) {

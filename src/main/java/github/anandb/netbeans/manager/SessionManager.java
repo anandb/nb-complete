@@ -134,6 +134,8 @@ public class SessionManager implements SessionQuery, SessionControl,
             new RequestProcessor("ACP-SessionRefresh", 1);
     /** Delayed session timers and retries; keeps them off the shared default pool. */
     private static final RequestProcessor TIMER_RP = new RequestProcessor("ACP-Timers", 2);
+    /** Server spawn/rebind work; a process start must not borrow a common-pool thread. */
+    private static final RequestProcessor PROCESS_RP = new RequestProcessor("ACP-ProcessLifecycle", 1);
     private static final int PROJECT_REFRESH_DELAY_MS = 250;
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
@@ -927,7 +929,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.completedFuture(null);
         }
         return CompletableFuture.runAsync(() ->
-                processManager.ensureStartedIn(cwd != null ? new File(cwd) : null));
+                processManager.ensureStartedIn(cwd != null ? new File(cwd) : null), PROCESS_RP);
     }
 
     @Override

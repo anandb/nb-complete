@@ -40,6 +40,7 @@ import org.openide.awt.ActionID;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 import org.openide.windows.Mode;
@@ -128,6 +129,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     /** How long the "Exported: …" confirmation stays in the status row. */
     private static final int EXPORT_STATUS_MS = 2000;
+    /** Attachment reads and harness probes; keeps the common pool free. */
+    private static final RequestProcessor IO_RP = new RequestProcessor("ACP-AssistantIO", 2);
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
     private final ProjectContext projectContext = PlatformBridge.projectContextSafe();
     private final ChatThreadPanel chatPanel;
@@ -746,7 +749,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             } catch (IOException ex) {
                 SwingUtilities.invokeLater(() -> appendInputText(file.getPath()));
             }
-        });
+        }, IO_RP);
     }
 
     public void stopMessage() {
@@ -1462,7 +1465,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                     NotifyDescriptor.INFORMATION_MESSAGE));
         }
         PrefStore prefs = PlatformBridge.prefStoreSafe();
-        java.util.concurrent.CompletableFuture.runAsync(() -> {
+        CompletableFuture.runAsync(() -> {
             prefs.put("acpExecutablePath", path);
             prefs.put(PreferenceKeys.PROCESS_ARGUMENTS, harness.launchArgs());
             prefs.put(PreferenceKeys.ACP_HARNESS_ID, harnessId);
@@ -1476,7 +1479,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             showHarnessChooser(found);
             SwingUtilities.invokeLater(
                     () -> statusController.setStatus("STATUS_RestartIdeToApply", harness.displayName()));
-        });
+        }, IO_RP);
     }
 
     @Override

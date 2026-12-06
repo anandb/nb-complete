@@ -12,11 +12,9 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.BorderFactory;
@@ -579,13 +577,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             flashSaveIcon(false);
             return;
         }
-        CompletableFuture<Path> write = CompletableFuture.supplyAsync(() -> {
-            try {
-                return AssistantMessageSaver.save(content, dir, "activity");
-            } catch (IOException ex) {
-                throw new CompletionException(ex);
-            }
-        });
+        CompletableFuture<Path> write = AssistantMessageSaver.saveAsync(content, dir, "activity");
         write.thenAccept(file -> SwingUtilities.invokeLater(() -> {
             saveButton.setToolTipText(NbBundle.getMessage(UIBundle.class,
                     "HINT_SavedAssistantMessage", file.getFileName().toString()));

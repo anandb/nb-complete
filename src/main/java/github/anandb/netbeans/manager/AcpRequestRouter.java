@@ -20,6 +20,7 @@ import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ToolCallRecorder;
@@ -42,6 +43,8 @@ import github.anandb.netbeans.support.ToolDataExtractor;
 class AcpRequestRouter {
     private static final Logger LOG = Logger.from(AcpRequestRouter.class);
     private static final ObjectMapper MAPPER = MapperSupplier.get();
+    /** Filesystem reads/writes for the fs/* tools; keeps them off the shared default pool. */
+    private static final RequestProcessor FS_RP = new RequestProcessor("ACP-FsTools", 2);
     private volatile PermissionHandler permissionHandler;
 
     /** Resolves the project directory an ACP session is confined to. */
@@ -256,7 +259,7 @@ class AcpRequestRouter {
                 LOG.log(Level.FINE, "fs/readTextFile details", e);
                 throw new RequestRejectedException("Failed to read file");
             }
-        }).thenAccept(resultFuture::complete)
+        }, FS_RP).thenAccept(resultFuture::complete)
           .exceptionally(ex -> {
               resultFuture.completeExceptionally(ex);
               return null;
@@ -350,7 +353,7 @@ class AcpRequestRouter {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        }).thenAccept(ctx -> {
+        }, FS_RP).thenAccept(ctx -> {
             if (ctx.wasNew) {
                 result.complete(MAPPER.createObjectNode());
                 return;

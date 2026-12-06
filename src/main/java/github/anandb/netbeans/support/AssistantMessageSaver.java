@@ -7,8 +7,11 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 import org.apache.commons.lang3.StringUtils;
+import org.openide.util.RequestProcessor;
 
 /**
  * Writes assistant-bubble content to the configured save directory. Pure filesystem
@@ -17,6 +20,8 @@ import org.apache.commons.lang3.StringUtils;
 public final class AssistantMessageSaver {
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+    /** One background writer for bubble saves; keeps file I/O off the common pool. */
+    private static final RequestProcessor SAVE_RP = new RequestProcessor("beanbot-save", 1);
 
     private AssistantMessageSaver() {
     }
@@ -79,6 +84,20 @@ public final class AssistantMessageSaver {
         }
         Files.writeString(file, content == null ? "" : content, StandardCharsets.UTF_8);
         return file;
+    }
+
+    /**
+     * Runs {@link #save} on the dedicated writer instead of the sharing caller's thread;
+     * an {@link IOException} arrives wrapped in a {@link CompletionException}.
+     */
+    public static CompletableFuture<Path> saveAsync(String content, Path directory, String baseName) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return save(content, directory, baseName);
+            } catch (IOException ex) {
+                throw new CompletionException(ex);
+            }
+        }, SAVE_RP);
     }
 
     /** Keeps [A-Za-z0-9._-] and collapses everything else, so the name is portable. */

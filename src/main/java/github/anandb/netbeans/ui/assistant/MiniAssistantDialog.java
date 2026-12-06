@@ -63,6 +63,7 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 import org.openide.util.Utilities;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.openide.windows.Mode;
@@ -98,6 +99,8 @@ import github.anandb.netbeans.ui.platform.PrefStore;
 public class MiniAssistantDialog extends JDialog {
 
     private static MiniAssistantDialog instance;
+    /** Attachment file reads; keeps the common pool free. */
+    private static final RequestProcessor ATTACH_RP = new RequestProcessor("ACP-MiniAttach", 1);
     private PlaceholderTextArea inputArea;
     private JPanel responsePane;
     private JScrollPane responseScrollPane;
@@ -488,7 +491,7 @@ public class MiniAssistantDialog extends JDialog {
             } catch (IOException ex) {
                 SwingUtilities.invokeLater(() -> showWithText(file.getPath()));
             }
-        });
+        }, ATTACH_RP);
     }
 
     /** Shows the dialog and pre-fills the input area. Callable from any thread

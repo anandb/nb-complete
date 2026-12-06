@@ -15,10 +15,8 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -552,13 +550,7 @@ class BubbleActionBar {
             return;
         }
         String base = messageId != null ? messageId : resolveSessionId();
-        CompletableFuture<Path> write = CompletableFuture.supplyAsync(() -> {
-            try {
-                return AssistantMessageSaver.save(payload, dir, base);
-            } catch (IOException ex) {
-                throw new CompletionException(ex);
-            }
-        });
+        CompletableFuture<Path> write = AssistantMessageSaver.saveAsync(payload, dir, base);
         write.thenAccept(file -> SwingUtilities.invokeLater(() -> flashSaveIcon(true, file)))
                 .exceptionally(ex -> {
                     LOG.warn("Failed to save assistant message to {0}", dir, ex);

@@ -9,6 +9,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.concurrent.CompletableFuture;
 import javax.swing.SwingUtilities;
 
+import org.openide.util.RequestProcessor;
+
 /**
  * Opens the Twine user guide bundled in the module jar (generated at build time by
  * {@code docs/stitch.py}) in the system browser. The HTML is self-contained (base64
@@ -22,6 +24,8 @@ public final class UserGuideOpener {
     private static final Logger LOG = Logger.from(UserGuideOpener.class);
 
     private static final String GUIDE_RESOURCE = "/github/anandb/netbeans/docs/UserGuide.html.gz";
+    /** Inflating the bundled guide to a temp file; keeps the common pool free. */
+    private static final RequestProcessor GUIDE_RP = new RequestProcessor("UserGuide-Open", 1);
 
     private UserGuideOpener() {}
 
@@ -59,7 +63,7 @@ public final class UserGuideOpener {
                 LOG.warn("Failed to serve the bundled user guide: {0}", ex.getMessage());
                 runFallback(unavailableFallback);
             }
-        });
+        }, GUIDE_RP);
     }
 
     private static void runFallback(Runnable unavailableFallback) {

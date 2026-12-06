@@ -49,6 +49,7 @@ import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.support.WobbleAnimator;
 import github.anandb.netbeans.support.XmlUtils;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 import org.openide.windows.WindowManager;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
@@ -66,6 +67,9 @@ public final class PermissionRequestPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.from(PermissionRequestPanel.class);
+
+    /** File-change preparation (reads every changed file); keeps the common pool free. */
+    private static final RequestProcessor DIFF_RP = new RequestProcessor("ACP-PermissionDiff", 1);
 
     private static final int SLIDE_STEPS = 8;
     private static final int SLIDE_INTERVAL_MS = 20;
@@ -400,7 +404,7 @@ public final class PermissionRequestPanel extends JPanel {
     private void loadContentBlocksAsync(JsonNode toolCall, JsonNode options,
             CompletableFuture<String> responseFuture) {
         CompletableFuture<List<FileChange>> prepareFuture =
-            CompletableFuture.supplyAsync(() -> prepareFileChanges(toolCall));
+            CompletableFuture.supplyAsync(() -> prepareFileChanges(toolCall), DIFF_RP);
         fileChangesFuture = prepareFuture;
         prepareFuture.thenAcceptAsync(expanded -> {
                 if (!requestActive) return; // panel was dismissed while loading
