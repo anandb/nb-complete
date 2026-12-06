@@ -72,10 +72,6 @@ final class SessionEventBus {
         snapshot().forEach(l -> l.onPreambleStarted(sessionId));
     }
 
-    void preambleSkipped(String sessionId) {
-        snapshot().forEach(l -> l.onPreambleSkipped(sessionId));
-    }
-
     void preambleDone() {
         snapshot().forEach(SessionListener::onPreambleDone);
     }

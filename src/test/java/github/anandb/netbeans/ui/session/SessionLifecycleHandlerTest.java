@@ -569,32 +569,4 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
     }
 
-    @Test
-    void preambleSkippedShowsNoticeCardForCurrentSession() throws Exception {
-        setUpMocks(false);
-        stubCurrent("sess-1");
-        SessionLifecycleHandler handler = newHandler();
-
-        handler.onPreambleSkipped("sess-1");
-        flushEdt();
-
-        org.mockito.ArgumentCaptor<ProcessedMessage> bubble =
-                org.mockito.ArgumentCaptor.forClass(ProcessedMessage.class);
-        verify(chatPanel).addMessage(bubble.capture());
-        assertEquals(MessageType.notice, bubble.getValue().messageType(),
-                "the session-ready marker must render in the notice card, not as bare info text");
-    }
-
-    @Test
-    void preambleSkippedDroppedWhenUserSwitchedSessions() throws Exception {
-        setUpMocks(false);
-        stubCurrent("sess-2");
-        SessionLifecycleHandler handler = newHandler();
-
-        handler.onPreambleSkipped("sess-1");
-        flushEdt();
-
-        verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
-    }
-
 }

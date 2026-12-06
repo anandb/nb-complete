@@ -57,7 +57,6 @@ final class PreambleSender {
 
     private void sendOrSkip(String sessionId) {
         if (!send(sessionId)) {
-            events.preambleSkipped(sessionId);
             events.preambleDone();
         }
     }

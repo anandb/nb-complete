@@ -12,7 +12,7 @@ After installing your harness, configure the plugin in NetBeans.
 
 The plugin adds a tab to the NetBeans Options — open the Options Window and you'll see an additional BeanBot tab at the end. In most cases, you can go with the defaults, but if the [[Onboarding]] screen couldn't auto-detect your harness, you can specify the full path to its binary there.
 
-The preamble is an additional user prompt that's sent to the server when creating a new chat session. The default text contains some directives around code quality, planning and task management, you can customise this with your own instructions. While the session starts, "Posting preamble..." and "Session ready" appear as notice cards on the thread — the same cards the MCP server receipt uses — and they are excluded from the Markdown export.
+The preamble is an additional user prompt that's sent to the server when creating a new chat session. The default text contains some directives around code quality, planning and task management, you can customise this with your own instructions. While the session starts, "Posting preamble..." appears as a notice card on the thread, in the same style as the MCP server receipt, and it is excluded from the Markdown export.
 
 #### Windows: launch through WSL
 

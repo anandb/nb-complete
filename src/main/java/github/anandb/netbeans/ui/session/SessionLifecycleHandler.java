@@ -734,12 +734,6 @@ public class SessionLifecycleHandler implements SessionListener {
     }
 
     @Override
-    public void onPreambleSkipped(String sessionId) {
-        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createNotice(
-                NbBundle.getMessage(UIBundle.class, "INFO_SessionReady"))));
-    }
-
-    @Override
     public void onMcpServersStatus(McpSessionStatus status) {
         runForSession(status.sessionId(), () -> chatPanel.addMessage(
                 ProcessedMessage.createNotice(McpStatusText.render(status))));

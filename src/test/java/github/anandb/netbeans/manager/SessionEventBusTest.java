@@ -77,11 +77,6 @@ class SessionEventBusTest {
         }
 
         @Override
-        public void onPreambleSkipped(String sessionId) {
-            events.add("preamble-skipped:" + sessionId);
-        }
-
-        @Override
         public void onPreambleDone() {
             events.add("preamble-done");
         }
@@ -115,14 +110,13 @@ class SessionEventBusTest {
         bus.sessionRenamed("s1");
         bus.allProjectsClosed();
         bus.preambleStarted("s1");
-        bus.preambleSkipped("s1");
         bus.preambleDone();
         bus.internalMessageSent();
         bus.internalMessageDone();
 
         assertEquals(List.of("loading:true", "list", "started:s1", "loaded:s1:true",
                 "progress:42", "error:boom", "failed:s1:unknown_execution", "update",
-                "renamed:s1", "closed", "preamble-started:s1", "preamble-skipped:s1",
+                "renamed:s1", "closed", "preamble-started:s1",
                 "preamble-done", "internal-sent", "internal-done"), events);
     }
 
