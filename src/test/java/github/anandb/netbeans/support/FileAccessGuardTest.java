@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.openide.util.Utilities;
 
 /** Policy matrix shared by the ACP fs tools and the internal MCP file tools. */
 class FileAccessGuardTest {
@@ -19,20 +21,24 @@ class FileAccessGuardTest {
 
     private static final Predicate<String> ALWAYS_INSIDE = path -> true;
 
+    /** A path outside both the project and the temp directory. */
+    private static String outsidePath() {
+        return new File("target", "beanbot-guard-outside.txt").getAbsolutePath();
+    }
+
     @Test
     void allowConfinesReadsAndWritesToTheProject(@TempDir Path dir) {
         String project = dir.resolve("project").toString();
+        String outside = outsidePath();
 
         assertEquals(FileAccessGuard.Denial.ALLOWED,
                 FileAccessGuard.check(AcpFsPolicy.ALLOW, project + "/src/Main.java", false, inside(project)));
         assertEquals(FileAccessGuard.Denial.ALLOWED,
                 FileAccessGuard.check(AcpFsPolicy.ALLOW, project + "/src/Main.java", true, inside(project)));
         assertEquals(FileAccessGuard.Denial.OUTSIDE_PROJECT,
-                FileAccessGuard.check(AcpFsPolicy.ALLOW, dir.resolve("other.txt").toString(), false,
-                        inside(project)));
+                FileAccessGuard.check(AcpFsPolicy.ALLOW, outside, false, inside(project)));
         assertEquals(FileAccessGuard.Denial.OUTSIDE_PROJECT,
-                FileAccessGuard.check(AcpFsPolicy.ALLOW, dir.resolve("other.txt").toString(), true,
-                        inside(project)));
+                FileAccessGuard.check(AcpFsPolicy.ALLOW, outside, true, inside(project)));
     }
 
     @Test
@@ -48,7 +54,7 @@ class FileAccessGuardTest {
     @Test
     void readAnyAllowsExternalReadsAndStillConfinesWrites(@TempDir Path dir) {
         String project = dir.resolve("project").toString();
-        String outside = dir.resolve("outside.txt").toString();
+        String outside = outsidePath();
 
         assertEquals(FileAccessGuard.Denial.ALLOWED,
                 FileAccessGuard.check(AcpFsPolicy.READ_ANY_WRITE_PROJECT, outside, false, inside(project)));
@@ -57,6 +63,28 @@ class FileAccessGuardTest {
         assertEquals(FileAccessGuard.Denial.ALLOWED,
                 FileAccessGuard.check(AcpFsPolicy.READ_ANY_WRITE_PROJECT, project + "/a.txt", true,
                         inside(project)));
+    }
+
+    @Test
+    void tempDirectoryIsAllowedForReadAndWriteExceptReadOnly() {
+        String temp = new File(System.getProperty("java.io.tmpdir"),
+                "beanbot-guard-scratch.txt").getAbsolutePath();
+
+        assertEquals(FileAccessGuard.Denial.ALLOWED,
+                FileAccessGuard.check(AcpFsPolicy.ALLOW, temp, false, ALWAYS_INSIDE.negate()));
+        assertEquals(FileAccessGuard.Denial.ALLOWED,
+                FileAccessGuard.check(AcpFsPolicy.ALLOW, temp, true, ALWAYS_INSIDE.negate()));
+        assertEquals(FileAccessGuard.Denial.ALLOWED,
+                FileAccessGuard.check(AcpFsPolicy.READ_ANY_WRITE_PROJECT, temp, true,
+                        ALWAYS_INSIDE.negate()));
+        assertEquals(FileAccessGuard.Denial.WRITE_DENIED,
+                FileAccessGuard.check(AcpFsPolicy.READ_ONLY, temp, true, ALWAYS_INSIDE.negate()));
+
+        if (Utilities.isUnix()) {
+            assertEquals(FileAccessGuard.Denial.ALLOWED,
+                    FileAccessGuard.check(AcpFsPolicy.ALLOW, "/tmp/beanbot-guard-scratch.txt", false,
+                            ALWAYS_INSIDE.negate()));
+        }
     }
 
     @Test
@@ -78,7 +106,7 @@ class FileAccessGuardTest {
     @Test
     void nullPolicyBehavesLikeAllow() {
         assertEquals(FileAccessGuard.Denial.OUTSIDE_PROJECT,
-                FileAccessGuard.check(null, "/tmp/x.txt", false, ALWAYS_INSIDE.negate()));
+                FileAccessGuard.check(null, outsidePath(), false, ALWAYS_INSIDE.negate()));
     }
 
     @Test

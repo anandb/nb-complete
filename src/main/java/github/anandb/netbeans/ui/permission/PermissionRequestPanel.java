@@ -69,7 +69,7 @@ public final class PermissionRequestPanel extends JPanel {
     private static final Logger LOG = Logger.from(PermissionRequestPanel.class);
 
     /** File-change preparation (reads every changed file); keeps the common pool free. */
-    private static final RequestProcessor DIFF_RP = new RequestProcessor("ACP-PermissionDiff", 1);
+    private static final RequestProcessor DIFF_RP = new RequestProcessor("ACP-PermissionDiff", 2);
 
     private static final int SLIDE_STEPS = 8;
     private static final int SLIDE_INTERVAL_MS = 20;

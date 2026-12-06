@@ -7,7 +7,10 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 ## File Access Policy Is Shared By ACP And MCP Tools
 - `FileAccessGuard.check(...)` is the shared ACP/MCP enforcement point. `ALLOW` reads/writes within
   the project; `READ_ANY_WRITE_PROJECT` reads anywhere but writes only within; `READ_ONLY` allows
-  project reads and rejects writes. Missing ACP session directory denies access.
+  project reads and rejects writes. The IDE/system temp directory (`java.io.tmpdir`, plus `/tmp` on
+  Unix-like systems) is readable and writable outside any project; the temp allowance does not
+  override `READ_ONLY`, `SecretPaths` or `ProtectedPaths`. Missing ACP session directory denies
+  access to non-temp paths.
 - Every ACP and MCP filesystem path must use `FileAccessGuard`; MCP filesystem/git/hg tools also use
   `ProjectPathGuard`. Containment uses canonical paths with separator boundaries; never use bare
   `startsWith`. `search_project` stays limited to open projects. `run_command` is separately guarded

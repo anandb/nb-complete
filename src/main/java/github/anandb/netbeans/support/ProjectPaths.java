@@ -5,6 +5,7 @@ import java.io.IOException;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+import org.openide.util.Utilities;
 
 /**
  * Native OS form of a NetBeans project directory.
@@ -80,6 +81,39 @@ public final class ProjectPaths {
             return file.getCanonicalPath();
         } catch (IOException ex) {
             return file.getAbsoluteFile().toPath().normalize().toString();
+        }
+    }
+
+    /**
+     * True when {@code path} is the IDE's temp directory or, on Unix-like systems, {@code /tmp},
+     * after resolving symlinks and {@code ..} escapes. Agents write reports and scratch files
+     * there, so the file-access policy allows them even though they are outside the project.
+     */
+    public static boolean isTemporaryPath(String path) {
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        try {
+            File target = new File(path).getCanonicalFile();
+            if (underRoot(target, new File(System.getProperty("java.io.tmpdir", "/tmp")))) {
+                return true;
+            }
+            // /tmp exists only on Unix-like systems; on Windows the same name would
+            // resolve to C:\tmp, an ordinary user directory. Utilities.isUnix() covers
+            // Linux, macOS and the other POSIX platforms NetBeans recognises.
+            return Utilities.isUnix() && underRoot(target, new File("/tmp"));
+        } catch (IOException | SecurityException ex) {
+            return false;
+        }
+    }
+
+    private static boolean underRoot(File target, File root) {
+        try {
+            File canonicalRoot = root.getCanonicalFile();
+            return target.equals(canonicalRoot)
+                    || target.getPath().startsWith(canonicalRoot.getPath() + File.separator);
+        } catch (IOException | SecurityException ex) {
+            return false;
         }
     }
 }

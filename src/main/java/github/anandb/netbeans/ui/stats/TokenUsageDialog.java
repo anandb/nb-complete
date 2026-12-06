@@ -742,7 +742,7 @@ public class TokenUsageDialog extends JDialog {
      * a themed bar sized by the tool's share of the window's calls, and the
      * count with that share on the right. Most-called first; a 1% floor keeps
      * a rare tool's bar from rendering as empty. Every row repeats the full
-     * figure as a tooltip.
+     * figure as a tooltip, with the failure count when any execution failed.
      *
      * <p>The bar is a percentage-width {@code div}, not a run of {@code █}
      * characters: the monospace stack has no block-glyph coverage in Swing's
@@ -760,8 +760,10 @@ public class TokenUsageDialog extends JDialog {
             int pct = toolPercent(tool.calls(), total);
             String label = UsageStatsFormat.thousands(tool.calls()) + " (" + pct + "%)";
             String style = alt ? " style='background-color: " + altBg + ";'" : "";
-            // The tooltip repeats the full figure under the pointer.
-            String title = " title='" + XmlUtils.escapeHtml(tool.toolName() + " — " + label) + "'";
+            // The tooltip repeats the full figure under the pointer; the compact label
+            // stays count + share.
+            String title = " title='" + XmlUtils.escapeHtml(tool.toolName() + " — "
+                    + fullToolFigure(tool, label)) + "'";
             sb.append("<tr").append(style).append(">")
               .append("<td").append(title).append(" style='white-space:nowrap;'>")
               .append(XmlUtils.escapeHtml(tool.toolName())).append("</td>")
@@ -778,6 +780,15 @@ public class TokenUsageDialog extends JDialog {
             alt = !alt;
         }
         sb.append("</table>");
+    }
+
+    /** "count (share)", plus the failure count when executions failed. */
+    static String fullToolFigure(ToolTotals tool, String label) {
+        if (tool.failures() <= 0) {
+            return label;
+        }
+        return label + " · " + NbBundle.getMessage(UIBundle.class, "LBL_McpToolFailures",
+                UsageStatsFormat.thousands(tool.failures()));
     }
 
     /**

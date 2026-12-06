@@ -97,7 +97,7 @@ public final class HolidaySupportButton extends JButton {
     private boolean settingsListenerRegistered;
 
     /**
-     * @param baseIconName icon shown outside celebrations, e.g. {@code sprout.svg}
+     * @param baseIconName icon shown outside celebrations, e.g. {@code sprout-support.svg}
      * @param iconSize     toolbar icon edge in pixels
      * @param toolTip      tooltip shown outside celebrations
      * @param listener     click handler, may be {@code null}

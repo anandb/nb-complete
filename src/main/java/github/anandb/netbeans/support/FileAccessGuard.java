@@ -13,6 +13,9 @@ import java.util.function.Predicate;
  * refused for writes, {@link AcpFsPolicy#READ_ONLY} denies writes, and
  * {@link AcpFsPolicy#READ_ANY_WRITE_PROJECT} lifts the containment check for
  * reads only. Every other access must stay inside the caller's project root.
+ * The IDE/system temp directory (and {@code /tmp} on Unix-like systems) is a
+ * scratch area: it is readable and writable even though it is outside every
+ * project, except under {@link AcpFsPolicy#READ_ONLY}.
  * Each caller only supplies its own containment test and its own message.</p>
  */
 public final class FileAccessGuard {
@@ -45,6 +48,11 @@ public final class FileAccessGuard {
         AcpFsPolicy effective = policy != null ? policy : AcpFsPolicy.DEFAULT;
         if (write && effective == AcpFsPolicy.READ_ONLY) {
             return Denial.WRITE_DENIED;
+        }
+        // The temp directory is the agent's scratch area: reports, diffs and generated
+        // files belong there even though it is outside the project.
+        if (ProjectPaths.isTemporaryPath(path)) {
+            return Denial.ALLOWED;
         }
         if (!write && effective == AcpFsPolicy.READ_ANY_WRITE_PROJECT) {
             return Denial.ALLOWED;

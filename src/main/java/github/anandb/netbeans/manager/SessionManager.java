@@ -13,6 +13,7 @@ import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
 import github.anandb.netbeans.model.SessionMetadata;
+import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
@@ -134,6 +135,8 @@ public class SessionManager implements SessionQuery, SessionControl,
             new RequestProcessor("ACP-SessionRefresh", 1);
     /** Delayed session timers and retries; keeps them off the shared default pool. */
     private static final RequestProcessor TIMER_RP = new RequestProcessor("ACP-Timers", 2);
+    /** Replay conversion for a transcript export; a large drain must not delay timers. */
+    private static final RequestProcessor TRANSCRIPT_RP = new RequestProcessor("ACP-TranscriptExport", 1);
     /** Server spawn/rebind work; a process start must not borrow a common-pool thread. */
     private static final RequestProcessor PROCESS_RP = new RequestProcessor("ACP-ProcessLifecycle", 1);
     private static final int PROJECT_REFRESH_DELAY_MS = 250;
@@ -1180,7 +1183,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 abortTranscriptCapture(new TimeoutException(
                         "transcript export exceeded capture deadline"));
             }
-        }, delayMillis(transcriptCaptureTimeoutMs));
+        }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
 
         explicitSessionOps.incrementAndGet();
         CompletableFuture<List<SessionConfigOption>> loadFuture = withMcpFallback("session/load (export)",
@@ -1274,14 +1277,18 @@ public class SessionManager implements SessionQuery, SessionControl,
             if (!transcriptCapture.compareAndSet(capture, null)) {
                 return;
             }
-            try {
-                capture.succeed(dispatchCaptured(capture.drain()));
-            } catch (RuntimeException e) {
-                LOG.warn("Transcript capture dispatch failed: {0}",
-                        ExceptionUtils.getMessage(e), e);
-                capture.fail(e);
-            }
-        }, delayMillis(TranscriptCapture.DRAIN_POLL_MS));
+            // Convert off the timer processor: a large replay must not postpone retries
+            // or the export capture deadline that share this executor.
+            TRANSCRIPT_RP.post(() -> {
+                try {
+                    capture.succeed(dispatchCaptured(capture.drain()));
+                } catch (RuntimeException e) {
+                    LOG.warn("Transcript capture dispatch failed: {0}",
+                            ExceptionUtils.getMessage(e), e);
+                    capture.fail(e);
+                }
+            });
+        }, AgentUtils.clampMillis(TranscriptCapture.DRAIN_POLL_MS));
     }
 
     /**
@@ -2240,16 +2247,11 @@ public class SessionManager implements SessionQuery, SessionControl,
                         result.complete(value);
                     }
                 });
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 result.completeExceptionally(ex);
             }
-        }, delayMillis(delayMs));
+        }, AgentUtils.clampMillis(delayMs));
         return result;
-    }
-
-    /** RequestProcessor delays are int milliseconds; the settings and test hooks are long. */
-    private static int delayMillis(long millis) {
-        return (int) Math.min(Math.max(millis, 0), Integer.MAX_VALUE);
     }
 
     /**

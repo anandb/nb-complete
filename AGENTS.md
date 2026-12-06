@@ -26,8 +26,8 @@ accepted edge or file changes.
 ## Always Apply
 
 - **Never do I/O on the EDT**: file reads/writes, pipe writes and
-  `sendRequest`/`sendNotification` go through `CompletableFuture.runAsync()` or a background
-  thread — a full pipe deadlocks the UI.
+  `sendRequest`/`sendNotification` go through a dedicated `RequestProcessor`/executor owned by
+  the calling class — never the shared common pool — because a full pipe deadlocks the UI.
 - **Swing state changes from background threads** go through `SwingUtilities.invokeLater()`.
 - **Parse JSON-RPC with Jackson `JsonParser`**, never `BufferedReader.readLine()`, and echo
   incoming `id` nodes verbatim — ACP ids may be strings.

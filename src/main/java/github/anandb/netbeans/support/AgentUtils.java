@@ -27,6 +27,11 @@ public final class AgentUtils {
         }
     }
 
+    /** RequestProcessor delays are int milliseconds; callers usually hold a long. */
+    public static int clampMillis(long millis) {
+        return (int) Math.min(Math.max(millis, 0), Integer.MAX_VALUE);
+    }
+
     /**
      * Reads a bundled classpath resource (relative to this class) as a UTF-8
      * string. Returns {@code null} if the resource is absent.

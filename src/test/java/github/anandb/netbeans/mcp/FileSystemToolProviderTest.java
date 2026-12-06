@@ -22,6 +22,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -280,10 +282,21 @@ class FileSystemToolProviderTest {
 
     // ---- containment matrix: every path tool rejects outside paths ----------
 
+    /** A path outside both the open project and the temp directory, under the build output. */
+    private static Path outsidePath(String name) {
+        Path path = Path.of("target", "mcp-provider-outside", name).toAbsolutePath();
+        try {
+            Files.createDirectories(path.getParent());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return path;
+    }
+
     @Test
     void everyPathToolRejectsPathsOutsideOpenProjects() throws Exception {
         openProjectAt(tempDir.toFile());
-        String outside = tempDir.resolveSibling("outside-secret.txt").toString();
+        String outside = outsidePath("outside-secret.txt").toString();
         String rejected = "Path is outside the open projects: " + outside;
 
         assertEquals(rejected,
@@ -329,14 +342,14 @@ class FileSystemToolProviderTest {
         PluginSettings.setAcpFsPolicy(AcpFsPolicy.READ_ANY_WRITE_PROJECT);
         try {
             openProjectAt(tempDir.toFile());
-            String outside = tempDir.resolveSibling("outside-read.txt").toString();
+            String outside = outsidePath("outside-read.txt").toString();
             Files.writeString(Path.of(outside), "external\n", StandardCharsets.UTF_8);
 
             Map<String, Object> read = readFile().execute(new ReadFileInput(outside, null, null));
             assertEquals("ok", read.get("status"));
             assertEquals("external", read.get("content"));
 
-            String target = tempDir.resolveSibling("outside-write.txt").toString();
+            String target = outsidePath("outside-write.txt").toString();
             Map<String, Object> write = writeFileTool().execute(new WriteToFileInput(target, "x"));
             assertEquals("Path is outside the open projects: " + target, write.get("message"));
             assertFalse(new File(target).exists(), "writes stay confined under every policy");
@@ -823,9 +836,24 @@ class FileSystemToolProviderTest {
     // ---- guard: no open projects --------------------------------------------
 
     @Test
+    void tempFilesAreReadableWithoutAnOpenProject() throws Exception {
+        when(projectQuery.getAllOpenProjects()).thenReturn(new Project[0]);
+        Path temp = Files.createTempFile("beanbot-mcp-", ".txt");
+        try {
+            Files.writeString(temp, "scratch");
+            Map<String, Object> read = readFile()
+                    .execute(new ReadFileInput(temp.toString(), null, null));
+            assertEquals("ok", read.get("status"));
+            assertEquals("scratch", read.get("content"));
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    @Test
     void fileToolsRejectWhenNoProjectsAreOpen() throws Exception {
         when(projectQuery.getAllOpenProjects()).thenReturn(new Project[0]);
-        String outside = tempDir.resolve("a.txt").toString();
+        String outside = outsidePath("no-project.txt").toString();
         String rejected = "Path is outside the open projects: " + outside;
 
         // With zero open projects every containment check fails, so even a

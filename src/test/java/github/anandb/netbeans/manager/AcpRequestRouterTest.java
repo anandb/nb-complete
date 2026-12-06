@@ -9,6 +9,8 @@ import github.anandb.netbeans.support.MapperSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
@@ -59,6 +61,17 @@ class AcpRequestRouterTest {
         return params;
     }
 
+    /** A path outside both the project and the temp directory, under the build output. */
+    private static Path outsidePath(String name) {
+        Path path = Path.of("target", "acp-router-outside", name).toAbsolutePath();
+        try {
+            Files.createDirectories(path.getParent());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return path;
+    }
+
     private static String rejectionMessage(ExecutionException ex) {
         Throwable cause = ex.getCause();
         return cause != null ? cause.getMessage() : ex.getMessage();
@@ -68,7 +81,7 @@ class AcpRequestRouterTest {
     void readOutsideTheProjectDirectoryIsRejected(@TempDir Path dir) throws Exception {
         Path project = dir.resolve("project");
         Files.createDirectories(project);
-        Path outside = dir.resolve("outside.txt");
+        Path outside = outsidePath("outside.txt");
         Files.writeString(outside, "secret");
 
         ExecutionException ex = assertThrows(ExecutionException.class,
@@ -80,10 +93,29 @@ class AcpRequestRouterTest {
     }
 
     @Test
+    void tempDirectoryIsReadableAndWritable(@TempDir Path dir) throws Exception {
+        Path temp = Files.createTempFile("beanbot-acp-", ".txt");
+        Path tempWrite = temp.resolveSibling(temp.getFileName() + "-out.txt");
+        try {
+            Files.writeString(temp, "scratch");
+            AcpRequestRouter router = routerFor(dir, AcpFsPolicy.ALLOW);
+
+            assertEquals("scratch", router.handleReadTextFile(readParams(temp))
+                    .get(5, TimeUnit.SECONDS).get("content").asText(),
+                    "the temp directory is the agent's scratch area");
+            router.handleWriteTextFile(writeParams(tempWrite)).get(5, TimeUnit.SECONDS);
+            assertEquals("x", Files.readString(tempWrite));
+        } finally {
+            Files.deleteIfExists(temp);
+            Files.deleteIfExists(tempWrite);
+        }
+    }
+
+    @Test
     void readAnyWriteProjectAllowsExternalReadsAndConfinesWrites(@TempDir Path dir) throws Exception {
         Path project = dir.resolve("project");
         Files.createDirectories(project);
-        Path outside = dir.resolve("outside.txt");
+        Path outside = outsidePath("outside.txt");
         Files.writeString(outside, "external");
         AcpRequestRouter router = routerFor(project, AcpFsPolicy.READ_ANY_WRITE_PROJECT);
 
@@ -91,7 +123,7 @@ class AcpRequestRouterTest {
         assertEquals("external", result.get("content").asText(),
                 "this policy allows reads outside the project");
 
-        Path outsideWrite = dir.resolve("outside-write.txt");
+        Path outsideWrite = outsidePath("outside-write.txt");
         ExecutionException ex = assertThrows(ExecutionException.class,
                 () -> router.handleWriteTextFile(writeParams(outsideWrite)).get(5, TimeUnit.SECONDS));
         assertTrue(rejectionMessage(ex).contains("outside the project directory"),
@@ -142,7 +174,7 @@ class AcpRequestRouterTest {
 
     @Test
     void unknownProjectDirectoryRejectsAccess(@TempDir Path dir) throws Exception {
-        Path file = dir.resolve("inside.txt");
+        Path file = outsidePath("no-project.txt");
         Files.writeString(file, "x");
         AcpRequestRouter router = new AcpRequestRouter();
         router.setSessionDirectoryResolver(sessionId -> null);

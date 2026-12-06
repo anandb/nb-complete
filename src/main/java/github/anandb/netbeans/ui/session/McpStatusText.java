@@ -71,8 +71,9 @@ final class McpStatusText {
     }
 
     /**
-     * Problem rows first, then the embedded server, then one grouped row for green extras:
-     * the header already states their state, so repeating it per server adds nothing.
+     * Problem rows first, then the embedded server, then one grouped row for accepted
+     * extras: the header already states their state, and the model carries no per-extra
+     * detail to show.
      */
     private static String acceptedRows(List<McpServerStatus> servers) {
         StringBuilder text = new StringBuilder();
@@ -82,13 +83,13 @@ final class McpStatusText {
             }
         }
         for (McpServerStatus server : servers) {
-            if (isGreen(server.state()) && carriesFacts(server)) {
+            if (isGreen(server.state()) && isEmbedded(server)) {
                 appendOnline(text, server);
             }
         }
         List<String> grouped = new ArrayList<>();
         for (McpServerStatus server : servers) {
-            if (isGreen(server.state()) && !carriesFacts(server)) {
+            if (isGreen(server.state()) && !isEmbedded(server)) {
                 grouped.add(displayName(server));
             }
         }
@@ -99,9 +100,8 @@ final class McpStatusText {
         return text.toString();
     }
 
-    /** The embedded server always keeps its own row; a green extra does only with a detail. */
-    private static boolean carriesFacts(McpServerStatus server) {
-        return "nb".equals(server.name()) || !detail(server).isEmpty();
+    private static boolean isEmbedded(McpServerStatus server) {
+        return "nb".equals(server.name());
     }
 
     private static void appendProblem(StringBuilder text, McpServerStatus server) {
@@ -118,7 +118,7 @@ final class McpStatusText {
         }
     }
 
-    /** A green server with facts of its own: no check mark, the state word carries it. */
+    /** The embedded server's own row: no check mark, the state word carries it. */
     private static void appendOnline(StringBuilder text, McpServerStatus server) {
         startLine(text);
         text.append(BULLET)
@@ -138,7 +138,7 @@ final class McpStatusText {
     }
 
     private static String displayName(McpServerStatus server) {
-        return "nb".equals(server.name()) ? message("INFO_McpServerNb") : server.name();
+        return isEmbedded(server) ? message("INFO_McpServerNb") : server.name();
     }
 
     private static String stateWord(McpServerStatus.State state) {

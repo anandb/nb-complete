@@ -100,7 +100,7 @@ public class MiniAssistantDialog extends JDialog {
 
     private static MiniAssistantDialog instance;
     /** Attachment file reads; keeps the common pool free. */
-    private static final RequestProcessor ATTACH_RP = new RequestProcessor("ACP-MiniAttach", 1);
+    private static final RequestProcessor ATTACH_RP = new RequestProcessor("ACP-MiniAttach", 2);
     private PlaceholderTextArea inputArea;
     private JPanel responsePane;
     private JScrollPane responseScrollPane;

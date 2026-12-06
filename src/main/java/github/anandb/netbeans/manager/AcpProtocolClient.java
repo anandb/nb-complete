@@ -17,11 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -54,10 +54,10 @@ import static github.anandb.netbeans.support.AgentUtils.closeQuietly;
  *       {@code IOException} here is fatal and triggers disconnection.</li>
  *   <li><b>Watchdog</b> ({@code RequestProcessor}, 5s interval) &mdash;
  *       polls pending request idle times against {@code lastDataTime}.</li>
- *   <li><b>Writer</b> (single daemon thread) &mdash; every request, notification
- *       and response write is queued here. One thread serializes pipe writes,
- *       so a blocked {@code flush()} parks only the writer while callers (and
- *       the reader) stay free.</li>
+ *   <li><b>Writer</b> (single daemon thread, bounded queue) &mdash; every write
+ *       is serialized here; JSON is built on the caller so one large payload
+ *       does not hold the writer. A blocked {@code flush()} parks only the
+ *       writer while callers (and the reader) stay free.</li>
  * </ul>
  *
  * <h3>Two-Tier Idle Timeout</h3>
@@ -91,6 +91,8 @@ import static github.anandb.netbeans.support.AgentUtils.closeQuietly;
 public class AcpProtocolClient implements Closeable {
     private static final Logger LOG = Logger.from(AcpProtocolClient.class);
     private static final ObjectMapper MAPPER = MapperSupplier.get();
+    /** Queued writes; the cap fails fast instead of buffering forever behind a wedged pipe. */
+    private static final int MAX_QUEUED_WRITES = 512;
 
     private volatile Consumer<Throwable> connectionErrorHandler;
     private volatile Runnable disconnectionHandler;
@@ -107,12 +109,14 @@ public class AcpProtocolClient implements Closeable {
     /** Incoming agent requests by id, so {@code $/cancel_request} can stop the handler. */
     private final Map<String, CompletableFuture<JsonNode>> inboundRequests = new ConcurrentHashMap<>();
     private final BufferedWriter writer;
+    private final OutputStream outputStream;
     /** Serializes all pipe writes; a full pipe buffer must never tie up callers. */
-    private final ExecutorService writeExecutor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "ACP-Writer");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ThreadPoolExecutor writeExecutor = new ThreadPoolExecutor(1, 1,
+            0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(MAX_QUEUED_WRITES), runnable -> {
+                Thread thread = new Thread(runnable, "ACP-Writer");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
     private final WireLogger wireLogger;
 
     private volatile boolean running = true;
@@ -131,6 +135,7 @@ public class AcpProtocolClient implements Closeable {
      */
     AcpProtocolClient(InputStream inputStream, OutputStream outputStream) {
         this.inputStream = inputStream;
+        this.outputStream = outputStream;
         this.writer = new BufferedWriter(new OutputStreamWriter(outputStream, StandardCharsets.UTF_8));
         this.wireLogger = new WireLogger(AcpSessionInfo.getInstance().getHarnessId());
     }
@@ -196,6 +201,16 @@ public class AcpProtocolClient implements Closeable {
         // (which may be EDT) on pipe I/O. If writer.flush() blocks because the
         // server's stdin pipe buffer is full, it must not freeze the UI.
         final long capturedId = id;
+        String json;
+        try {
+            json = MAPPER.writeValueAsString(request);
+        } catch (IOException e) {
+            pendingRequests.remove(capturedId);
+            requestIdleTimeouts.remove(capturedId);
+            LOG.severe("Failed to serialize request method={0}, id={1}", method, capturedId, e);
+            future.completeExceptionally(e);
+            return future;
+        }
         try {
             CompletableFuture.runAsync(() -> {
                 if (closed.get()) {
@@ -206,7 +221,6 @@ public class AcpProtocolClient implements Closeable {
                 }
                 long sendStart = System.nanoTime();
                 try {
-                    String json = MAPPER.writeValueAsString(request);
                     LOG.fine("[ACP] Sending request: {0}", method);
                     synchronized (writer) {
                         if (closed.get()) {
@@ -233,13 +247,21 @@ public class AcpProtocolClient implements Closeable {
                 }
             }, writeExecutor);
         } catch (RejectedExecutionException e) {
-            // close() shut the writer down between our closed check and the submit.
             pendingRequests.remove(capturedId);
             requestIdleTimeouts.remove(capturedId);
-            future.completeExceptionally(new IOException("Client closed", e));
+            future.completeExceptionally(rejectedWrite(e));
         }
 
         return future;
+    }
+
+    /** Fails a queued write honestly: closed is not the same as a harness that stopped reading. */
+    private IOException rejectedWrite(RejectedExecutionException e) {
+        if (closed.get()) {
+            return new IOException("Client closed", e);
+        }
+        LOG.severe("Write queue full — the agent is not reading its input");
+        return new IOException("Write queue full — the agent is not reading its input", e);
     }
 
     /**
@@ -257,13 +279,20 @@ public class AcpProtocolClient implements Closeable {
         notification.put("method", method);
         notification.set("params", MAPPER.valueToTree(params));
 
+        String json;
+        try {
+            json = MAPPER.writeValueAsString(notification);
+        } catch (IOException e) {
+            LOG.severe("Failed to encode notification: {0}", method, e);
+            return;
+        }
+
         // Queue on the writer thread: a blocked pipe flush must not tie up the
         // caller (often the EDT).
         try {
             CompletableFuture.runAsync(() -> {
                 if (closed.get()) return;
                 try {
-                    String json = MAPPER.writeValueAsString(notification);
                     LOG.fine("[ACP] Sending notification: {0}", method);
                     synchronized (writer) {
                         if (closed.get()) return;
@@ -278,8 +307,10 @@ public class AcpProtocolClient implements Closeable {
                     notifyConnectionError(e);
                 }
             }, writeExecutor);
-        } catch (RejectedExecutionException ignored) {
-            // Closed while the notification was being prepared; drop it.
+        } catch (RejectedExecutionException e) {
+            if (!closed.get()) {
+                LOG.severe("Write queue full; dropped notification {0}", method);
+            }
         }
     }
 
@@ -505,8 +536,7 @@ public class AcpProtocolClient implements Closeable {
             future = handler.handle(params);
         } catch (Exception ex) {
             if (isPermission) setPermissionRequestPending(false);
-            LOG.severe("Error handling request {0} ({1})", method, idNode.toString(), ex);
-            sendError(idNode, -32603, ExceptionUtils.getRootCauseMessage(ex));
+            sendHandlerFailure(idNode, method, ex);
             return;
         }
         String inboundKey = requestKey(idNode);
@@ -514,15 +544,12 @@ public class AcpProtocolClient implements Closeable {
             inboundRequests.put(inboundKey, future);
         }
 
-        // Use whenCompleteAsync so the response is queued on the writer thread: the
-        // completing thread (often the EDT, for a permission decision) must not
-        // serialize or write to the pipe, and the writer is the client's only
-        // background pool, so a slow pipe cannot starve the common pool.
-        // whenCompleteAsync re-propagates the original exception even after it was handled,
-        // so exceptionally(e -> null) silences that — but only the handled case: a handler
-        // that throws after a normal result is a real bug and still logs.
+        // whenComplete (not async): the bookkeeping that clears pendingPermissions and
+        // inboundRequests must not queue behind a blocked write. sendResponse/sendError
+        // only enqueue, so the completing thread (often the EDT) never touches the pipe.
+        // The returned future re-propagates a callback throw; exceptionally logs it once.
         AtomicBoolean handledFailure = new AtomicBoolean();
-        future.whenCompleteAsync((result, ex) -> {
+        future.whenComplete((result, ex) -> {
             if (inboundKey != null) {
                 inboundRequests.remove(inboundKey, future);
             }
@@ -536,26 +563,36 @@ public class AcpProtocolClient implements Closeable {
                 LOG.fine("Request {0} ({1}) cancelled by the agent", method, idNode.toString());
                 sendError(idNode, -32800, "Request cancelled");
             } else if (ex != null) {
-                if (ex instanceof RequestRejectedException) {
-                    // Expected, client-facing rejection: log concisely (no stack
-                    // trace) and return the error to the client.
-                    LOG.fine("Rejected request {0} ({1}): {2}", method, idNode.toString(),
-                            ExceptionUtils.getRootCauseMessage(ex));
-                } else {
-                    LOG.severe("Error handling request {0} ({1})", method, idNode.toString(), ex);
-                }
-                sendError(idNode, -32603, ExceptionUtils.getRootCauseMessage(ex));
+                sendHandlerFailure(idNode, method, ex);
             } else {
                 sendResponse(idNode, result);
             }
-        }, writeExecutor).exceptionally(e -> {
-            // A rejection here means close() shut the writer down; that is not a handler bug.
-            if (!handledFailure.get() && !closed.get()) {
+        }).exceptionally(e -> {
+            if (!handledFailure.get()) {
                 LOG.warn("Response handler for request {0} threw after a normal result",
                         idNode.toString(), e);
             }
             return null;
         });
+    }
+
+    /**
+     * Reports a failed inbound handler to the caller. {@link RequestRejectedException} is an
+     * expected, client-facing denial (file policy, missing file): it is logged at FINE and its
+     * message is returned to the harness, so it never surfaces as an IDE-level error. A wrapped
+     * rejection still counts — futures built through {@code whenComplete} add a
+     * {@code CompletionException} layer. Every other failure is a real bug and logs SEVERE.
+     */
+    private void sendHandlerFailure(JsonNode idNode, String method, Throwable ex) {
+        RequestRejectedException rejection = findCause(ex, RequestRejectedException.class);
+        if (rejection != null) {
+            LOG.fine("Rejected request {0} ({1}): {2}", method, idNode.toString(),
+                    rejection.getMessage());
+            sendError(idNode, -32603, rejection.getMessage());
+            return;
+        }
+        LOG.severe("Error handling request {0} ({1})", method, idNode.toString(), ex);
+        sendError(idNode, -32603, ExceptionUtils.getRootCauseMessage(ex));
     }
 
     /**
@@ -585,10 +622,10 @@ public class AcpProtocolClient implements Closeable {
     }
 
     /** First cause of {@code ex} of {@code type}, including {@code ex} itself. */
-    private static Throwable findCause(Throwable ex, Class<? extends Throwable> type) {
+    private static <T extends Throwable> T findCause(Throwable ex, Class<T> type) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
             if (type.isInstance(cause)) {
-                return cause;
+                return type.cast(cause);
             }
         }
         return null;
@@ -602,10 +639,16 @@ public class AcpProtocolClient implements Closeable {
     }
 
     private void sendJsonMessage(ObjectNode message) {
+        String json;
+        try {
+            json = MAPPER.writeValueAsString(message);
+        } catch (IOException e) {
+            LOG.severe("Failed to encode message", e);
+            return;
+        }
         try {
             writeExecutor.execute(() -> {
                 try {
-                    String json = MAPPER.writeValueAsString(message);
                     LOG.fine("[ACP] Sending: {0}", json);
                     synchronized (writer) {
                         if (closed.get()) return;
@@ -617,8 +660,10 @@ public class AcpProtocolClient implements Closeable {
                     LOG.severe("Failed to write message", e);
                 }
             });
-        } catch (RejectedExecutionException ignored) {
-            // Closed; the peer is gone, so a response has nowhere to go.
+        } catch (RejectedExecutionException e) {
+            if (!closed.get()) {
+                LOG.severe("Write queue full; dropped response");
+            }
         }
     }
 
@@ -666,17 +711,16 @@ public class AcpProtocolClient implements Closeable {
         if (!closed.compareAndSet(false, true)) return;
         running = false;
         stopWatchdog();
-        // Stop accepting writes first: queued messages are discarded, an in-flight
-        // write finishes or fails against the stream close below. The writer is a
-        // single dedicated thread, so a stuck pipe never holds any shared pool.
+        // Stop accepting writes first: queued messages are discarded and an in-flight
+        // write fails against the stream close below. The writer is a dedicated thread,
+        // so a stuck pipe never holds a shared pool.
         writeExecutor.shutdownNow();
         closeQuietly(wireLogger);
 
-        // Close streams first to unblock reader loops, then interrupt threads.
-        // Order matters: close underlying errorStream before errorReader to
-        // avoid deadlock (readErrorLoop holds BufferedReader lock inside readLine()).
-        // Synchronize on writer to prevent concurrent write/close race.
-        // BufferedWriter is not thread-safe for concurrent close + write.
+        // Close the raw stream before taking the writer monitor: a flush stuck on a full
+        // pipe holds that monitor, and closing the pipe is what unblocks it.
+        // BufferedWriter is not thread-safe, so the writer itself is closed under its lock.
+        closeQuietly(outputStream);
         synchronized (writer) {
             closeQuietly(writer);
         }

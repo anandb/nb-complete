@@ -2,6 +2,7 @@ package github.anandb.netbeans.support;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -20,8 +21,8 @@ import org.openide.util.RequestProcessor;
 public final class AssistantMessageSaver {
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
-    /** One background writer for bubble saves; keeps file I/O off the common pool. */
-    private static final RequestProcessor SAVE_RP = new RequestProcessor("beanbot-save", 1);
+    /** Two writers: one stuck save must not hold every later save behind it. */
+    private static final RequestProcessor SAVE_RP = new RequestProcessor("beanbot-save", 2);
 
     private AssistantMessageSaver() {
     }
@@ -79,10 +80,21 @@ public final class AssistantMessageSaver {
         String stamp = LocalDateTime.now().format(STAMP);
         String base = sanitize(baseName);
         Path file = directory.resolve("beanbot-" + base + "-" + stamp + ".md");
-        for (int n = 2; Files.exists(file); n++) {
-            file = directory.resolve("beanbot-" + base + "-" + stamp + "-" + n + ".md");
+        // Reserve the name atomically: concurrent saves of the same base take distinct files.
+        for (int n = 2; ; n++) {
+            try {
+                Files.createFile(file);
+                break;
+            } catch (FileAlreadyExistsException ex) {
+                file = directory.resolve("beanbot-" + base + "-" + stamp + "-" + n + ".md");
+            }
         }
-        Files.writeString(file, content == null ? "" : content, StandardCharsets.UTF_8);
+        try {
+            Files.writeString(file, content == null ? "" : content, StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            Files.deleteIfExists(file);
+            throw ex;
+        }
         return file;
     }
 

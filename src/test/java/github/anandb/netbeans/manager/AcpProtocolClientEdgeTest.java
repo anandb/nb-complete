@@ -6,8 +6,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -127,6 +129,46 @@ class AcpProtocolClientEdgeTest {
         JsonNode response = server.readFromClient();
         assertEquals(-32603, response.get("error").get("code").asInt());
         assertTrue(response.get("error").get("message").asText().contains("rejected"));
+    }
+
+    @Test
+    void wrappedRejectionIsReportedWithoutSevereLogging() throws Exception {
+        java.util.logging.Logger jul = java.util.logging.Logger.getLogger(AcpProtocolClient.class.getName());
+        List<java.util.logging.LogRecord> severe = new CopyOnWriteArrayList<>();
+        java.util.logging.Handler capture = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord record) {
+                if (record.getLevel().intValue() >= java.util.logging.Level.SEVERE.intValue()) {
+                    severe.add(record);
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        jul.addHandler(capture);
+        try {
+            // captureFsCall wraps the rejection in CompletionException via whenComplete.
+            client.onRequest("wrapped-reject", params -> {
+                CompletableFuture<JsonNode> failed = CompletableFuture.failedFuture(
+                        new RequestRejectedException("denied by policy"));
+                return failed.whenComplete((result, ex) -> {
+                });
+            });
+            server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"wrapped-reject\"}");
+
+            JsonNode response = server.readFromClient();
+            assertEquals(12, response.get("id").asInt());
+            assertTrue(response.get("error").get("message").asText().contains("denied by policy"));
+            assertTrue(severe.isEmpty(), "expected rejections must not reach the IDE log: " + severe);
+        } finally {
+            jul.removeHandler(capture);
+        }
     }
 
     @Test

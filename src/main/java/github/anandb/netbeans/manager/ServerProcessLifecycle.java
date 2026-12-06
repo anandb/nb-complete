@@ -23,6 +23,7 @@ import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.AcpFsPolicy;
@@ -465,14 +466,17 @@ class ServerProcessLifecycle {
             // Reset so ensureStarted() can retry.
             serverStarted = false;
 
-            // Clean up partially-started process and client to avoid resource leaks.
+            // Clean up the partially-started process first: close() waits for a writer
+            // blocked in flush(), and killing the process is what breaks that pipe.
+            if (serverProcess != null) {
+                if (serverProcess.isAlive()) {
+                    serverProcess.destroyForcibly();
+                }
+                serverProcess = null;
+            }
             AcpProtocolClient client = rpcClient.getAndSet(null);
             if (client != null) {
                 client.close();
-            }
-            if (serverProcess != null && serverProcess.isAlive()) {
-                serverProcess.destroyForcibly();
-                serverProcess = null;
             }
         }
     }
@@ -560,7 +564,7 @@ class ServerProcessLifecycle {
             generation.completeExceptionally(new IllegalStateException("rpcClient not set"));
             return;
         }
-        int delayMs = (int) Math.min(Math.max(startupGraceMs, 0), Integer.MAX_VALUE);
+        int delayMs = AgentUtils.clampMillis(startupGraceMs);
         STARTUP_RP.post(() -> initializeProtocol(client, generation), delayMs);
     }
 

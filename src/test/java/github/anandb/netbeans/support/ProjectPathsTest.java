@@ -1,7 +1,9 @@
 package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+import org.openide.util.Utilities;
 
 /** Pins the UNC repair applied at the session cwd funnels. */
 class ProjectPathsTest {
@@ -39,6 +42,20 @@ class ProjectPathsTest {
 
         assertNull(ProjectPaths.canonicalPath(null));
         assertEquals(file.getCanonicalPath(), ProjectPaths.canonicalPath(file.getPath()));
+    }
+
+    @Test
+    void isTemporaryPathCoversTheSystemTempDirectoryAndTmpOnUnix(@TempDir File dir) {
+        assertTrue(ProjectPaths.isTemporaryPath(dir.getAbsolutePath()));
+        assertTrue(ProjectPaths.isTemporaryPath(new File(dir, "nested/report.txt").getPath()));
+        assertFalse(ProjectPaths.isTemporaryPath(new File("target/outside.txt").getAbsolutePath()));
+        assertFalse(ProjectPaths.isTemporaryPath("/tmpfoo/report.txt"));
+        assertFalse(ProjectPaths.isTemporaryPath(null));
+        assertFalse(ProjectPaths.isTemporaryPath("  "));
+        if (Utilities.isUnix()) {
+            assertTrue(ProjectPaths.isTemporaryPath("/tmp/report.txt"));
+            assertFalse(ProjectPaths.isTemporaryPath("/tmp/../etc/passwd"));
+        }
     }
 
     @Test

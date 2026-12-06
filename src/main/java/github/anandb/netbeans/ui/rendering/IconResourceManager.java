@@ -62,7 +62,9 @@ public final class IconResourceManager {
         if (name == null) {
             return null;
         }
-        String cacheKey = name + "@" + size;
+        // Theme is part of the key: the dark variant is chosen inside the loader, so a
+        // name+size key alone would keep serving the previous theme after a live switch.
+        String cacheKey = name + "@" + size + (isDark() ? "@dark" : "@light");
         return ICON_CACHE.get(cacheKey, k -> loadAndCreateIcon(name, size));
     }
 
