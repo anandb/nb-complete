@@ -32,7 +32,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.regex.Matcher;
-import java.util.stream.Stream;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -620,17 +619,9 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftPanel, diffPanel);
         // Size left panel to fit widest content: toolbar total width + file names
-        Font uiFont = fileList.getFont();
-        if (uiFont == null) uiFont = UIManager.getFont("Label.font");
-        FontMetrics fm = fileList.getFontMetrics(uiFont);
-        int widestFileName = Stream
-                .of(data.primaryDiffs(), data.headDiffs(), data.workTreeDiffs())
-                .flatMap(List::stream)
-                .mapToInt(fd -> fm.stringWidth(fd.filePath()))
-                .max().orElse(0);
         toolbar.doLayout();
-        int toolbarWidth = toolbar.getPreferredSize().width;
-        split.setDividerLocation(Math.max(widestFileName + 50, Math.max(toolbarWidth, 220)));
+        split.setDividerLocation(listPanelWidth(fileList, toolbar.getPreferredSize().width,
+                List.of(data.primaryDiffs(), data.headDiffs(), data.workTreeDiffs())));
         split.setResizeWeight(0.0);
 
         TopComponent tc = new TopComponent();
@@ -660,6 +651,21 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
 
         // Start with primary diffs
         switchTo(listModel, fileList, diffPanel, data.primaryDiffs());
+    }
+
+    /**
+     * Width for the file list: the widest rendered label, plus 50px for the icon, gap and
+     * scroll bar, but never narrower than the toolbar it sits above.
+     */
+    static int listPanelWidth(JList<FileDiff> fileList, int toolbarWidth, List<List<FileDiff>> groups) {
+        Font font = fileList.getFont();
+        if (font == null) font = UIManager.getFont("Label.font");
+        FontMetrics fm = fileList.getFontMetrics(font);
+        int widestCell = groups.stream()
+                .flatMap(List::stream)
+                .mapToInt(fd -> fm.stringWidth(displayName(fd)))
+                .max().orElse(0);
+        return Math.max(widestCell + 50, toolbarWidth);
     }
 
     private static void switchTo(DefaultListModel<FileDiff> model, JList<FileDiff> list,
@@ -879,14 +885,18 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 setFont(mono);
                 setIcon(FILE_ICON);
                 setIconTextGap(8);
-                String name = new File(fd.filePath()).getName();
-                if (fd.hunkLabel() != null) name += " : " + fd.hunkLabel();
-                setText(name);
+                setText(displayName(fd));
                 setToolTipText(fd.filePath());
                 setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
             }
             return this;
         }
+    }
+
+    /** File-list label: the file's base name plus the hunk label when present. */
+    private static String displayName(FileDiff fd) {
+        String name = new File(fd.filePath()).getName();
+        return fd.hunkLabel() != null ? name + " : " + fd.hunkLabel() : name;
     }
 
     /**
