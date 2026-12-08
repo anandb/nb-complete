@@ -50,7 +50,7 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   Hermes takes `/steer`, and the `_session/steering` extension needs the handshake capability
   (no run id). Otherwise the queue branch handles it. A failed steer restores the text *and*
   the attachments and drops its echo bubble (`ChatThreadPanel.removeMessageBubble`),
-  so a resend does not draw a second identical bubble — user bubbles never merge.
+  so a resend does not draw a second identical bubble.
   While the original turn is still running, the failure handler also re-asserts Stop, the
   input and the run watchdog, because a harness can answer a failed steer with its own
   end-of-turn and otherwise leave the panel on Go with no way to stop the run that is still
@@ -83,8 +83,8 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   AcpRpcException: Invalid params` on a mid-turn send flipped Stop to Go while the
   server was still working, leaving no way to cancel.
 - Echo: goose repeats the steer as a `user_message_chunk` carrying the `messageId` the
-  steer returned (docs: "with `_meta.goose.steer`"). User bubbles never merge
-  (`canMerge` excludes `user`), so that echo would render the text twice.
+  steer returned (docs: "with `_meta.goose.steer`"). The local bubble already holds
+  the text, so that echo would render it twice.
   `support/SteerEchoes` registers the id from the steer response (only when the local
   echo was drawn) and `StrategyRegistry` consumes it after `captureMessage`, before
   `displayMessage`. Do NOT use `seenMessageIdsBySession` for this: it is the
@@ -192,9 +192,12 @@ divider and the input area (it must borrow space from the thread only).
   Code), because that harness folds them into echoed user text. `MessageBubble` takes
   the flag from `BubbleFactory`, which reads `ProcessControl.getCapabilities()`. A user
   bubble left empty after stripping is dropped at add time in
-  `ChatThreadPanel.addSingleBubble` (user text renders immediately and user chunks never
-  merge, so this needs no finalize); `finalizeStreaming` repeats the strip and removes a
-  bubble left empty there, and copy uses the same stripping.
+  `ChatThreadPanel.addSingleBubble` (user text renders immediately, so this needs no
+  finalize); `finalizeStreaming` repeats the strip and removes a bubble left empty there,
+  and copy uses the same stripping.
+- A reload may replay one user message as several `user_message_chunk` updates. Streaming
+  user chunks merge into the previous user bubble; any other role in between starts a new
+  one (`ChatThreadPanel.processMessageSections`). Non-streaming user messages never merge.
 
 ## Assistant MessageId Generation
 - Assistant messages from the server may lack a `messageId`. For pinning support, we generate

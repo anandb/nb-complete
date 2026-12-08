@@ -8,8 +8,8 @@ import java.util.concurrent.ConcurrentMap;
  * Remembers the server message ids of steers whose text the UI already echoed locally.
  *
  * <p>goose queues a steer and later streams it back as a {@code user_message_chunk} carrying
- * the same message id ({@code _meta.goose.steer}). User bubbles never merge, so that echo would
- * render the text a second time. The id is registered from the steer response and consumed by
+ * the same message id ({@code _meta.goose.steer}). The local bubble already holds the text, so
+ * that echo would render it a second time. The id is registered from the steer response and consumed by
  * the matching echo, keeping one bubble per steer.</p>
  *
  * <p>The {@code _session/steering} extension answers with an outcome, not a message id, so those

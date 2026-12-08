@@ -506,12 +506,16 @@ public class ChatThreadPanel extends JPanel {
                                 || (pm.toolTitle() != null && pm.streaming() && (isBlank(lastTitle)));
                     }
                     default -> {
-                        // pi-agent sends streaming chunks with inconsistent
-                        // messageIds — bypass the ID check for this agent.
-                        if (pm.streaming() && ignoresMessageIdForStreaming()) {
-                            canMerge = !"user".equals(role);
+                        if ("user".equals(role)) {
+                            // A replay may split one user message into chunks: merge them
+                            // while nothing but user bubbles sits between (checked above).
+                            canMerge = pm.streaming();
+                        } else if (pm.streaming() && ignoresMessageIdForStreaming()) {
+                            // pi-agent sends streaming chunks with inconsistent
+                            // messageIds — bypass the ID check for this agent.
+                            canMerge = true;
                         } else {
-                            canMerge = !"user".equals(role) && canMergeMessages(pm.messageId(), lastBubble.getMessageId());
+                            canMerge = canMergeMessages(pm.messageId(), lastBubble.getMessageId());
                         }
                     }
                 }
@@ -621,8 +625,8 @@ public class ChatThreadPanel extends JPanel {
 
         // A user message can be nothing but harness-injected noise (a bare
         // <system-reminder> echo or a replayed block); never draw it. User text
-        // renders immediately and user chunks never merge, so decide here rather
-        // than waiting for a finalize that may never come.
+        // renders immediately, so decide here rather than waiting for a finalize
+        // that may never come.
         if (type.isUser() && bubble.getRawText().isBlank()) {
             return;
         }
