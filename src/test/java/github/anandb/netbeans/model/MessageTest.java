@@ -122,6 +122,15 @@ class MessageTest {
     }
 
     @Test
+    void assistantImagePartBecomesInlineMarkdownWhenPayloadPresent() {
+        Message.ContentPart part = new Message.ContentPart("image", null, null, "shot.png",
+                "image/png", "AAEC", null, null, null, null);
+
+        assertEquals("![image](data:image/png;base64,AAEC)", part.toMarkdown());
+        assertEquals("[Image: shot.png]", part.getDisplayText());
+    }
+
+    @Test
     void fileAndResourcePartsDisplayTheirTargets() {
         Message.ContentPart file = new Message.ContentPart("file", null, null, "notes.txt",
                 null, null, null, null, null, null);

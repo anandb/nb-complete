@@ -30,7 +30,7 @@ public class MessageTransformer {
                 }
                 if (message.completion().parts() != null) {
                     for (Message.ContentPart part : message.completion().parts()) {
-                        String pt = part.getDisplayText();
+                        String pt = part.toMarkdown();
                         if (pt != null && !pt.isEmpty()) {
                             if (sb.length() > 0) {
                                 sb.append("\n\n");

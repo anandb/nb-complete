@@ -18,6 +18,7 @@ import javax.swing.text.Document;
 
 import org.openide.util.NbBundle;
 
+import github.anandb.netbeans.pattern.EmbeddedImageLinkPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TimingConstants;
 
@@ -56,6 +57,8 @@ class BubbleStreamer {
     private JTextArea streamingTextArea;
     private int lastDisplayedLength = 0;
     private volatile boolean hasPendingTextUpdate = false;
+    /** True while an image data URL is still arriving; its payload stays hidden. */
+    private boolean imagePending;
     private StreamingState state = StreamingState.FINALIZED;
     private Timer deferredFinalizeTimer;
     private boolean savedCollapseState;
@@ -156,6 +159,16 @@ class BubbleStreamer {
         if (state != StreamingState.FINALIZED) {
             int totalLen = text.length();
             if (streamingTextArea != null && totalLen > lastDisplayedLength) {
+                // A base64 image must never crawl through the pane, and a sanitized
+                // prefix cannot take the completion as an incremental insert: set the
+                // whole visible text until the payload has fully arrived.
+                if (imagePending || text.indexOf("data:image/", lastDisplayedLength) >= 0) {
+                    streamingTextArea.setText(visibleStreamingText());
+                    lastDisplayedLength = totalLen;
+                    imagePending = EmbeddedImageLinkPattern.hasIncompleteDataUrl(text);
+                    hasPendingTextUpdate = false;
+                    return true;
+                }
                 // Drip-feed: insert at most STREAM_DRIP_MAX_CHARS per tick so
                 // large chunks render progressively across multiple ticks,
                 // producing a smooth typewriter effect. Force flush bypasses
@@ -208,6 +221,12 @@ class BubbleStreamer {
         // stays true so the next flushUpdate() retries instead of losing data.
         hasPendingTextUpdate = false;
         return true;
+    }
+
+    /** Streaming text with image payloads collapsed to their placeholder. */
+    private String visibleStreamingText() {
+        return EmbeddedImageLinkPattern.stripIncompleteTail(
+                BubbleContentRenderer.imageAttachmentMetadata(text.toString()));
     }
 
     void finalizeStreaming(boolean expanded, boolean immediate) {

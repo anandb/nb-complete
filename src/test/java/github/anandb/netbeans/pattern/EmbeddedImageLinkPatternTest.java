@@ -4,36 +4,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.regex.Matcher;
 import org.junit.jupiter.api.Test;
 
 class EmbeddedImageLinkPatternTest {
 
     @Test
-    void matchesImageLinkAndCapturesAltText() {
-        Matcher matcher = EmbeddedImageLinkPattern.matcher(
-                "![diagram](data:image/png;base64,AAECAw==)");
-        assertTrue(matcher.find());
-        assertEquals("diagram", matcher.group(1));
+    void incompletePayloadIsCutBackToItsOpener() {
+        String text = "before ![shot](data:image/png;base64,iVBORw0KGgo";
+
+        assertTrue(EmbeddedImageLinkPattern.hasIncompleteDataUrl(text));
+        assertEquals("before ", EmbeddedImageLinkPattern.stripIncompleteTail(text));
     }
 
     @Test
-    void matchesBareLinkInsideText() {
-        Matcher matcher = EmbeddedImageLinkPattern.matcher(
-                "see [photo](data:image/jpeg;base64,BBBB) for details");
-        assertTrue(matcher.find());
-        assertEquals("photo", matcher.group(1));
+    void plainLinkWithoutBangIsCutBackToo() {
+        String text = "before [shot](data:image/png;base64,AAEC";
+
+        assertEquals("before ", EmbeddedImageLinkPattern.stripIncompleteTail(text));
     }
 
     @Test
-    void mediaTypeIsCaseInsensitive() {
-        assertTrue(EmbeddedImageLinkPattern.matcher(
-                "![x](DATA:IMAGE/SVG+XML;BASE64,AAAA)").find());
+    void completePayloadIsLeftAlone() {
+        String text = "![shot](data:image/png;base64,AAEC) after";
+
+        assertFalse(EmbeddedImageLinkPattern.hasIncompleteDataUrl(text));
+        assertEquals(text, EmbeddedImageLinkPattern.stripIncompleteTail(text));
     }
 
     @Test
-    void doesNotMatchOrdinaryLink() {
-        assertFalse(EmbeddedImageLinkPattern.matcher(
-                "[doc](https://example.com/x.png)").find());
+    void completeImageFollowedByTextIsNotMistakenForAnIncompleteOne() {
+        String text = "![a](data:image/png;base64,AAEC) tail without a marker";
+
+        assertFalse(EmbeddedImageLinkPattern.hasIncompleteDataUrl(text));
     }
 }

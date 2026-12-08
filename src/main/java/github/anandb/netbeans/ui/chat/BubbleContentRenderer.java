@@ -299,15 +299,33 @@ class BubbleContentRenderer {
             int lastEnd = 0;
             while (matcher.find()) {
                 if (matcher.start() > lastEnd) {
-                    warmSegments(text.substring(lastEnd, matcher.start()));
+                    warmTextSegments(text.substring(lastEnd, matcher.start()));
                 }
                 lastEnd = matcher.end();
             }
             if (lastEnd < text.length()) {
-                warmSegments(text.substring(lastEnd));
+                warmTextSegments(text.substring(lastEnd));
             }
         } catch (RuntimeException ex) {
             LOG.warn("Markdown warm-up failed; the render will parse on the EDT", ex);
+        }
+    }
+
+    /** Warms the markdown around embedded images; base64 payloads are never parsed. */
+    private static void warmTextSegments(String text) {
+        Matcher image = EmbeddedImageLinkPattern.matcher(text);
+        int lastEnd = 0;
+        while (image.find()) {
+            if (insideInlineCode(text, image.start())) {
+                continue;
+            }
+            if (image.start() > lastEnd) {
+                warmSegments(text.substring(lastEnd, image.start()));
+            }
+            lastEnd = image.end();
+        }
+        if (lastEnd < text.length()) {
+            warmSegments(text.substring(lastEnd));
         }
     }
 
@@ -321,7 +339,80 @@ class BubbleContentRenderer {
         }
     }
 
+    /**
+     * Renders one text run, splitting embedded base64 images out first so their payload
+     * never reaches the markdown parser or the HTML cache.
+     */
     private int addTextAndTableSegments(String text, ColorTheme theme, int compIdx, boolean incremental) {
+        int currentIdx = compIdx;
+        Matcher image = EmbeddedImageLinkPattern.matcher(text);
+        int lastEnd = 0;
+        while (image.find()) {
+            // A data URL inside inline code is an example, not an image.
+            if (insideInlineCode(text, image.start())) {
+                continue;
+            }
+            if (image.start() > lastEnd) {
+                currentIdx = addTableSegments(text.substring(lastEnd, image.start()), theme,
+                        currentIdx, incremental);
+            }
+            currentIdx = updateOrAddImageSegment(image.group(2), image.group(3), currentIdx);
+            lastEnd = image.end();
+        }
+        if (lastEnd < text.length()) {
+            currentIdx = addTableSegments(text.substring(lastEnd), theme, currentIdx, incremental);
+        }
+        return currentIdx;
+    }
+
+    /**
+     * True when {@code index} falls inside a CommonMark inline code span. Fenced blocks are
+     * already split off; this protects examples written as {@code `![alt](data:…,AAAA)`}.
+     */
+    private static boolean insideInlineCode(CharSequence text, int index) {
+        int i = 0;
+        while (i < index) {
+            if (text.charAt(i) != '`') {
+                i++;
+                continue;
+            }
+            int open = i;
+            while (i < text.length() && text.charAt(i) == '`') {
+                i++;
+            }
+            int ticks = i - open;
+            int close = closingBackticks(text, i, ticks);
+            if (close < 0) {
+                continue; // unmatched run is literal text
+            }
+            if (index < close) {
+                return true;
+            }
+            i = close + ticks;
+        }
+        return false;
+    }
+
+    /** Start of the next backtick run of exactly {@code ticks}, or -1 when there is none. */
+    private static int closingBackticks(CharSequence text, int from, int ticks) {
+        int i = from;
+        while (i < text.length()) {
+            if (text.charAt(i) != '`') {
+                i++;
+                continue;
+            }
+            int run = i;
+            while (i < text.length() && text.charAt(i) == '`') {
+                i++;
+            }
+            if (i - run == ticks) {
+                return run;
+            }
+        }
+        return -1;
+    }
+
+    private int addTableSegments(String text, ColorTheme theme, int compIdx, boolean incremental) {
         TableDetector.TableResult result = TableDetector.detectTables(text, incremental);
         int currentIdx = compIdx;
 
@@ -334,6 +425,22 @@ class BubbleContentRenderer {
         }
 
         return currentIdx;
+    }
+
+    private int updateOrAddImageSegment(String mimeType, String data, int compIdx) {
+        if (compIdx < segments.getComponentCount()
+                && segments.getComponent(compIdx) instanceof EmbeddedImagePane pane
+                && pane.matches(mimeType, data)) {
+            return compIdx + 1;
+        }
+        EmbeddedImagePane pane = new EmbeddedImagePane(mimeType, data);
+        if (compIdx < segments.getComponentCount()) {
+            segments.remove(compIdx);
+            segments.add(pane, compIdx);
+        } else {
+            segments.add(pane);
+        }
+        return compIdx + 1;
     }
 
     private void updateOrAddTableSegment(String tableMarkdown, ColorTheme theme, int compIdx) {

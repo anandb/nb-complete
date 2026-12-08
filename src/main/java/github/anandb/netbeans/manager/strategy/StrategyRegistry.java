@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SessionQuery;
@@ -210,7 +211,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             }
 
             case "agent_message_chunk" -> {
-                String text = extractText(update.content());
+                String text = extractMarkdown(update.content());
                 captureMessage(update, MessageKind.ASSISTANT);
                 ProcessedMessage msg = buildStreamingMessage(update, text);
                 if (msg.messageType() != null) {
@@ -282,10 +283,10 @@ public class StrategyRegistry implements UpdateDispatcher {
                 StringBuilder sb = new StringBuilder();
                 if ("user".equals(role) && msg.prompt() != null) {
                     if (msg.prompt().text() != null) sb.append(msg.prompt().text());
-                    appendParts(sb, msg.prompt().parts(), "\n");
+                    appendParts(sb, msg.prompt().parts(), "\n", false);
                 } else if (msg.completion() != null) {
                     if (msg.completion().text() != null) sb.append(msg.completion().text());
-                    appendParts(sb, msg.completion().parts(), "\n\n");
+                    appendParts(sb, msg.completion().parts(), "\n\n", true);
                 }
                 String text = sb.toString().stripTrailing();
                 if (isBlank(text)) {
@@ -449,6 +450,72 @@ public class StrategyRegistry implements UpdateDispatcher {
         return result;
     }
 
+    /** An image MIME type safe to place in a markdown data URL. */
+    private static final Pattern IMAGE_MIME = Pattern.compile("image/[A-Za-z0-9.+-]+", Pattern.CASE_INSENSITIVE);
+    /** Base64 payload characters, including the line breaks some agents insert. */
+    private static final Pattern BASE64_PAYLOAD = Pattern.compile("[A-Za-z0-9+/=\\r\\n]+");
+    /** Characters of base64 payload accepted for one inline image (~10 MB decoded). */
+    private static final int MAX_INLINE_IMAGE_CHARS = 14 * 1024 * 1024;
+
+    /**
+     * Display markdown for an ACP content block. Text stays text; an {@code image}
+     * block becomes an inline markdown data URL so it renders as part of the
+     * message body. Audio and resource blocks are dropped.
+     */
+    static String extractMarkdown(JsonNode content) {
+        if (content == null) {
+            return "";
+        }
+        if (content.isTextual()) {
+            return content.asText();
+        }
+        if (content.isArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode part : content) {
+                String markdown = blockMarkdown(part);
+                if (!markdown.isEmpty()) {
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append(markdown);
+                }
+            }
+            return sb.toString();
+        }
+        return blockMarkdown(content);
+    }
+
+    private static String blockMarkdown(JsonNode part) {
+        if (part == null || !part.isObject()) {
+            return "";
+        }
+        String type = part.path("type").asText("");
+        // Some harnesses (and synthesized updates) omit the block type on text.
+        if (type.isEmpty() || "text".equals(type)) {
+            return part.path("text").asText("");
+        }
+        if ("image".equals(type)) {
+            return imageMarkdown(part.path("mimeType").asText(""), part.path("data").asText(""));
+        }
+        return "";
+    }
+
+    /**
+     * Inline markdown image for a validated payload. Malformed payloads degrade to a
+     * text placeholder; the MIME type is pattern-checked so it cannot inject markdown.
+     */
+    private static String imageMarkdown(String mimeType, String data) {
+        if (mimeType.isEmpty()) {
+            return "";
+        }
+        if (!IMAGE_MIME.matcher(mimeType).matches()) {
+            return "[Image]";
+        }
+        if (data.isEmpty() || data.length() > MAX_INLINE_IMAGE_CHARS
+                || !BASE64_PAYLOAD.matcher(data).matches()) {
+            return "[Image: " + mimeType + "]";
+        }
+        return "![image](data:" + mimeType + ";base64," + data + ")";
+    }
+
     /** Detects plan tool calls by inspecting the output structure. */
     static boolean isPlanToolCall(SessionUpdate update) {
         if (!"completed".equals(update.status())) return false;
@@ -545,10 +612,11 @@ public class StrategyRegistry implements UpdateDispatcher {
     }
 
     /** Appends ContentPart display text to a StringBuilder with a separator. */
-    private void appendParts(StringBuilder sb, List<Message.ContentPart> parts, String separator) {
+    private void appendParts(StringBuilder sb, List<Message.ContentPart> parts, String separator,
+                             boolean imagesAsMarkdown) {
         if (parts == null) return;
         for (Message.ContentPart part : parts) {
-            String pt = part.getDisplayText();
+            String pt = imagesAsMarkdown ? part.toMarkdown() : part.getDisplayText();
             if (pt != null && !pt.isEmpty()) {
                 if (sb.length() > 0) sb.append(separator);
                 sb.append(pt);

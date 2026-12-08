@@ -24,6 +24,30 @@ a 2.x build that does not advertise it queues (`OPENCODE_V2`) because it rejects
 `HarnessCatalog.ALL`. An unknown version without the advertisement queues too: delayed
 delivery is safe, while steering into a build that cannot steer drops the in-flight prompt.
 
+## Inline Images From Agents
+- ACP has no client capability for receiving images: `clientCapabilities` carries `fs`,
+  `terminal` and vendor `_meta` only, and agents may emit `image` content blocks at any time.
+  `promptCapabilities.image` is the opposite direction — the agent accepting images in prompts.
+- `StrategyRegistry.extractMarkdown` turns an `agent_message_chunk` image block into
+  `![image](data:<mime>;base64,<data>)`; `Message.ContentPart.toMarkdown` does the same for
+  `message` updates. The MIME type and payload are pattern-validated, and a malformed block
+  degrades to `[Image: <mime>]`.
+- `BubbleContentRenderer` splits those data URLs out of each text run before markdown parsing,
+  so the payload never reaches the HTML cache, and renders each with `EmbeddedImagePane`.
+  Data URLs inside inline code spans (`insideInlineCode`, matching equal-length backtick runs)
+  or fenced code render literally — they are examples, not images.
+  Decoding runs on a dedicated `RequestProcessor`; the bitmap is fitted to the bubble content
+  width on every resize and never upscaled (1024 px decoded edge, 10 MB bytes, 40 MP guards).
+  SVG is rasterized by `SvgRasterizer` with `rsvg-convert` or `inkscape` when one is on PATH,
+  at the bubble content width with the aspect ratio preserved (5 s timeout, temp files
+  deleted); without a converter, or for WebP, corrupt or oversized payloads, the text
+  placeholder remains.
+  User bubbles keep the `imageAttachmentMetadata` form because they are plain text areas.
+- The payload never scrolls through the streaming pane: `BubbleStreamer` collapses complete
+  data URLs to `[Image: …]` and drops an in-flight tail, then sets the whole visible text
+  instead of drip-feeding it (120 chars/80 ms would take minutes for a large image). The real
+  image appears when the turn finalizes.
+
 ## OpenCode `session_info_update` metadata
 
 - A rename arrives as `session_info_update.title`; `SessionManager` applies it to the cache and

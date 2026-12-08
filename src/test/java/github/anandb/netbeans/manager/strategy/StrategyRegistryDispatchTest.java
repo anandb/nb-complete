@@ -236,6 +236,22 @@ class StrategyRegistryDispatchTest {
     }
 
     @Test
+    void agentImageChunkBecomesInlineMarkdownDataUrl() {
+        registry.handle(update("s1", imageChunk("image/png", "AAECAw==", "m1")), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals(MessageType.agent_message_chunk, pm.messageType());
+        assertEquals("![image](data:image/png;base64,AAECAw==)", pm.text());
+    }
+
+    @Test
+    void malformedAgentImageChunkDegradesToPlaceholder() {
+        registry.handle(update("s1", imageChunk("image/png", "not base64!", "m1")), handler);
+
+        assertEquals("[Image: image/png]", captureDisplayed().text());
+    }
+
+    @Test
     void userChunkIsDisplayed() {
         registry.handle(update("s1", chunk(MessageType.user_message_chunk, "hi there", "u1")), handler);
 
@@ -445,6 +461,16 @@ class StrategyRegistryDispatchTest {
         content.put("text", text);
         return new SessionUpdate.UpdateData(type, null, null, messageId, content, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    private static SessionUpdate.UpdateData imageChunk(String mimeType, String data, String messageId) {
+        ObjectNode content = MAPPER.createObjectNode();
+        content.put("type", "image");
+        content.put("mimeType", mimeType);
+        content.put("data", data);
+        return new SessionUpdate.UpdateData(MessageType.agent_message_chunk, null, null, messageId,
+                content, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null);
     }
 
     /** Wraps a tool-call status string as the JsonNode the wire record carries. */

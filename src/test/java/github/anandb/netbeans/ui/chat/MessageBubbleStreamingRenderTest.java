@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.chat;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +83,116 @@ class MessageBubbleStreamingRenderTest {
         }
     }
 
+    @Test
+    void embeddedImageRendersAsItsOwnSegment() throws Exception {
+        // 1×1 transparent PNG.
+        String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQ"
+                + "DwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        MessageBubble[] bubble = new MessageBubble[1];
+        SwingUtilities.invokeAndWait(() -> bubble[0] = new MessageBubble(
+                MessageType.agent_message_chunk, "", "m1", null,
+                MessageBubble.AvatarPosition.NONE, true, null));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                bubble[0].appendText("before\n\n![image](data:image/png;base64," + png + ")\n\nafter");
+                bubble[0].flushUpdate(true);
+            });
+            SwingUtilities.invokeAndWait(() -> bubble[0].finalizeStreaming(false));
+            flushEdt();
+
+            assertEquals(1, countComponents(bubble[0], EmbeddedImagePane.class),
+                    "the image did not get its own segment");
+            assertEquals(0, countHtmlContaining(bubble[0], png),
+                    "the base64 payload leaked into the rendered HTML");
+        } finally {
+            SwingUtilities.invokeAndWait(() -> bubble[0].removeNotify());
+        }
+    }
+
+    @Test
+    void dataUrlInsideInlineCodeIsNotRenderedAsImage() throws Exception {
+        MessageBubble[] bubble = new MessageBubble[1];
+        SwingUtilities.invokeAndWait(() -> bubble[0] = new MessageBubble(
+                MessageType.agent_message_chunk, "", "m1", null,
+                MessageBubble.AvatarPosition.NONE, true, null));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                bubble[0].appendText("Example: `![diagram](data:image/png;base64,AAAA)` and done.");
+                bubble[0].flushUpdate(true);
+            });
+            SwingUtilities.invokeAndWait(() -> bubble[0].finalizeStreaming(false));
+            flushEdt();
+
+            assertEquals(0, countComponents(bubble[0], EmbeddedImagePane.class),
+                    "an inline-code example was rendered as an image");
+            String rendered = htmlText(findHtmlPane(bubble[0]));
+            assertTrue(rendered.contains("data:image/png"),
+                    () -> "the code example was not rendered literally: " + rendered);
+        } finally {
+            SwingUtilities.invokeAndWait(() -> bubble[0].removeNotify());
+        }
+    }
+
+    @Test
+    void streamingHidesImagePayloadUntilItCompletes() throws Exception {
+        // 1×1 transparent PNG.
+        String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQ"
+                + "DwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        MessageBubble[] bubble = new MessageBubble[1];
+        SwingUtilities.invokeAndWait(() -> bubble[0] = new MessageBubble(
+                MessageType.agent_message_chunk, "", "m1", null,
+                MessageBubble.AvatarPosition.NONE, true, null));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                bubble[0].appendText("before\n\n![image](data:image/png;base64,");
+                bubble[0].appendText(png.substring(0, 12));
+                bubble[0].flushUpdate(true);
+            });
+            String partial = streamingText(bubble[0]);
+            assertFalse(partial.contains(png.substring(0, 12)),
+                    () -> "payload leaked while incomplete: " + partial);
+            assertTrue(partial.contains("before"), () -> "text before the image was lost: " + partial);
+
+            SwingUtilities.invokeAndWait(() -> {
+                bubble[0].appendText(png.substring(12) + ")\n\nafter");
+                bubble[0].flushUpdate(true);
+            });
+            String complete = streamingText(bubble[0]);
+            assertFalse(complete.contains(png), () -> "payload leaked after completion: " + complete);
+            assertTrue(complete.contains("[Image"), () -> "placeholder missing: " + complete);
+            assertTrue(complete.contains("after"), () -> "text after the image was lost: " + complete);
+        } finally {
+            SwingUtilities.invokeAndWait(() -> bubble[0].removeNotify());
+        }
+    }
+
+    /** Streaming text area content, or "" when the bubble has no text area. */
+    private static String streamingText(Component c) throws Exception {
+        JTextArea[] found = new JTextArea[1];
+        findTextArea(c, found);
+        if (found[0] == null) {
+            return "";
+        }
+        String[] text = new String[1];
+        SwingUtilities.invokeAndWait(() -> text[0] = found[0].getText());
+        return text[0];
+    }
+
+    private static void findTextArea(Component c, JTextArea[] found) {
+        if (found[0] != null) {
+            return;
+        }
+        if (c instanceof JTextArea area) {
+            found[0] = area;
+            return;
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                findTextArea(child, found);
+            }
+        }
+    }
+
     /** Text collected from the single HTML pane's document. */
     private static String htmlText(Component htmlPane) throws Exception {
         String[] text = new String[1];
@@ -124,6 +235,40 @@ class MessageBubbleStreamingRenderTest {
         if (c instanceof Container container) {
             for (Component child : container.getComponents()) {
                 total += countHtmlPanes(child);
+            }
+        }
+        return total;
+    }
+
+    private static int countComponents(Component c, Class<?> type) {
+        int total = type.isInstance(c) ? 1 : 0;
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                total += countComponents(child, type);
+            }
+        }
+        return total;
+    }
+
+    /** HTML panes whose document text contains {@code needle}. */
+    private static int countHtmlContaining(Component c, String needle) throws Exception {
+        int total = 0;
+        if (c.getClass().getSimpleName().equals("FitEditorPane") && c instanceof JTextPane pane) {
+            String[] text = new String[1];
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    text[0] = pane.getDocument().getText(0, pane.getDocument().getLength());
+                } catch (javax.swing.text.BadLocationException ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
+            if (text[0] != null && text[0].contains(needle)) {
+                total++;
+            }
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                total += countHtmlContaining(child, needle);
             }
         }
         return total;

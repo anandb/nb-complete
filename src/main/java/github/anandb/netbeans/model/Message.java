@@ -71,6 +71,19 @@ public record Message(
         }
 
         /**
+         * Markdown for an assistant part: an image carrying a base64 payload becomes
+         * an inline data URL so the bubble renders it; other parts use the plain
+         * display form.
+         */
+        public String toMarkdown() {
+            if ("image".equals(type) && mimeType != null && data != null && !data.isBlank()
+                    && mimeType.regionMatches(true, 0, "image/", 0, "image/".length())) {
+                return "![image](data:" + mimeType + ";base64," + data + ")";
+            }
+            return getDisplayText();
+        }
+
+        /**
          * Last path segment of a {@code file:} URI, used as the display name. Any
          * query or fragment is dropped first, so a revision-qualified URI reads as
          * the file it points at.

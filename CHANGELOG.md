@@ -3,6 +3,17 @@
 ## v1.34.0 (Changes since v1.33.0)
 
 ### Features
+- **Agent images render in the thread**: an ACP `image` content block in an assistant response now
+  appears inline in the bubble. The payload travels as a markdown data URL, so streaming and
+  replayed history keep one text pipeline. `EmbeddedImagePane` decodes on a dedicated thread
+  and fits the bitmap to the bubble width, shrinking with the sidebar and never upscaling.
+  The base64 payload is never streamed as text: during streaming the bubble shows a
+  `[Image: ...]` placeholder and the bitmap appears at turn end, so a large image no longer
+  crawls through the pane at the typewriter drip rate. WebP, corrupt or oversized payloads
+  keep the placeholder instead of an empty gap, and a data URL written inside inline or fenced
+  code renders literally as an example. SVG images rasterize through `rsvg-convert` or
+  `inkscape` when either is on PATH, at the bubble width with the aspect ratio preserved;
+  without one, the placeholder stays.
 - **Kiro harness**: Kiro joins the catalog with its `kiro-cli acp --agent-engine=v3` entry
   point. Modes, model selection through session config options, session list/load/close/delete,
   live titles, permission requests and MCP server attachment all work. Mid-turn text steers
