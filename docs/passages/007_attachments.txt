@@ -24,6 +24,7 @@ Sending a file from the editor that lies outside every open project embeds its c
 
 
 > [[Chat Features]]
+> [[Images and External Tools]]
 
 
 

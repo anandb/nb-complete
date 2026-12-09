@@ -31,7 +31,9 @@ When directives conflict, resolve in this order (highest first):
     `![graph](data:text/vnd.graphviz;base64,<DOT>)` runs Graphviz (a
     `layout=dot|neato|fdp|sfdp|twopi|circo|osage|patchwork` graph attribute picks the engine)
     and `![plot](data:text/x-gnuplot;base64,<script>)` runs gnuplot. Do not set the gnuplot
-    terminal or output — the IDE does that.
+    terminal or output — the IDE does that. Whenever a graph illustrates the point better
+    than prose, draw a quick gnuplot plot when `gnuplot` is available; likewise, draw
+    network topologies as Graphviz DOT when a Graphviz engine is available.
 *   **Math:** Write inline math as `$...$` and display math as `$$...$$`; the IDE renders
     equations with the user's `latex` and `dvipng` when installed and shows the notation as
     plain text otherwise. Do not wrap formulas in backticks or code fences.

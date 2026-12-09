@@ -1,0 +1,47 @@
+:: Images and External Tools {"position":"1250,1100","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Images and External Tools</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+Assistant messages can carry inline images, and some of them are rendered with the help of external converter tools installed on your machine. Nothing is downloaded: if the tool is on `PATH`, BeanBot uses it; if it is missing, the chat degrades gracefully.
+
+#### Images in chat
+
+Common raster formats (`image/png`, `image/jpeg`, `image/gif`, `image/bmp`) are decoded by the JDK itself and always display. Anything the JDK cannot decode falls back to an external converter when one is available — SVG, WebP, Graphviz DOT and gnuplot scripts (see the table below). When no converter exists, or the payload is corrupt, oversized or refused, the segment shows a text placeholder such as `[Image: image/svg+xml — unsupported format]` instead of leaving an empty gap.
+
+Limits per image: at most 10 MB decoded (about 14 M base64 characters) and 40 megapixels. Larger payloads are refused with a `payload too large` / `image too large` placeholder. Displayed images are fitted to the bubble width, preserving the aspect ratio and never upscaling past the decoded size; hovering shows the MIME type and pixel dimensions.
+
+Right-click an image for **Open in Browser**: browser-native formats (PNG, JPEG, GIF, WebP, SVG) open from their original bytes at full resolution, while Graphviz and gnuplot sources open as the converted PNG. Images that reference a local file open that file. Browser copies are cached in the system temp directory and reused.
+
+To send images yourself — paperclip menu, drag and drop, or pasting a screenshot from the clipboard — see [[Attachments]] (pasting needs a vision-capable model).
+
+#### External tools
+
+Converters are resolved through `PATH` (plus the usual install directories and the Windows `.exe` / `.cmd` / `.bat` forms), so installing a tool with your package manager or installer is enough — no BeanBot setting points at it. Image converters are looked up each time an image renders; the LaTeX pair below is checked once per IDE session, so restart the IDE after installing it.
+
+<table class="ug-table">
+<thead><tr><th>Tool</th><th>What it is used for</th></tr></thead>
+<tbody>
+<tr><td><code>rsvg-convert</code>, else <code>inkscape</code>, else <code>magick</code> / <code>convert</code></td><td>SVG (<code>image/svg+xml</code>) rendered at the bubble width. ImageMagick is the last resort, and some distributions block its SVG coder in <code>policy.xml</code>.</td></tr>
+<tr><td><code>dwebp</code>, else <code>magick</code> / <code>convert</code></td><td>WebP (<code>image/webp</code>) decoded at its native size.</td></tr>
+<tr><td><code>dot</code>, <code>neato</code>, <code>fdp</code>, <code>sfdp</code>, <code>twopi</code>, <code>circo</code>, <code>osage</code>, <code>patchwork</code></td><td>Graphviz DOT (<code>text/vnd.graphviz</code>, <code>text/x-graphviz</code>), converted with <code>-Tpng</code>. A <code>layout=</code> graph attribute selects the engine (default <code>dot</code>); when that binary is missing, the first engine found on <code>PATH</code> is used.</td></tr>
+<tr><td><code>gnuplot</code></td><td>gnuplot scripts (<code>text/x-gnuplot</code>) plotted at 1024x768 with the <code>pngcairo</code> terminal, falling back to <code>png</code>. BeanBot sets the terminal and output file; a script that sets its own output produces no image and falls back to the placeholder.</td></tr>
+<tr><td><code>latex</code> + <code>dvipng</code> (both required)</td><td>Math formulas, see below.</td></tr>
+</tbody>
+</table>
+
+Each converter runs with a 15-second timeout; a missing, timed-out or failing tool behaves exactly like an unsupported format.
+
+#### Math formulas
+
+When `latex` and `dvipng` are both installed, `` `$...$` `` renders inline inside its paragraph and `` `$$...$$` `` renders centered as a display formula. Without the tools — or while a formula is still rendering, or when TeX rejects it — the literal text stays in place, so nothing is ever lost.
+
+Rendering runs off the UI thread with shell escape disabled and TeX confined to a temp directory. Output is a tightly cropped PNG with a transparent background, drawn in the chat color at a size derived from the chat font, and cached in the temp directory so repeat views are instant. A formula TeX rejects is never retried; fix the source instead.
+
+> [[Attachments]]
+> [[Chat Features]]
+> [[Thinking and Tool Responses]]
+> [[MCP Tools]]

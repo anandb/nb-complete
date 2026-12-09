@@ -31,6 +31,7 @@ Antigravity in BeanBot supports:
 
 #### Notes
 
+- **Permission setup**: permission setup is a little intricate and might require some experimentation.
 - **No session delete**: Antigravity does not implement <code>session/delete</code>, so the dropdown's **Delete Session…** item stays disabled; archived sessions remain in the harness's own store.
 - **Token usage**: each turn reports input, output and thought token counts, so the token panel is populated.
 - **MCP tools**: Antigravity accepts the plugin's MCP servers over HTTP and forwards the Bearer header, so the IDE's tools are offered beside Antigravity's built-in tools.

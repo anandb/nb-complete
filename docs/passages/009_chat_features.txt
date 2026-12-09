@@ -25,6 +25,7 @@ Jump straight to the topic you're interested in:
 > [[Resetting context limits (/compact)]]
 > [[Check token usage]]
 > [[Attachments]]
+> [[Images and External Tools]]
 > [[Permission Requests]]
 > [[Queuing Messages]]
 > [[Commands]]

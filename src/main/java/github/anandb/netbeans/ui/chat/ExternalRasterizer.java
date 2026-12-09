@@ -25,7 +25,7 @@ import github.anandb.netbeans.support.Logger;
 final class ExternalRasterizer {
 
     private static final Logger LOG = Logger.from(ExternalRasterizer.class);
-    private static final long TIMEOUT_SECONDS = 5;
+    private static final long TIMEOUT_SECONDS = 15;
 
     /** Plot terminals render at this full 4:3 size; the bubble scales it down for display. */
     private static final int PLOT_WIDTH = 1024;
