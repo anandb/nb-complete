@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.PermissionHandler;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,5 +96,26 @@ class AcpRequestRouterPermissionTest {
         router.setPermissionHandler(null);
         JsonNode response = router.handleRequestPermission(request()).get(5, TimeUnit.SECONDS);
         assertEquals("reject", optionId(response));
+    }
+
+    @Test
+    void snakeCaseSessionIdReachesPermissionHandler() throws Exception {
+        AtomicReference<String> receivedSession = new AtomicReference<>();
+        AcpRequestRouter router = new AcpRequestRouter();
+        router.setPermissionHandler((sessionId, params, response) -> {
+            receivedSession.set(sessionId);
+            response.complete("allow_once");
+        });
+        JsonNode params = MAPPER.createObjectNode()
+                .put("session_id", "sess-snake")
+                .put("tool_call_id", "call-snake");
+
+        CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
+        SwingUtilities.invokeAndWait(() -> { });
+        JsonNode response = future.get(5, TimeUnit.SECONDS);
+
+        assertEquals("sess-snake", receivedSession.get());
+        assertEquals("sess-snake", response.path("sessionId").asText());
+        assertEquals("allow_once", optionId(response));
     }
 }

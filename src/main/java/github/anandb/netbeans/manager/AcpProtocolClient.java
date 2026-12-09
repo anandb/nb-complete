@@ -134,10 +134,14 @@ public class AcpProtocolClient implements Closeable {
      * arbitrary streams. The process constructor is only the production adapter.
      */
     AcpProtocolClient(InputStream inputStream, OutputStream outputStream) {
+        this(inputStream, outputStream, new WireLogger(AcpSessionInfo.getInstance().getHarnessId()));
+    }
+
+    AcpProtocolClient(InputStream inputStream, OutputStream outputStream, WireLogger wireLogger) {
         this.inputStream = inputStream;
         this.outputStream = outputStream;
         this.writer = new BufferedWriter(new OutputStreamWriter(outputStream, StandardCharsets.UTF_8));
-        this.wireLogger = new WireLogger(AcpSessionInfo.getInstance().getHarnessId());
+        this.wireLogger = wireLogger;
     }
 
     public void start() {
@@ -656,6 +660,7 @@ public class AcpProtocolClient implements Closeable {
                         writer.newLine();
                         writer.flush();
                     }
+                    wireLogger.log(json);
                 } catch (IOException e) {
                     LOG.severe("Failed to write message", e);
                 }

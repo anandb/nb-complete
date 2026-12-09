@@ -7,19 +7,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.TextNode;
 
 import java.io.IOException;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.support.WireLogger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -279,5 +286,55 @@ class AcpProtocolClientTest {
         assertFalse(client.isClosed(), "a running client accepts notifications");
         client.close();
         assertTrue(client.isClosed(), "callers must be able to tell that a write would be dropped");
+    }
+
+    @Test
+    void wireLoggerRecordsOutboundResponses(@TempDir Path tmp) throws Exception {
+        PipedOutputStream serverToClient = new PipedOutputStream();
+        PipedInputStream clientIn = new PipedInputStream(serverToClient);
+        PipedOutputStream clientOut = new PipedOutputStream();
+        PipedInputStream clientToServer = new PipedInputStream(clientOut);
+
+        WireLogger logger = new WireLogger(tmp.resolve("wire.log").toString(), "agy");
+        try (AcpProtocolClient logged = new AcpProtocolClient(clientIn, clientOut, logger)) {
+            logged.onRequest("session/request_permission", params -> {
+                var result = mapper.createObjectNode();
+                result.putObject("outcome")
+                        .put("outcome", "selected")
+                        .put("optionId", "allow_once");
+                return CompletableFuture.completedFuture(result);
+            });
+            logged.start();
+
+            String incoming = "{\"jsonrpc\":\"2.0\",\"id\":\"perm-1\","
+                    + "\"method\":\"session/request_permission\",\"params\":{\"sessionId\":\"s1\"}}\n";
+            serverToClient.write(incoming.getBytes(StandardCharsets.UTF_8));
+            serverToClient.flush();
+
+            JsonParser parser = mapper.getFactory().createParser(clientToServer);
+            JsonNode reply = mapper.readTree(parser);
+            assertEquals("perm-1", reply.path("id").asText());
+            assertEquals("allow_once", reply.path("result").path("outcome").path("optionId").asText());
+
+            Path logFile;
+            try (var files = Files.list(tmp)) {
+                logFile = files.findFirst().orElseThrow();
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            String content = "";
+            while (System.nanoTime() < deadline) {
+                content = Files.readString(logFile, StandardCharsets.UTF_8);
+                if (content.contains("\"optionId\":\"allow_once\"")) {
+                    break;
+                }
+                Thread.sleep(10);
+            }
+            assertTrue(content.contains("session/request_permission"), "inbound request must be logged");
+            assertTrue(content.contains("\"id\":\"perm-1\"") && content.contains("\"optionId\":\"allow_once\""),
+                    "outbound permission response must be logged, got:\n" + content);
+        } finally {
+            serverToClient.close();
+            clientToServer.close();
+        }
     }
 }

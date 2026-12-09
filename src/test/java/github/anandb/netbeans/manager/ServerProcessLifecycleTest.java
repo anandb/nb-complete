@@ -108,6 +108,13 @@ class ServerProcessLifecycleTest {
             JsonNode request = server.readFromClient();
             assertEquals("initialize", request.get("method").asText(),
                     "the first ACP write is the initialize handshake");
+            JsonNode params = request.path("params");
+            assertEquals(1, params.path("protocolVersion").asInt());
+            JsonNode clientInfo = params.path("clientInfo");
+            assertEquals("beanbot", clientInfo.path("name").asText());
+            assertEquals("BeanBot", clientInfo.path("title").asText());
+            assertFalse(clientInfo.path("version").asText().isBlank(),
+                    "clientInfo.version must be populated");
             long id = request.get("id").asLong();
             server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"result\":{}}");
 

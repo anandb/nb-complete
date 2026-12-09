@@ -42,10 +42,10 @@ public final class WireLogger implements Closeable {
     }
 
     /**
-     * Test constructor: names the log from {@code template} instead of the
+     * Explicit-template constructor: names the log from {@code template} instead of the
      * {@code ACP_WIRE_LOG} environment variable.
      */
-    WireLogger(String template, String harnessId) {
+    public WireLogger(String template, String harnessId) {
         String wireLogFileName = null;
         BufferedWriter writer = null;
         try {

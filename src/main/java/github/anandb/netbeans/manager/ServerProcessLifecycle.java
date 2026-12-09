@@ -511,6 +511,15 @@ class ServerProcessLifecycle {
         return SessionUpdate.syntheticSystemNotice(params.path("level").asText(""), message);
     }
 
+    /** Identifies this plugin to the agent during the {@code initialize} handshake. */
+    static Map<String, Object> clientInfo() {
+        return Map.of(
+                "name", "beanbot",
+                "title", "BeanBot",
+                "version", AgentUtils.getVersion()
+        );
+    }
+
     /**
      * Full {@code clientCapabilities} for the {@code initialize} handshake. The
      * {@code _meta.goose.customNotifications} flag is what makes goose emit its
@@ -580,7 +589,8 @@ class ServerProcessLifecycle {
         }
         Map<String, Object> params = Map.of(
                 "protocolVersion", 1,
-                "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy())
+                "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy()),
+                "clientInfo", clientInfo()
         );
         client.sendRequest("initialize", params)
                 // Exception to the no-orTimeout rule: initialize must complete fast

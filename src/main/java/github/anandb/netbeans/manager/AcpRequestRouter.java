@@ -35,6 +35,7 @@ import javax.swing.SwingUtilities;
 import github.anandb.netbeans.contract.PermissionHandler;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.FileAccessGuard;
+import github.anandb.netbeans.support.JsonFields;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
@@ -91,7 +92,7 @@ class AcpRequestRouter {
      * @return the rejection message, or {@code null} when the request may proceed
      */
     private String checkFsAccess(JsonNode params, String filePath, boolean write) {
-        String sessionId = params.hasNonNull("sessionId") ? params.get("sessionId").asText() : null;
+        String sessionId = JsonFields.firstText(params, "sessionId", "session_id");
         String root = sessionDirectoryResolver.apply(sessionId);
         FileAccessGuard.Denial denial = FileAccessGuard.check(fsPolicySupplier.get(), filePath, write,
                 path -> root != null && !root.isBlank() && FileAccessGuard.isInsideProject(root, path));
@@ -114,7 +115,7 @@ class AcpRequestRouter {
     }
 
     CompletableFuture<JsonNode> handleRequestPermission(JsonNode params) {
-        String sessionId = params.has("sessionId") ? params.get("sessionId").asText() : null;
+        String sessionId = JsonFields.firstText(params, "sessionId", "session_id");
         String toolCallId = ToolDataExtractor.extractToolCallId(params);
 
         final String extractedId = toolCallId;
