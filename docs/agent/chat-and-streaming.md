@@ -69,6 +69,26 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   instead of drip-feeding it (120 chars/80 ms would take minutes for a large image). The real
   image appears when the turn finalizes.
 
+## LaTeX Math
+
+- Assistant markdown renders LaTeX when the user has both `latex` and `dvipng` on PATH
+  (`BinaryResolver.findToolOnPath`); otherwise the dollar notation stays plain text, so no
+  install is required. `LatexMathPattern` matches `$...$` (one line, not starting with
+  whitespace or a digit, so prices stay text) and `$$...$$` (may span lines); an escaped
+  `\$` never opens a formula. `BubbleContentRenderer` skips formulas inside inline code, and
+  fenced code is split off before matching.
+- `LatexMathRenderer` renders each formula on `beanbot-chat-math` with an `article` document
+  (`amsmath`, `amssymb`), `-no-shell-escape`, `openin_any`/`openout_any=p` and a 5 s
+  timeout per tool, then `dvipng -T tight` at a dpi derived from the chat font size and the
+  theme foreground colour. `-T tight` removes the page whitespace, so `standalone` is not
+  required. `BubbleContentRenderer.mathMarkdown` substitutes a rendered formula with an
+  inline `<img align='middle'>` (`<p align='center'>` for display), so it stays inside its
+  paragraph; a pending formula keeps its literal text and a finished render re-runs the
+  bubble. The PNG is cached under `beanbot-math-<xxHash64>` in the temp directory, keyed by
+  formula, style, size, colour and template version; a formula TeX rejects is never retried.
+  Inline math uses `\displaystyle` so fractions stay readable, and the dpi is 1.1× the chat
+  font so equations read slightly larger than the body.
+
 ## OpenCode `session_info_update` metadata
 
 - A rename arrives as `session_info_update.title`; `SessionManager` applies it to the cache and

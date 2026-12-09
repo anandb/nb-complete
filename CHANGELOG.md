@@ -3,6 +3,11 @@
 ## v1.34.0 (Changes since v1.33.0)
 
 ### Features
+- **LaTeX math renders in the thread**: assistant messages render `$...$` and `$$...$$` with
+  the user's `latex` and `dvipng` when both are on PATH, inline in the paragraph and slightly
+  larger than the chat font, in the theme colour. Without them the notation stays plain text,
+  so nothing has to be installed. An escaped `\$` and prices such as `$5` stay text, formulas
+  in inline or fenced code are examples, and a formula TeX rejects keeps its literal markup.
 - **Agent images render in the thread**: an ACP `image` content block in an assistant response now
   appears inline in the bubble. The payload travels as a markdown data URL, so streaming and
   replayed history keep one text pipeline. `EmbeddedImagePane` decodes on a dedicated thread

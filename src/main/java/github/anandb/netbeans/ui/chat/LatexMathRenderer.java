@@ -1,0 +1,294 @@
+package github.anandb.netbeans.ui.chat;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
+
+import org.openide.util.RequestProcessor;
+
+import net.openhft.hashing.LongHashFunction;
+
+import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.Logger;
+
+/**
+ * Renders {@code $...$} and {@code $$...$$} formulas to PNG files with the user's
+ * {@code latex} and {@code dvipng} (resolved through {@link BinaryResolver}) and returns the
+ * markdown replaced by an inline {@code <img>}, so a formula sits inside its paragraph instead
+ * of on a row of its own. Without the tools, or while a formula is still rendering, the caller
+ * keeps the literal LaTeX text. Rendering and conversion run on a dedicated processor; only a
+ * formula's cached file is read there, never on the EDT.
+ */
+final class LatexMathRenderer {
+
+    private static final Logger LOG = Logger.from(LatexMathRenderer.class);
+    private static final RequestProcessor RENDER_RP = new RequestProcessor("beanbot-chat-math", 2, true);
+    /** One latex or dvipng invocation; a runaway formula is killed. */
+    private static final long TIMEOUT_SECONDS = 5;
+    /** Document point size; the dvipng dpi is scaled from the chat font size on top of it. */
+    private static final int DOCUMENT_POINTS = 12;
+    /** Page border in points; dvipng's tight crop handles the rest. */
+    private static final int BORDER_POINTS = 4;
+    /** Formulas render slightly larger than the chat text so sub/superscripts stay legible. */
+    private static final float FONT_FACTOR = 1.1f;
+    /** Bumped when the source template or cache layout changes. */
+    private static final String CACHE_VERSION = "1";
+
+    private static final LongHashFunction HASHER = LongHashFunction.xx();
+    private static volatile Boolean available;
+
+    /** Images rendered this session, by cache name; read on the EDT, written on the worker. */
+    private static final Map<String, Dimension> READY = new ConcurrentHashMap<>();
+    private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+    /** Bubbles waiting for one formula; every one of them re-renders when it is ready. */
+    private static final Map<String, Set<Runnable>> WAITERS = new ConcurrentHashMap<>();
+    /** Formulas TeX rejected; retrying them on every repaint would spawn processes forever. */
+    private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();
+
+    private LatexMathRenderer() {}
+
+    /** True when {@code latex} and {@code dvipng} are both on PATH; cached for the session. */
+    static boolean isAvailable() {
+        Boolean cached = available;
+        if (cached == null) {
+            cached = BinaryResolver.findToolOnPath("latex") != null
+                    && BinaryResolver.findToolOnPath("dvipng") != null;
+            available = cached;
+        }
+        return cached;
+    }
+
+    /**
+     * The markdown for one formula: an inline image when it is rendered, otherwise the literal
+     * LaTeX. A missing image is rendered on the worker and {@code onReady} runs on the EDT when
+     * it appears; a rejected formula is never retried.
+     */
+    static String markup(String latex, boolean display, int fontSize, Color color, Runnable onReady) {
+        if (latex == null || latex.isBlank() || color == null || !isAvailable()) {
+            return literal(latex, display);
+        }
+        String name = cacheName(latex, display, fontSize, color);
+        Dimension size = READY.get(name);
+        if (size != null) {
+            return image(name, display);
+        }
+        if (!FAILED.contains(name)) {
+            if (onReady != null) {
+                WAITERS.computeIfAbsent(name, key -> ConcurrentHashMap.newKeySet()).add(onReady);
+            }
+            if (IN_FLIGHT.add(name)) {
+                RENDER_RP.post(() -> render(name, latex, display, fontSize, color));
+            }
+        }
+        return literal(latex, display);
+    }
+
+    private static void render(String name, String latex, boolean display, int fontSize,
+                               Color color) {
+        long start = System.nanoTime();
+        LOG.info("LaTeX: render start {0}", name);
+        boolean ok = false;
+        try {
+            BufferedImage image = renderImage(latex, display, fontSize, color);
+            if (image != null) {
+                READY.put(name, new Dimension(image.getWidth(), image.getHeight()));
+                ok = true;
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Couldn't render LaTeX: {0}", e.getMessage());
+        } finally {
+            IN_FLIGHT.remove(name);
+            if (ok) {
+                Set<Runnable> waiters = WAITERS.remove(name);
+                int count = waiters == null ? 0 : waiters.size();
+                LOG.info("LaTeX: render ready {0} in {1} ms ({2} waiters)",
+                        name, elapsedMs(start), count);
+                if (waiters != null) {
+                    for (Runnable waiter : waiters) {
+                        SwingUtilities.invokeLater(waiter);
+                    }
+                }
+            } else {
+                LOG.warn("LaTeX: render failed {0} in {1} ms", name, elapsedMs(start));
+                FAILED.add(name);
+                WAITERS.remove(name);
+            }
+        }
+    }
+
+    private static String literal(String latex, boolean display) {
+        String content = latex == null ? "" : latex;
+        return display ? "$$" + content + "$$" : "$" + content + "$";
+    }
+
+    private static String image(String name, boolean display) {
+        Path file = Path.of(System.getProperty("java.io.tmpdir"), name);
+        String tag = "<img src='" + file.toUri() + "' align='middle'>";
+        return display ? "<p align='center'>" + tag + "</p>" : tag;
+    }
+
+    /**
+     * Renders the formula with {@code latex} + {@code dvipng}, or returns null when a tool is
+     * missing, TeX rejects the input or the conversion fails. Runs off the EDT.
+     */
+    static BufferedImage renderImage(String latex, boolean display, int fontSize, Color color) {
+        if (latex == null || latex.isBlank() || color == null) {
+            return null;
+        }
+        Path cached = Path.of(System.getProperty("java.io.tmpdir"),
+                cacheName(latex, display, fontSize, color));
+        try {
+            if (Files.isRegularFile(cached)) {
+                BufferedImage image = ImageIO.read(cached.toFile());
+                if (image != null) {
+                    LOG.info("LaTeX: cache hit {0} ({1} bytes)", cached,
+                            Files.size(cached));
+                    return image;
+                }
+                LOG.warn("LaTeX: cache file {0} could not be decoded; rendering again", cached);
+            } else {
+                LOG.info("LaTeX: cache miss {0}", cached);
+            }
+            return compile(latex, display, fontSize, color, cached);
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Couldn't render LaTeX: {0}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static BufferedImage compile(String latex, boolean display, int fontSize,
+                                         Color color, Path cached) throws IOException {
+        String latexTool = BinaryResolver.findToolOnPath("latex");
+        String dvipng = BinaryResolver.findToolOnPath("dvipng");
+        if (latexTool == null || dvipng == null) {
+            return null;
+        }
+        Path dir = Files.createTempDirectory("beanbot-math-");
+        try {
+            Files.writeString(dir.resolve("eq.tex"), document(latex, display), StandardCharsets.UTF_8);
+            if (!run(dir, List.of(latexTool, "-interaction=nonstopmode", "-halt-on-error",
+                    "-no-shell-escape", "eq.tex"))) {
+                return null;
+            }
+            if (!run(dir, List.of(dvipng, "-T", "tight", "-D", Integer.toString(dpi(fontSize)),
+                    "-bg", "Transparent", "-fg", colorSpec(color), "-o", "eq.png", "eq.dvi"))) {
+                return null;
+            }
+            Path rendered = dir.resolve("eq.png");
+            BufferedImage image = Files.isRegularFile(rendered)
+                    ? ImageIO.read(rendered.toFile()) : null;
+            if (image != null) {
+                Files.copy(rendered, cached, StandardCopyOption.REPLACE_EXISTING);
+                LOG.info("LaTeX: cached {0} ({1} bytes)", cached, Files.size(cached));
+            }
+            return image;
+        } finally {
+            deleteTree(dir);
+        }
+    }
+
+    /**
+     * The standalone-less TeX document: {@code article} is in every distribution, and
+     * {@code -T tight} crops the page to the formula. Content goes in verbatim between math
+     * delimiters; shell escape stays off and absolute/dotfile inputs are refused.
+     */
+    static String document(String latex, boolean display) {
+        String body = display
+                ? "\\[" + latex + "\\]"
+                : "$\\displaystyle " + latex + "$";
+        return "\\documentclass[border=" + BORDER_POINTS + "pt]{article}\n"
+                + "\\usepackage{amsmath,amssymb}\n"
+                + "\\pagestyle{empty}\n"
+                + "\\begin{document}\n"
+                + "\\noindent" + body + "\n"
+                + "\\end{document}\n";
+    }
+
+    /** dvipng dpi: the chat font size in points, plus {@link #FONT_FACTOR}. */
+    static int dpi(int fontSize) {
+        float pixels = fontSize * 96f / DOCUMENT_POINTS * FONT_FACTOR;
+        return Math.max(72, Math.round(pixels));
+    }
+
+    /** dvipng color syntax: {@code rgb r g b} with components in 0..1. */
+    private static String colorSpec(Color color) {
+        return String.format(Locale.ROOT, "rgb %.3f %.3f %.3f",
+                color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f);
+    }
+
+    /** Cache name keyed by formula, style, size, colour and template version. */
+    private static String cacheName(String latex, boolean display, int fontSize, Color color) {
+        String key = CACHE_VERSION + '\0' + display + '\0' + fontSize + '\0'
+                + color.getRGB() + '\0' + latex;
+        return "beanbot-math-" + Long.toHexString(
+                HASHER.hashBytes(key.getBytes(StandardCharsets.UTF_8))) + ".png";
+    }
+
+    /** Runs one tool in {@code dir}; false when it is missing, times out or exits non-zero. */
+    private static boolean run(Path dir, List<String> command) {
+        Process process = null;
+        long start = System.nanoTime();
+        LOG.info("LaTeX: starting {0}", command.get(0));
+        try {
+            ProcessBuilder builder = new ProcessBuilder(command)
+                    .directory(dir.toFile())
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            // Confine TeX to the temp dir: no absolute input paths, no output outside it.
+            builder.environment().put("openout_any", "p");
+            builder.environment().put("openin_any", "p");
+            process = builder.start();
+            boolean finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            int exit = finished ? process.exitValue() : -1;
+            LOG.info("LaTeX: {0} finished, exit={1} in {2} ms", command.get(0), exit,
+                    elapsedMs(start));
+            return finished && exit == 0;
+        } catch (IOException e) {
+            LOG.warn("LaTeX: {0} could not start after {1} ms: {2}", command.get(0),
+                    elapsedMs(start), e.getMessage());
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.warn("LaTeX: {0} interrupted after {1} ms", command.get(0), elapsedMs(start));
+            return false;
+        } finally {
+            if (process != null) {
+                process.destroyForcibly();
+            }
+        }
+    }
+
+    private static long elapsedMs(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000L;
+    }
+
+    private static void deleteTree(Path dir) {
+        try (Stream<Path> paths = Files.walk(dir)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    LOG.fine("Couldn't delete LaTeX temp file {0}: {1}", path, e.getMessage());
+                }
+            });
+        } catch (IOException e) {
+            LOG.fine("Couldn't delete LaTeX temp dir {0}: {1}", dir, e.getMessage());
+        }
+    }
+}

@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 import org.openide.util.NbBundle;
@@ -21,8 +22,10 @@ import github.anandb.netbeans.ui.UIBundle;
 
 import github.anandb.netbeans.pattern.CodeFencePattern;
 import github.anandb.netbeans.pattern.EmbeddedImageLinkPattern;
+import github.anandb.netbeans.pattern.LatexMathPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.SlidingTask;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import github.anandb.netbeans.ui.rendering.TableDetector;
@@ -39,6 +42,10 @@ import github.anandb.netbeans.ui.components.RoundedPanel;
 class BubbleContentRenderer {
 
     private static final Logger LOG = Logger.from(BubbleContentRenderer.class);
+    /** Coalescing window: formula completions in a burst refresh the bubble once. */
+    static final int MATH_REFRESH_DELAY_MS = 100;
+    private static final RequestProcessor MATH_REFRESH_RP =
+            new RequestProcessor("beanbot-bubble-refresh", 1, true);
     private final JPanel segments;
     private final StringBuilder text;
     private final String role;
@@ -51,6 +58,15 @@ class BubbleContentRenderer {
     /** Composite bubbles adopt live panes, so single-pane render paths stop. */
     private boolean composite;
     private int fontSizeOverride = -1;
+    /** Last render inputs, so a finished LaTeX image can trigger the same render again. */
+    private ColorTheme lastTheme;
+    private boolean lastExpanded;
+    private String lastToolTitle;
+    /** One stable listener per bubble, so a formula's waiter set cannot grow per streaming tick. */
+    private final Runnable mathRefresh = this::scheduleMathRefresh;
+    /** Sliding task: a burst of finished formulas triggers one refresh after the last one. */
+    private final SlidingTask mathRefreshTask =
+            new SlidingTask(MATH_REFRESH_RP, MATH_REFRESH_DELAY_MS, this::queueMathRefreshOnEdt);
     public record CollapsibleState(boolean expanded) {}
 
     /** Text inset inside the bubble padding for rendered assistant HTML. */
@@ -123,6 +139,16 @@ class BubbleContentRenderer {
     }
 
     void updateContent(ColorTheme theme, boolean expanded, String toolTitle) {
+        long start = System.nanoTime();
+        updateContentInternal(theme, expanded, toolTitle);
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+        if (elapsedMs > 200) {
+            LOG.info("Bubble: updateContent took {0} ms ({1} chars, role {2})",
+                    elapsedMs, text.length(), role);
+        }
+    }
+
+    private void updateContentInternal(ColorTheme theme, boolean expanded, String toolTitle) {
         if ("tool".equals(role) || "thought".equals(role)) {
             handleToolThoughtContent(theme, expanded, toolTitle);
             return;
@@ -162,6 +188,9 @@ class BubbleContentRenderer {
         // Use StringBuilder directly to avoid one full-text copy. Matcher works on
         // any CharSequence, and the helper methods we delegate to only need the
         // substring when actually needed.
+        lastTheme = theme;
+        lastExpanded = expanded;
+        lastToolTitle = toolTitle;
         int currentLen = text.length();
         int currentHash = text.hashCode();
         if (currentLen == lastRenderedTextLength && currentHash == lastRenderedTextHash) {
@@ -365,17 +394,82 @@ class BubbleContentRenderer {
                 continue;
             }
             if (image.start() > lastEnd) {
-                currentIdx = addTableSegments(text.substring(lastEnd, image.start()), theme,
-                        currentIdx, incremental);
+                currentIdx = addTableSegments(mathMarkdown(text.substring(lastEnd, image.start()),
+                        theme), theme, currentIdx, incremental);
             }
             currentIdx = updateOrAddImageSegment(image.group(2), image.group(3),
                     image.group(4), currentIdx);
             lastEnd = image.end();
         }
         if (lastEnd < text.length()) {
-            currentIdx = addTableSegments(text.substring(lastEnd), theme, currentIdx, incremental);
+            currentIdx = addTableSegments(mathMarkdown(text.substring(lastEnd), theme),
+                    theme, currentIdx, incremental);
         }
         return currentIdx;
+    }
+
+    /**
+     * Replaces each formula in a text run with an inline image when it is rendered, so the
+     * equation stays inside its paragraph. Pending formulas stay as literal LaTeX and trigger
+     * a re-render when ready; without TeX on PATH the text is untouched.
+     */
+    private String mathMarkdown(String text, ColorTheme theme) {
+        if (!LatexMathRenderer.isAvailable()) {
+            return text;
+        }
+        Matcher math = LatexMathPattern.matcher(text);
+        StringBuilder out = null;
+        int lastEnd = 0;
+        while (math.find()) {
+            // A formula inside inline code is an example, not math.
+            if (insideInlineCode(text, math.start())) {
+                continue;
+            }
+            if (out == null) {
+                out = new StringBuilder(text.length() + 64);
+            }
+            out.append(text, lastEnd, math.start());
+            String display = math.group(1);
+            out.append(LatexMathRenderer.markup(display != null ? display : math.group(2),
+                    display != null, mathFontSize(), theme.assistantForeground(), mathRefresh));
+            lastEnd = math.end();
+        }
+        if (out == null) {
+            return text;
+        }
+        out.append(text, lastEnd, text.length());
+        return out.toString();
+    }
+
+    /**
+     * Font size the math image uses: the same value the HTML wrapper gets, so the Chat Font
+     * Size preference applies; the renderer adds the slight upscale.
+     */
+    private int mathFontSize() {
+        if (fontSizeOverride > 0) {
+            return fontSizeOverride;
+        }
+        int pref = PluginSettings.getChatFontSize();
+        return pref > 0 ? pref : ThemeManager.getFont().getSize() - 2;
+    }
+
+    /** A formula finished rendering: reschedule the coalesced bubble refresh. */
+    private void scheduleMathRefresh() {
+        mathRefreshTask.schedule();
+    }
+
+    /** Runs on the sliding task's processor; the bubble must be touched on the EDT. */
+    private void queueMathRefreshOnEdt() {
+        SwingUtilities.invokeLater(this::refreshMathOnEdt);
+    }
+
+    private void refreshMathOnEdt() {
+        ColorTheme theme = lastTheme;
+        if (theme == null) {
+            return;
+        }
+        lastRenderedTextHash = 0; // bypass the unchanged-text short circuit
+        updateContent(theme, lastExpanded, lastToolTitle);
     }
 
     /**
