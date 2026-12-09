@@ -13,6 +13,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -31,6 +32,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
+import net.openhft.hashing.LongHashFunction;
+
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
@@ -48,6 +51,8 @@ final class EmbeddedImagePane extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.from(EmbeddedImagePane.class);
     private static final RequestProcessor DECODE_RP = new RequestProcessor("beanbot-chat-image", 2, true);
+    /** XXHash64, the same hasher {@code MessageIdGenerator} uses, names the browser temp file. */
+    private static final LongHashFunction HASHER = LongHashFunction.xx();
     /** Decoded bytes accepted for one payload. */
     private static final int MAX_DECODED_BYTES = 10 * 1024 * 1024;
     /** Base64 characters accepted before decoding (~10 MB decoded). */
@@ -365,9 +370,8 @@ final class EmbeddedImagePane extends JPanel {
         DECODE_RP.post(() -> {
             try {
                 Path file = isBrowserImage(mime)
-                        ? writePayload(payload, extensionFor(mime))
-                        : writeRaster(image);
-                file.toFile().deleteOnExit();
+                        ? cachedImageFile(Base64.getMimeDecoder().decode(payload), extensionFor(mime))
+                        : cachedImageFile(pngBytes(image), ".png");
                 browse(file);
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Couldn't open the image in the browser", e);
@@ -375,16 +379,29 @@ final class EmbeddedImagePane extends JPanel {
         });
     }
 
-    private static Path writePayload(String payload, String extension) throws IOException {
-        Path file = Files.createTempFile("beanbot-image-", extension);
-        Files.write(file, Base64.getMimeDecoder().decode(payload));
+    /**
+     * The browser file for these bytes, reused across clicks and sessions: the name is the
+     * XXHash64 of the bytes, so the same image always opens the same temp file. Files are
+     * left in the temp dir for the user or the OS to clear.
+     */
+    static Path cachedImageFile(byte[] bytes, String extension) throws IOException {
+        String name = "beanbot-image-" + Long.toHexString(HASHER.hashBytes(bytes)) + extension;
+        Path file = Path.of(System.getProperty("java.io.tmpdir"), name);
+        if (Files.exists(file)) {
+            LOG.info("Image: browser file reused {0} ({1} bytes)", file, Files.size(file));
+        } else {
+            Files.write(file, bytes);
+            LOG.info("Image: browser file written {0} ({1} bytes)", file, bytes.length);
+        }
         return file;
     }
 
-    private static Path writeRaster(BufferedImage image) throws IOException {
-        Path file = Files.createTempFile("beanbot-image-", ".png");
-        ImageIO.write(image, "png", file.toFile());
-        return file;
+    private static byte[] pngBytes(BufferedImage image) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", out)) {
+            throw new IOException("No PNG ImageIO writer is available.");
+        }
+        return out.toByteArray();
     }
 
     private static void browse(Path file) {

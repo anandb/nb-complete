@@ -55,8 +55,10 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   script that sets its own output yields no image.
   Right-clicking an image offers **Open in Browser**: formats a browser renders (PNG, JPEG,
   GIF, WebP, SVG) are written from the original payload, so SVG stays vector and raster keeps
-  full resolution; DOT/gnuplot write the converted PNG. Temp files delete on JVM exit, and the
-  write plus `Desktop.browse` run on the image `RequestProcessor`, never the EDT.
+  full resolution; DOT/gnuplot write the converted PNG. The bytes are cached under
+  `beanbot-image-<xxHash64>` in the temp directory and reused across clicks and sessions (the
+  user or the OS clears them), and the write plus `Desktop.browse` run on the image
+  `RequestProcessor`, never the EDT.
   User bubbles keep the `imageAttachmentMetadata` form because they are plain text areas.
 - A markdown image may reference a local file instead of embedding bytes:
   `![alt](file:///tmp/plot.png)` with a png/jpg/jpeg/gif/webp/svg/bmp suffix. `EmbeddedImagePane`
