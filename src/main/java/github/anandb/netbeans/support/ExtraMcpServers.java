@@ -15,9 +15,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /**
  * Parses and validates the user-supplied extra MCP servers sent with {@code session/new} and
  * {@code session/load}. The wire format is strictly the ACP {@code mcpServers} array:
- * {@code http}/{@code sse} entries carry {@code type}, {@code name}, {@code url} and
- * {@code headers}; {@code stdio} entries carry {@code name}, {@code command}, {@code args}
- * and {@code env} (no {@code type} discriminator, as the ACP schema defines it).
+ * {@code http}/{@code sse} entries carry {@code type}, {@code name}, {@code url} and optional
+ * {@code headers}; {@code stdio} entries carry {@code name}, {@code command}, and optional
+ * {@code args} and {@code env} (no {@code type} discriminator, as the ACP schema defines it).
+ * Missing {@code headers}, {@code args} and {@code env} become empty lists.
  */
 public final class ExtraMcpServers {
 
@@ -150,7 +151,18 @@ public final class ExtraMcpServers {
             }
             validateServer(node, where);
         }
-        return MAPPER.convertValue(root, SERVER_LIST);
+        List<Map<String, Object>> servers = MAPPER.convertValue(root, SERVER_LIST);
+        for (Map<String, Object> server : servers) {
+            Object type = server.get("type");
+            boolean http = "http".equals(type) || "sse".equals(type);
+            if (http) {
+                server.putIfAbsent("headers", new ArrayList<>());
+            } else {
+                server.putIfAbsent("args", new ArrayList<>());
+                server.putIfAbsent("env", new ArrayList<>());
+            }
+        }
+        return servers;
     }
 
     /** Parses stored text, returning an empty list for blank or invalid content. */
@@ -213,7 +225,7 @@ public final class ExtraMcpServers {
 
     private static void validateStdio(JsonNode node, String where) {
         requireText(node, "command", where);
-        requireStringArray(node, "args", where);
+        validateStringArray(node, "args", where);
         validatePairs(node, "env", where);
     }
 
@@ -231,9 +243,12 @@ public final class ExtraMcpServers {
         return value.asText();
     }
 
-    private static void requireStringArray(JsonNode node, String field, String where) {
+    private static void validateStringArray(JsonNode node, String field, String where) {
         JsonNode value = node.get(field);
-        if (value == null || !value.isArray()) {
+        if (value == null) {
+            return; // optional; defaults to an empty list
+        }
+        if (!value.isArray()) {
             throw new IllegalArgumentException(where + ": \"" + field + "\" must be an array of strings.");
         }
         for (JsonNode item : value) {
@@ -246,7 +261,10 @@ public final class ExtraMcpServers {
 
     private static void validatePairs(JsonNode node, String field, String where) {
         JsonNode value = node.get(field);
-        if (value == null || !value.isArray()) {
+        if (value == null) {
+            return; // optional; defaults to an empty list
+        }
+        if (!value.isArray()) {
             throw new IllegalArgumentException(
                     where + ": \"" + field + "\" must be an array of {name, value} objects.");
         }

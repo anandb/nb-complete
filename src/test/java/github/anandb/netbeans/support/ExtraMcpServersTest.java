@@ -46,15 +46,31 @@ class ExtraMcpServersTest {
     }
 
     @Test
-    void rejectsMissingRequiredFields() {
-        // HTTP and SSE require headers.
+    void rejectsMissingCommand() {
         assertThrows(IllegalArgumentException.class,
-                () -> ExtraMcpServers.parse("[{\"type\":\"http\",\"name\":\"x\",\"url\":\"https://x\"}]"));
-        // stdio requires args and env.
+                () -> ExtraMcpServers.parse("[{\"name\":\"x\",\"args\":[]}]"));
         assertThrows(IllegalArgumentException.class,
-                () -> ExtraMcpServers.parse("[{\"name\":\"x\",\"command\":\"/bin/x\",\"args\":[]}]"));
-        assertThrows(IllegalArgumentException.class,
-                () -> ExtraMcpServers.parse("[{\"name\":\"x\",\"command\":\"/bin/x\"}]"));
+                () -> ExtraMcpServers.parse("[{\"name\":\"x\",\"command\":\"\",\"args\":[]}]"));
+    }
+
+    @Test
+    void defaultsHeadersArgsAndEnvToEmptyLists() {
+        List<Map<String, Object>> servers = ExtraMcpServers.parse(
+                "[{\"type\":\"http\",\"name\":\"h\",\"url\":\"https://x\"},"
+                        + "{\"type\":\"sse\",\"name\":\"s\",\"url\":\"https://y\"},"
+                        + "{\"name\":\"c\",\"command\":\"/bin/x\"},"
+                        + "{\"type\":\"stdio\",\"name\":\"e\",\"command\":\"/bin/y\",\"args\":[\"--x\"],"
+                        + "\"env\":[{\"name\":\"K\",\"value\":\"v\"}]}]");
+
+        assertEquals(4, servers.size());
+        assertEquals(List.of(), servers.get(0).get("headers"));
+        assertEquals(List.of(), servers.get(1).get("headers"));
+        assertEquals(List.of(), servers.get(2).get("args"));
+        assertEquals(List.of(), servers.get(2).get("env"));
+        assertEquals(List.of("--x"), servers.get(3).get("args"));
+        assertEquals(1, ((List<?>) servers.get(3).get("env")).size());
+        assertFalse(servers.get(0).containsKey("env"));
+        assertFalse(servers.get(2).containsKey("headers"));
     }
 
     @Test
