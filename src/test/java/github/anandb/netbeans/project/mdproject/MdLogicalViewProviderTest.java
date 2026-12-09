@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,7 +36,7 @@ class MdLogicalViewProviderTest {
         Files.writeString(dir.resolve(".DS_Store"), "system file");
         FileObject folder = FileUtil.toFileObject(dir.toFile());
         MdProject project = new MdProject(folder);
-        MdProjectIgnoredFiles.setIgnoredPatterns(project, java.util.List.of("ignored.md"));
+        MdProjectIgnoredFiles.setIgnoredPatterns(project, List.of("ignored.md"));
         folder.refresh();
 
         MdLogicalViewProvider provider = project.getLookup().lookup(MdLogicalViewProvider.class);

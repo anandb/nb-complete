@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.chat;
 import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -110,7 +111,7 @@ class BlankAssistantBubbleTest {
         if (c instanceof MessageBubble mb) {
             String role = mb.getRole();
             if (("assistant".equals(role) || "thought".equals(role))
-                    && org.apache.commons.lang3.StringUtils.isBlank(mb.getRawText())) {
+                    && StringUtils.isBlank(mb.getRawText())) {
                 out.add("role=" + role + " msgId=" + mb.getMessageId()
                         + " rawText='" + mb.getRawText() + "'");
             }

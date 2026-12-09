@@ -12,6 +12,7 @@ import org.mockito.quality.Strictness;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -69,7 +70,7 @@ class ProcessManagerTest {
     void sendRequestWithTimeoutReturnsFailedFuture() {
         if (processManager == null) return;
         CompletableFuture<JsonNode> future = processManager.sendRequest(
-                "test/method", null, 10, java.util.concurrent.TimeUnit.SECONDS);
+                "test/method", null, 10, TimeUnit.SECONDS);
         assertNotNull(future);
         assertTrue(future.isCompletedExceptionally());
     }

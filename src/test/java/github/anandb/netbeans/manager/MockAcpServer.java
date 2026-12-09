@@ -11,6 +11,12 @@ import java.io.IOException;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Scripted ACP peer for headless protocol tests: a pair of pipes wired to a real
@@ -61,16 +67,16 @@ final class MockAcpServer implements AutoCloseable {
      * @throws IOException when the bytes are not a parseable JSON object or the wait times out
      */
     JsonNode readFromClient() throws IOException {
-        return readFromClient(5, java.util.concurrent.TimeUnit.SECONDS);
+        return readFromClient(5, TimeUnit.SECONDS);
     }
 
-    JsonNode readFromClient(long timeout, java.util.concurrent.TimeUnit unit) throws IOException {
-        java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+    JsonNode readFromClient(long timeout, TimeUnit unit) throws IOException {
+        ExecutorService exec = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "mock-acp-read");
             t.setDaemon(true);
             return t;
         });
-        java.util.concurrent.Future<JsonNode> future = exec.submit(() -> {
+        Future<JsonNode> future = exec.submit(() -> {
             JsonToken token;
             synchronized (MockAcpServer.this) {
                 if (clientParser == null) {
@@ -91,10 +97,10 @@ final class MockAcpServer implements AutoCloseable {
         });
         try {
             return future.get(timeout, unit);
-        } catch (java.util.concurrent.TimeoutException e) {
+        } catch (TimeoutException e) {
             future.cancel(true);
             throw new IOException("MockAcpServer: timed out after " + timeout + " " + unit + " waiting for client", e);
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof IOException io) {
                 throw io;

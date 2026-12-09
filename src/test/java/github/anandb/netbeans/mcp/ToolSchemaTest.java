@@ -2,6 +2,8 @@ package github.anandb.netbeans.mcp;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import github.anandb.netbeans.support.MapperSupplier;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,7 +73,7 @@ class ToolSchemaTest {
     @Test
     void matchesHandWrittenCloseTaskSchema() {
         // The exact schema TaskToolProvider.registerCloseTask used to hand-build.
-        var mapper = github.anandb.netbeans.support.MapperSupplier.get();
+        var mapper = MapperSupplier.get();
         ObjectNode old = mapper.createObjectNode();
         old.put("type", "object");
         ObjectNode props = old.putObject("properties");
@@ -95,7 +97,7 @@ class ToolSchemaTest {
 
     @Test
     void matchesHandWrittenListDirectorySchemaWithDefault() {
-        var mapper = github.anandb.netbeans.support.MapperSupplier.get();
+        var mapper = MapperSupplier.get();
         ObjectNode old = mapper.createObjectNode();
         old.put("type", "object");
         ObjectNode props = old.putObject("properties");

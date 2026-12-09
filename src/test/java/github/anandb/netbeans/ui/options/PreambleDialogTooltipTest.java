@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.options;
 
+import java.awt.Dimension;
+import javax.swing.JLabel;
 import org.junit.jupiter.api.Test;
 import org.openide.util.NbBundle;
 
@@ -54,8 +56,8 @@ class PreambleDialogTooltipTest {
         TestUiUtils.setupTestUIManager();
         String text = NbBundle.getMessage(UIBundle.class, "TT_PreambleCopySystem");
 
-        javax.swing.JLabel tip = new javax.swing.JLabel(PreambleDialog.copyTooltipHtml(text));
-        java.awt.Dimension preferred = tip.getPreferredSize();
+        JLabel tip = new JLabel(PreambleDialog.copyTooltipHtml(text));
+        Dimension preferred = tip.getPreferredSize();
 
         assertTrue(preferred.width <= 440, "tooltip wider than its wrap box: " + preferred.width);
         assertTrue(preferred.height > 60, "three paragraphs should not fit one line: " + preferred.height);

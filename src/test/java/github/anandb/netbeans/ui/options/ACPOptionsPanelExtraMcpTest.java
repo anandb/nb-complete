@@ -11,6 +11,7 @@ import java.awt.Container;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.prefs.Preferences;
 
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
@@ -114,7 +115,7 @@ class ACPOptionsPanelExtraMcpTest {
         panel.load();
         RSyntaxTextArea area = area(panel);
         String oversized = "[{\"name\":\"x\",\"command\":\"/bin/x\",\"args\":[\""
-                + "A".repeat(java.util.prefs.Preferences.MAX_VALUE_LENGTH) + "\"],\"env\":[]}]";
+                + "A".repeat(Preferences.MAX_VALUE_LENGTH) + "\"],\"env\":[]}]";
 
         SwingUtilities.invokeAndWait(() -> area.setText(oversized));
         JLabel label = validationLabel(panel);

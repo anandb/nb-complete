@@ -3,10 +3,12 @@ package github.anandb.netbeans.support;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 
@@ -65,7 +67,7 @@ class BinaryResolverTest {
             assertNotNull(HarnessCatalog.byId(fb.harnessId()), fb.harnessId());
             assertNotNull(HarnessCatalog.byBinaryName(
                     fb.path().substring(fb.path().replace('\\', '/').lastIndexOf('/') + 1)
-                            .toLowerCase(java.util.Locale.ROOT)));
+                            .toLowerCase(Locale.ROOT)));
             assertFalse(fb.path().isBlank());
         }
     }
@@ -129,8 +131,8 @@ class BinaryResolverTest {
     void tokenizeArgsSplitsSafely() {
         assertEquals(0, BinaryResolver.tokenizeArgs(null).length);
         assertEquals(0, BinaryResolver.tokenizeArgs("  ").length);
-        assertEquals(java.util.List.of("acp"), java.util.List.of(BinaryResolver.tokenizeArgs("acp")));
-        assertEquals(java.util.List.of("--model", "gpt-4"), java.util.List.of(BinaryResolver.tokenizeArgs("--model gpt-4")));
+        assertEquals(List.of("acp"), List.of(BinaryResolver.tokenizeArgs("acp")));
+        assertEquals(List.of("--model", "gpt-4"), List.of(BinaryResolver.tokenizeArgs("--model gpt-4")));
         assertEquals(2, BinaryResolver.tokenizeArgs("\"a b\" c").length);
     }
 
@@ -179,8 +181,8 @@ class BinaryResolverTest {
         assertFalse(BinaryResolver.isSystemPackagePath("/home/me/.kilo/bin/kilo"));
         assertFalse(BinaryResolver.isSystemPackagePath("/usr/local/bin/agent"));
         assertFalse(BinaryResolver.isSystemPackagePath("/home/me/.local/bin/opencode"));
-        assertTrue(BinaryResolver.isSystemPackageDir(new java.io.File("/usr/bin")));
-        assertFalse(BinaryResolver.isSystemPackageDir(new java.io.File("/usr/local/bin")));
+        assertTrue(BinaryResolver.isSystemPackageDir(new File("/usr/bin")));
+        assertFalse(BinaryResolver.isSystemPackageDir(new File("/usr/local/bin")));
     }
 
     /**

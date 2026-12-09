@@ -9,8 +9,9 @@ import javax.swing.JTextField;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -35,7 +36,7 @@ class TaskRepositoryControllerTest {
     @TempDir
     Path tempDir;
 
-    @org.mockito.Mock
+    @Mock
     private TaskRepositoryControl store;
 
     private MockedStatic<Lookup> lookupMock;

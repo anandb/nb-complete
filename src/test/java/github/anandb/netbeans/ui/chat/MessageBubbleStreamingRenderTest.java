@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -243,7 +244,7 @@ class MessageBubbleStreamingRenderTest {
             if (htmlPane instanceof JTextPane pane) {
                 try {
                     text[0] = pane.getDocument().getText(0, pane.getDocument().getLength());
-                } catch (javax.swing.text.BadLocationException ex) {
+                } catch (BadLocationException ex) {
                     throw new IllegalStateException(ex);
                 }
             }
@@ -316,7 +317,7 @@ class MessageBubbleStreamingRenderTest {
             SwingUtilities.invokeAndWait(() -> {
                 try {
                     text[0] = pane.getDocument().getText(0, pane.getDocument().getLength());
-                } catch (javax.swing.text.BadLocationException ex) {
+                } catch (BadLocationException ex) {
                     throw new IllegalStateException(ex);
                 }
             });

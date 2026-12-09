@@ -11,6 +11,7 @@ import github.anandb.netbeans.support.SteerEchoes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -88,7 +89,7 @@ class AcpProtocolClientGoldenTest {
         awaitCount(rawParams::size, 4);
 
         // Decode on the test thread, in wire order.
-        List<SessionUpdate> decoded = new java.util.ArrayList<>();
+        List<SessionUpdate> decoded = new ArrayList<>();
         for (JsonNode params : rawParams) {
             SessionUpdate update = SessionUpdateDecoder.decode(params);
             assertNotNull(update, "fixture update must decode: " + params);

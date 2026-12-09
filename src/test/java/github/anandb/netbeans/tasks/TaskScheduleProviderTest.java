@@ -1,17 +1,22 @@
 package github.anandb.netbeans.tasks;
 
+import java.util.Date;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.netbeans.modules.bugtracking.spi.IssueScheduleInfo;
 import org.openide.util.Lookup;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -26,7 +31,7 @@ import github.anandb.netbeans.model.TaskRecord;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class TaskScheduleProviderTest {
 
-    @org.mockito.Mock
+    @Mock
     private TaskRepositoryControl store;
 
     private MockedStatic<Lookup> lookupMock;
@@ -55,9 +60,7 @@ class TaskScheduleProviderTest {
     void setScheduleIsNoopForFinishedTask() {
         TaskIssue finished = new TaskIssue("r1", rec("closed"));
         TaskScheduleProvider p = new TaskScheduleProvider();
-        p.setSchedule(finished, new org.netbeans.modules.bugtracking.spi.IssueScheduleInfo(
-            new java.util.Date()));
-        verify(store, never()).update(org.mockito.ArgumentMatchers.anyString(),
-            org.mockito.ArgumentMatchers.any(TaskRecord.class));
+        p.setSchedule(finished, new IssueScheduleInfo(new Date()));
+        verify(store, never()).update(anyString(), any(TaskRecord.class));
     }
 }

@@ -12,6 +12,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -116,10 +117,10 @@ class McpServerHttpTest {
                 "echo_test",
                 "Echoes the message back.",
                 ToolSchema.object().str("msg", "Message to echo").require("msg").build(),
-                new ToolExecutor<EchoInput, java.util.Map<String, Object>>(EchoInput.class) {
+                new ToolExecutor<EchoInput, Map<String, Object>>(EchoInput.class) {
                     @Override
-                    public java.util.Map<String, Object> execute(EchoInput args) {
-                        return java.util.Map.of("status", "ok", "echo", args.msg());
+                    public Map<String, Object> execute(EchoInput args) {
+                        return Map.of("status", "ok", "echo", args.msg());
                     }
                 });
 

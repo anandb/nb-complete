@@ -1,7 +1,9 @@
 package github.anandb.netbeans.ui.chat;
 
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.ui.components.RoundedPanel;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -229,10 +231,10 @@ class MessageBubbleTest {
 
     /** The assistant card: the first rounded panel in the tree. */
     private static Component firstCard(Component c) {
-        if (c instanceof github.anandb.netbeans.ui.components.RoundedPanel) {
+        if (c instanceof RoundedPanel) {
             return c;
         }
-        if (c instanceof java.awt.Container container) {
+        if (c instanceof Container container) {
             for (Component child : container.getComponents()) {
                 Component found = firstCard(child);
                 if (found != null) {
@@ -247,7 +249,7 @@ class MessageBubbleTest {
         String name = c.getClass().getSimpleName();
         assertFalse(c.getMouseListeners().length == 0, "no hover listener on " + name);
         assertFalse(c.getMouseMotionListeners().length == 0, "no hover motion listener on " + name);
-        if (c instanceof java.awt.Container container) {
+        if (c instanceof Container container) {
             for (Component child : container.getComponents()) {
                 assertHoverWired(child);
             }

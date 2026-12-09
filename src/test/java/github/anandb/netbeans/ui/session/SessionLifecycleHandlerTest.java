@@ -17,8 +17,11 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.awt.HeadlessException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import javax.swing.JButton;
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.netbeans.api.project.Project;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.contract.SessionControl;
@@ -113,7 +117,7 @@ class SessionLifecycleHandlerTest {
         renameSessionBtn = new JButton();
         toggleOptionsBtn = new JButton();
 
-        when(projectContext.getAllOpenProjects()).thenReturn(new org.netbeans.api.project.Project[0]);
+        when(projectContext.getAllOpenProjects()).thenReturn(new Project[0]);
         // The list auto-selects a session only when the harness can load one.
         when(sessionControl.canLoadSessions()).thenReturn(true);
 
@@ -126,7 +130,7 @@ class SessionLifecycleHandlerTest {
         platformBridgeMock.when(PlatformBridge::prefStoreSafe).thenCallRealMethod();
         platformBridgeMock.when(PlatformBridge::sessionControl).thenCallRealMethod();
         platformBridgeMock.when(PlatformBridge::processControl).thenCallRealMethod();
-        platformBridgeMock.when(() -> PlatformBridge.serviceSafe(org.mockito.ArgumentMatchers.any()))
+        platformBridgeMock.when(() -> PlatformBridge.serviceSafe(any()))
                 .thenCallRealMethod();
         themeManagerMock.when(() -> ThemeManager.getIcon(anyString(), anyInt()))
                 .thenReturn(null);
@@ -188,7 +192,7 @@ class SessionLifecycleHandlerTest {
 
     private List<Session> sessions(Session... s) {
         List<Session> list = new ArrayList<>();
-        java.util.Collections.addAll(list, s);
+        Collections.addAll(list, s);
         return list;
     }
 
@@ -203,7 +207,7 @@ class SessionLifecycleHandlerTest {
         MiniAssistantDialog dialog;
         try {
             dialog = MiniAssistantDialog.getInstance();
-        } catch (java.awt.HeadlessException headless) {
+        } catch (HeadlessException headless) {
             // Headless JVMs cannot construct JDialog; the dispatch contract
             // itself is covered by MiniAssistantDialogTest. Nothing to assert.
             return;
@@ -396,8 +400,8 @@ class SessionLifecycleHandlerTest {
         handler.onSessionLoadFailed("s1", "Internal error: Could not restore model m1");
         flushEdt();
 
-        org.mockito.ArgumentCaptor<ProcessedMessage> bubble =
-                org.mockito.ArgumentCaptor.forClass(ProcessedMessage.class);
+        ArgumentCaptor<ProcessedMessage> bubble =
+                ArgumentCaptor.forClass(ProcessedMessage.class);
         verify(chatPanel).addMessage(bubble.capture());
         assertTrue(bubble.getValue().text().contains("Could not restore model m1"),
                 "the bubble must carry the harness's own cause: " + bubble.getValue().text());
@@ -525,7 +529,7 @@ class SessionLifecycleHandlerTest {
     void syntheticRespondingFinishedEndsTurnAndFiresCallback() throws Exception {
         setUpMocks(false);
         SessionLifecycleHandler handler = newHandler();
-        java.util.concurrent.atomic.AtomicInteger callbacks = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger callbacks = new AtomicInteger();
         handler.setOnTurnEndedCallback(() -> {
             callbacks.incrementAndGet();
             return true;
@@ -550,8 +554,8 @@ class SessionLifecycleHandlerTest {
         handler.onPreambleStarted("sess-1");
         flushEdt();
 
-        org.mockito.ArgumentCaptor<ProcessedMessage> bubble =
-                org.mockito.ArgumentCaptor.forClass(ProcessedMessage.class);
+        ArgumentCaptor<ProcessedMessage> bubble =
+                ArgumentCaptor.forClass(ProcessedMessage.class);
         verify(chatPanel).addMessage(bubble.capture());
         assertEquals(MessageType.notice, bubble.getValue().messageType(),
                 "the preamble marker must render in the notice card, not as bare info text");

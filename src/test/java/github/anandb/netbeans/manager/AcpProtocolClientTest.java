@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import github.anandb.netbeans.support.MapperSupplier;
@@ -254,7 +255,7 @@ class AcpProtocolClientTest {
     private int pendingPermissions() throws Exception {
         Field field = AcpProtocolClient.class.getDeclaredField("pendingPermissions");
         field.setAccessible(true);
-        return ((java.util.concurrent.atomic.AtomicInteger) field.get(client)).get();
+        return ((AtomicInteger) field.get(client)).get();
     }
 
     @Test

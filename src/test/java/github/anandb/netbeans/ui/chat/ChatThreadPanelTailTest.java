@@ -1,6 +1,8 @@
 package github.anandb.netbeans.ui.chat;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,10 +17,10 @@ class ChatThreadPanelTailTest {
     private record Row(String role) { }
 
     private static List<Row> rows(String... roles) {
-        return java.util.Arrays.stream(roles).map(Row::new).toList();
+        return Arrays.stream(roles).map(Row::new).toList();
     }
 
-    private static java.util.function.Function<Row, String> role() {
+    private static Function<Row, String> role() {
         return Row::role;
     }
 

@@ -14,6 +14,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -182,7 +183,7 @@ class AgyLiveAcpSmokeTest {
         System.out.println("configOptions: " + created.path("configOptions"));
         assertTrue(configIds.containsAll(Set.of("model", "thought_level", "mode")),
                 "config options: " + configIds);
-        Set<String> modeIds = new java.util.LinkedHashSet<>();
+        Set<String> modeIds = new LinkedHashSet<>();
         created.path("modes").path("availableModes")
                 .forEach(mode -> modeIds.add(mode.path("id").asText()));
         System.out.println("modes: " + modeIds);
@@ -387,13 +388,13 @@ class AgyLiveAcpSmokeTest {
     }
 
     private static Set<String> fieldNames(JsonNode node) {
-        Set<String> names = new java.util.LinkedHashSet<>();
+        Set<String> names = new LinkedHashSet<>();
         node.fieldNames().forEachRemaining(names::add);
         return names;
     }
 
     private static Set<String> ids(JsonNode options) {
-        Set<String> ids = new java.util.LinkedHashSet<>();
+        Set<String> ids = new LinkedHashSet<>();
         options.forEach(option -> ids.add(option.path("id").asText()));
         return ids;
     }

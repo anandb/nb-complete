@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,7 +52,7 @@ class MessageSenderComposerLockTest {
         statusController = mock(StatusController.class);
         when(statusController.isComposerLocked()).thenReturn(true);
         when(inputArea.getText()).thenAnswer(inv -> input.toString());
-        org.mockito.Mockito.doAnswer(inv -> {
+        doAnswer(inv -> {
             input.setLength(0);
             input.append((String) inv.getArgument(0));
             return null;

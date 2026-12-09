@@ -1,11 +1,19 @@
 package github.anandb.netbeans.ui.chat;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.JLabel;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import javax.swing.JScrollPane;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -60,7 +67,7 @@ class PlanPanelTest {
         // The width comes from the layout now (preferred width is zero), so verify the
         // expanded rows still span the viewport and their labels span the row.
         toggleHeader(panel);
-        java.awt.image.BufferedImage painted = paintAt(panel, 260, 400);
+        BufferedImage painted = paintAt(panel, 260, 400);
         Container rows = (Container) ((JScrollPane) panel.getComponent(1)).getViewport().getView();
         Container firstRow = (Container) rows.getComponent(0);
         assertTrue(rows.getWidth() > 0, "rows laid out, width=" + rows.getWidth());
@@ -72,13 +79,13 @@ class PlanPanelTest {
                 "painting a narrow row must keep the full entry text");
         // Custom paint path: the label must actually draw ink (icon + clipped text),
         // not just keep the model text while rendering nothing.
-        java.awt.Rectangle labelBounds = javax.swing.SwingUtilities.convertRectangle(
+        Rectangle labelBounds = SwingUtilities.convertRectangle(
                 firstRowLabel.getParent(), firstRowLabel.getBounds(), panel);
         assertTrue(paintedInk(painted, labelBounds) > 0,
                 "the ellipsized row label renders ink inside " + labelBounds);
     }
 
-    private static int paintedInk(java.awt.image.BufferedImage image, java.awt.Rectangle area) {
+    private static int paintedInk(BufferedImage image, Rectangle area) {
         int ink = 0;
         for (int y = Math.max(0, area.y); y < Math.min(image.getHeight(), area.y + area.height); y++) {
             for (int x = Math.max(0, area.x); x < Math.min(image.getWidth(), area.x + area.width); x++) {
@@ -90,15 +97,15 @@ class PlanPanelTest {
         return ink;
     }
 
-    private static java.awt.image.BufferedImage paintAt(PlanPanel panel, int width, int height) {
+    private static BufferedImage paintAt(PlanPanel panel, int width, int height) {
         panel.setSize(width, height);
         // Headless: no peer to validate the tree, so lay every container out top-down
         // (a single doLayout() would leave the header's children at width 0 and the
         // label would never reach its paint path).
         layoutTree(panel);
-        java.awt.image.BufferedImage image =
-                new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = image.createGraphics();
+        BufferedImage image =
+                new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
         try {
             panel.paint(g);
         } finally {
@@ -107,10 +114,10 @@ class PlanPanelTest {
         return image;
     }
 
-    private static void layoutTree(java.awt.Container container) {
+    private static void layoutTree(Container container) {
         container.doLayout();
-        for (java.awt.Component child : container.getComponents()) {
-            if (child instanceof java.awt.Container nested) {
+        for (Component child : container.getComponents()) {
+            if (child instanceof Container nested) {
                 layoutTree(nested);
             }
         }
@@ -190,7 +197,7 @@ class PlanPanelTest {
 
     @Test
     void expandedListCapsAtEightRows() {
-        List<PlanEntry> many = new java.util.ArrayList<>();
+        List<PlanEntry> many = new ArrayList<>();
         for (int i = 0; i < 15; i++) {
             many.add(new PlanEntry("p" + i, "pending", "entry " + i));
         }
@@ -212,7 +219,7 @@ class PlanPanelTest {
         // slideout must take its height from the rows every update instead of
         // staying pinned at the height of the first one.
         PlanPanel panel = new PlanPanel();
-        java.util.List<PlanEntry> growing = new java.util.ArrayList<>();
+        List<PlanEntry> growing = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             growing.add(new PlanEntry("p" + i, "pending", "entry " + i));
             panel.setEntries(growing);
@@ -251,7 +258,7 @@ class PlanPanelTest {
         JScrollPane scroll = (JScrollPane) panel.getComponent(1);
         int measured = scroll.getPreferredSize().width;
 
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 40, 0, 40));
+        scroll.setBorder(BorderFactory.createEmptyBorder(0, 40, 0, 40));
 
         assertEquals(measured + 80, scroll.getPreferredSize().width,
                 "the width must be measured from the scrollpane, not kept from the first plan update");
@@ -345,7 +352,7 @@ class PlanPanelTest {
     }
 
     private static JButton findButton(Container container) {
-        for (java.awt.Component child : container.getComponents()) {
+        for (Component child : container.getComponents()) {
             if (child instanceof JButton button) {
                 return button;
             }

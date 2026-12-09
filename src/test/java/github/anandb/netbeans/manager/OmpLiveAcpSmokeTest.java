@@ -12,9 +12,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -96,7 +98,7 @@ class OmpLiveAcpSmokeTest {
             var outcome = result.putObject("outcome");
             outcome.put("outcome", "selected");
             outcome.put("optionId", optionId);
-            return java.util.concurrent.CompletableFuture.completedFuture(result);
+            return CompletableFuture.completedFuture(result);
         });
 
         JsonNode init = request("initialize", Map.of(
@@ -123,7 +125,7 @@ class OmpLiveAcpSmokeTest {
         Set<String> configIds = ids(created.path("configOptions"));
         System.out.println("configOptions: " + created.path("configOptions"));
         assertTrue(configIds.contains("model"), "config options: " + configIds);
-        Set<String> modeIds = new java.util.LinkedHashSet<>();
+        Set<String> modeIds = new LinkedHashSet<>();
         created.path("modes").path("availableModes").forEach(mode -> modeIds.add(mode.path("id").asText()));
         System.out.println("modes: " + modeIds);
 
@@ -217,13 +219,13 @@ class OmpLiveAcpSmokeTest {
     }
 
     private static Set<String> fieldNames(JsonNode node) {
-        Set<String> names = new java.util.LinkedHashSet<>();
+        Set<String> names = new LinkedHashSet<>();
         node.fieldNames().forEachRemaining(names::add);
         return names;
     }
 
     private static Set<String> ids(JsonNode options) {
-        Set<String> ids = new java.util.LinkedHashSet<>();
+        Set<String> ids = new LinkedHashSet<>();
         options.forEach(option -> ids.add(option.path("id").asText()));
         return ids;
     }

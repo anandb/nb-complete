@@ -7,6 +7,8 @@ import github.anandb.netbeans.mcp.input.RenameSessionInput;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -21,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.swing.SwingUtilities;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 
@@ -286,7 +289,7 @@ class EditorToolProviderTest {
         LineCookie lc = mock(LineCookie.class);
         Line.Set lineSet = mock(Line.Set.class);
         when(lc.getLineSet()).thenReturn(lineSet);
-        when(lineSet.getOriginal(org.mockito.ArgumentMatchers.anyInt())).thenReturn(line);
+        when(lineSet.getOriginal(anyInt())).thenReturn(line);
         return lc;
     }
 
@@ -414,7 +417,7 @@ class EditorToolProviderTest {
         openProjectAt(tempDir.toFile());
         File inside = tempDir.resolve("A.java").toFile();
         Line line = mock(Line.class);
-        org.mockito.Mockito.doThrow(new IllegalStateException("no editor"))
+        doThrow(new IllegalStateException("no editor"))
                 .when(line).show(any(), any());
         stubResolvableFile(inside, lineCookie(line));
 
@@ -423,7 +426,7 @@ class EditorToolProviderTest {
 
         assertEquals("ok", result.get("status"));
         // Flush the EDT so the posted show() runs and its failure is swallowed.
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> { });
         verify(line, timeout(5000)).show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.NONE);
     }
 

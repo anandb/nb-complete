@@ -5,6 +5,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
@@ -123,11 +124,11 @@ class PopupProbeTest {
                 "the poll cap guards against scanning every window during a failed right-click");
     }
 
-    private PopupProbe probe(java.util.function.Predicate<JPopupMenu> showing, List<JPopupMenu> injected) {
+    private PopupProbe probe(Predicate<JPopupMenu> showing, List<JPopupMenu> injected) {
         return new PopupProbe("Test", c -> true, p -> true, injected::add, showing);
     }
 
-    private static java.util.function.Predicate<JPopupMenu> always(boolean value) {
+    private static Predicate<JPopupMenu> always(boolean value) {
         return p -> value;
     }
 

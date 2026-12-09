@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -255,7 +256,7 @@ class GitToolProviderTest {
     void gitLogReturnsCommitHistory() throws Exception {
         File repo = initGitRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
-        java.nio.file.Files.writeString(new File(repo, "readme.txt").toPath(), "hello\n");
+        Files.writeString(new File(repo, "readme.txt").toPath(), "hello\n");
         commitAll(repo, "initial commit");
 
         Map<String, Object> result = logExecutor().execute(new GitLogInput(null, null, null));
@@ -298,9 +299,9 @@ class GitToolProviderTest {
         File repo = initGitRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "src.txt");
-        java.nio.file.Files.writeString(src.toPath(), "one\n");
+        Files.writeString(src.toPath(), "one\n");
         commitAll(repo, "first revision");
-        java.nio.file.Files.writeString(src.toPath(), "one\ntwo\n");
+        Files.writeString(src.toPath(), "one\ntwo\n");
         commitAll(repo, "second revision");
 
         Map<String, Object> result = fileHistoryExecutor().execute(new FileHistoryInput(null, "src.txt", null));
@@ -343,7 +344,7 @@ class GitToolProviderTest {
         // A commit dated well before the since filter must be excluded.
         File repo = initGitRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
-        java.nio.file.Files.writeString(new File(repo, "old.txt").toPath(), "x\n");
+        Files.writeString(new File(repo, "old.txt").toPath(), "x\n");
         runGitWithEnv(repo, Map.of(
                 "GIT_AUTHOR_DATE", "2025-01-01T00:00:00",
                 "GIT_COMMITTER_DATE", "2025-01-01T00:00:00"),
@@ -365,7 +366,7 @@ class GitToolProviderTest {
     void gitLogAcceptsExplicitRepoDir() throws Exception {
         File repo = initGitRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
-        java.nio.file.Files.writeString(new File(repo, "f.txt").toPath(), "x\n");
+        Files.writeString(new File(repo, "f.txt").toPath(), "x\n");
         commitAll(repo, "explicit dir commit");
 
         Map<String, Object> result = logExecutor().execute(new GitLogInput(repo.getAbsolutePath(), null, null));
@@ -389,7 +390,7 @@ class GitToolProviderTest {
         File repo = initGitRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "abs.txt");
-        java.nio.file.Files.writeString(src.toPath(), "content\n");
+        Files.writeString(src.toPath(), "content\n");
         commitAll(repo, "abs path commit");
 
         Map<String, Object> result = fileHistoryExecutor().execute(
@@ -405,7 +406,7 @@ class GitToolProviderTest {
         File nested = new File(repo, "src/deep");
         assertTrue(nested.mkdirs());
         File src = new File(nested, "deep.txt");
-        java.nio.file.Files.writeString(src.toPath(), "deep\n");
+        Files.writeString(src.toPath(), "deep\n");
         commitAll(repo, "nested file commit");
 
         Map<String, Object> result = fileHistoryExecutor().execute(

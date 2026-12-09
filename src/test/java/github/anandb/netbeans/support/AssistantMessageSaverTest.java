@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -75,7 +76,7 @@ class AssistantMessageSaverTest {
     @Test
     void saveTooltipShortensHomeDirectory() {
         String home = System.getProperty("user.home", "");
-        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         String marker = windows ? "%USERPROFILE%" : "~";
         assertEquals(marker, AssistantMessageSaver.shortenHome(home));
         assertEquals(marker + "/docs", AssistantMessageSaver.shortenHome(home + "/docs"));

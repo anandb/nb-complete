@@ -4,6 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 import java.util.prefs.Preferences;
 
 import org.junit.jupiter.api.Test;
@@ -28,8 +33,8 @@ class PluginSettingsRoundTripTest {
      * re-applied by the listener slightly later; asserting the eventual value
      * covers both the synchronous setter update and the listener replay.
      */
-    private static boolean eventually(java.util.function.BooleanSupplier condition) {
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+    private static boolean eventually(BooleanSupplier condition) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline) {
             if (condition.getAsBoolean()) {
                 return true;
@@ -45,7 +50,7 @@ class PluginSettingsRoundTripTest {
     }
 
     private static void assertBooleanRoundTrip(String key, boolean original,
-            java.util.function.Consumer<Boolean> setter, java.util.function.BooleanSupplier getter) {
+            Consumer<Boolean> setter, BooleanSupplier getter) {
         try {
             setter.accept(!original);
             assertTrue(eventually(() -> getter.getAsBoolean() == !original), key);
@@ -57,7 +62,7 @@ class PluginSettingsRoundTripTest {
     }
 
     private static void assertIntRoundTrip(String key, int original, int probe,
-            java.util.function.IntConsumer setter, java.util.function.IntSupplier getter) {
+            IntConsumer setter, IntSupplier getter) {
         try {
             setter.accept(probe);
             assertTrue(eventually(() -> getter.getAsInt() == probe), key);

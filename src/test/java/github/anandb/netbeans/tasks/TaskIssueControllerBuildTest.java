@@ -1,5 +1,6 @@
 package github.anandb.netbeans.tasks;
 
+import java.awt.Component;
 import java.util.List;
 
 import javax.swing.JComboBox;
@@ -89,7 +90,7 @@ class TaskIssueControllerBuildTest {
                 && "Alpha".equals(cb.getModel().getElementAt(0))) {
             return (JComboBox<String>) cb;
         }
-        for (java.awt.Component child : root.getComponents()) {
+        for (Component child : root.getComponents()) {
             if (child instanceof JComponent jc) {
                 JComboBox<String> found = findPriorityBox(jc);
                 if (found != null) {
@@ -106,7 +107,7 @@ class TaskIssueControllerBuildTest {
                 && cb.getModel().getElementAt(0) instanceof TaskStatus) {
             return (JComboBox<TaskStatus>) cb;
         }
-        for (java.awt.Component child : root.getComponents()) {
+        for (Component child : root.getComponents()) {
             if (child instanceof JComponent jc) {
                 JComboBox<TaskStatus> found = findStatusBox(jc);
                 if (found != null) {

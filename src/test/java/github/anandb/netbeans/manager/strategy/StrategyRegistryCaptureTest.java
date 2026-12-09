@@ -342,7 +342,7 @@ class StrategyRegistryCaptureTest {
     void aSteeredEchoIsStillCapturedEvenThoughItIsNotDisplayed() {
         SteerEchoes.clear();
         SteerEchoes.expect("ses_capture", "steer_echo_capture_1");
-        github.anandb.netbeans.contract.UIHandler handler = noopHandler();
+        UIHandler handler = noopHandler();
 
         registry().handle(userChunk("steer_echo_capture_1", "hello"), handler);
 

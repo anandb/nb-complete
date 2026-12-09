@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -61,8 +63,8 @@ class VcsDiffRangesTest {
         }
         Process proc = pb.start();
         StringBuilder out = new StringBuilder();
-        try (var reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(proc.getInputStream()))) {
+        try (var reader = new BufferedReader(
+                new InputStreamReader(proc.getInputStream()))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (out.length() > 0) {

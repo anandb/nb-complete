@@ -8,6 +8,8 @@ import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ProcessedMessage;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -218,7 +220,7 @@ class MessageSenderPermissionGuardTest {
     void failedSteerRestoresTextAndAttachments() throws Exception {
         permissionPending(false);
         AttachedFile file = new AttachedFile("notes.txt", "text/plain",
-                "hello".getBytes(java.nio.charset.StandardCharsets.UTF_8), 5, "file:///tmp/notes.txt");
+                "hello".getBytes(StandardCharsets.UTF_8), 5, "file:///tmp/notes.txt");
         attachmentManager.add(file);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
         when(proc.getActiveRunId(SESSION)).thenReturn("run-1");
@@ -281,7 +283,7 @@ class MessageSenderPermissionGuardTest {
         var ctor = payloadType.getDeclaredConstructor(List.class, String.class, List.class);
         ctor.setAccessible(true);
         Object payload = ctor.newInstance(List.of(), "echo-1", attachedFiles);
-        java.lang.reflect.Method m = MessageSender.class.getDeclaredMethod("onPromptFailed",
+        Method m = MessageSender.class.getDeclaredMethod("onPromptFailed",
                 int.class, int.class, boolean.class, String.class, Throwable.class, payloadType);
         m.setAccessible(true);
         m.invoke(sender, gen, -1, steeringSend, text, new RuntimeException("boom"), payload);

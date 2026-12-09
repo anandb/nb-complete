@@ -2,13 +2,19 @@ package github.anandb.netbeans.ui.chat;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import java.awt.Color;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import github.anandb.netbeans.support.PluginSettings;
@@ -41,13 +47,13 @@ class CollapsibleToolPaneTest {
         // Adopting a pane into a composite bubble removes and re-adds it, which
         // fires removeNotify/addNotify. The parameter must still toggle.
         CollapsibleToolPane pane = new CollapsibleToolPane("edit Foo.java", false);
-        javax.swing.JPanel host = new javax.swing.JPanel(null);
+        JPanel host = new JPanel(null);
         host.setSize(600, 200);
         host.add(pane);
         assertNotNull(pane.paramLabel, "a titled parameter creates the label");
         int before = pane.paramLabel.getMouseListeners().length;
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> {
+        SwingUtilities.invokeAndWait(() -> {
             pane.removeNotify();
             pane.addNotify();
         });
@@ -55,9 +61,9 @@ class CollapsibleToolPaneTest {
         assertEquals(before, pane.paramLabel.getMouseListeners().length,
                 "reparenting must re-arm the parameter toggle exactly once");
         boolean expanded = pane.isExpanded();
-        javax.swing.SwingUtilities.invokeAndWait(() -> pane.paramLabel.dispatchEvent(
-                new java.awt.event.MouseEvent(pane.paramLabel,
-                        java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+        SwingUtilities.invokeAndWait(() -> pane.paramLabel.dispatchEvent(
+                new MouseEvent(pane.paramLabel,
+                        MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
                         0, 1, 1, 1, false)));
         assertEquals(!expanded, pane.isExpanded(), "clicking the parameter still toggles");
     }
@@ -72,10 +78,10 @@ class CollapsibleToolPaneTest {
             assertFalse(pane.saveButton.isEnabled(), "save is disabled until a directory is set");
             assertTrue(pane.saveButton.getToolTipText().contains("Settings -> Core Service -> Assistant"),
                     "tooltip names the setting: " + pane.saveButton.getToolTipText());
-            java.awt.Container row = pane.saveButton.getParent();
-            org.junit.jupiter.api.Assertions.assertSame(pane.saveButton, row.getComponent(0),
+            Container row = pane.saveButton.getParent();
+            assertSame(pane.saveButton, row.getComponent(0),
                     "save comes first");
-            org.junit.jupiter.api.Assertions.assertSame(pane.copyButton, row.getComponent(1),
+            assertSame(pane.copyButton, row.getComponent(1),
                     "copy follows save");
         } finally {
             PluginSettings.setMessageSaveDirectory(previous);
@@ -97,6 +103,6 @@ class CollapsibleToolPaneTest {
     @Test
     void codePaneHeaderKeepsCopyOnly() {
         CollapsibleCodePane pane = new CollapsibleCodePane("java", "int x = 1;", true);
-        org.junit.jupiter.api.Assertions.assertNull(pane.saveButton, "code panes keep copy only");
+        assertNull(pane.saveButton, "code panes keep copy only");
     }
 }

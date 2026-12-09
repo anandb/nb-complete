@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Field;
 
 import javax.swing.JCheckBox;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,7 @@ class ACPOptionsPanelDiffFontTest {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         panel.load();
         JCheckBox box = checkbox(panel);
-        assertTrue(javax.swing.SwingUtilities.isDescendingFrom(box, panel),
+        assertTrue(SwingUtilities.isDescendingFrom(box, panel),
                 "the switch must be part of the panel");
         assertTrue(box.isSelected(), "load() must reflect the stored setting");
 

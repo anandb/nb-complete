@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import java.awt.Component;
+import java.util.Arrays;
+
 import javax.swing.Box;
 import javax.swing.JPanel;
 
@@ -34,7 +37,7 @@ class MessageTrimmerTest {
 
     private int bubbleCount() {
         int count = 0;
-        for (java.awt.Component c : container.getComponents()) {
+        for (Component c : container.getComponents()) {
             if (c instanceof MessageBubble) {
                 count++;
             }
@@ -56,7 +59,7 @@ class MessageTrimmerTest {
         trimmer.trim(2, false);
 
         assertEquals(2, bubbleCount());
-        assertTrue(java.util.Arrays.stream(container.getComponents()).noneMatch(c -> c == oldest),
+        assertTrue(Arrays.stream(container.getComponents()).noneMatch(c -> c == oldest),
                 "the oldest bubble must be the one removed");
         verify(scroll).unfixMouseWheel(oldest);
         assertEquals(2, container.getComponentCount(),
@@ -74,7 +77,7 @@ class MessageTrimmerTest {
 
         trimmer.trim(2, false);
 
-        assertTrue(java.util.Arrays.stream(container.getComponents()).anyMatch(c -> c == pinned));
+        assertTrue(Arrays.stream(container.getComponents()).anyMatch(c -> c == pinned));
         assertEquals(3, bubbleCount(), "the cap counts only the two unpinned bubbles after one removal");
     }
 
@@ -107,9 +110,9 @@ class MessageTrimmerTest {
 
         trimmer.trim(2, false);
 
-        assertTrue(java.util.Arrays.stream(container.getComponents()).noneMatch(
+        assertTrue(Arrays.stream(container.getComponents()).noneMatch(
                 c -> c == oldAssistant), "the oldest counted message must go");
-        assertTrue(java.util.Arrays.stream(container.getComponents()).anyMatch(
+        assertTrue(Arrays.stream(container.getComponents()).anyMatch(
                 c -> c == user || c == newAssistant),
                 "the retained messages must stay");
         // Approximation is deliberate: the tool row at the boundary may remain.

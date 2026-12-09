@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
@@ -94,7 +97,7 @@ class VcsUtilsGitTest {
     @Test
     void hasUncommittedChangesFalseWhenRepositoryClean() throws Exception {
         File repo = initGitRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAllGit(repo, "initial");
 
         assertFalse(VcsUtils.hasUncommittedChanges(
@@ -105,9 +108,9 @@ class VcsUtilsGitTest {
     void hasUncommittedChangesTrueForModifiedAndUntrackedFiles() throws Exception {
         File repo = initGitRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAllGit(repo, "initial");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
         assertTrue(new File(repo, "untracked.txt").createNewFile());
 
         assertTrue(VcsUtils.hasUncommittedChanges(
@@ -118,9 +121,9 @@ class VcsUtilsGitTest {
     void backupStashesChangesAndKeepsWorkingDirectory() throws Exception {
         File repo = initGitRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAllGit(repo, "initial");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
         assertTrue(new File(repo, "untracked.txt").createNewFile());
 
         String backupMsg = VcsUtils.backupUncommittedChanges(
@@ -130,7 +133,7 @@ class VcsUtilsGitTest {
                 "backup message should name the changed file: " + backupMsg);
         // The manual stash never resets the working tree: both the
         // modification and the untracked file must survive.
-        assertEquals("one\ntwo\n", java.nio.file.Files.readString(tracked.toPath()),
+        assertEquals("one\ntwo\n", Files.readString(tracked.toPath()),
                 "backup must not remove working-directory changes");
         assertTrue(new File(repo, "untracked.txt").exists(),
                 "untracked files must survive the backup");
@@ -141,7 +144,7 @@ class VcsUtilsGitTest {
     @Test
     void backupReturnsNullWhenRepositoryClean() throws Exception {
         File repo = initGitRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAllGit(repo, "initial");
 
         assertNull(VcsUtils.backupUncommittedChanges(
@@ -152,9 +155,9 @@ class VcsUtilsGitTest {
     void backupSkipsDuplicateWhenWorkingTreeUnchanged() throws Exception {
         File repo = initGitRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAllGit(repo, "initial");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
         assertTrue(new File(repo, "untracked.txt").createNewFile());
 
         String first = VcsUtils.backupUncommittedChanges(
@@ -189,7 +192,7 @@ class VcsUtilsGitTest {
         // but the backup's HEAD lookups fail and it must return null
         // instead of crashing the caller.
         File repo = initGitRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAllGit(repo, "initial");
         assertTrue(new File(repo, ".git/HEAD").delete());
 
@@ -206,8 +209,8 @@ class VcsUtilsGitTest {
         pb.redirectErrorStream(true);
         Process proc = pb.start();
         StringBuilder out = new StringBuilder();
-        try (var reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(proc.getInputStream()))) {
+        try (var reader = new BufferedReader(
+                new InputStreamReader(proc.getInputStream()))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (out.length() > 0) out.append("\n");

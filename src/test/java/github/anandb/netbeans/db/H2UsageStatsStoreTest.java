@@ -14,12 +14,14 @@ import github.anandb.netbeans.model.UsageRecords.ToolTotals;
 import github.anandb.netbeans.model.UsageRecords.UsageSummary;
 import github.anandb.netbeans.model.UsageRecords.UsageUpdateRow;
 import github.anandb.netbeans.model.UsageRecords.GroupTotals;
+import github.anandb.netbeans.contract.SessionStore;
 import github.anandb.netbeans.contract.UsageStatsStore;
 import github.anandb.netbeans.support.PreferenceKeys;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.nio.file.Files;
@@ -33,6 +35,7 @@ import java.util.UUID;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import org.junit.jupiter.api.AfterEach;
@@ -146,11 +149,11 @@ class H2UsageStatsStoreTest {
             assertEquals("list_projects", rs.getString(2));
             assertEquals(1, rs.getLong(3), "call_count stays 1 per execution row");
             assertEquals(7, rs.getLong(4));
-            assertEquals("ok", rs.getString(5).toLowerCase(java.util.Locale.ROOT));
+            assertEquals("ok", rs.getString(5).toLowerCase(Locale.ROOT));
 
             assertTrue(rs.next());
             assertEquals(0, rs.getLong(4), "a negative duration is stored as zero");
-            assertEquals("error", rs.getString(5).toLowerCase(java.util.Locale.ROOT));
+            assertEquals("error", rs.getString(5).toLowerCase(Locale.ROOT));
             assertFalse(rs.next());
         }
     }
@@ -192,7 +195,7 @@ class H2UsageStatsStoreTest {
                         "SELECT duration_ms, status FROM tool_call_usage WHERE session_id = 's1' ORDER BY id")) {
             assertTrue(rs.next());
             assertEquals(0, rs.getLong(1), "a legacy row has no recorded duration");
-            assertEquals("ok", rs.getString(2).toLowerCase(java.util.Locale.ROOT));
+            assertEquals("ok", rs.getString(2).toLowerCase(Locale.ROOT));
             assertTrue(rs.next());
             assertEquals(20, rs.getLong(1));
         }
@@ -874,7 +877,7 @@ class H2UsageStatsStoreTest {
         blocker.deleteOnExit();
         H2UsageStatsStore broken = new H2UsageStatsStore("jdbc:h2:" + blocker.getAbsolutePath() + "/db");
 
-        java.util.logging.Logger jul = java.util.logging.Logger.getLogger(H2UsageStatsStore.class.getName());
+        Logger jul = Logger.getLogger(H2UsageStatsStore.class.getName());
         List<LogRecord> warnings = new ArrayList<>();
         Level previousLevel = jul.getLevel();
         jul.setLevel(Level.WARNING);
@@ -903,7 +906,7 @@ class H2UsageStatsStoreTest {
         blocker.deleteOnExit();
         H2UsageStatsStore broken = new H2UsageStatsStore("jdbc:h2:" + blocker.getAbsolutePath() + "/db");
 
-        java.util.logging.Logger jul = java.util.logging.Logger.getLogger(H2UsageStatsStore.class.getName());
+        Logger jul = Logger.getLogger(H2UsageStatsStore.class.getName());
         List<LogRecord> warnings = new ArrayList<>();
         Level previousLevel = jul.getLevel();
         jul.setLevel(Level.WARNING);
@@ -942,7 +945,7 @@ class H2UsageStatsStoreTest {
         }
     }
 
-    private static Handler captureWarnings(java.util.logging.Logger logger, List<LogRecord> sink) {
+    private static Handler captureWarnings(Logger logger, List<LogRecord> sink) {
         Handler capture = new Handler() {
             @Override
             public void publish(LogRecord record) {
@@ -1051,7 +1054,7 @@ class H2UsageStatsStoreTest {
 
     @Test
     void historyIsCappedAndDropsTheOldest() throws SQLException {
-        int cap = github.anandb.netbeans.contract.SessionStore.INPUT_HISTORY_CAP;
+        int cap = SessionStore.INPUT_HISTORY_CAP;
         for (int i = 0; i < cap + 6; i++) {
             store.appendInputHistory("entry-" + i);
         }
@@ -1067,7 +1070,7 @@ class H2UsageStatsStoreTest {
 
     @Test
     void aHistoryWrittenByAnEarlierBuildIsTrimmedOnLoad() throws SQLException {
-        int cap = github.anandb.netbeans.contract.SessionStore.INPUT_HISTORY_CAP;
+        int cap = SessionStore.INPUT_HISTORY_CAP;
         store.query(1, null, NOW);
         for (int i = 0; i < cap + 40; i++) {
             execute("INSERT INTO input_history (text) VALUES ('old-" + i + "')");

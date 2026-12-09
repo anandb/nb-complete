@@ -41,7 +41,7 @@ class ConversationExporterTest {
     void exportsCombinedActivitySegmentsAndSkipsBlankSegments() {
         JPanel messages = new JPanel();
         MessageBubble combined = bubble(MessageType.tool_call, "", null);
-        combined.putClientProperty("nb-complete.segments", java.util.List.of(
+        combined.putClientProperty("nb-complete.segments", List.of(
                 new CollapsibleToolPane.ToolSegment("thinking", true, null),
                 new CollapsibleToolPane.ToolSegment("  ", false, "Empty"),
                 new CollapsibleToolPane.ToolSegment("result", false, "Read")));

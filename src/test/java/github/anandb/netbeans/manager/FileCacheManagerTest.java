@@ -12,11 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.Map;
-import java.util.Set;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -84,15 +86,15 @@ class FileCacheManagerTest {
 
     @Test
     void relativePathUsesSeparatorBoundaryAndSlashes() {
-        java.io.File root = new java.io.File("/projects/myapp/src");
-        java.io.File child = new java.io.File("/projects/myapp/src/main/Foo.java");
+        File root = new File("/projects/myapp/src");
+        File child = new File("/projects/myapp/src/main/Foo.java");
         assertEquals("main/Foo.java", ProjectPaths.relativeTo(root, child));
 
         // A sibling sharing the root's string prefix is still outside.
-        assertNull(ProjectPaths.relativeTo(new java.io.File("/projects/myapp"),
-                new java.io.File("/projects/myapp2/Foo.java")));
-        assertNull(ProjectPaths.relativeTo(new java.io.File("/projects/myapp"),
-                new java.io.File("/other/path/Foo.java")));
+        assertNull(ProjectPaths.relativeTo(new File("/projects/myapp"),
+                new File("/projects/myapp2/Foo.java")));
+        assertNull(ProjectPaths.relativeTo(new File("/projects/myapp"),
+                new File("/other/path/Foo.java")));
     }
 
     @Test
@@ -162,7 +164,7 @@ class FileCacheManagerTest {
 
     @Test
     void resolvesADirectoryToTheProjectWhoseRootContainsIt() throws Exception {
-        injectRoot("nb", new java.io.File("/work/nb"));
+        injectRoot("nb", new File("/work/nb"));
 
         assertEquals("nb", manager.getProjectName("/work/nb/src/ui"));
         assertNull(manager.getProjectName("/work/other"));
@@ -208,28 +210,28 @@ class FileCacheManagerTest {
         FileObject stale = mock(FileObject.class);
         when(stale.isValid()).thenReturn(false);
 
-        java.io.File rootDir = rootPath.toFile();
+        File rootDir = rootPath.toFile();
         manager.publish(Map.of(
                 "stale", new FileCacheQuery.CachedFile(stale, "p", "stale.java"),
                 kept.getPath(), new FileCacheQuery.CachedFile(kept, "p", "kept.java")), Set.of());
         VcsIgnoreStrategy strategy = new VcsIgnoreStrategy() {
             @Override
-            public boolean isAvailable(java.io.File projectRoot) {
+            public boolean isAvailable(File projectRoot) {
                 return true;
             }
 
             @Override
-            public Set<String> listNonIgnoredFiles(java.io.File projectRoot) {
+            public Set<String> listNonIgnoredFiles(File projectRoot) {
                 return Set.of();
             }
 
             @Override
-            public boolean isIgnored(java.io.File projectRoot, java.io.File file) {
+            public boolean isIgnored(File projectRoot, File file) {
                 return file.getName().equals("ignored.java");
             }
         };
         Method install = FileCacheManager.class.getDeclaredMethod("installListener",
-                FileObject.class, java.io.File.class, String.class, VcsIgnoreStrategy.class);
+                FileObject.class, File.class, String.class, VcsIgnoreStrategy.class);
         install.setAccessible(true);
         install.invoke(manager, root, rootDir, "p", strategy);
         FileChangeListener listener = rootListener(rootDir);
@@ -258,16 +260,16 @@ class FileCacheManagerTest {
     }
 
     @SuppressWarnings("unchecked")
-    private FileChangeListener rootListener(java.io.File root) throws Exception {
-        java.lang.reflect.Field field = FileCacheManager.class.getDeclaredField("rootListeners");
+    private FileChangeListener rootListener(File root) throws Exception {
+        Field field = FileCacheManager.class.getDeclaredField("rootListeners");
         field.setAccessible(true);
-        return ((Map<java.io.File, FileChangeListener>) field.get(manager)).get(root);
+        return ((Map<File, FileChangeListener>) field.get(manager)).get(root);
     }
 
     @SuppressWarnings("unchecked")
-    private void injectRoot(String projectName, java.io.File root) throws Exception {
-        java.lang.reflect.Field field = FileCacheManager.class.getDeclaredField("projectRoots");
+    private void injectRoot(String projectName, File root) throws Exception {
+        Field field = FileCacheManager.class.getDeclaredField("projectRoots");
         field.setAccessible(true);
-        ((Map<String, Set<java.io.File>>) field.get(manager)).put(projectName, Set.of(root));
+        ((Map<String, Set<File>>) field.get(manager)).put(projectName, Set.of(root));
     }
 }

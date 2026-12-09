@@ -1,18 +1,27 @@
 package github.anandb.netbeans.manager;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import github.anandb.netbeans.support.PluginSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,12 +142,12 @@ class AcpProtocolClientEdgeTest {
 
     @Test
     void wrappedRejectionIsReportedWithoutSevereLogging() throws Exception {
-        java.util.logging.Logger jul = java.util.logging.Logger.getLogger(AcpProtocolClient.class.getName());
-        List<java.util.logging.LogRecord> severe = new CopyOnWriteArrayList<>();
-        java.util.logging.Handler capture = new java.util.logging.Handler() {
+        Logger jul = Logger.getLogger(AcpProtocolClient.class.getName());
+        List<LogRecord> severe = new CopyOnWriteArrayList<>();
+        Handler capture = new Handler() {
             @Override
-            public void publish(java.util.logging.LogRecord record) {
-                if (record.getLevel().intValue() >= java.util.logging.Level.SEVERE.intValue()) {
+            public void publish(LogRecord record) {
+                if (record.getLevel().intValue() >= Level.SEVERE.intValue()) {
                     severe.add(record);
                 }
             }
@@ -354,9 +363,9 @@ class AcpProtocolClientEdgeTest {
 
     @Test
     void zeroGlobalIdleTimeoutStillSchedulesWithoutClosing() throws Exception {
-        int oldTimeout = github.anandb.netbeans.support.PluginSettings.getSessionIdleTimeout();
+        int oldTimeout = PluginSettings.getSessionIdleTimeout();
         try {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(0);
+            PluginSettings.setSessionIdleTimeout(0);
             CompletableFuture<JsonNode> pending = client.sendRequest("slow", Map.of());
             server.readFromClient();
             setLastDataTime(client, System.nanoTime() - TimeUnit.SECONDS.toNanos(2));
@@ -365,11 +374,11 @@ class AcpProtocolClientEdgeTest {
 
             assertFalse(pending.isDone());
         } finally {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(oldTimeout);
+            PluginSettings.setSessionIdleTimeout(oldTimeout);
         }
     }
 
-    private static final class FailingInputStream extends java.io.InputStream {
+    private static final class FailingInputStream extends InputStream {
         @Override
         public int read() throws IOException {
             throw new IOException("reader failed");
@@ -403,14 +412,14 @@ class AcpProtocolClientEdgeTest {
         client.checkIdleTimeout();
 
         Exception ex = assertThrows(Exception.class, () -> future.get(1, TimeUnit.SECONDS));
-        assertTrue(ex.getCause() instanceof java.util.concurrent.TimeoutException);
+        assertTrue(ex.getCause() instanceof TimeoutException);
     }
 
     @Test
     void watchdogDoesNotCloseBelowTheGlobalIdleTimeout() throws Exception {
-        int oldTimeout = github.anandb.netbeans.support.PluginSettings.getSessionIdleTimeout();
+        int oldTimeout = PluginSettings.getSessionIdleTimeout();
         try {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(60);
+            PluginSettings.setSessionIdleTimeout(60);
             CompletableFuture<JsonNode> pending = client.sendRequest("slow", Map.of());
             server.readFromClient();
             setLastDataTime(client, System.nanoTime());
@@ -419,15 +428,15 @@ class AcpProtocolClientEdgeTest {
 
             assertFalse(pending.isDone());
         } finally {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(oldTimeout);
+            PluginSettings.setSessionIdleTimeout(oldTimeout);
         }
     }
 
     @Test
     void watchdogClosesWhenTheGlobalIdleTimeoutExpires() throws Exception {
-        int oldTimeout = github.anandb.netbeans.support.PluginSettings.getSessionIdleTimeout();
+        int oldTimeout = PluginSettings.getSessionIdleTimeout();
         try {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(1);
+            PluginSettings.setSessionIdleTimeout(1);
             CompletableFuture<JsonNode> pending = client.sendRequest("slow", Map.of());
             server.readFromClient();
             setLastDataTime(client, System.nanoTime() - TimeUnit.SECONDS.toNanos(2));
@@ -438,16 +447,16 @@ class AcpProtocolClientEdgeTest {
             CompletableFuture<JsonNode> afterClose = client.sendRequest("late", Map.of());
             assertThrows(Exception.class, () -> afterClose.get(1, TimeUnit.SECONDS));
         } finally {
-            github.anandb.netbeans.support.PluginSettings.setSessionIdleTimeout(oldTimeout);
+            PluginSettings.setSessionIdleTimeout(oldTimeout);
         }
     }
 
     private static void setLastDataTime(AcpProtocolClient target, long value) throws Exception {
-        java.lang.reflect.Field field = AcpProtocolClient.class.getDeclaredField("lastDataTime");
+        Field field = AcpProtocolClient.class.getDeclaredField("lastDataTime");
         field.setAccessible(true);
         field.setLong(target, value);
     }
-    private static void waitFor(java.util.function.BooleanSupplier condition) throws Exception {
+    private static void waitFor(BooleanSupplier condition) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
             Thread.sleep(10);

@@ -1,7 +1,9 @@
 package github.anandb.netbeans.support;
 
-import github.anandb.netbeans.model.ModelRecords.MessageClassification;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.model.ModelRecords.MessageClassification;
 import github.anandb.netbeans.model.SessionUpdate;
 import org.junit.jupiter.api.Test;
 
@@ -12,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ToolDataExtractorTest {
 
-    private static final com.fasterxml.jackson.databind.json.JsonMapper MAPPER = MapperSupplier.get();
+    private static final JsonMapper MAPPER = MapperSupplier.get();
 
     /** Wraps a tool-call status string as the JsonNode the wire record carries. */
-    private static com.fasterxml.jackson.databind.JsonNode text(String value) {
+    private static JsonNode text(String value) {
         return value == null ? null : MAPPER.getNodeFactory().textNode(value);
     }
 

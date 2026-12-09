@@ -17,18 +17,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.netbeans.spi.project.ui.support.ProjectCustomizer;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.Lookups;
-import org.openide.util.HelpCtx;
-import org.mockito.MockedStatic;
 
 class MdProjectCustomizerTest {
 
@@ -80,13 +82,13 @@ class MdProjectCustomizerTest {
 
         new MdProjectPropertiesPanel(project, category);
 
-        var captor = org.mockito.ArgumentCaptor.forClass(ActionListener.class);
+        var captor = ArgumentCaptor.forClass(ActionListener.class);
         verify(category).setStoreListener(captor.capture());
         captor.getValue().actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "store"));
 
         assertEquals("build\ndrafts", Files.readString(
                 dir.resolve(".mdproject-ignore"), StandardCharsets.UTF_8)
                 .lines().filter(line -> !line.startsWith("#") && !line.isBlank())
-                .collect(java.util.stream.Collectors.joining("\n")));
+                .collect(Collectors.joining("\n")));
     }
 }

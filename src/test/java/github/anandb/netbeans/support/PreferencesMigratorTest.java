@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -67,8 +68,8 @@ class PreferencesMigratorTest {
         touch(rcPrefs);
         touch(olderVersionPrefs);
         // Make the lower version (30) the more recently modified to prove version beats mtime.
-        Files.setLastModifiedTime(olderVersionPrefs.toPath(), java.nio.file.attribute.FileTime.fromMillis(2_000_000));
-        Files.setLastModifiedTime(rcPrefs.toPath(), java.nio.file.attribute.FileTime.fromMillis(1_000_000));
+        Files.setLastModifiedTime(olderVersionPrefs.toPath(), FileTime.fromMillis(2_000_000));
+        Files.setLastModifiedTime(rcPrefs.toPath(), FileTime.fromMillis(1_000_000));
 
         String oldRoot = System.getProperty("netbeans.default_userdir_root");
         setProp("netbeans.default_userdir_root", root.getAbsolutePath());
@@ -105,7 +106,7 @@ class PreferencesMigratorTest {
         File newerPrefs = PreferencesMigrator.preferencesFile(new File(root, "32"));
         touch(rcPrefs);
         touch(newerPrefs);
-        Files.setLastModifiedTime(newerPrefs.toPath(), java.nio.file.attribute.FileTime.fromMillis(2_000_000));
+        Files.setLastModifiedTime(newerPrefs.toPath(), FileTime.fromMillis(2_000_000));
 
         String oldRoot = System.getProperty("netbeans.default_userdir_root");
         setProp("netbeans.default_userdir_root", root.getAbsolutePath());

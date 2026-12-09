@@ -3,6 +3,7 @@ package github.anandb.netbeans.support;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class AppLinksTest {
 
@@ -87,7 +88,7 @@ class AppLinksTest {
         String old = System.getProperty(key);
         try {
             System.clearProperty(key);
-            org.junit.jupiter.api.Assertions.assertNull(AppLinks.userGuideUrl());
+            assertNull(AppLinks.userGuideUrl());
             System.setProperty(key, "https://example.test/guide");
             assertEquals("https://example.test/guide", AppLinks.userGuideUrl());
         } finally {

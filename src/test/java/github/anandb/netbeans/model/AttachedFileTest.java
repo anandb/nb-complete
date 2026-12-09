@@ -1,8 +1,11 @@
 package github.anandb.netbeans.model;
 
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,7 +93,7 @@ class AttachedFileTest {
     @Test
     void trimsOnlyAUtf8CharacterSplitAtSniffLimit() {
         byte[] data = new byte[8 * 1024 + 1];
-        java.util.Arrays.fill(data, 0, 8 * 1024 - 1, (byte) 'a');
+        Arrays.fill(data, 0, 8 * 1024 - 1, (byte) 'a');
         data[8 * 1024 - 1] = (byte) 0xe2;
         data[8 * 1024] = (byte) 0x82;
         AttachedFile split = new AttachedFile("large.unknown", "application/octet-stream", data, data.length,
@@ -101,10 +104,10 @@ class AttachedFileTest {
     @Test
     void readEmbeddedRejectsOversizedFileBeforeReadingContents() throws Exception {
         Path path = temp.resolve("oversized.bin");
-        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(path.toFile(), "rw")) {
+        try (RandomAccessFile file = new RandomAccessFile(path.toFile(), "rw")) {
             file.setLength(11L * 1024 * 1024);
         }
-        assertThrows(java.io.IOException.class,
+        assertThrows(IOException.class,
                 () -> AttachedFile.readEmbedded(path.toFile(), 10L * 1024 * 1024));
     }
 

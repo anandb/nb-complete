@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
@@ -28,7 +32,7 @@ class VcsUtilsHgTest {
 
     @BeforeEach
     void assumeHgAvailable() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(
+        assumeTrue(
                 isBinaryAvailable("hg", "--version"), "hg not available on this machine");
     }
 
@@ -100,7 +104,7 @@ class VcsUtilsHgTest {
     @Test
     void hasUncommittedChangesFalseWhenRepositoryClean() throws Exception {
         File repo = initHgRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAll(repo, "initial");
 
         assertFalse(VcsUtils.hasUncommittedChanges(
@@ -111,9 +115,9 @@ class VcsUtilsHgTest {
     void hasUncommittedChangesTrueForModifiedFile() throws Exception {
         File repo = initHgRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAll(repo, "initial");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
 
         assertTrue(VcsUtils.hasUncommittedChanges(
                 VcsUtils.findVcsInfo(repo.getAbsolutePath())));
@@ -122,7 +126,7 @@ class VcsUtilsHgTest {
     @Test
     void hasUncommittedChangesTrueForUntrackedFile() throws Exception {
         File repo = initHgRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAll(repo, "initial");
         assertTrue(new File(repo, "untracked.txt").createNewFile());
 
@@ -134,9 +138,9 @@ class VcsUtilsHgTest {
     void backupShelvesChangesAndKeepsWorkingDirectory() throws Exception {
         File repo = initHgRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAll(repo, "initial");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
         assertTrue(new File(repo, "untracked.txt").createNewFile());
 
         VcsUtils.VcsInfo info = VcsUtils.findVcsInfo(repo.getAbsolutePath());
@@ -146,7 +150,7 @@ class VcsUtilsHgTest {
         // directory is left untouched (--keep semantics).
         assertTrue(backupMsg != null && backupMsg.contains("tracked.txt"),
                 "backup message should name the changed file: " + backupMsg);
-        assertEquals("one\ntwo\n", java.nio.file.Files.readString(tracked.toPath()),
+        assertEquals("one\ntwo\n", Files.readString(tracked.toPath()),
                 "backup must not remove working-directory changes");
         assertTrue(new File(repo, "untracked.txt").exists(),
                 "untracked files must survive the backup");
@@ -159,7 +163,7 @@ class VcsUtilsHgTest {
     @Test
     void backupReturnsNullWhenRepositoryClean() throws Exception {
         File repo = initHgRepo();
-        java.nio.file.Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
+        Files.writeString(new File(repo, "tracked.txt").toPath(), "one\n");
         commitAll(repo, "initial");
 
         assertNull(VcsUtils.backupUncommittedChanges(
@@ -170,15 +174,15 @@ class VcsUtilsHgTest {
     void backupReplacesPreviousBackupShelf() throws Exception {
         File repo = initHgRepo();
         File tracked = new File(repo, "tracked.txt");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\n");
+        Files.writeString(tracked.toPath(), "one\n");
         commitAll(repo, "initial");
 
         // First backup, then a further change and a second backup: the
         // second must succeed without a duplicate-shelf error.
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\n");
         String first = VcsUtils.backupUncommittedChanges(VcsUtils.findVcsInfo(repo.getAbsolutePath()));
         assertNotNull(first, "first backup should shelve something");
-        java.nio.file.Files.writeString(tracked.toPath(), "one\ntwo\nthree\n");
+        Files.writeString(tracked.toPath(), "one\ntwo\nthree\n");
         String second = VcsUtils.backupUncommittedChanges(VcsUtils.findVcsInfo(repo.getAbsolutePath()));
 
         assertTrue(second != null && second.contains("tracked.txt"));
@@ -195,8 +199,8 @@ class VcsUtilsHgTest {
         pb.environment().put("HGRCPATH", "");
         Process proc = pb.start();
         StringBuilder out = new StringBuilder();
-        try (var reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(proc.getInputStream()))) {
+        try (var reader = new BufferedReader(
+                new InputStreamReader(proc.getInputStream()))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (out.length() > 0) out.append("\n");

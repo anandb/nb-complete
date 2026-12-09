@@ -26,7 +26,9 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
+import github.anandb.netbeans.ui.components.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
+import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
  * The five appearance overrides replaced system properties, so the panel must show the stored
@@ -65,9 +67,9 @@ class ACPOptionsPanelAppearanceTest {
         PluginSettings.setChatBackgroundDark(chatDark);
         PluginSettings.setChatFontFamily(fontFamily);
         // The setters do not reach the UI caches, so a later test would see this font/colour.
-        github.anandb.netbeans.ui.rendering.ThemeManager.clearFontCache();
-        github.anandb.netbeans.ui.rendering.ThemeManager.reloadTheme();
-        github.anandb.netbeans.ui.components.UIUtils.clearFontStackCache();
+        ThemeManager.clearFontCache();
+        ThemeManager.reloadTheme();
+        UIUtils.clearFontStackCache();
     }
 
     @Test

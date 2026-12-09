@@ -5,6 +5,7 @@ import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.ui.history.FakeLogEntries;
 
+import java.awt.Component;
 import java.util.List;
 
 import javax.swing.JList;
@@ -99,7 +100,7 @@ class ShowHistoryCopyMessageHookTest {
     }
 
     private static JMenuItem findItem(JPopupMenu popup, String text) {
-        for (java.awt.Component component : popup.getComponents()) {
+        for (Component component : popup.getComponents()) {
             if (component instanceof JMenuItem item && text.equals(item.getText())) {
                 return item;
             }

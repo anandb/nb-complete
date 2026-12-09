@@ -6,11 +6,16 @@ import github.anandb.netbeans.model.McpAuthMode;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.BufferedReader;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.Map;
 
@@ -19,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openide.util.RequestProcessor;
 
+import jakarta.servlet.AsyncContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -150,18 +156,18 @@ class MessageServletTest {
         when(c.request.getHeader("Authorization")).thenReturn("Bearer wrong-token");
         // The authorized path continues into the async pipeline; we only need
         // to prove the 403 gate was NOT taken. startAsync must be reached.
-        jakarta.servlet.AsyncContext ctx = mock(jakarta.servlet.AsyncContext.class);
+        AsyncContext ctx = mock(AsyncContext.class);
         when(c.request.startAsync()).thenReturn(ctx);
         when(ctx.getResponse()).thenReturn(c.response);
         when(c.request.getReader()).thenReturn(
-                new java.io.BufferedReader(new java.io.StringReader("{}")));
+                new BufferedReader(new StringReader("{}")));
 
         servlet(McpAuthMode.NONE).doPost(c.request, c.response);
 
         verify(c.request).startAsync();
-        verify(c.response, org.mockito.Mockito.never()).setStatus(403);
-        verify(ctx, org.mockito.Mockito.timeout(5000)).complete();
-        verify(c.response, org.mockito.Mockito.timeout(5000)).setStatus(400);
+        verify(c.response, never()).setStatus(403);
+        verify(ctx, timeout(5000)).complete();
+        verify(c.response, timeout(5000)).setStatus(400);
     }
 
     // ---- tool errors --------------------------------------------------------
@@ -217,17 +223,17 @@ class MessageServletTest {
     /** Runs one JSON-RPC tools/call through the servlet and returns the written body. */
     private String callTool(String name) throws Exception {
         Captured c = new Captured();
-        jakarta.servlet.AsyncContext ctx = mock(jakarta.servlet.AsyncContext.class);
+        AsyncContext ctx = mock(AsyncContext.class);
         when(c.request.startAsync()).thenReturn(ctx);
         when(ctx.getResponse()).thenReturn(c.response);
         when(ctx.getRequest()).thenReturn(c.request);
-        when(c.request.getReader()).thenReturn(new java.io.BufferedReader(
-                new java.io.StringReader("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+        when(c.request.getReader()).thenReturn(new BufferedReader(
+                new StringReader("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
                         + "\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}")));
 
         servlet(McpAuthMode.NONE).doPost(c.request, c.response);
 
-        verify(ctx, org.mockito.Mockito.timeout(5000)).complete();
+        verify(ctx, timeout(5000)).complete();
         return c.body.toString();
     }
 
@@ -262,8 +268,8 @@ class MessageServletTest {
 
         servlet(McpAuthMode.NONE).doOptions(c.request, c.response);
 
-        verify(c.response, org.mockito.Mockito.never())
-                .setHeader(org.mockito.ArgumentMatchers.eq("Access-Control-Allow-Origin"), any());
+        verify(c.response, never())
+                .setHeader(eq("Access-Control-Allow-Origin"), any());
     }
 
     @Test

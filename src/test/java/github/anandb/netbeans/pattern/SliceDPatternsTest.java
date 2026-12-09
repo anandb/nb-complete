@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
+
 import org.junit.jupiter.api.Test;
 
 class SliceDPatternsTest {
@@ -59,6 +61,6 @@ class SliceDPatternsTest {
     @Test
     void pathSeparator() {
         assertEquals(System.getenv("PATH") == null ? 1 : 2,
-                PathSeparatorPattern.split("a" + java.io.File.pathSeparator + "b").length > 1 ? 2 : 1);
+                PathSeparatorPattern.split("a" + File.pathSeparator + "b").length > 1 ? 2 : 1);
     }
 }

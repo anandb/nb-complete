@@ -8,6 +8,7 @@ import java.awt.event.MouseWheelEvent;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JLayeredPane;
+import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -28,7 +29,7 @@ class ScrollControllerUserScrollTest {
         JScrollPane[] pane = new JScrollPane[1];
         ScrollController[] controller = new ScrollController[1];
         SwingUtilities.invokeAndWait(() -> {
-            pane[0] = new JScrollPane(new javax.swing.JPanel());
+            pane[0] = new JScrollPane(new JPanel());
             controller[0] = new ScrollController(pane[0], pane[0], new JLayeredPane());
             controller[0].setUserScrollListener(fired::incrementAndGet);
         });
@@ -68,7 +69,7 @@ class ScrollControllerUserScrollTest {
         JScrollPane[] pane = new JScrollPane[1];
         ScrollController[] controller = new ScrollController[1];
         SwingUtilities.invokeAndWait(() -> {
-            pane[0] = new JScrollPane(new javax.swing.JPanel());
+            pane[0] = new JScrollPane(new JPanel());
             controller[0] = new ScrollController(pane[0], pane[0], new JLayeredPane());
             controller[0].setUserScrollListener(fired::incrementAndGet);
         });

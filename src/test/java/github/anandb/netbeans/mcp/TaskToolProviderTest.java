@@ -13,9 +13,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -630,7 +632,7 @@ class TaskToolProviderTest {
     void searchLimitsResultsToTen() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         when(taskRepositoryControl.displayNameOf("repo1")).thenReturn("My Tasks");
-        List<TaskRecord> many = new java.util.ArrayList<>();
+        List<TaskRecord> many = new ArrayList<>();
         for (int i = 0; i < 15; i++) {
             many.add(mockTaskRecord("t-" + i, "Login item " + i));
         }
@@ -844,7 +846,7 @@ class TaskToolProviderTest {
 
         executor.execute(new UpdateTaskInput("repo1", "t-1", null, "open", null, null, null, null, null, null));
         ArgumentCaptor<TaskRecord> reopenCaptor = ArgumentCaptor.forClass(TaskRecord.class);
-        verify(taskRepositoryControl, org.mockito.Mockito.times(2))
+        verify(taskRepositoryControl, times(2))
                 .update(eq("repo1"), reopenCaptor.capture());
         assertEquals("open", reopenCaptor.getValue().status());
     }

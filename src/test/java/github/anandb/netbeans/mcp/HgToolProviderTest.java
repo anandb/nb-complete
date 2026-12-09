@@ -7,6 +7,7 @@ import github.anandb.netbeans.mcp.input.HgStatusInput;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -71,7 +73,7 @@ class HgToolProviderTest {
     void assumeHgAvailable() {
         // Skip cleanly when the runner image has no Mercurial — GitHub's
         // ubuntu-latest package list is not guaranteed.
-        org.junit.jupiter.api.Assumptions.assumeTrue(
+        assumeTrue(
                 isBinaryAvailable("hg", "--version"), "hg not available on this machine");
     }
 
@@ -259,9 +261,9 @@ class HgToolProviderTest {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "src.txt");
-        java.nio.file.Files.writeString(src.toPath(), "one\n");
+        Files.writeString(src.toPath(), "one\n");
         commitAll(repo, "first");
-        java.nio.file.Files.writeString(src.toPath(), "one\ntwo\n");
+        Files.writeString(src.toPath(), "one\ntwo\n");
 
         Map<String, Object> result = diffExecutor().execute(new HgDiffInput(null, null));
 
@@ -275,11 +277,11 @@ class HgToolProviderTest {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "src.txt");
-        java.nio.file.Files.writeString(src.toPath(), "one\n");
+        Files.writeString(src.toPath(), "one\n");
         commitAll(repo, "first");
         // Second change stays uncommitted: hg diff -r tip compares the
         // working directory against the tip revision.
-        java.nio.file.Files.writeString(src.toPath(), "one\ntwo\n");
+        Files.writeString(src.toPath(), "one\ntwo\n");
 
         Map<String, Object> result = diffExecutor().execute(new HgDiffInput(null, "tip"));
 
@@ -292,7 +294,7 @@ class HgToolProviderTest {
     void hgLogReturnsCommitHistory() throws Exception {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
-        java.nio.file.Files.writeString(new File(repo, "readme.txt").toPath(), "hello\n");
+        Files.writeString(new File(repo, "readme.txt").toPath(), "hello\n");
         commitAll(repo, "initial commit");
 
         Map<String, Object> result = logExecutor().execute(new HgLogInput(null, null, null));
@@ -308,7 +310,7 @@ class HgToolProviderTest {
         // A commit dated well before the since filter must be excluded.
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
-        java.nio.file.Files.writeString(new File(repo, "old.txt").toPath(), "x\n");
+        Files.writeString(new File(repo, "old.txt").toPath(), "x\n");
         runHg(repo, "hg", "commit", "-q", "-A", "-u", "test <test@example.com>",
                 "-m", "old commit", "--date", "2025-01-01 00:00");
 
@@ -368,9 +370,9 @@ class HgToolProviderTest {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "src.txt");
-        java.nio.file.Files.writeString(src.toPath(), "one\n");
+        Files.writeString(src.toPath(), "one\n");
         commitAll(repo, "first revision");
-        java.nio.file.Files.writeString(src.toPath(), "one\ntwo\n");
+        Files.writeString(src.toPath(), "one\ntwo\n");
         commitAll(repo, "second revision");
 
         Map<String, Object> result = fileHistoryExecutor().execute(new HgFileHistoryInput(null, "src.txt", null));
@@ -387,7 +389,7 @@ class HgToolProviderTest {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());
         openProjectAt(repo);
         File src = new File(repo, "abs.txt");
-        java.nio.file.Files.writeString(src.toPath(), "content\n");
+        Files.writeString(src.toPath(), "content\n");
         commitAll(repo, "abs path commit");
 
         Map<String, Object> result = fileHistoryExecutor().execute(
@@ -404,7 +406,7 @@ class HgToolProviderTest {
         File nested = new File(repo, "src/deep");
         assertTrue(nested.mkdirs());
         File src = new File(nested, "deep.txt");
-        java.nio.file.Files.writeString(src.toPath(), "deep\n");
+        Files.writeString(src.toPath(), "deep\n");
         commitAll(repo, "nested file commit");
 
         Map<String, Object> result = fileHistoryExecutor().execute(

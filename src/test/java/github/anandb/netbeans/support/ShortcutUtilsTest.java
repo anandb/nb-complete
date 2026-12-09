@@ -4,6 +4,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
+import org.openide.util.Utilities;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,7 +48,7 @@ class ShortcutUtilsTest {
 
     @Test
     void parsesNetBeansShortcutNamesAndModifiers() {
-        boolean mac = org.openide.util.Utilities.isMac();
+        boolean mac = Utilities.isMac();
         String modifier = mac ? "Cmd + Option + Shift + " : "Ctrl + Alt + Shift + ";
         assertEquals(modifier + "J", ShortcutUtils.parseShortcutFilename("DAS-J"));
         assertEquals("", ShortcutUtils.parseShortcutFilename("plain"));
@@ -57,7 +58,7 @@ class ShortcutUtilsTest {
 
     @Test
     void formatsAllNetBeansSpecialKeyNames() {
-        boolean mac = org.openide.util.Utilities.isMac();
+        boolean mac = Utilities.isMac();
         String[][] keys = {
             {"DELETE", "Delete"}, {"INSERT", "Insert"}, {"ENTER", "Enter"}, {"PAGE_UP", "Page Up"},
             {"PAGE_DOWN", "Page Down"}, {"HOME", "Home"}, {"END", "End"}, {"ESCAPE", "Escape"},

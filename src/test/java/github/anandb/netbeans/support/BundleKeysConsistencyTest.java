@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,7 +55,7 @@ class BundleKeysConsistencyTest {
     @Test
     void everyAnnotatedBundleKeyExistsInThePropertiesFile() throws IOException {
         // key -> packages that need it (report only the first offender per key)
-        List<String> failures = new java.util.ArrayList<>();
+        List<String> failures = new ArrayList<>();
         try (Stream<Path> javaFiles = Files.walk(JAVA_ROOT)) {
             for (Path javaFile : (Iterable<Path>) javaFiles
                     .filter(p -> p.toString().endsWith(".java"))::iterator) {
@@ -96,7 +97,7 @@ class BundleKeysConsistencyTest {
 
     @Test
     void everyDirectGetMessageKeyExistsInThePropertiesFile() throws IOException {
-        List<String> failures = new java.util.ArrayList<>();
+        List<String> failures = new ArrayList<>();
         Map<String, String> typePackages = indexTypePackages();
         try (Stream<Path> javaFiles = Files.walk(JAVA_ROOT)) {
             for (Path javaFile : (Iterable<Path>) javaFiles

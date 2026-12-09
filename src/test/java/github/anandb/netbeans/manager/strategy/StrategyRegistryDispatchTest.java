@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -441,7 +442,7 @@ class StrategyRegistryDispatchTest {
 
     private ProcessedMessage captureDisplayed() {
         ArgumentCaptor<ProcessedMessage> captor = ArgumentCaptor.forClass(ProcessedMessage.class);
-        verify(handler, org.mockito.Mockito.atLeastOnce()).displayMessage(captor.capture());
+        verify(handler, atLeastOnce()).displayMessage(captor.capture());
         return captor.getValue();
     }
 

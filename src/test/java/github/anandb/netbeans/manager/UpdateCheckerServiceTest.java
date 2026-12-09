@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiPredicate;
 import java.util.concurrent.Executor;
+import java.util.prefs.Preferences;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSession;
@@ -318,7 +319,7 @@ class UpdateCheckerServiceTest {
         }
     }
 
-    private static void restore(java.util.prefs.Preferences prefs, String key, String value) {
+    private static void restore(Preferences prefs, String key, String value) {
         if (value == null) {
             prefs.remove(key);
         } else {

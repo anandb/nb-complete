@@ -1,5 +1,6 @@
 package github.anandb.netbeans.db;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -97,7 +98,7 @@ class SqlTest {
     void schemaScriptIsBundled() throws Exception {
         try (var in = Sql.class.getResourceAsStream("schema.sql")) {
             assertTrue(in != null, "schema.sql must be packaged next to Sql");
-            String script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             for (String table : List.of("usage_meta", "usage_update", "prompt_usage", "message_event",
                     "tool_call_usage", "input_history", "session_meta", "pinned_message", "harness_model")) {
                 assertTrue(script.contains("CREATE TABLE IF NOT EXISTS " + table), table);
@@ -114,7 +115,7 @@ class SqlTest {
     void schemaScriptHasNoStatementBodySemicolon() throws Exception {
         String script;
         try (var in = Sql.class.getResourceAsStream("schema.sql")) {
-            script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
         String withoutComments = script.replaceAll("(?m)^\\s*--.*$", "");
         long statements = Pattern.compile("(?m)^\\s*CREATE\\b[^;]*;")

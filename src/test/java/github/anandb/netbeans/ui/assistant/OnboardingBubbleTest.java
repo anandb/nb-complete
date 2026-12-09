@@ -1,7 +1,16 @@
 package github.anandb.netbeans.ui.assistant;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.BinaryResolver;
 
@@ -22,7 +31,7 @@ class OnboardingBubbleTest {
     @Test
     void constructsEmptyChooser() {
         assertDoesNotThrow(() -> {
-            OnboardingBubble bubble = new OnboardingBubble(java.util.List.of(),
+            OnboardingBubble bubble = new OnboardingBubble(List.of(),
                     (id, path) -> { });
             assertNotNull(bubble);
         });
@@ -32,7 +41,7 @@ class OnboardingBubbleTest {
     void constructsWithDetectedHarness() {
         assertDoesNotThrow(() -> {
             OnboardingBubble bubble = new OnboardingBubble(
-                    java.util.List.of(new BinaryResolver.FoundBinary("goose", "Goose", "/usr/bin/goose")),
+                    List.of(new BinaryResolver.FoundBinary("goose", "Goose", "/usr/bin/goose")),
                     (id, path) -> { });
             assertNotNull(bubble);
         });
@@ -54,17 +63,17 @@ class OnboardingBubbleTest {
 
     @Test
     void closeButtonPresentOnlyWhenDismissable() {
-        String closeLabel = org.openide.util.NbBundle.getMessage(
+        String closeLabel = NbBundle.getMessage(
                 UIBundle.class, "OnboardingBubble.Button.Close");
 
-        OnboardingBubble dismissable = new OnboardingBubble(java.util.List.of(),
+        OnboardingBubble dismissable = new OnboardingBubble(List.of(),
                 (id, path) -> { }, () -> { });
         assertTrue(containsButton(dismissable, closeLabel),
                 "Close button must be offered when a dismiss callback is supplied");
 
-        OnboardingBubble nonDismissable = new OnboardingBubble(java.util.List.of(),
+        OnboardingBubble nonDismissable = new OnboardingBubble(List.of(),
                 (id, path) -> { });
-        org.junit.jupiter.api.Assertions.assertFalse(containsButton(nonDismissable, closeLabel),
+        Assertions.assertFalse(containsButton(nonDismissable, closeLabel),
                 "First-install view must be non-dismissable (no Close button)");
     }
 
@@ -72,9 +81,9 @@ class OnboardingBubbleTest {
     void showsTheHarnessSignInCommandAndHint() {
         // The chooser must spell out how to authenticate, not just warn about it.
         OnboardingBubble bubble = new OnboardingBubble(
-                java.util.List.of(new BinaryResolver.FoundBinary("kilo", "Kilo Code", "/usr/local/bin/kilo")),
+                List.of(new BinaryResolver.FoundBinary("kilo", "Kilo Code", "/usr/local/bin/kilo")),
                 (id, path) -> { });
-        java.util.List<String> texts = new java.util.ArrayList<>();
+        List<String> texts = new ArrayList<>();
         collectTexts(bubble, texts);
         assertTrue(texts.stream().anyMatch(t -> t.contains("kilo auth login")),
                 "sign-in command missing from chooser: " + texts);
@@ -84,11 +93,11 @@ class OnboardingBubbleTest {
 
     @Test
     void limitedSupportSectionIsExpandedByDefaultAndCollapses() {
-        OnboardingBubble bubble = new OnboardingBubble(java.util.List.of(),
+        OnboardingBubble bubble = new OnboardingBubble(List.of(),
                 (id, path) -> { });
-        javax.swing.JButton header = findButtonContaining(bubble, "limited ACP support");
+        JButton header = findButtonContaining(bubble, "limited ACP support");
         assertNotNull(header, "limited-support section header must exist");
-        java.util.List<String> texts = new java.util.ArrayList<>();
+        List<String> texts = new ArrayList<>();
         collectTexts(bubble, texts);
         assertTrue(texts.stream().anyMatch(t -> t.contains("harnesses implement only part of ACP")),
                 "section must say the harnesses are limited, not the plugin: " + texts);
@@ -97,14 +106,14 @@ class OnboardingBubbleTest {
         assertTrue(header.getText().startsWith("> "), "section must collapse on click: " + header.getText());
     }
 
-    private static javax.swing.JButton findButtonContaining(java.awt.Container container, String text) {
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JButton button && button.getText() != null
+    private static JButton findButtonContaining(Container container, String text) {
+        for (Component comp : container.getComponents()) {
+            if (comp instanceof JButton button && button.getText() != null
                     && button.getText().contains(text)) {
                 return button;
             }
-            if (comp instanceof java.awt.Container child) {
-                javax.swing.JButton found = findButtonContaining(child, text);
+            if (comp instanceof Container child) {
+                JButton found = findButtonContaining(child, text);
                 if (found != null) {
                     return found;
                 }
@@ -113,25 +122,25 @@ class OnboardingBubbleTest {
         return null;
     }
 
-    private static void collectTexts(java.awt.Container container, java.util.List<String> out) {
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JLabel label && label.getText() != null) {
+    private static void collectTexts(Container container, List<String> out) {
+        for (Component comp : container.getComponents()) {
+            if (comp instanceof JLabel label && label.getText() != null) {
                 out.add(label.getText());
-            } else if (comp instanceof javax.swing.JTextArea area) {
+            } else if (comp instanceof JTextArea area) {
                 out.add(area.getText());
             }
-            if (comp instanceof java.awt.Container child) {
+            if (comp instanceof Container child) {
                 collectTexts(child, out);
             }
         }
     }
 
-    private static boolean containsButton(java.awt.Container container, String label) {
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JButton button && label.equals(button.getText())) {
+    private static boolean containsButton(Container container, String label) {
+        for (Component comp : container.getComponents()) {
+            if (comp instanceof JButton button && label.equals(button.getText())) {
                 return true;
             }
-            if (comp instanceof java.awt.Container child && containsButton(child, label)) {
+            if (comp instanceof Container child && containsButton(child, label)) {
                 return true;
             }
         }
@@ -139,6 +148,6 @@ class OnboardingBubbleTest {
     }
 
     private static void assertEquals(String expected, String actual) {
-        org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
+        Assertions.assertEquals(expected, actual);
     }
 }

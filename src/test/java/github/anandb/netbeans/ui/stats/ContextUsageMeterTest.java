@@ -1,5 +1,8 @@
 package github.anandb.netbeans.ui.stats;
 
+import java.awt.Point;
+import java.text.NumberFormat;
+
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -63,8 +66,8 @@ class ContextUsageMeterTest {
         String tip = m.getToolTipText();
         // Existing bundle key: "Context Usage: {0}/{1} tokens"
         String expected = NbBundle.getMessage(UIBundle.class,
-                "HINT_ContextUsage", java.text.NumberFormat.getInstance().format(12400L),
-                java.text.NumberFormat.getInstance().format(200000L));
+                "HINT_ContextUsage", NumberFormat.getInstance().format(12400L),
+                NumberFormat.getInstance().format(200000L));
         assertEquals(expected, tip);
         assertTrue(tip.contains("right-click for options"));
     }
@@ -73,7 +76,7 @@ class ContextUsageMeterTest {
     void tooltipIsAnchoredAboveTheMeter() {
         ContextUsageMeter m = new ContextUsageMeter();
         m.setUsage(100, 200);
-        java.awt.Point location = m.getToolTipLocation(null);
+        Point location = m.getToolTipLocation(null);
         assertNotNull(location);
         assertTrue(location.y < 0, "tooltip must sit above the meter, was y=" + location.y);
     }

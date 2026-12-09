@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -139,7 +140,7 @@ class MessageSenderTurnRoutesTest {
 
         sender.sendCompactCommand();
 
-        verify(proc).sendMessage(SESSION, "/compact", null, java.util.List.of());
+        verify(proc).sendMessage(SESSION, "/compact", null, List.of());
         assertEquals("keep this draft", input.toString());
         verify(inputArea, never()).setText("");
     }
@@ -394,7 +395,7 @@ class MessageSenderTurnRoutesTest {
 
         sender.sendMessage();
 
-        verify(proc).sendMessage(SESSION, "/steer hello", null, java.util.List.of());
+        verify(proc).sendMessage(SESSION, "/steer hello", null, List.of());
         verify(proc, never()).steerMessage(anyString(), anyString(), any());
         verify(queue, never()).enqueue(anyString());
     }
@@ -407,7 +408,7 @@ class MessageSenderTurnRoutesTest {
 
         sender.sendMessage();
 
-        verify(proc).sendMessage(SESSION, "/steer keep it focused", null, java.util.List.of());
+        verify(proc).sendMessage(SESSION, "/steer keep it focused", null, List.of());
     }
 
     @Test

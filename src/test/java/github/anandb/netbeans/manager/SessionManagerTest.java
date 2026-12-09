@@ -34,7 +34,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.List;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
@@ -52,9 +54,11 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,7 +111,7 @@ class SessionManagerTest {
         // Configure mock delegates
         when(processManager.whenReady()).thenReturn(CompletableFuture.completedFuture(null));
         when(processManager.getToolExecutor()).thenReturn(toolExecutor);
-        when(processManager.getCapabilities()).thenReturn(github.anandb.netbeans.model.HarnessCatalog.UNKNOWN);
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(toolExecutor.waitForReady()).thenReturn(CompletableFuture.completedFuture(null));
         when(toolExecutor.getServerConfig()).thenReturn(List.of());
         // Default stub for 2-param sendRequest (e.g. session/prompt from PreambleSender)
@@ -243,7 +247,7 @@ class SessionManagerTest {
     void refreshLocalSessionsHidesClosedProjectButKeepsPersistedId(@TempDir Path projectRoot) throws Exception {
         SessionMetadataStore metadata = metadataStore();
         Method updateMeta = SessionMetadataStore.class.getDeclaredMethod("update",
-                String.class, java.util.function.Function.class);
+                String.class, Function.class);
         updateMeta.setAccessible(true);
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI);
         ProjectQuery pq = mock(ProjectQuery.class);
@@ -261,10 +265,10 @@ class SessionManagerTest {
             cacheManager().addLocallyCreated(cachedSession("keep", projectPath), null);
             cacheManager().addLocallyCreated(cachedSession("gone", "/closed"), null);
             updateMeta.invoke(metadata, "keep",
-                    (java.util.function.Function<SessionMetadata, SessionMetadata>)
+                    (Function<SessionMetadata, SessionMetadata>)
                     m -> new SessionMetadata(m.title(), m.usage(), m.hidden(), projectPath));
             updateMeta.invoke(metadata, "gone",
-                    (java.util.function.Function<SessionMetadata, SessionMetadata>)
+                    (Function<SessionMetadata, SessionMetadata>)
                     m -> new SessionMetadata(m.title(), m.usage(), m.hidden(), "/closed"));
 
             // Drop the live caches: the store is the only remaining record of these
@@ -355,8 +359,7 @@ class SessionManagerTest {
     private volatile String lastError;
     private volatile String lastRenamedId;
     private final AtomicBoolean loadingBecameFalse = new AtomicBoolean();
-    private final java.util.concurrent.atomic.AtomicInteger startedCount =
-            new java.util.concurrent.atomic.AtomicInteger();
+    private final AtomicInteger startedCount = new AtomicInteger();
 
     private SessionListener mockListener() {
         return new SessionListener() {
@@ -1217,8 +1220,8 @@ class SessionManagerTest {
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
-        List<String> failureReasons = new java.util.ArrayList<>();
-        List<String> errors = new java.util.ArrayList<>();
+        List<String> failureReasons = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
         sessionManager.addSessionListener(new SessionListener() {
             @Override public void onSessionListUpdated(List<Session> s) {}
             @Override public void onSessionStarted(String id) {}
@@ -1262,7 +1265,7 @@ class SessionManagerTest {
     void unsupportedLoadIsAnnouncedOncePerServerGeneration() {
         when(processManager.isSessionLoadUnsupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(7L);
-        List<String> errors = new java.util.ArrayList<>();
+        List<String> errors = new ArrayList<>();
         sessionManager.addSessionListener(new SessionListener() {
             @Override public void onSessionListUpdated(List<Session> s) {}
             @Override public void onSessionStarted(String id) {}
@@ -1748,7 +1751,7 @@ class SessionManagerTest {
     }
 
     @Test
-    @org.junit.jupiter.api.Timeout(value = 10, unit = TimeUnit.SECONDS)
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     void stopSafetyTimeoutRecoversToStreaming() throws Exception {
         driveToStreaming("s1");
         sessionManager.stopCurrentMessage();
@@ -1877,7 +1880,7 @@ class SessionManagerTest {
         // The ACP process gate (whenReady) must complete before the MCP tool
         // executor gate (waitForReady) — waitForReady returns immediately when
         // the embedded MCP server is disabled, so it cannot be the only gate.
-        org.mockito.InOrder readiness = org.mockito.Mockito.inOrder(processManager, toolExecutor);
+        InOrder readiness = inOrder(processManager, toolExecutor);
         readiness.verify(processManager).whenReady();
         readiness.verify(toolExecutor).waitForReady();
     }
@@ -2202,8 +2205,7 @@ class SessionManagerTest {
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
         cacheManager().setCachedSessions(
                 List.of(cachedSession("s1", "/p"), cachedSession("s2", "/p")), "unknown", false);
-        java.util.concurrent.atomic.AtomicReference<List<Session>> shown =
-                new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<List<Session>> shown = new AtomicReference<>();
         sessionManager.addSessionListener(new SessionListener() {
             @Override public void onSessionListUpdated(List<Session> sessions) {
                 shown.set(sessions);
@@ -2556,7 +2558,7 @@ class SessionManagerTest {
         AcpRpcException rpc = new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data);
 
         assertEquals("AcpRpcException: Internal error: Could not restore model provider/model",
-                SessionManager.rootMessage(new java.util.concurrent.CompletionException(rpc)));
+                SessionManager.rootMessage(new CompletionException(rpc)));
     }
 
     @Test
@@ -2568,7 +2570,7 @@ class SessionManagerTest {
 
         assertEquals("AcpRpcException: Internal error: Error getting agent reply: "
                 + "missing required key OPENCODE_API_KEY",
-                SessionManager.rootMessage(new java.util.concurrent.CompletionException(rpc)));
+                SessionManager.rootMessage(new CompletionException(rpc)));
     }
 
     @Test
