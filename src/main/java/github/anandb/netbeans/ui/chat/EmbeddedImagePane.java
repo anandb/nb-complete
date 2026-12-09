@@ -75,6 +75,8 @@ final class EmbeddedImagePane extends JPanel {
     private byte[] externalBytes;
     /** True once an external conversion has been started; results are not retried. */
     private boolean externalQueued;
+    /** When this pane was created, so the log can report the time-to-image. */
+    private final long createdNanos = System.nanoTime();
 
     EmbeddedImagePane(String mimeType, String data) {
         this(mimeType, data, null);
@@ -98,7 +100,11 @@ final class EmbeddedImagePane extends JPanel {
         add(label, BorderLayout.CENTER);
 
         openInBrowserItem.setEnabled(false);
-        openInBrowserItem.addActionListener(e -> openInBrowser());
+        openInBrowserItem.addActionListener(e -> {
+            long delay = e.getWhen() > 0 ? System.currentTimeMillis() - e.getWhen() : -1;
+            LOG.info("Image: open in browser action (event delay {0} ms)", delay);
+            openInBrowser();
+        });
         JPopupMenu menu = new JPopupMenu();
         menu.add(openInBrowserItem);
         label.setComponentPopupMenu(menu);
@@ -138,6 +144,7 @@ final class EmbeddedImagePane extends JPanel {
     }
 
     private void decode() {
+        LOG.info("Image: decode start {0}", describe());
         BufferedImage image = null;
         String failure = null;
         try {
@@ -150,6 +157,8 @@ final class EmbeddedImagePane extends JPanel {
                 image = ImageIO.read(new ByteArrayInputStream(bytes));
                 if (image == null && ExternalRasterizer.supports(mimeType)) {
                     byte[] payload = bytes;
+                    LOG.info("Image: external conversion queued {0} in {1} ms", describe(),
+                            elapsedMs());
                     SwingUtilities.invokeLater(() -> startExternalRasterization(payload));
                     return;
                 }
@@ -166,7 +175,19 @@ final class EmbeddedImagePane extends JPanel {
         }
         BufferedImage decoded = image;
         String reason = failure;
+        LOG.info("Image: decode done {0}, {1}, in {2} ms", describe(),
+                decoded == null ? "failed: " + reason
+                        : decoded.getWidth() + "x" + decoded.getHeight(), elapsedMs());
         SwingUtilities.invokeLater(() -> apply(decoded, reason));
+    }
+
+    /** Source of the pane for the log, without payload bytes. */
+    private String describe() {
+        return fileUri != null ? fileUri : mimeType + " data URL";
+    }
+
+    private long elapsedMs() {
+        return (System.nanoTime() - createdNanos) / 1_000_000L;
     }
 
     /** Data-URL payload, or the referenced file's bytes with its MIME resolved from the suffix. */
@@ -263,12 +284,16 @@ final class EmbeddedImagePane extends JPanel {
     private void apply(BufferedImage image, String failure) {
         // A rebuilt bubble drops this pane; never mutate a detached component tree.
         if (getParent() == null) {
+            LOG.info("Image: {0} dropped (pane detached) after {1} ms", describe(), elapsedMs());
             return;
         }
         if (image == null) {
+            LOG.info("Image: {0} failed: {1} after {2} ms", describe(), failure, elapsedMs());
             showFallback(failure);
             return;
         }
+        LOG.info("Image: {0} shown {1}x{2} after {3} ms", describe(),
+                image.getWidth(), image.getHeight(), elapsedMs());
         label.setText("");
         label.setForeground(placeholderColor());
         label.setToolTipText(mimeType + " · " + image.getWidth() + "×" + image.getHeight());
@@ -356,12 +381,18 @@ final class EmbeddedImagePane extends JPanel {
     private void openInBrowser() {
         BufferedImage image = source;
         if (image == null) {
+            LOG.info("Image: open in browser ignored (no raster yet) for {0}", describe());
             return;
         }
+        long clickNanos = System.nanoTime();
+        LOG.info("Image: open in browser requested for {0}", describe());
         if (fileUri != null) {
             Path path = filePath();
             if (path != null) {
-                DECODE_RP.post(() -> browse(path));
+                LOG.info("Image: browsing the referenced file {0}", path);
+                DECODE_RP.post(() -> browse(path, clickNanos));
+            } else {
+                LOG.warn("Image: couldn't resolve the file reference {0}", fileUri);
             }
             return;
         }
@@ -372,7 +403,7 @@ final class EmbeddedImagePane extends JPanel {
                 Path file = isBrowserImage(mime)
                         ? cachedImageFile(Base64.getMimeDecoder().decode(payload), extensionFor(mime))
                         : cachedImageFile(pngBytes(image), ".png");
-                browse(file);
+                browse(file, clickNanos);
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Couldn't open the image in the browser", e);
             }
@@ -404,11 +435,12 @@ final class EmbeddedImagePane extends JPanel {
         return out.toByteArray();
     }
 
-    private static void browse(Path file) {
+    private static void browse(Path file, long clickNanos) {
+        long start = System.nanoTime();
         try {
             Desktop desktop = Desktop.isDesktopSupported() ? Desktop.getDesktop() : null;
             if (desktop == null) {
-                LOG.fine("Desktop API unavailable; image written to {0}", file);
+                LOG.info("Image: Desktop API unavailable; image written to {0}", file);
                 return;
             }
             if (desktop.isSupported(Desktop.Action.BROWSE)) {
@@ -416,8 +448,12 @@ final class EmbeddedImagePane extends JPanel {
             } else {
                 desktop.open(file.toFile());
             }
+            LOG.info("Image: browser launch for {0} returned in {1} ms (total {2} ms)",
+                    file, (System.nanoTime() - start) / 1_000_000L,
+                    (System.nanoTime() - clickNanos) / 1_000_000L);
         } catch (IOException | RuntimeException e) {
-            LOG.warn("Couldn't open {0} in the browser", file, e);
+            LOG.warn("Couldn't open {0} in the browser after {1} ms", file,
+                    (System.nanoTime() - clickNanos) / 1_000_000L, e);
         }
     }
 

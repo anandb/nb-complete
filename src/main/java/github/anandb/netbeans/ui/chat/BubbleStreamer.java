@@ -57,6 +57,8 @@ class BubbleStreamer {
     private JTextArea streamingTextArea;
     private int lastDisplayedLength = 0;
     private volatile boolean hasPendingTextUpdate = false;
+    /** When the last chunk arrived, to log how long the bubble waited before finalization. */
+    private volatile long lastAppendNanos;
     /** True while an image data URL is still arriving; its payload stays hidden. */
     private boolean imagePending;
     private StreamingState state = StreamingState.FINALIZED;
@@ -145,6 +147,7 @@ class BubbleStreamer {
             return;
         }
         text.append(newText);
+        lastAppendNanos = System.nanoTime();
         hasPendingTextUpdate = true;
         if (state == StreamingState.DEFERRED_FINALIZING && deferredFinalizeTimer != null) {
             deferredFinalizeTimer.restart();
@@ -268,6 +271,9 @@ class BubbleStreamer {
         if (deferredFinalizeTimer != null) {
             deferredFinalizeTimer.stop();
         }
+        long last = lastAppendNanos;
+        LOG.info("Stream: finalizing {0} chars, {1} ms after the last chunk",
+                text.length(), last == 0 ? -1 : (System.nanoTime() - last) / 1_000_000L);
         // Build the final HTML BEFORE removing the streaming text area, so if
         // the HTML rendering fails we still have the JTextArea as fallback.
         JTextArea savedTextArea = streamingTextArea;
