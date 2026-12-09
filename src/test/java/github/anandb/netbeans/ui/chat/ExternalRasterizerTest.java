@@ -1,0 +1,142 @@
+package github.anandb.netbeans.ui.chat;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+
+class ExternalRasterizerTest {
+
+    private static final String SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='50'>"
+            + "<rect width='100' height='50' fill='#3366cc'/></svg>";
+
+    /** 100×50 lossless WebP (VP8L). */
+    private static final String WEBP_LOSSLESS =
+            "UklGRkoAAABXRUJQVlA4TD0AAAAvY0AMALkyRPQ/dhHR/4Ditm0jItky+49ztH2VINsWd+f6IIfatA0Yp0y"
+            + "+pF5ExHT3AkzIDJLnuLMo338FAA==";
+
+    /** 100×50 lossy WebP (VP8). */
+    private static final String WEBP_LOSSY =
+            "UklGRuYAAABXRUJQVlA4INoAAADQBgCdASpkADIAPm0ulEeyNKShI3VdapANiWUGgYSbBi1/QBQXJMZGsOlJ"
+            + "re8wMbCJ52wMbLztD2wZOwzSfGAA/ukMrR7d0Rf/nEv/YH+83nZ/x/vFH2hQmYyVNwsKgD3IkcU2kz5CR"
+            + "CnxGe4pJllLk89aIcmSDHZ3NQENRMhqsEKNL+9alE286Ov2nxvyyM+xb6DK1Jk0U3g6i1RiES0ZFLwIi8"
+            + "/cihOnr/P6cN+j7iBzEnou6/k1zMl4168fv0lxaGYqPDpMlL/Beq2Kb9h9Fm9ZAt+2SU6AAA==";
+
+    @Test
+    void convertsSvgAtTheRequestedWidthKeepingAspectRatio() {
+        assumeTrue(available("rsvg-convert") || available("inkscape"),
+                "no rsvg-convert or inkscape on PATH");
+
+        BufferedImage image = ExternalRasterizer.rasterize(
+                "image/svg+xml", SVG.getBytes(StandardCharsets.UTF_8), 300);
+
+        assertNotNull(image, "the converter produced no image");
+        assertEquals(300, image.getWidth());
+        assertEquals(150, image.getHeight());
+    }
+
+    @Test
+    void decodesWebpAtItsNativeSize() {
+        assumeTrue(available("dwebp"), "no dwebp on PATH");
+        byte[] payload = webp(WEBP_LOSSY);
+
+        BufferedImage nativeSize = ExternalRasterizer.rasterize("image/webp", payload, 50);
+        assertNotNull(nativeSize, "dwebp produced no image");
+        assertEquals(100, nativeSize.getWidth(), "the bubble scales display, not the decode");
+        assertEquals(50, nativeSize.getHeight());
+    }
+
+    @Test
+    void imagemagickIsAnAlternateWebpConverter() {
+        assumeTrue(available("magick") || available("convert"), "no ImageMagick on PATH");
+
+        BufferedImage nativeSize = ExternalRasterizer.rasterizeWebpWithImageMagick(webp(WEBP_LOSSY));
+        assertNotNull(nativeSize, "ImageMagick produced no image");
+        assertEquals(100, nativeSize.getWidth());
+        assertEquals(50, nativeSize.getHeight());
+    }
+
+    @Test
+    void rendersGraphvizDotSource() {
+        assumeTrue(available("dot"), "no Graphviz on PATH");
+
+        BufferedImage image = ExternalRasterizer.rasterize("text/vnd.graphviz",
+                "digraph G { a -> b }\n".getBytes(StandardCharsets.UTF_8), 300);
+
+        assertNotNull(image, "Graphviz produced no image");
+        assertTrue(image.getWidth() > 0 && image.getHeight() > 0);
+    }
+
+    @Test
+    void graphvizEngineFollowsTheLayoutAttribute() {
+        byte[] neato = "digraph { layout=neato; a -> b }".getBytes(StandardCharsets.UTF_8);
+        byte[] plain = "digraph { a -> b }".getBytes(StandardCharsets.UTF_8);
+
+        assertEquals("neato", ExternalRasterizer.graphvizEngine(neato));
+        assertEquals("dot", ExternalRasterizer.graphvizEngine(plain));
+    }
+
+    @Test
+    void rendersGnuplotScriptAtFullPlotSize() {
+        assumeTrue(available("gnuplot"), "no gnuplot on PATH");
+
+        BufferedImage image = ExternalRasterizer.rasterize("text/x-gnuplot",
+                "plot sin(x)\n".getBytes(StandardCharsets.UTF_8), 300);
+
+        assertNotNull(image, "gnuplot produced no image");
+        assertEquals(1024, image.getWidth());
+        assertEquals(768, image.getHeight());
+    }
+
+    @Test
+    void recognizesExternalMimeTypes() {
+        assertTrue(ExternalRasterizer.supports("image/svg+xml"));
+        assertTrue(ExternalRasterizer.supports("IMAGE/SVG+XML"));
+        assertTrue(ExternalRasterizer.supports("image/webp"));
+        assertTrue(ExternalRasterizer.supports("text/vnd.graphviz"));
+        assertTrue(ExternalRasterizer.supports("text/x-graphviz"));
+        assertTrue(ExternalRasterizer.supports("text/x-gnuplot"));
+        assertTrue(ExternalRasterizer.isWebp("IMAGE/WEBP"));
+        assertFalse(ExternalRasterizer.supports("image/png"));
+        assertFalse(ExternalRasterizer.supports(null));
+    }
+
+    private static byte[] webp(String base64) {
+        return Base64.getDecoder().decode(base64);
+    }
+
+    private static boolean available(String command) {
+        // dwebp accepts only -version, Graphviz only -V; the others take --version.
+        return versionAccepted(command, "--version") || versionAccepted(command, "-version")
+                || versionAccepted(command, "-V");
+    }
+
+    private static boolean versionAccepted(String command, String flag) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command, flag)
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            return process.waitFor(3, TimeUnit.SECONDS) && process.exitValue() == 0;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            if (process != null) {
+                process.destroyForcibly();
+            }
+        }
+    }
+}

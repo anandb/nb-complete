@@ -23,6 +23,13 @@ class BubbleContentRendererTest {
     }
 
     @Test
+    void fileReferenceShowsItsFileName() {
+        String content = "Graph: ![graph](file:///tmp/plot.png)";
+
+        assertEquals("Graph: [Image: plot.png]", BubbleContentRenderer.imageAttachmentMetadata(content));
+    }
+
+    @Test
     void leavesTextWithoutEmbeddedImageDataUnchanged() {
         String content = "![image](https://example.com/image.png)";
 

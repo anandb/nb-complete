@@ -2,6 +2,9 @@ package github.anandb.netbeans.ui.chat;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
@@ -14,6 +17,7 @@ import github.anandb.netbeans.ui.TestUiUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -104,8 +108,47 @@ class MessageBubbleStreamingRenderTest {
                     "the image did not get its own segment");
             assertEquals(0, countHtmlContaining(bubble[0], png),
                     "the base64 payload leaked into the rendered HTML");
+            EmbeddedImagePane pane = findFirst(bubble[0], EmbeddedImagePane.class);
+            assertNotNull(pane);
+            for (int i = 0; i < 50 && !pane.hasImage(); i++) {
+                flushEdt();
+            }
+            assertTrue(pane.hasImage(), "the data-URL image did not decode");
         } finally {
             SwingUtilities.invokeAndWait(() -> bubble[0].removeNotify());
+        }
+    }
+
+    @Test
+    void fileReferenceLoadsTheImageFromDisk() throws Exception {
+        // 1×1 transparent PNG.
+        String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQ"
+                + "DwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        Path file = Files.createTempFile("beanbot-test-", ".png");
+        Files.write(file, Base64.getDecoder().decode(png));
+        MessageBubble[] bubble = new MessageBubble[1];
+        SwingUtilities.invokeAndWait(() -> bubble[0] = new MessageBubble(
+                MessageType.agent_message_chunk, "", "m1", null,
+                MessageBubble.AvatarPosition.NONE, true, null));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                bubble[0].appendText("look ![plot](" + file.toUri() + ")");
+                bubble[0].flushUpdate(true);
+            });
+            SwingUtilities.invokeAndWait(() -> bubble[0].finalizeStreaming(false));
+            flushEdt();
+
+            assertEquals(1, countComponents(bubble[0], EmbeddedImagePane.class),
+                    "the file reference did not produce an image segment");
+            EmbeddedImagePane pane = findFirst(bubble[0], EmbeddedImagePane.class);
+            assertNotNull(pane);
+            for (int i = 0; i < 50 && !pane.hasImage(); i++) {
+                flushEdt();
+            }
+            assertTrue(pane.hasImage(), "the referenced file was not loaded");
+        } finally {
+            SwingUtilities.invokeAndWait(() -> bubble[0].removeNotify());
+            Files.deleteIfExists(file);
         }
     }
 
@@ -238,6 +281,21 @@ class MessageBubbleStreamingRenderTest {
             }
         }
         return total;
+    }
+
+    private static <T extends Component> T findFirst(Component c, Class<T> type) {
+        if (type.isInstance(c)) {
+            return type.cast(c);
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T hit = findFirst(child, type);
+                if (hit != null) {
+                    return hit;
+                }
+            }
+        }
+        return null;
     }
 
     private static int countComponents(Component c, Class<?> type) {

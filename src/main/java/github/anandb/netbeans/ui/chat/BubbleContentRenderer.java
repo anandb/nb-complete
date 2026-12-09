@@ -221,6 +221,12 @@ class BubbleContentRenderer {
         }
         StringBuffer display = new StringBuffer(Math.min(content.length(), 256));
         do {
+            String file = matcher.group(4);
+            if (file != null) {
+                matcher.appendReplacement(display,
+                        Matcher.quoteReplacement("[Image: " + fileName(file) + "]"));
+                continue;
+            }
             String label = matcher.group(1).trim();
             String mimeType = matcher.group(2).toLowerCase(Locale.ROOT);
             String metadata = label.isEmpty() || "@image".equalsIgnoreCase(label)
@@ -229,6 +235,12 @@ class BubbleContentRenderer {
         } while (matcher.find());
         matcher.appendTail(display);
         return display.toString();
+    }
+
+    private static String fileName(String fileUri) {
+        int slash = fileUri.lastIndexOf('/');
+        String name = slash >= 0 ? fileUri.substring(slash + 1) : fileUri;
+        return name.startsWith("file:") ? name.substring("file:".length()) : name;
     }
 
     private void updateOrAddCodeSegment(String lang, String code, boolean expanded, int codeIdx, int compIdx) {
@@ -356,7 +368,8 @@ class BubbleContentRenderer {
                 currentIdx = addTableSegments(text.substring(lastEnd, image.start()), theme,
                         currentIdx, incremental);
             }
-            currentIdx = updateOrAddImageSegment(image.group(2), image.group(3), currentIdx);
+            currentIdx = updateOrAddImageSegment(image.group(2), image.group(3),
+                    image.group(4), currentIdx);
             lastEnd = image.end();
         }
         if (lastEnd < text.length()) {
@@ -427,13 +440,17 @@ class BubbleContentRenderer {
         return currentIdx;
     }
 
-    private int updateOrAddImageSegment(String mimeType, String data, int compIdx) {
+    private int updateOrAddImageSegment(String mimeType, String data, String fileUri, int compIdx) {
         if (compIdx < segments.getComponentCount()
-                && segments.getComponent(compIdx) instanceof EmbeddedImagePane pane
-                && pane.matches(mimeType, data)) {
-            return compIdx + 1;
+                && segments.getComponent(compIdx) instanceof EmbeddedImagePane pane) {
+            boolean same = fileUri != null ? pane.matchesFile(fileUri) : pane.matches(mimeType, data);
+            if (same) {
+                return compIdx + 1;
+            }
         }
-        EmbeddedImagePane pane = new EmbeddedImagePane(mimeType, data);
+        EmbeddedImagePane pane = fileUri != null
+                ? new EmbeddedImagePane(fileUri)
+                : new EmbeddedImagePane(mimeType, data);
         if (compIdx < segments.getComponentCount()) {
             segments.remove(compIdx);
             segments.add(pane, compIdx);

@@ -36,13 +36,34 @@ delivery is safe, while steering into a build that cannot steer drops the in-fli
   so the payload never reaches the HTML cache, and renders each with `EmbeddedImagePane`.
   Data URLs inside inline code spans (`insideInlineCode`, matching equal-length backtick runs)
   or fenced code render literally — they are examples, not images.
-  Decoding runs on a dedicated `RequestProcessor`; the bitmap is fitted to the bubble content
-  width on every resize and never upscaled (1024 px decoded edge, 10 MB bytes, 40 MP guards).
-  SVG is rasterized by `SvgRasterizer` with `rsvg-convert` or `inkscape` when one is on PATH,
-  at the bubble content width with the aspect ratio preserved (5 s timeout, temp files
-  deleted); without a converter, or for WebP, corrupt or oversized payloads, the text
-  placeholder remains.
+  Decoding runs on a dedicated `RequestProcessor` at full resolution; the bitmap is fitted to
+  the bubble content width on every resize and never upscaled (10 MB bytes, 40 MP guards).
+  The full-size raster is kept so the display can rescale without re-decoding.
+  SVG and WebP are rasterized by `ExternalRasterizer`, all tools resolved through
+  `BinaryResolver.findToolOnPath` (PATH, common install dirs, Windows `.exe` forms): SVG
+  tries `rsvg-convert`, `inkscape`, then ImageMagick (`magick`/`convert`); WebP tries
+  `dwebp` then ImageMagick. SVG renders at the bubble content width; WebP decodes at its
+  native size, and gnuplot renders at a full 1024×768; the bubble does the display scaling. Aspect ratio is
+  preserved, every conversion has a 5 s timeout and deletes its temp files; without a working
+  converter, or for corrupt or oversized payloads, the text placeholder remains. ImageMagick's
+  SVG coder is blocked by default `policy.xml` on some distributions, so that fallback can
+  fail without affecting the others.
+  Non-image data URLs also render: `text/vnd.graphviz` (and `text/x-graphviz`) runs Graphviz
+  with `-Tpng`, choosing the engine from a `layout=` graph attribute (default `dot`, all eight
+  engines supported); `text/x-gnuplot` runs the script under a `pngcairo` terminal at 1024×768,
+  falling back to `png`. The IDE writes the gnuplot terminal/output, so a
+  script that sets its own output yields no image.
+  Right-clicking an image offers **Open in Browser**: formats a browser renders (PNG, JPEG,
+  GIF, WebP, SVG) are written from the original payload, so SVG stays vector and raster keeps
+  full resolution; DOT/gnuplot write the converted PNG. Temp files delete on JVM exit, and the
+  write plus `Desktop.browse` run on the image `RequestProcessor`, never the EDT.
   User bubbles keep the `imageAttachmentMetadata` form because they are plain text areas.
+- A markdown image may reference a local file instead of embedding bytes:
+  `![alt](file:///tmp/plot.png)` with a png/jpg/jpeg/gif/webp/svg/bmp suffix. `EmbeddedImagePane`
+  reads it on `DECODE_RP` (regular file, 10 MB and 40 MP guards), and **Open in Browser** opens
+  that file directly. This keeps large images out of the conversation text; `imageAttachmentMetadata`
+  shows the file name for user bubbles, and every other data-URL rule (SVG/WebP conversion,
+  fit-to-width, placeholder fallback) applies unchanged.
 - The payload never scrolls through the streaming pane: `BubbleStreamer` collapses complete
   data URLs to `[Image: …]` and drops an in-flight tail, then sets the whole visible text
   instead of drip-feeding it (120 chars/80 ms would take minutes for a large image). The real

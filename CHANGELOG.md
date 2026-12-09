@@ -9,11 +9,21 @@
   and fits the bitmap to the bubble width, shrinking with the sidebar and never upscaling.
   The base64 payload is never streamed as text: during streaming the bubble shows a
   `[Image: ...]` placeholder and the bitmap appears at turn end, so a large image no longer
-  crawls through the pane at the typewriter drip rate. WebP, corrupt or oversized payloads
-  keep the placeholder instead of an empty gap, and a data URL written inside inline or fenced
-  code renders literally as an example. SVG images rasterize through `rsvg-convert` or
-  `inkscape` when either is on PATH, at the bubble width with the aspect ratio preserved;
-  without one, the placeholder stays.
+  crawls through the pane at the typewriter drip rate. Corrupt or oversized payloads keep the
+  placeholder instead of an empty gap, and a data URL written inside inline or fenced code
+  renders literally as an example. SVG images rasterize through `rsvg-convert` or `inkscape`
+  when either is on PATH, at the bubble width with the aspect ratio preserved. WebP decodes
+  through `dwebp` at its native size, gnuplot scripts render at 1024×768, and the bubble scales
+  the result down for display; opening in the browser shows the full-size image. ImageMagick
+  (`magick`/`convert`) is a fallback for both, tried last. Graphviz DOT
+  (`text/vnd.graphviz`, rendered by `dot` or the engine a `layout=` attribute names, all eight
+  engines supported) and gnuplot scripts (`text/x-gnuplot`) are
+  accepted too, so an agent can send a graph or plot as source instead of a bitmap. An agent can
+  also reference a local file, `![plot](file:///tmp/plot.png)`, so large images stay out of the
+  conversation text; the IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to 10 MB. Right-click an
+  image and choose **Open in Browser** for a larger view; browser-renderable formats open from
+  the original payload (SVG stays vector), a file reference opens that exact file, and source
+  formats open the converted PNG. Without a working converter, the placeholder stays.
 - **Kiro harness**: Kiro joins the catalog with its `kiro-cli acp --agent-engine=v3` entry
   point. Modes, model selection through session config options, session list/load/close/delete,
   live titles, permission requests and MCP server attachment all work. Mid-turn text steers

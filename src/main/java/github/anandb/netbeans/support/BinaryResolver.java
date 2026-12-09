@@ -231,6 +231,22 @@ public final class BinaryResolver {
     }
 
     /**
+     * Resolves an auxiliary executable (not a catalog harness) with the same probing as a
+     * harness binary: PATH order, the common install directories and the Windows
+     * {@code .exe}/{@code .cmd}/{@code .bat} forms. Unlike {@link #findOnPath(String)},
+     * no harness trust filtering applies, so a distro-installed tool is a valid hit.
+     */
+    public static String findToolOnPath(String exeName) {
+        for (ProbeDir probe : probeDirs(exeName)) {
+            String hit = probeDir(probe.dir(), exeName);
+            if (hit != null) {
+                return hit;
+            }
+        }
+        return null;
+    }
+
+    /**
      * All qualifying candidates, in probe order, with the harness-owned flag kept
      * for cross-name ranking. Package-visible for tests.
      */

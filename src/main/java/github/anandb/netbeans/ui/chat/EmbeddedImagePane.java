@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -13,20 +14,28 @@ import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Objects;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
+import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * One inline {@code ![image](data:image/...;base64,...)} segment of an assistant bubble.
@@ -43,26 +52,38 @@ final class EmbeddedImagePane extends JPanel {
     private static final int MAX_DECODED_BYTES = 10 * 1024 * 1024;
     /** Base64 characters accepted before decoding (~10 MB decoded). */
     private static final int MAX_BASE64_CHARS = 14 * 1024 * 1024;
-    /** Largest image edge kept; larger rasters are scaled down before display. */
-    private static final int MAX_EDGE = 1024;
     /** Pixel count beyond which a payload is refused instead of decoded into memory. */
     private static final long MAX_PIXELS = 40_000_000L;
 
-    private final String mimeType;
+    private String mimeType;
     private final String data;
+    /** Local {@code file:} URI for a file reference; null for a data URL. */
+    private final String fileUri;
     private final JLabel label = new JLabel();
-    /** Decoded raster, capped at {@link #MAX_EDGE}; display fitting copies it smaller. */
+    private final JMenuItem openInBrowserItem = new JMenuItem(
+            NbBundle.getMessage(UIBundle.class, "LBL_OpenImageInBrowser"));
+    /** Decoded raster at full size; display fitting copies it smaller. */
     private BufferedImage source;
     /** Content width of the icon currently shown, or -1 before the first fit. */
     private int fittedWidth = -1;
-    /** SVG payload waiting for the first layout, so conversion uses the real bubble width. */
-    private byte[] svgBytes;
-    /** True once an SVG conversion has been started; results are not retried. */
-    private boolean svgQueued;
+    /** SVG/WebP payload waiting for the first layout, so conversion uses the real width. */
+    private byte[] externalBytes;
+    /** True once an external conversion has been started; results are not retried. */
+    private boolean externalQueued;
 
     EmbeddedImagePane(String mimeType, String data) {
+        this(mimeType, data, null);
+    }
+
+    /** An image referenced by a local {@code file:} URI; the file is read on decode. */
+    EmbeddedImagePane(String fileUri) {
+        this(null, null, Objects.requireNonNull(fileUri));
+    }
+
+    private EmbeddedImagePane(String mimeType, String data, String fileUri) {
         this.mimeType = mimeType;
         this.data = data;
+        this.fileUri = fileUri;
         setLayout(new BorderLayout());
         setOpaque(false);
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -70,15 +91,23 @@ final class EmbeddedImagePane extends JPanel {
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.setForeground(placeholderColor());
         add(label, BorderLayout.CENTER);
+
+        openInBrowserItem.setEnabled(false);
+        openInBrowserItem.addActionListener(e -> openInBrowser());
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(openInBrowserItem);
+        label.setComponentPopupMenu(menu);
+        setComponentPopupMenu(menu);
+
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                rasterizePendingSvg();
+                rasterizePendingExternal();
                 fitTo(getWidth() - getInsets().left - getInsets().right);
             }
         });
 
-        if (data.length() > MAX_BASE64_CHARS) {
+        if (data != null && data.length() > MAX_BASE64_CHARS) {
             showFallback("payload too large");
             return;
         }
@@ -86,24 +115,37 @@ final class EmbeddedImagePane extends JPanel {
         DECODE_RP.post(this::decode);
     }
 
-    /** True when this segment already shows exactly this payload. */
+    /** True when this segment already shows exactly this data URL payload. */
     boolean matches(String mimeType, String data) {
-        return Objects.equals(this.mimeType, mimeType) && this.data.length() == data.length()
+        return fileUri == null && data != null && this.data != null
+                && Objects.equals(this.mimeType, mimeType) && this.data.length() == data.length()
                 && this.data.hashCode() == data.hashCode();
+    }
+
+    /** True when this segment already shows exactly this {@code file:} URI. */
+    boolean matchesFile(String fileUri) {
+        return this.fileUri != null && this.fileUri.equals(fileUri);
+    }
+
+    /** True when a raster is decoded and displayed. */
+    boolean hasImage() {
+        return source != null;
     }
 
     private void decode() {
         BufferedImage image = null;
         String failure = null;
         try {
-            byte[] bytes = Base64.getMimeDecoder().decode(data);
-            if (bytes.length == 0 || bytes.length > MAX_DECODED_BYTES) {
+            byte[] bytes = readPayload();
+            if (bytes == null) {
+                failure = fileUri != null ? "unreadable file" : "invalid payload";
+            } else if (bytes.length == 0 || bytes.length > MAX_DECODED_BYTES) {
                 failure = "payload too large";
             } else {
                 image = ImageIO.read(new ByteArrayInputStream(bytes));
-                if (image == null && SvgRasterizer.isSvg(mimeType)) {
-                    byte[] svg = bytes;
-                    SwingUtilities.invokeLater(() -> startSvgRasterization(svg));
+                if (image == null && ExternalRasterizer.supports(mimeType)) {
+                    byte[] payload = bytes;
+                    SwingUtilities.invokeLater(() -> startExternalRasterization(payload));
                     return;
                 }
                 if (image == null) {
@@ -111,8 +153,6 @@ final class EmbeddedImagePane extends JPanel {
                 } else if ((long) image.getWidth() * image.getHeight() > MAX_PIXELS) {
                     image = null;
                     failure = "image too large";
-                } else {
-                    image = scale(image);
                 }
             }
         } catch (IllegalArgumentException | IOException e) {
@@ -124,30 +164,88 @@ final class EmbeddedImagePane extends JPanel {
         SwingUtilities.invokeLater(() -> apply(decoded, reason));
     }
 
-    /**
-     * Starts SVG rasterization on the EDT, once the pane sits in the bubble and has a
-     * width; the conversion uses that width so the result is not upscaled.
-     */
-    private void startSvgRasterization(byte[] svg) {
-        if (getParent() == null || svgBytes != null) {
-            return;
+    /** Data-URL payload, or the referenced file's bytes with its MIME resolved from the suffix. */
+    private byte[] readPayload() throws IOException {
+        if (fileUri == null) {
+            return Base64.getMimeDecoder().decode(data);
         }
-        svgBytes = svg;
-        rasterizePendingSvg();
+        Path path = filePath();
+        if (path == null) {
+            return null;
+        }
+        String mime = mimeForPath(path);
+        if (mime == null || !Files.isRegularFile(path)) {
+            return null;
+        }
+        long size = Files.size(path);
+        if (size <= 0 || size > MAX_DECODED_BYTES) {
+            return null;
+        }
+        mimeType = mime;
+        return Files.readAllBytes(path);
     }
 
-    private void rasterizePendingSvg() {
-        if (svgBytes == null || svgQueued) {
+    private Path filePath() {
+        if (fileUri == null) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(fileUri);
+            return "file".equalsIgnoreCase(uri.getScheme()) ? Path.of(uri) : null;
+        } catch (RuntimeException e) {
+            LOG.fine("Invalid image file URI: {0}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** MIME type for a supported image suffix, or null. */
+    static String mimeForPath(Path path) {
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".png")) {
+            return "image/png";
+        }
+        if (name.endsWith(".jpg") || name.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        if (name.endsWith(".gif")) {
+            return "image/gif";
+        }
+        if (name.endsWith(".webp")) {
+            return "image/webp";
+        }
+        if (name.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        if (name.endsWith(".bmp")) {
+            return "image/bmp";
+        }
+        return null;
+    }
+
+    /**
+     * Starts external rasterization on the EDT, once the pane sits in the bubble and has
+     * a width; SVG uses that width, WebP downscales to it when the source is larger.
+     */
+    private void startExternalRasterization(byte[] payload) {
+        if (getParent() == null || externalBytes != null) {
+            return;
+        }
+        externalBytes = payload;
+        rasterizePendingExternal();
+    }
+
+    private void rasterizePendingExternal() {
+        if (externalBytes == null || externalQueued) {
             return;
         }
         int width = availableWidth();
         if (width <= 0) {
             return; // componentResized retries after the first layout
         }
-        svgQueued = true;
-        byte[] svg = svgBytes;
+        externalQueued = true;
+        byte[] payload = externalBytes;
         DECODE_RP.post(() -> {
-            BufferedImage image = SvgRasterizer.rasterize(svg, width);
+            BufferedImage image = ExternalRasterizer.rasterize(mimeType, payload, width);
             if (image != null && (long) image.getWidth() * image.getHeight() > MAX_PIXELS) {
                 image = null;
             }
@@ -169,6 +267,7 @@ final class EmbeddedImagePane extends JPanel {
         label.setText("");
         label.setForeground(placeholderColor());
         label.setToolTipText(mimeType + " · " + image.getWidth() + "×" + image.getHeight());
+        openInBrowserItem.setEnabled(true);
         source = image;
         fittedWidth = -1;
         fitTo(availableWidth());
@@ -236,6 +335,7 @@ final class EmbeddedImagePane extends JPanel {
     }
 
     private void showFallback(String reason) {
+        openInBrowserItem.setEnabled(false);
         label.setIcon(null);
         label.setForeground(placeholderColor());
         label.setText(reason == null ? "[Image: " + mimeType + "]"
@@ -244,21 +344,94 @@ final class EmbeddedImagePane extends JPanel {
         repaint();
     }
 
+    /**
+     * Right-click action: the browser gets the original bytes for formats it renders (full
+     * resolution / vector), and the converted raster for source formats (DOT, gnuplot).
+     */
+    private void openInBrowser() {
+        BufferedImage image = source;
+        if (image == null) {
+            return;
+        }
+        if (fileUri != null) {
+            Path path = filePath();
+            if (path != null) {
+                DECODE_RP.post(() -> browse(path));
+            }
+            return;
+        }
+        String mime = mimeType;
+        String payload = data;
+        DECODE_RP.post(() -> {
+            try {
+                Path file = isBrowserImage(mime)
+                        ? writePayload(payload, extensionFor(mime))
+                        : writeRaster(image);
+                file.toFile().deleteOnExit();
+                browse(file);
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("Couldn't open the image in the browser", e);
+            }
+        });
+    }
+
+    private static Path writePayload(String payload, String extension) throws IOException {
+        Path file = Files.createTempFile("beanbot-image-", extension);
+        Files.write(file, Base64.getMimeDecoder().decode(payload));
+        return file;
+    }
+
+    private static Path writeRaster(BufferedImage image) throws IOException {
+        Path file = Files.createTempFile("beanbot-image-", ".png");
+        ImageIO.write(image, "png", file.toFile());
+        return file;
+    }
+
+    private static void browse(Path file) {
+        try {
+            Desktop desktop = Desktop.isDesktopSupported() ? Desktop.getDesktop() : null;
+            if (desktop == null) {
+                LOG.fine("Desktop API unavailable; image written to {0}", file);
+                return;
+            }
+            if (desktop.isSupported(Desktop.Action.BROWSE)) {
+                desktop.browse(file.toUri());
+            } else {
+                desktop.open(file.toFile());
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Couldn't open {0} in the browser", file, e);
+        }
+    }
+
+    /** Formats a browser renders from their original bytes; others are rasterized first. */
+    static boolean isBrowserImage(String mimeType) {
+        if (mimeType == null) {
+            return false;
+        }
+        return switch (mimeType.toLowerCase(Locale.ROOT)) {
+            case "image/png", "image/jpeg", "image/jpg", "image/gif",
+                 "image/webp", "image/svg+xml" -> true;
+            default -> false;
+        };
+    }
+
+    static String extensionFor(String mimeType) {
+        if (mimeType == null) {
+            return ".png";
+        }
+        return switch (mimeType.toLowerCase(Locale.ROOT)) {
+            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/gif" -> ".gif";
+            case "image/webp" -> ".webp";
+            case "image/svg+xml" -> ".svg";
+            default -> ".png";
+        };
+    }
+
     private static Color placeholderColor() {
         Color color = UIManager.getColor("Label.disabledForeground");
         return color != null ? color : Color.GRAY;
-    }
-
-    /** Caps both decoded edges at {@link #MAX_EDGE}, preserving the aspect ratio. */
-    private static BufferedImage scale(BufferedImage source) {
-        int width = source.getWidth();
-        int height = source.getHeight();
-        if (width <= MAX_EDGE && height <= MAX_EDGE) {
-            return source;
-        }
-        double factor = Math.min(MAX_EDGE / (double) width, MAX_EDGE / (double) height);
-        return resize(source, Math.max(1, (int) Math.round(width * factor)),
-                Math.max(1, (int) Math.round(height * factor)));
     }
 
     /** Bilinear copy at the requested size; the source is never mutated. */
