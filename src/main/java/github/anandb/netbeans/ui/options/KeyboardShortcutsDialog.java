@@ -455,7 +455,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
             }),
             new ShortcutSection("Stash Diff", new String[][]{
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.StashDiffAction"),
-                        "Open Stash Diff Viewer (requires a stash selected in the Git repository browser)"},
+                        "Open Stash Diff Viewer (or Git Repository Browser if no stash is selected)"},
                 {mod + " + ,", "Previous Difference"},
                 {mod + " + .", "Next Difference"},
             }),

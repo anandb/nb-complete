@@ -16,7 +16,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -30,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.regex.Matcher;
 
@@ -69,6 +69,7 @@ import org.openide.util.RequestProcessor;
 import org.openide.util.Utilities;
 import org.openide.util.actions.Presenter;
 import org.openide.windows.TopComponent;
+import org.openide.windows.WindowManager;
 import org.openide.util.lookup.ServiceProvider;
 import org.openide.NotifyDescriptor;
 import org.openide.DialogDisplayer;
@@ -104,15 +105,28 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     /** {@code preferredID} of the Git module's repositories window. */
     private static final String GIT_REPOSITORIES_TC_ID = "GitRepositories"; // NOI18N
 
+    private final Supplier<Node> selectedStashSupplier;
+    private final Runnable openGitRepositoriesOp;
+
+    public StashDiffAction() {
+        this(StashDiffAction::getSelectedStashNode, StashDiffAction::openGitRepositories);
+    }
+
+    StashDiffAction(Supplier<Node> selectedStashSupplier, Runnable openGitRepositoriesOp) {
+        this.selectedStashSupplier = selectedStashSupplier;
+        this.openGitRepositoriesOp = openGitRepositoriesOp;
+        setEnabled(PluginSettings.isStashDiffEnabled());
+    }
+
     // --- Toolbar presenter ---
 
     @Override
     public Component getToolbarPresenter() {
-        class ToolbarButton extends JButton implements PropertyChangeListener {
+        class ToolbarButton extends JButton {
             private static final long serialVersionUID = 1L;
             private final PreferenceChangeListener prefListener = evt -> {
                 if (PreferenceKeys.ACTIONS_STASH_DIFF.equals(evt.getKey())) {
-                    updateState();
+                    SwingUtilities.invokeLater(this::updateState);
                 }
             };
 
@@ -122,12 +136,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
                 if (enabledIcon != null) {
                     setDisabledIcon(ImageUtilities.createDisabledIcon(enabledIcon));
                 }
-                setToolTipText(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"));
-                getAccessibleContext().setAccessibleName(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"));
-                getAccessibleContext().setAccessibleDescription(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"));
                 UIUtils.styleToolbarButton(this);
                 UIUtils.useLafToolbarSize(this);
                 addActionListener(StashDiffAction.this);
+                updateState();
             }
 
             @Override
@@ -139,26 +151,17 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             public void addNotify() {
                 super.addNotify();
                 updateState();
-                TopComponent.getRegistry().addPropertyChangeListener(this);
                 PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
             }
 
             @Override
             public void removeNotify() {
-                TopComponent.getRegistry().removePropertyChangeListener(this);
                 PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
                 super.removeNotify();
             }
 
-            @Override
-            public void propertyChange(PropertyChangeEvent evt) {
-                if (TopComponent.Registry.PROP_OPENED.equals(evt.getPropertyName())) {
-                    updateState();
-                }
-            }
-
             private void updateState() {
-                boolean enabled = isGitRepositoriesOpen() && PluginSettings.isStashDiffEnabled();
+                boolean enabled = PluginSettings.isStashDiffEnabled();
                 setEnabled(enabled);
                 StashDiffAction.this.setEnabled(enabled);
                 String tip = enabled ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip")
@@ -171,24 +174,32 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         return new ToolbarButton();
     }
 
-    /**
-     * True when the Git Repositories window is already open. Matched through the opened
-     * set rather than {@code WindowManager.findTopComponent}: that call instantiates the
-     * TopComponent (and runs its git repo discovery) when it was never opened, and this
-     * runs from {@code addNotify()} / {@code PROP_OPENED} on the EDT.
-     */
-    private static boolean isGitRepositoriesOpen() {
-        return TopComponent.getRegistry().getOpened().stream().anyMatch(tc -> {
-            TopComponent.Description desc = tc.getClass().getAnnotation(TopComponent.Description.class);
-            return desc != null && GIT_REPOSITORIES_TC_ID.equals(desc.preferredID());
-        });
+    /** Opens and activates the NetBeans Git Repositories window. */
+    private static void openGitRepositories() {
+        openGitRepositories(WindowManager.getDefault());
+    }
+
+    static void openGitRepositories(WindowManager windowManager) {
+        TopComponent tc = windowManager.findTopComponent(GIT_REPOSITORIES_TC_ID);
+        if (tc == null) {
+            LOG.warn("Git Repositories window ({0}) not found", GIT_REPOSITORIES_TC_ID);
+            return;
+        }
+        if (!tc.isOpened()) {
+            tc.open();
+        }
+        tc.requestActive();
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        Node node = getSelectedStashNode();
+        if (!PluginSettings.isStashDiffEnabled()) {
+            return;
+        }
+        Node node = selectedStashSupplier.get();
         if (node == null) {
-            LOG.warn("No stash node selected in global context");
+            LOG.info("No stash node selected in global context; opening Git Repositories window");
+            openGitRepositoriesOp.run();
             return;
         }
 
@@ -213,7 +224,10 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     }
 
     private static Node getSelectedStashNode() {
-        Lookup lookup = Utilities.actionsGlobalContext();
+        return findSelectedStashNode(Utilities.actionsGlobalContext());
+    }
+
+    static Node findSelectedStashNode(Lookup lookup) {
         Node node = lookup.lookup(Node.class);
         if (node == null) return null;
         String name = node.getDisplayName();
