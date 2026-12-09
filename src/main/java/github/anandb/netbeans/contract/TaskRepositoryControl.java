@@ -2,6 +2,7 @@ package github.anandb.netbeans.contract;
 
 import github.anandb.netbeans.stereotype.HexagonalPort;
 
+import java.io.IOException;
 import java.util.List;
 
 import github.anandb.netbeans.model.TaskInput;
@@ -35,7 +36,7 @@ public interface TaskRepositoryControl {
     void registerRepository(String repoId, String tasksPath, String displayName);
 
     /** Creates and registers the default project-root repository when none exist. */
-    DefaultRepository ensureDefaultRepository(String projectRoot) throws java.io.IOException;
+    DefaultRepository ensureDefaultRepository(String projectRoot) throws IOException;
 
     /** Result of ensuring the default repository. */
     record DefaultRepository(String repositoryId, boolean created) {

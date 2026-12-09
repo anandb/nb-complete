@@ -5,6 +5,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -170,7 +171,7 @@ public final class TaskTxtCodec {
         }
         String priority = null;
         if (line.startsWith("(") && line.length() > 2 && line.charAt(2) == ')') {
-            String p = line.substring(1, 2).toUpperCase(java.util.Locale.ROOT);
+            String p = line.substring(1, 2).toUpperCase(Locale.ROOT);
             if (PriorityPattern.matches(p)) {
                 priority = p;
                 line = line.substring(3).stripLeading();
@@ -277,7 +278,7 @@ public final class TaskTxtCodec {
         if (priority == null) {
             return null;
         }
-        String p = priority.trim().toUpperCase(java.util.Locale.ROOT);
+        String p = priority.trim().toUpperCase(Locale.ROOT);
         return PriorityPattern.matches(p) ? p : null;
     }
 

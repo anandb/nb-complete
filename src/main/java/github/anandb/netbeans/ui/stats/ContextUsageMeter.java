@@ -10,6 +10,7 @@ import java.awt.event.MouseEvent;
 import java.text.NumberFormat;
 import java.util.Locale;
 
+import javax.accessibility.AccessibleContext;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -83,7 +84,7 @@ public final class ContextUsageMeter extends JComponent {
     }
 
     private void initAccessibleContext() {
-        javax.accessibility.AccessibleContext ac = getAccessibleContext();
+        AccessibleContext ac = getAccessibleContext();
         if (ac == null) {
             return;
         }

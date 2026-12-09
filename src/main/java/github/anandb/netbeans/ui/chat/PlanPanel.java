@@ -9,6 +9,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.TextAttribute;
@@ -427,7 +428,7 @@ public class PlanPanel extends JPanel {
 
         @Override
         protected void paintComponent(Graphics g) {
-            java.awt.Insets insets = getInsets();
+            Insets insets = getInsets();
             Rectangle view = new Rectangle(
                     insets.left, insets.top,
                     Math.max(0, getWidth() - insets.left - insets.right),

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.model;
 
+import java.util.Locale;
+
 /**
  * The fixed set of task statuses. The todo.txt file uses the {@code x }
  * completion prefix (no {@code status:} token), so this enum is a typed view
@@ -27,7 +29,7 @@ public enum TaskStatus {
         if (status == null) {
             return OPEN;
         }
-        String v = status.trim().toLowerCase(java.util.Locale.ROOT);
+        String v = status.trim().toLowerCase(Locale.ROOT);
         for (TaskStatus s : values()) {
             if (s.value.equalsIgnoreCase(v)) {
                 return s;

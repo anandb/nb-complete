@@ -3,14 +3,18 @@ package github.anandb.netbeans.support;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
@@ -316,7 +320,7 @@ public final class BinaryResolver {
      * Package-visible for tests.
      */
     static boolean isTrustedSystemCandidate(String path) {
-        java.nio.file.Path file;
+        Path file;
         try {
             file = Paths.get(path);
         } catch (RuntimeException e) { // InvalidPathException, or a null caller
@@ -653,7 +657,7 @@ public final class BinaryResolver {
             pb.redirectErrorStream(true);
             Process proc = pb.start();
             try {
-                java.util.Map<String, String> hits = new java.util.LinkedHashMap<>();
+                Map<String, String> hits = new LinkedHashMap<>();
                 Set<String> generic = new HashSet<>();
                 try (var reader = proc.inputReader()) {
                     String line;
@@ -669,7 +673,7 @@ public final class BinaryResolver {
                         }
                     }
                 }
-                proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+                proc.waitFor(10, TimeUnit.SECONDS);
                 String bestPath = null;
                 int bestRank = Integer.MAX_VALUE;
                 for (String name : names) {
@@ -733,7 +737,7 @@ public final class BinaryResolver {
                 try (var reader = proc.inputReader()) {
                     result = reader.readLine();
                 }
-                proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                proc.waitFor(2, TimeUnit.SECONDS);
                 if (result != null && !result.isBlank() && proc.exitValue() == 0
                         && !isSystemPackagePath(result.strip())) {
                     return result.strip();

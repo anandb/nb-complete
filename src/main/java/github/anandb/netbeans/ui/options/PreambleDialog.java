@@ -7,6 +7,7 @@ import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.FlowLayout;
+import java.awt.IllegalComponentStateException;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -16,6 +17,7 @@ import java.awt.event.WindowEvent;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -24,6 +26,7 @@ import javax.swing.Popup;
 import javax.swing.PopupFactory;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
@@ -125,7 +128,7 @@ final class PreambleDialog extends JDialog {
         getRootPane().registerKeyboardAction(
                 e -> dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         pack();
         setLocationRelativeTo(owner);
@@ -145,7 +148,7 @@ final class PreambleDialog extends JDialog {
         tip.setOpaque(true);
         tip.setBackground(UIManager.getColor("ToolTip.background"));
         tip.setForeground(UIManager.getColor("ToolTip.foreground"));
-        javax.swing.border.Border border = UIManager.getBorder("ToolTip.border");
+        Border border = UIManager.getBorder("ToolTip.border");
         tip.setBorder(border != null ? border : BorderFactory.createLineBorder(UIManager.getColor("ToolTip.foreground")));
 
         try {
@@ -154,7 +157,7 @@ final class PreambleDialog extends JDialog {
             copyTipPopup = PopupFactory.getSharedInstance().getPopup(copySystemButton, tip,
                     loc.x, loc.y - size.height - 4);
             copyTipPopup.show();
-        } catch (java.awt.IllegalComponentStateException ex) {
+        } catch (IllegalComponentStateException ex) {
             // Button not yet on screen — ignore hover before the dialog shows.
             copyTipPopup = null;
         }

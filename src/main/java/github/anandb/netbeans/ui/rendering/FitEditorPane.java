@@ -12,13 +12,16 @@ import java.io.File;
 import java.io.StringReader;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Path;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextPane;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.HyperlinkEvent;
 import javax.swing.plaf.TextUI;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
@@ -256,7 +259,7 @@ public class FitEditorPane extends JTextPane {
         pane.setAlignmentX(Component.LEFT_ALIGNMENT);
         pane.setAlignmentY(Component.CENTER_ALIGNMENT);
         pane.addHyperlinkListener(event -> {
-            if (event.getEventType() != javax.swing.event.HyperlinkEvent.EventType.ACTIVATED) {
+            if (event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) {
                 return;
             }
             URL url = event.getURL();
@@ -308,7 +311,7 @@ public class FitEditorPane extends JTextPane {
         }
     }
 
-    private static LocalFileLink localFileFromUri(URI uri) throws java.net.URISyntaxException {
+    private static LocalFileLink localFileFromUri(URI uri) throws URISyntaxException {
         LinkPath linkPath = stripLineSuffix(uri.getPath(), uri.getFragment());
         URI fileUri = new URI(uri.getScheme(), uri.getAuthority(), linkPath.path(), uri.getQuery(), null);
         return new LocalFileLink(new File(fileUri), linkPath.line());
@@ -382,7 +385,7 @@ public class FitEditorPane extends JTextPane {
                 LineCookie lineCookie = dataObject.getLookup().lookup(LineCookie.class);
                 if (lineCookie != null) {
                     Line line = lineCookie.getLineSet().getOriginal(link.line() - 1);
-                    javax.swing.SwingUtilities.invokeLater(() -> {
+                    SwingUtilities.invokeLater(() -> {
                         try {
                             line.show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.NONE);
                         } catch (Exception ex) {
@@ -398,7 +401,7 @@ public class FitEditorPane extends JTextPane {
                 LOG.fine("No editor opener is registered for chat file link: {0}", normalized);
                 return;
             }
-            javax.swing.SwingUtilities.invokeLater(openCookie::open);
+            SwingUtilities.invokeLater(openCookie::open);
         } catch (Exception ex) {
             LOG.warn("Failed to open chat file link: {0}", ExceptionUtils.getMessage(ex));
         }

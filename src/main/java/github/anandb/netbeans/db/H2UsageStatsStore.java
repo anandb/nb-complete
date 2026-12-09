@@ -180,7 +180,7 @@ public class H2UsageStatsStore
         return lifecycle.connection();
     }
 
-    private <T> T call(java.util.concurrent.Callable<T> task, T fallback) {
+    private <T> T call(Callable<T> task, T fallback) {
         return lifecycle.call(task, fallback);
     }
 

@@ -8,6 +8,7 @@ import github.anandb.netbeans.mcp.input.UpdateTaskInput;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -91,7 +92,7 @@ public class TaskToolProvider {
                                 return ToolResults.error(
                                         "The default Beanbot Tasks repository could not be registered.");
                             }
-                        } catch (java.io.IOException | RuntimeException ex) {
+                        } catch (IOException | RuntimeException ex) {
                             LOG.warn("Failed to create default task repository: {0}", ex.getMessage());
                             return ToolResults.error("Could not create the default Beanbot Tasks repository: "
                                     + ex.getMessage());

@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.assistant;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -17,16 +18,24 @@ import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
@@ -69,7 +78,7 @@ public class OnboardingBubble extends JPanel {
      *  when a harness is already configured (help-menu launch) — the
      *  first-install view must be non-dismissable. */
     private final Runnable dismissCallback;
-    private final java.util.List<BinaryResolver.FoundBinary> foundBinaries;
+    private final List<BinaryResolver.FoundBinary> foundBinaries;
     private final Map<String, JPanel> installPanels = new HashMap<>();
     private final JPanel rowsPanel;
     private final JPanel buttonsPanel;
@@ -80,7 +89,7 @@ public class OnboardingBubble extends JPanel {
      * @param found harness binaries detected on this system (may be empty)
      * @param selectionCallback invoked when the user picks a found harness
      */
-    public OnboardingBubble(java.util.List<BinaryResolver.FoundBinary> found,
+    public OnboardingBubble(List<BinaryResolver.FoundBinary> found,
             SelectionCallback selectionCallback) {
         this(found, selectionCallback, null);
     }
@@ -91,7 +100,7 @@ public class OnboardingBubble extends JPanel {
      * @param dismissCallback invoked by the Close button; {@code null} hides
      *        the Close button (first-install view must be non-dismissable)
      */
-    public OnboardingBubble(java.util.List<BinaryResolver.FoundBinary> found,
+    public OnboardingBubble(List<BinaryResolver.FoundBinary> found,
             SelectionCallback selectionCallback,
             Runnable dismissCallback) {
         this.selectionCallback = selectionCallback;
@@ -131,9 +140,9 @@ public class OnboardingBubble extends JPanel {
         // Partition catalog harnesses into installed vs. uninstalled, alphabetical within
         // each group so the chooser does not depend on detection order. Partially
         // supported harnesses are held back into one collapsed section, installed or not.
-        java.util.List<Harness> installed = new java.util.ArrayList<>();
-        java.util.List<Harness> uninstalled = new java.util.ArrayList<>();
-        java.util.List<Harness> limited = new java.util.ArrayList<>();
+        List<Harness> installed = new ArrayList<>();
+        List<Harness> uninstalled = new ArrayList<>();
+        List<Harness> limited = new ArrayList<>();
         for (Harness h : HarnessCatalog.ALL) {
             if (h.hasLimitedSupport()) {
                 limited.add(h);
@@ -162,7 +171,7 @@ public class OnboardingBubble extends JPanel {
         if (activePath != null) {
             rowsPanel.add(createActiveCard(activeHarnessId, activePath, theme), gbc);
         }
-        java.util.List<Harness> switchable = new java.util.ArrayList<>();
+        List<Harness> switchable = new ArrayList<>();
         for (Harness h : installed) {
             if (!h.id().equals(activeHarnessId)) {
                 switchable.add(h);
@@ -214,7 +223,7 @@ public class OnboardingBubble extends JPanel {
 
     /** Resolves the catalog id of the configured executable path via its binary basename. */
     private static String activeHarnessIdFor(String configuredPath) {
-        String base = configuredPath == null ? "" : new java.io.File(configuredPath).getName().toLowerCase(Locale.ROOT);
+        String base = configuredPath == null ? "" : new File(configuredPath).getName().toLowerCase(Locale.ROOT);
         if (base.endsWith(".exe")) {
             base = base.substring(0, base.length() - 4);
         }
@@ -240,7 +249,7 @@ public class OnboardingBubble extends JPanel {
         header.setBorderPainted(false);
         header.setContentAreaFilled(false);
         header.setFocusPainted(false);
-        header.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        header.setHorizontalAlignment(SwingConstants.LEFT);
         header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return header;
     }
@@ -251,9 +260,9 @@ public class OnboardingBubble extends JPanel {
      * of the main chooser's installed/available lists, but the user still sees it.
      * Returns {@code null} when there is nothing left to list.
      */
-    private JPanel createLimitedSection(java.util.List<Harness> limited,
+    private JPanel createLimitedSection(List<Harness> limited,
             String activeHarnessId, ColorTheme theme) {
-        java.util.List<Harness> rows = new java.util.ArrayList<>();
+        List<Harness> rows = new ArrayList<>();
         for (Harness harness : limited) {
             if (!harness.id().equals(activeHarnessId)) {
                 rows.add(harness);
@@ -289,7 +298,7 @@ public class OnboardingBubble extends JPanel {
                     : createUninstalledRow(harness, theme);
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
             rowContainer.add(row);
-            rowContainer.add(javax.swing.Box.createVerticalStrut(8));
+            rowContainer.add(Box.createVerticalStrut(8));
         }
         header.addActionListener(e -> {
             boolean showing = !rowContainer.isVisible();
@@ -543,9 +552,9 @@ public class OnboardingBubble extends JPanel {
         chip.setBorder(BorderFactory.createEmptyBorder(1, 6, 1, 6));
         chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         chip.setToolTipText(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Hint.Copy"));
-        chip.addMouseListener(new java.awt.event.MouseAdapter() {
+        chip.addMouseListener(new MouseAdapter() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent e) {
+            public void mousePressed(MouseEvent e) {
                 copyCommand(chip, command);
             }
         });
@@ -626,9 +635,9 @@ public class OnboardingBubble extends JPanel {
         // Listener on BOTH the panel and the label: mouse events are delivered
         // to the deepest component under the cursor, so clicks on the command
         // text itself would never reach a panel-only listener.
-        java.awt.event.MouseAdapter copyOnClick = new java.awt.event.MouseAdapter() {
+        MouseAdapter copyOnClick = new MouseAdapter() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent e) {
+            public void mousePressed(MouseEvent e) {
                 copyCommand(cmdLabel, cmd);
             }
         };
@@ -742,7 +751,7 @@ public class OnboardingBubble extends JPanel {
             popup.hide();
             return;
         }
-        javax.swing.Timer fade = new javax.swing.Timer(30, null);
+        Timer fade = new Timer(30, null);
         final float[] alpha = {1.0f};
         fade.addActionListener(e -> {
             alpha[0] -= 0.12f;
@@ -780,7 +789,7 @@ public class OnboardingBubble extends JPanel {
     private static void setButtonsEnabledRecursive(Component c, boolean enabled) {
         if (c instanceof JButton btn) {
             btn.setEnabled(enabled);
-        } else if (c instanceof java.awt.Container container) {
+        } else if (c instanceof Container container) {
             for (Component child : container.getComponents()) {
                 setButtonsEnabledRecursive(child, enabled);
             }
@@ -801,14 +810,14 @@ public class OnboardingBubble extends JPanel {
                 BorderFactory.createLineBorder(border, 1),
                 BorderFactory.createEmptyBorder(6, 14, 6, 14)));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseEntered(java.awt.event.MouseEvent e) {
+        btn.addMouseListener(new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) {
                 btn.setBackground(hoverBg);
                 btn.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(hoverBorder, 1),
                         BorderFactory.createEmptyBorder(6, 14, 6, 14)));
             }
-            @Override public void mouseExited(java.awt.event.MouseEvent e) {
+            @Override public void mouseExited(MouseEvent e) {
                 btn.setBackground(theme.isDark() ? new Color(0x1E1E1E) : Color.WHITE);
                 btn.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(border, 1),
@@ -818,7 +827,7 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Non-wrapping small JTextArea used for body text. */
-    private static final class JTextAreaNoWrap extends javax.swing.JTextArea {
+    private static final class JTextAreaNoWrap extends JTextArea {
         private static final long serialVersionUID = 1L;
 
         JTextAreaNoWrap(String text) {

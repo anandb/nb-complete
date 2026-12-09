@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
@@ -51,14 +52,14 @@ public final class AssistantMessageSaver {
         if (rest.isEmpty()) {
             return homeMarker();
         }
-        if (rest.charAt(0) != '/' && rest.charAt(0) != '\\' && rest.charAt(0) != java.io.File.separatorChar) {
+        if (rest.charAt(0) != '/' && rest.charAt(0) != '\\' && rest.charAt(0) != File.separatorChar) {
             return directory;
         }
         return homeMarker() + rest;
     }
 
     private static String homeMarker() {
-        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")
                 ? "%USERPROFILE%" : "~";
     }
 

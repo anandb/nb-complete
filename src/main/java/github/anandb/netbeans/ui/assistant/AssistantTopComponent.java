@@ -1358,7 +1358,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     void setBinaryNotFoundState(boolean notFound) {
-        showHarnessChooser(notFound ? java.util.List.of() : null);
+        showHarnessChooser(notFound ? List.of() : null);
     }
 
     /**
@@ -1368,7 +1368,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
      * found (install-only view). When exited (null), buttons are restored to
      * their normal session-aware state.
      */
-    void showHarnessChooser(java.util.List<BinaryResolver.FoundBinary> foundBinaries) {
+    void showHarnessChooser(List<BinaryResolver.FoundBinary> foundBinaries) {
         boolean notFound = foundBinaries != null;
         boolean wasNotFound = binaryNotFound;
         // Publish the volatile flag synchronously so any concurrently queued
@@ -1475,7 +1475,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             // Active; showHarnessChooser() computes availability here (off the
             // EDT) and marshals its own UI update. Then show the restart hint
             // that applies the choice.
-            java.util.List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
+            List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
             showHarnessChooser(found);
             SwingUtilities.invokeLater(
                     () -> statusController.setStatus("STATUS_RestartIdeToApply", harness.displayName()));

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.concurrent.CompletableFuture;
+import java.util.zip.GZIPInputStream;
 import javax.swing.SwingUtilities;
 
 import org.openide.util.RequestProcessor;
@@ -50,7 +51,7 @@ public final class UserGuideOpener {
                 Files.createDirectories(dir);
                 Path file = dir.resolve("UserGuide.html");
                 // the bundled copy is gzip; inflate through it so the temp file is plain HTML
-                try (java.util.zip.GZIPInputStream gzip = new java.util.zip.GZIPInputStream(in)) {
+                try (GZIPInputStream gzip = new GZIPInputStream(in)) {
                     Files.copy(gzip, file, StandardCopyOption.REPLACE_EXISTING);
                 }
                 if (Desktop.isDesktopSupported()

@@ -4,7 +4,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -197,7 +199,7 @@ final class UsageQueries {
 
     private static double median(double[] values) {
         double[] sorted = values.clone();
-        java.util.Arrays.sort(sorted);
+        Arrays.sort(sorted);
         int mid = sorted.length / 2;
         if (sorted.length % 2 == 1) {
             return sorted[mid];
@@ -248,7 +250,7 @@ final class UsageQueries {
 
     static void setNullableLong(PreparedStatement ps, int index, Long value) throws SQLException {
         if (value == null) {
-            ps.setNull(index, java.sql.Types.BIGINT);
+            ps.setNull(index, Types.BIGINT);
         } else {
             ps.setLong(index, value);
         }
@@ -256,7 +258,7 @@ final class UsageQueries {
 
     static void setNullableDouble(PreparedStatement ps, int index, Double value) throws SQLException {
         if (value == null) {
-            ps.setNull(index, java.sql.Types.NUMERIC);
+            ps.setNull(index, Types.NUMERIC);
         } else {
             ps.setDouble(index, value);
         }

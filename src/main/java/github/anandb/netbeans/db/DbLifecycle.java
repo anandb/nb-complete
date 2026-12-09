@@ -15,6 +15,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 
 import github.anandb.netbeans.support.Logger;
@@ -405,10 +407,10 @@ final class DbLifecycle {
     void awaitQueuedWrites() {
         try {
             Future<?> barrier = dbExecutor.submit(() -> null);
-            barrier.get(2, java.util.concurrent.TimeUnit.SECONDS);
+            barrier.get(2, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (ExecutionException | java.util.concurrent.TimeoutException e) {
+        } catch (ExecutionException | TimeoutException e) {
             log.log(Level.WARNING, "Timed out waiting for queued store writes", e);
         } catch (RejectedExecutionException e) {
             // shutdown() already ran: nothing can be queued behind us.

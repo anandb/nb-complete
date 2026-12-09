@@ -10,6 +10,7 @@ import org.netbeans.api.editor.EditorRegistry;
 import org.netbeans.modules.editor.NbEditorUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 
 /**
@@ -36,7 +37,7 @@ public abstract class BaseVersioningEditorAction extends AbstractAction implemen
             return item;
         }
         JMenuItem item = new JMenuItem(
-                org.openide.util.NbBundle.getMessage(getClass(), getDisplayNameKey()));
+                NbBundle.getMessage(getClass(), getDisplayNameKey()));
         item.addActionListener(this);
         return item;
     }

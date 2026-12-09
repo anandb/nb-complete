@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -143,7 +144,7 @@ public class BbIgnoreStrategy implements VcsIgnoreStrategy {
                 }
             }
         } catch (IOException e) {
-            LOG.log(java.util.logging.Level.FINE, "Could not read .bbignore; listing all files", e);
+            LOG.log(Level.FINE, "Could not read .bbignore; listing all files", e);
             return List.of();
         }
         List<Rule> immutable = List.copyOf(rules);
@@ -195,7 +196,7 @@ public class BbIgnoreStrategy implements VcsIgnoreStrategy {
         } catch (PatternSyntaxException e) {
             // A malformed class (e.g. "[]" or "[z-a]") must not abort the scan;
             // gitignore implementations treat such a line as non-matching.
-            LOG.log(java.util.logging.Level.FINE, "Skipping invalid .bbignore pattern: {0}", rawLine);
+            LOG.log(Level.FINE, "Skipping invalid .bbignore pattern: {0}", rawLine);
             return null;
         }
     }
