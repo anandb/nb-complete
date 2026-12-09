@@ -10,6 +10,7 @@ This is a complete list of topics in this guide, use it to directly jump to that
 
 > [[Home]]
 > [[Adding Tasks via AI]]
+> [[Antigravity Agent]]
 > [[Archiving Sessions]]
 > [[Ask Assistant Menu]]
 > [[Attachments]]

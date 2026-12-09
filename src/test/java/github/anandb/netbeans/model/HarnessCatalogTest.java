@@ -19,14 +19,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(20, HarnessCatalog.ALL.size());
+        assertEquals(21, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands", "dirac", "kiro")));
+                "grok", "openhands", "dirac", "kiro", "agy")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands", "dirac", "kiro"),
+                "openhands", "dirac", "kiro", "agy"),
                 allIds);
     }
 
@@ -71,6 +71,7 @@ class HarnessCatalogTest {
         assertEquals("cline auth", HarnessCatalog.activation("cline").command());
         assertEquals("jcode login", HarnessCatalog.activation("jcode").command());
         assertEquals("kiro-cli login", HarnessCatalog.activation("kiro").command());
+        assertEquals("agy acp --login", HarnessCatalog.activation("agy").command());
         // Unknown ids and the fallback harness yield an empty activation.
         assertTrue(HarnessCatalog.activation("nope").hint().isBlank());
         assertTrue(HarnessCatalog.activation(null).hint().isBlank());
@@ -91,6 +92,8 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.OMP, HarnessCatalog.byBinaryName("omp"));
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode"));
         assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));
+        assertEquals(HarnessCatalog.AGY, HarnessCatalog.byId("agy"));
+        assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("unknown-bin"));
     }
 
@@ -653,6 +656,54 @@ class HarnessCatalogTest {
     }
 
     @Test
+    void agyCapabilitiesMatchHandshake() {
+        // Pinned against Antigravity CLI 1.5.27 `agy acp`: initialize advertises
+        // sessionCapabilities {list,close,load,resume,fork}, prompt image+embeddedContext,
+        // MCP http, and no steering flag. session/new returns models with currentModelId,
+        // modes default/accept-edits/auto/plan and configOptions {model,thought_level,mode};
+        // set_mode, set_model and set_config_option all work, session/delete is absent and
+        // chunks carry no messageId. Steering is a second session/prompt (1.5.0+), but it
+        // resolves the *running* prompt's RPC early while its stream continues, gives no
+        // message ids or read receipt, and rejects a steer during a pending permission or
+        // question with -32603; the catalog therefore queues mid-turn input.
+        assertEquals(List.of("agy"), HarnessCatalog.AGY.binaryNames());
+        assertEquals("acp", HarnessCatalog.AGY.launchArgs());
+        assertEquals("Antigravity", HarnessCatalog.AGY.displayName());
+        assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
+        assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy.exe"));
+        assertTrue(HarnessCatalog.AGY.requiresMessageQueue());
+        assertTrue(HarnessCatalog.AGY.sendsMcpServerConfig());
+        assertTrue(HarnessCatalog.AGY.injectsEditorContext());
+        assertFalse(HarnessCatalog.AGY.supportsMessageIds());
+        assertTrue(HarnessCatalog.AGY.supportsMcpServer());
+        assertTrue(HarnessCatalog.AGY.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.AGY.supportsSessionSetConfigOption());
+        assertFalse(HarnessCatalog.AGY.supportsSessionSetModel());
+        assertTrue(HarnessCatalog.AGY.supportsModelSelection());
+        assertTrue(HarnessCatalog.AGY.supportsSessionList());
+        assertTrue(HarnessCatalog.AGY.supportsAgentList());
+        assertFalse(HarnessCatalog.AGY.hasLimitedSupport());
+        assertTrue(HarnessCatalog.AGY.limitations().isBlank());
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.AGY.mcpAuth());
+        assertEquals("powershell -c \"irm https://antigravity.google/cli/install.ps1 | iex\"",
+                HarnessCatalog.AGY.installWindows());
+        assertEquals("curl -fsSL https://antigravity.google/cli/install.sh | bash",
+                HarnessCatalog.AGY.installMac());
+        assertEquals("curl -fsSL https://antigravity.google/cli/install.sh | bash",
+                HarnessCatalog.AGY.installLinux());
+        assertEquals(List.of("%LOCALAPPDATA%\\agy\\bin"),
+                HarnessCatalog.AGY.windowsInstallSubDirs());
+        assertEquals("https://antigravity.google/docs/cli/acp/", HarnessCatalog.AGY.docsUrl());
+        assertEquals("agy.svg", HarnessCatalog.harnessIconName("agy"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/agy.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/agy_dark.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/support/critical_rules/agy.md"));
+    }
+
+    @Test
     void codexCapabilitiesMatchAdapterSource() {
         // Metadata from the codex-acp v2.2.2 source: v1 router registers session/set_mode,
         // session/set_config_option (mode/model/reasoning_effort) and session/list; the
@@ -687,6 +738,7 @@ class HarnessCatalogTest {
         assertEquals("agent.svg", HarnessCatalog.harnessIconName(null));
         assertEquals("agent.svg", HarnessCatalog.harnessIconName("unknown-bin"));
         assertEquals("codex.svg", HarnessCatalog.harnessIconName("codex-acp"));
+        assertEquals("agy.svg", HarnessCatalog.harnessIconName("agy"));
     }
 
     @Test

@@ -432,6 +432,38 @@ harnesses:
       command: "kiro-cli login"
       hint: "Sign in once with a Kiro account (GitHub, Google, AWS Builder ID or Identity Center)."
 
+  # Antigravity CLI (`agy acp`). ACP v1 over stdio: initialize advertises loadSession,
+  # sessionCapabilities {list,close,load,resume,fork}, prompt image+embeddedContext,
+  # MCP http, and vendor state in agentCapabilities._meta.antigravity. session/new
+  # returns models with currentModelId, modes (default, accept-edits, auto, plan) and
+  # configOptions {model, thought_level, mode}; set_mode, set_model and
+  # set_config_option all work. Chunks carry no top-level messageId. Steering is a
+  # second session/prompt while the first is running (1.5.0+), but it answers the
+  # *running* prompt's RPC end_turn immediately while its stream keeps going, gives
+  # no message ids or read receipt, and rejects a steer with -32603 while a
+  # permission or question is pending. Those wire gaps make interleaving unsafe, so
+  # mid-turn input queues. Verified on 1.5.27; keep steering off until a newer build
+  # is tested. No steering extension is advertised: _session/steering and
+  # x.ai/interject answer -32601 and the _session/steer notification is ignored.
+  # session/delete is absent.
+  - id: "agy"
+    displayName: "Antigravity"
+    iconBase: "agy"
+    binaryNames: ["agy"]
+    launchArgs: "acp"
+    prerequisites: "Requires the Antigravity CLI. Sign in once with an interactive agy session, or run agy acp --login; the ACP entry point is agy acp."
+    docsUrl: "https://antigravity.google/docs/cli/acp/"
+    requiresMessageQueue: true
+    supportsSessionSetMode: true
+    install:
+      windows: "powershell -c \"irm https://antigravity.google/cli/install.ps1 | iex\""
+      mac: "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+      linux: "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+    windowsInstallSubDirs: ["%LOCALAPPDATA%\\agy\\bin"]
+    activation:
+      command: "agy acp --login"
+      hint: "Sign in once with a Google account; agy acp reuses the cached login."
+
   - id: "unknown"
     displayName: "Agent"
     iconBase: "agent"

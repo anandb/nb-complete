@@ -1,5 +1,17 @@
 # Release Notes
 
+## Unreleased (Changes since v1.34.0)
+
+### Features
+- **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
+  (Default, Accept edits, Auto, Plan), model and thinking-level config options, session
+  list/load/resume/close/fork, permission requests and token usage all work. Mid-turn messages
+  queue: a 1.5.0+ second prompt steers the running turn but answers its request with `end_turn`
+  before the stream ends, carries no message ids or steer boundary, and is rejected during a
+  pending permission or question. Steering stays off until a newer build is tested. Sign in
+  once with `agy acp --login`; the Antigravity CLI is required. `session/delete` is not
+  implemented.
+
 ## v1.34.0 (Changes since v1.33.0)
 
 ### Features

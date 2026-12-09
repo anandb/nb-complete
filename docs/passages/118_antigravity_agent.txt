@@ -1,0 +1,46 @@
+:: Antigravity Agent {"position":"3500,1400","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Antigravity Agent</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+#### Install
+
+- **macOS / Linux**: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
+- **Windows**: `powershell -c "irm https://antigravity.google/cli/install.ps1 | iex"`
+
+The installer puts <code>agy</code> in <code>~/.local/bin</code> on macOS and Linux, and in <code>%LOCALAPPDATA%\agy\bin</code> on Windows. CLI docs: <a href="https://antigravity.google/docs/cli/acp/" target="_blank" rel="noopener">antigravity.google/docs/cli/acp</a>.
+
+#### About
+
+<a href="https://antigravity.google" target="_blank" rel="noopener">Google Antigravity</a> is Google's agentic coding tool, and its CLI includes an ACP server. Running <code>agy acp</code> makes the CLI act as an **ACP server** over stdio, so it is spawned by BeanBot and is not a command to run yourself.
+
+The executable you configure in BeanBot is <code>agy</code>, run with the default launch argument <code>acp</code>.
+
+**Sign-in** happens in the CLI, not in the chat. Run <code>agy acp --login</code> (or start <code>agy</code> once and sign in) with a Google account; the ACP server reuses that saved login.
+
+Antigravity in BeanBot supports:
+- **[[Editor Context->Automatic Context Capture]]**: injects the active editor state into prompts (image and embedded file context are advertised by the harness), and file reads and writes go through the editor when the filesystem policy allows it.
+- **Agent / Mode List**: Antigravity reports Default, Accept edits, Auto and Plan modes, and they switch through the protocol's mode request, so the agent dropdown works in an open session.
+- **[[Permission Requests]]**: Antigravity sends the standard permission request for commands and tools; the panel behaves like every other harness.
+- **Model selection**: models and the thinking level arrive as session config options, so the model dropdown switches models without restarting the server.
+- **Session list and reload**: Antigravity implements <code>session/list</code>, <code>session/load</code>, <code>session/resume</code>, <code>session/close</code> and <code>session/fork</code>. [[Reloading a Session]] replays the conversation from Antigravity's own session store.
+- **[[Queuing Messages]]**: Antigravity can steer a running turn (1.5.0 and later) with a second prompt, but the running request answers <code>end&#95;turn</code> early while its output keeps streaming, chunks carry no message ids or steer boundary, and a steer during a pending permission or question is rejected. BeanBot therefore queues mid-turn messages and posts them when the turn ends.
+
+#### Notes
+
+- **No session delete**: Antigravity does not implement <code>session/delete</code>, so the dropdown's **Delete Session…** item stays disabled; archived sessions remain in the harness's own store.
+- **Token usage**: each turn reports input, output and thought token counts, so the token panel is populated.
+- **MCP tools**: Antigravity accepts the plugin's MCP servers over HTTP and forwards the Bearer header, so the IDE's tools are offered beside Antigravity's built-in tools.
+- **Projects stay in the CLI**: workspace, project and trust settings are managed by the Antigravity CLI; BeanBot passes the session's working directory.
+
+> [[Post Install]]
+> [[Starting a Session]]
+> [[Onboarding]]
+> [[Permission Requests]]
+> [[Picking an Agent, Model and Thinking Level]]
+> [[Queuing Messages]]
+> [[Reloading a Session]]
+> [[Archiving Sessions]]

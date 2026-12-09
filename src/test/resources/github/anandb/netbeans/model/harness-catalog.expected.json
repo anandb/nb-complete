@@ -619,6 +619,37 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false
+  }, {
+    "id" : "agy",
+    "displayName" : "Antigravity",
+    "iconBase" : "agy",
+    "binaryNames" : [ "agy" ],
+    "launchArgs" : "acp",
+    "requiresMessageQueue" : true,
+    "sendsMcpServerConfig" : true,
+    "injectsEditorContext" : true,
+    "supportsMessageIds" : false,
+    "supportsMcpServer" : true,
+    "supportsSessionSetMode" : true,
+    "supportsSessionSetConfigOption" : true,
+    "supportsSessionSetModel" : false,
+    "supportsModelSelection" : true,
+    "supportsSessionList" : true,
+    "supportsAgentList" : true,
+    "separateBubblesPerReplayChunk" : false,
+    "supportTier" : "FULL",
+    "limitationsKey" : "",
+    "unsupportedModelSelectionMessage" : "",
+    "unsupportedModelSelectionPlaceholder" : "",
+    "installWindows" : "powershell -c \"irm https://antigravity.google/cli/install.ps1 | iex\"",
+    "installMac" : "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    "installLinux" : "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    "prerequisites" : "Requires the Antigravity CLI. Sign in once with an interactive agy session, or run agy acp --login; the ACP entry point is agy acp.",
+    "docsUrl" : "https://antigravity.google/docs/cli/acp/",
+    "windowsInstallSubDirs" : [ "%LOCALAPPDATA%\\agy\\bin" ],
+    "mcpAuth" : "BEARER",
+    "stripsSystemReminders" : false,
+    "sendsSystemPromptAsThought" : false
   } ],
   "unknown" : {
     "id" : "unknown",
@@ -653,6 +684,10 @@
     "sendsSystemPromptAsThought" : false
   },
   "activations" : {
+    "agy" : {
+      "hint" : "Sign in once with a Google account; agy acp reuses the cached login.",
+      "command" : "agy acp --login"
+    },
     "claude" : {
       "hint" : "Set ANTHROPIC_API_KEY before the first session.",
       "command" : ""
@@ -736,6 +771,7 @@
   },
   "binaryLookups" : {
     "OMP.EXE" : "omp",
+    "agy" : "agy",
     "claude-agent-acp" : "claude",
     "cline" : "cline",
     "codex-acp" : "codex",
@@ -763,5 +799,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "agy", "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

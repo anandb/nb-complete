@@ -24,6 +24,12 @@ a 2.x build that does not advertise it queues (`OPENCODE_V2`) because it rejects
 `HarnessCatalog.ALL`. An unknown version without the advertisement queues too: delayed
 delivery is safe, while steering into a build that cannot steer drops the in-flight prompt.
 
+Antigravity is deliberately NOT version-gated despite its 1.5.0+ second-prompt steering:
+the wire has no turn boundary (the running prompt answers `end_turn` before its stream
+ends), no `messageId`/read receipt, and `-32603` when a steer races a pending
+permission/question. It keeps `requiresMessageQueue` for every version; do not add
+`forAgentVersion` handling for it without those gaps being fixed upstream.
+
 ## Inline Images From Agents
 - ACP has no client capability for receiving images: `clientCapabilities` carries `fs`,
   `terminal` and vendor `_meta` only, and agents may emit `image` content blocks at any time.

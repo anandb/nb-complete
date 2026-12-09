@@ -44,6 +44,7 @@ public final class HarnessCatalog {
     public static final Harness OPENHANDS = CATALOG.require("openhands");
     public static final Harness DIRAC = CATALOG.require("dirac");
     public static final Harness KIRO = CATALOG.require("kiro");
+    public static final Harness AGY = CATALOG.require("agy");
 
     /** OpenCode v2 build that does not advertise mid-turn steering (before 2.2.7): same
      *  identity as {@link #OPENCODE}, but messages queue until turn end. Selected by
@@ -120,6 +121,12 @@ public final class HarnessCatalog {
      * prompt into a non-steering turn drops the in-flight prompt. Call this with
      * the {@code agentInfo.version} and the steering flag from the
      * {@code initialize} response before publishing the resolved harness.</p>
+     *
+     * <p>Antigravity is deliberately not gated here: its 1.5.0+ server does steer
+     * a second {@code session/prompt}, but the wire gives no turn boundary
+     * ({@code end_turn} arrives before the running stream ends), no message ids and
+     * no read receipt, and it rejects a steer with {@code -32603} while a permission
+     * or question is pending. It keeps {@code requiresMessageQueue} in the catalog.</p>
      *
      * @param harness             the catalog harness resolved for this process
      * @param agentVersion        the reported agent version, or {@code null} when absent

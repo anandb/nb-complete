@@ -208,6 +208,33 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   retry signal or drop the notice: the prompt stays open while Kiro waits, and this bubble is
   the only explanation the user gets.
 
+## Antigravity ACP Quirks
+
+- `agy acp` advertises `loadSession`, session capabilities `{list,close,load,resume,fork}`
+  (no `delete`), prompt `image` + `embeddedContext`, MCP `http`, and vendor state under
+  `agentCapabilities._meta.antigravity`; there is no top-level `_meta.steering`.
+- `session/new` returns `models` with `currentModelId`, modes
+  `default`/`accept-edits`/`auto`/`plan`, and config options
+  `{model, thought_level, mode}`. `session/set_mode`, `session/set_model` and
+  `session/set_config_option` all work; the model dropdown uses the `model` config
+  option, and `thought_level` is the reasoning effort.
+- Steering is OFF until tested on a newer build. It exists in `agy acp` 1.5.0+ as a
+  plain second `session/prompt`, but it resolves the **running** prompt's RPC with
+  `end_turn` immediately while its chunks keep streaming,
+  and the steer's own answer arrives after the first stream ends. Chunks carry no
+  `messageId`, no read/absorption event marks where the steer joined, and a steer sent
+  while a permission or question is pending is rejected with `-32603`. The catalog therefore
+  keeps `requiresMessageQueue: true` and does NOT version-gate or interleave `agy`; do not
+  add a second-prompt steer route unless the harness starts flushing the running turn's
+  notifications before its response, ids its chunks and reports the steer boundary.
+  Verified against 1.5.27; run `AgyLiveAcpSmokeTest` on a newer build before enabling it.
+- `_session/steering` and `x.ai/interject` answer `-32601`, and the `_session/steer`
+  notification is ignored.
+- Chunks carry no top-level `messageId` (the deterministic fallback ids them), and usage
+  arrives both as `usage_update` and in the prompt result.
+- `session/new`'s `cwd` is honored by the agent's file tools; the Antigravity project
+  concept stays inside the CLI.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies
