@@ -1,6 +1,6 @@
 # Release Notes
 
-## v1.35.0 (Changes since v1.34.0)
+## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
 ### Features
 - **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
@@ -82,9 +82,15 @@
   fail-fast rejection instead of buffering forever behind a wedged pipe, and JSON payloads
   are serialized on the caller so one large message no longer holds the writer.
 
+### Tests
+
+- **MCP example undo test is deterministic**: the test now drains the pending pretty-print
+  before asserting, so the undo comparison no longer races the asynchronous reformat under
+  suite load.
+
 ### Housekeeping
 
-- Version bumped to 1.35.0.
+- Version bumped to 1.35.1.
 
 ## v1.34.0 (Changes since v1.33.0)
 
