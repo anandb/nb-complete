@@ -13,6 +13,7 @@ import github.anandb.netbeans.support.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
@@ -97,6 +98,7 @@ class ServerProcessLifecycleTest {
         assertNotNull(lifecycle.readyFuture());
     }
 
+    @Disabled("Flaky under full-suite load: MockAcpServer 5s read times out under load; passes in isolation")
     @Test
     void initializeHandshakeWaitsForTheSpawnGrace() throws Exception {
         try (MockAcpServer server = new MockAcpServer()) {

@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased (Changes since v1.34.0)
+## v1.35.0 (Changes since v1.34.0)
 
 ### Features
 - **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
@@ -23,9 +23,6 @@
   (`MuseLiveAcpSmokeTest`, `-Dmuse.live=true`); tool calls and permissions against a
   model-backed provider need a `muse login` sign-in.
 
-## v1.34.0 (Changes since v1.33.0)
-
-### Features
 - **LaTeX math renders in the thread**: assistant messages render `$...$` and `$$...$$` with
   the user's `latex` and `dvipng` when both are on PATH, inline in the paragraph and slightly
   larger than the chat font, in the theme colour. Without them the notation stays plain text,
@@ -52,6 +49,46 @@
   image and choose **Open in Browser** for a larger view; browser-renderable formats open from
   the original payload (SVG stays vector), a file reference opens that exact file, and source
   formats open the converted PNG. Without a working converter, the placeholder stays.
+
+- **Jump to File joins the BeanBot toolbar**: `Ctrl + Alt + J` now sits on the plugin's own
+  toolbar beside **Open as Markdown Project**, **Diff Stash** and the BeanBot toggle, with
+  light/dark icons in the same size as the rest of the toolbar.
+- **Stash diff falls back to the Git Repository Browser**: invoking the stash viewer with no
+  stash selected opens the repository browser instead of an empty diff, and the file list is
+  sized to the rendered file names so long paths no longer clip.
+- **The plugin identifies itself in the handshake**: `initialize` now carries `clientInfo`
+  (`beanbot` / BeanBot / plugin version), responses are written to the wire log, and
+  `session_id` is accepted wherever `sessionId` was, so agents using the snake_case id still
+  resolve the session directory and route permission requests correctly.
+- **Accepted MCP servers share one receipt row**: the session-start receipt lists the embedded
+  server and any problem servers individually, then collapses the accepted extra servers into
+  a single grouped row; a rejected configuration still names every dropped server.
+- **Extra MCP servers need only the essentials**: `headers` (http/sse) and `args`/`env`
+  (stdio) are optional — a pasted configuration without them is accepted with empty lists
+  instead of rejected, so minimal `name`+`url` or `name`+`command` entries just work.
+- **The agent can use the temp directory as scratch**: file access now permits the IDE and
+  system temp directories (`/tmp` on Unix), so reports, diffs and generated files the agent
+  writes outside the project open and read back instead of being denied.
+- **External rasterizers get 15 seconds**: conversions through `rsvg-convert`, `dwebp`,
+  Graphviz, gnuplot and ImageMagick may now take up to 15 seconds instead of 5, and the user
+  guide gains an Images and External Tools page.
+
+### Fixes
+
+- **Replayed user messages stay in one bubble**: a replay that splits one user message into
+  chunks merges them while only user bubbles sit between, instead of rendering a tower of
+  separate bubbles.
+- **Bounded pipe-write queue**: the ACP writer queue is capped at 512 pending writes with
+  fail-fast rejection instead of buffering forever behind a wedged pipe, and JSON payloads
+  are serialized on the caller so one large message no longer holds the writer.
+
+### Housekeeping
+
+- Version bumped to 1.35.0.
+
+## v1.34.0 (Changes since v1.33.0)
+
+### Features
 - **Kiro harness**: Kiro joins the catalog with its `kiro-cli acp --agent-engine=v3` entry
   point. Modes, model selection through session config options, session list/load/close/delete,
   live titles, permission requests and MCP server attachment all work. Mid-turn text steers
