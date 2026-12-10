@@ -356,8 +356,11 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                     CompletableFuture<String> uiFuture = new CompletableFuture<>();
                     ProcessControl currentPc = PlatformBridge.processControl();
                     Harness caps = currentPc == null ? null : currentPc.getCapabilities();
-                    boolean isGemini = caps != null && "gemini".equals(caps.id());
-                    String promptMsg = isGemini
+                    // The model is fixed in settings (Gemini's default in
+                    // its launch args; Muse's per process via muse acp
+                    // --model), so the panel offers no model choice.
+                    boolean noModelChoice = caps != null && caps.requiresModelInSettings();
+                    String promptMsg = noModelChoice
                         ? NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentLevel")
                         : NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentModelLevel");
                     layoutBuilder.getConfigConfirmPanel().showConfigConfirm(promptMsg, uiFuture);
@@ -1459,9 +1462,15 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             LOG.severe("Unknown harness id in onboarding selection: {0}", harnessId);
             return;
         }
-        if ("gemini".equals(harnessId)) {
+        if (harness.requiresModelInSettings()) {
+            // Gemini's model is a default baked into its launch args in
+            // settings; Muse has no model choice at all and must be given
+            // one via `muse acp --model`.
+            String key = HarnessCatalog.GEMINI.id().equals(harnessId)
+                    ? "MSG_GeminiDefaultModel" : "MSG_ModelRequiredInSettings";
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                    NbBundle.getMessage(UIBundle.class, "MSG_GeminiDefaultModel"),
+                    NbBundle.getMessage(UIBundle.class, key,
+                            harness.displayName()),
                     NotifyDescriptor.INFORMATION_MESSAGE));
         }
         PrefStore prefs = PlatformBridge.prefStoreSafe();

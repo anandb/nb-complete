@@ -130,6 +130,7 @@ final class HarnessCatalogLoader {
             String mcpAuth,
             Boolean stripsSystemReminders,
             Boolean sendsSystemPromptAsThought,
+            Boolean requiresModelInSettings,
             Boolean listed,
             ActivationEntry activation) {
 
@@ -170,6 +171,7 @@ final class HarnessCatalogLoader {
             if (sendsSystemPromptAsThought != null) {
                 builder.sendsSystemPromptAsThought(sendsSystemPromptAsThought);
             }
+            if (requiresModelInSettings != null) builder.requiresModelInSettings(requiresModelInSettings);
 
             String limitationKey = nullToEmpty(limitationsKey);
             SupportTier tier = supportTier == null

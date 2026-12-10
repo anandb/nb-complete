@@ -19,14 +19,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(21, HarnessCatalog.ALL.size());
+        assertEquals(22, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands", "dirac", "kiro", "agy")));
+                "grok", "openhands", "dirac", "kiro", "agy", "muse")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands", "dirac", "kiro", "agy"),
+                "openhands", "dirac", "kiro", "agy", "muse"),
                 allIds);
     }
 
@@ -72,6 +72,7 @@ class HarnessCatalogTest {
         assertEquals("jcode login", HarnessCatalog.activation("jcode").command());
         assertEquals("kiro-cli login", HarnessCatalog.activation("kiro").command());
         assertEquals("agy acp --login", HarnessCatalog.activation("agy").command());
+        assertEquals("muse login", HarnessCatalog.activation("muse").command());
         // Unknown ids and the fallback harness yield an empty activation.
         assertTrue(HarnessCatalog.activation("nope").hint().isBlank());
         assertTrue(HarnessCatalog.activation(null).hint().isBlank());
@@ -94,6 +95,9 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byId("agy"));
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
+        assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byId("muse"));
+        assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse"));
+        assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse.exe"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("unknown-bin"));
     }
 
@@ -292,7 +296,7 @@ class HarnessCatalogTest {
 
     @Test
     void onlyTheCuratedSetHasLimitedSupport() {
-        Set<String> limitedIds = Set.of("openclaw", "jcode", "gemini", "pi", "cline", "openhands", "dirac");
+        Set<String> limitedIds = Set.of("openclaw", "jcode", "gemini", "pi", "cline", "openhands", "dirac", "muse");
         for (Harness h : HarnessCatalog.ALL) {
             boolean limited = limitedIds.contains(h.id());
             assertEquals(limited, h.hasLimitedSupport(), h.id() + " support tier");
@@ -704,6 +708,56 @@ class HarnessCatalogTest {
     }
 
     @Test
+    void museCapabilitiesMatchHandshake() {
+        // Pinned against Muse Code 1.4.28 `muse acp --provider echo`: initialize
+        // advertises loadSession, sessionCapabilities {list,resume}, prompt
+        // image+embeddedContext, MCP http, and no steering flag. session/new returns
+        // approval modes allowAll/promptUnmatched/onRequest/denyUnmatched with a
+        // matching mode config option and no models block; set_mode and
+        // set_config_option work, while set_model, session/fork, session/close and
+        // session/delete answer -32601. Chunks carry stable messageIds and each turn
+        // ends with a usage_update. A second prompt into a running turn has
+        // unverified wire semantics, so the catalog queues mid-turn input; the model
+        // is fixed per process via `muse acp --model`, hence LIMITED support.
+        assertEquals(List.of("muse"), HarnessCatalog.MUSE.binaryNames());
+        assertEquals("acp", HarnessCatalog.MUSE.launchArgs());
+        assertEquals("Muse", HarnessCatalog.MUSE.displayName());
+        assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse"));
+        assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse.exe"));
+        assertTrue(HarnessCatalog.MUSE.requiresMessageQueue());
+        assertTrue(HarnessCatalog.MUSE.sendsMcpServerConfig());
+        assertTrue(HarnessCatalog.MUSE.injectsEditorContext());
+        assertTrue(HarnessCatalog.MUSE.supportsMessageIds());
+        assertTrue(HarnessCatalog.MUSE.supportsMcpServer());
+        assertTrue(HarnessCatalog.MUSE.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.MUSE.supportsSessionSetConfigOption());
+        assertFalse(HarnessCatalog.MUSE.supportsSessionSetModel());
+        assertFalse(HarnessCatalog.MUSE.supportsModelSelection());
+        assertTrue(HarnessCatalog.MUSE.requiresModelInSettings());
+        assertTrue(HarnessCatalog.GEMINI.requiresModelInSettings());
+        assertTrue(HarnessCatalog.MUSE.supportsSessionList());
+        assertTrue(HarnessCatalog.MUSE.supportsAgentList());
+        assertTrue(HarnessCatalog.MUSE.hasLimitedSupport());
+        assertFalse(HarnessCatalog.MUSE.limitations().isBlank());
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.MUSE.mcpAuth());
+        assertEquals("powershell -c \"irm https://dev.meta.ai/install.ps1 | iex\"",
+                HarnessCatalog.MUSE.installWindows());
+        assertEquals("curl -fsSL https://dev.meta.ai/install.sh | bash",
+                HarnessCatalog.MUSE.installMac());
+        assertEquals("curl -fsSL https://dev.meta.ai/install.sh | bash",
+                HarnessCatalog.MUSE.installLinux());
+        assertEquals("https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp",
+                HarnessCatalog.MUSE.docsUrl());
+        assertEquals("muse.svg", HarnessCatalog.harnessIconName("muse"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/muse.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/muse_dark.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/support/critical_rules/muse.md"));
+    }
+
+    @Test
     void codexCapabilitiesMatchAdapterSource() {
         // Metadata from the codex-acp v2.2.2 source: v1 router registers session/set_mode,
         // session/set_config_option (mode/model/reasoning_effort) and session/list; the
@@ -738,6 +792,7 @@ class HarnessCatalogTest {
         assertEquals("agent.svg", HarnessCatalog.harnessIconName(null));
         assertEquals("agent.svg", HarnessCatalog.harnessIconName("unknown-bin"));
         assertEquals("codex.svg", HarnessCatalog.harnessIconName("codex-acp"));
+        assertEquals("muse.svg", HarnessCatalog.harnessIconName("muse"));
         assertEquals("agy.svg", HarnessCatalog.harnessIconName("agy"));
     }
 

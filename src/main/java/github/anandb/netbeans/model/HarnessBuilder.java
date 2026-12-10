@@ -42,6 +42,7 @@ public final class HarnessBuilder {
     private McpAuthMode mcpAuth = McpAuthMode.BEARER;
     private boolean stripsSystemReminders;
     private boolean sendsSystemPromptAsThought;
+    private boolean requiresModelInSettings;
     private String unsupportedModelSelectionMessage = "";
     private String unsupportedModelSelectionPlaceholder = "";
     private String installWindows = "";
@@ -178,6 +179,12 @@ public final class HarnessBuilder {
         return this;
     }
 
+    /** Declares that the model must be specified in the NetBeans settings at launch. */
+    public HarnessBuilder requiresModelInSettings(boolean value) {
+        this.requiresModelInSettings = value;
+        return this;
+    }
+
     public HarnessBuilder windowsInstallSubDirs(String... dirs) {
         this.windowsInstallSubDirs = List.of(dirs);
         return this;
@@ -192,6 +199,6 @@ public final class HarnessBuilder {
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought);
+                sendsSystemPromptAsThought, requiresModelInSettings);
     }
 }

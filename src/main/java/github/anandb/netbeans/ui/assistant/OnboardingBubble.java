@@ -658,11 +658,15 @@ public class OnboardingBubble extends JPanel {
             panel.add(activation);
         }
 
-        // Gemini-specific note, shown only once the user picks this harness to
-        // install (the "Use" path shows the same message in a dialog).
-        if ("gemini".equals(harness.id())) {
+        // Model-in-settings note, shown only once the user picks a harness
+        // that has no in-session model choice (the "Use" path shows the
+        // equivalent message in a dialog).
+        if (harness.requiresModelInSettings()) {
+            String key = HarnessCatalog.GEMINI.id().equals(harness.id())
+                    ? "MSG_GeminiDefaultModel" : "MSG_ModelRequiredInSettingsOnboarding";
             JTextAreaNoWrap modelHint = new JTextAreaNoWrap(
-                    NbBundle.getMessage(UIBundle.class, "MSG_GeminiDefaultModel"), 10f);
+                    NbBundle.getMessage(UIBundle.class, key,
+                            harness.displayName()), 10f);
             modelHint.setForeground(theme.mutedForeground());
             modelHint.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
             modelHint.setAlignmentX(Component.LEFT_ALIGNMENT);

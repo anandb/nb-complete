@@ -71,11 +71,19 @@ src/main/java/github/anandb/netbeans/ui/*/Bundle.properties
 
 # Others
 .opencode/
+.claude/
 .vscode/
 .graymatter/
 /tasks/
 /research/
 __pycache__/
+# Personal MCP config; share variants via a committed example instead.
+/.mcp.json
+.aws/
+.muse/
+.gemini/
+.envrc
+.hg/
 
 # Process attachment files
 .attach_pid*

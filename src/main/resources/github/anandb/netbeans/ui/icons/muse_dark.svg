@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+  <!-- Muse spark mark (dark theme): four-point spark over a terminal bar -->
+  <path d="M90 18C93 52 108 80 142 90C108 100 93 128 90 162C87 128 72 100 38 90C72 80 87 52 90 18Z" fill="#e1e4e8"/>
+  <rect x="34" y="140" width="112" height="12" rx="6" fill="#e1e4e8" fill-opacity="0.45"/>
+</svg>

@@ -178,6 +178,7 @@ harnesses:
     supportsSessionSetConfigOption: false
     supportsModelSelection: false
     supportsSessionList: false
+    requiresModelInSettings: true
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Gemini"
     unsupportedModelSelectionMessage: "MSG_UnsupportedModelSelection"
@@ -464,6 +465,40 @@ harnesses:
       command: "agy acp --login"
       hint: "Sign in once with a Google account; agy acp reuses the cached login."
 
+  # Muse (`muse acp`). ACP v1 over stdio: initialize advertises loadSession,
+  # sessionCapabilities {list,resume}, prompt image+embeddedContext, MCP http.
+  # session/new returns approval modes (allowAll, promptUnmatched, onRequest,
+  # denyUnmatched) with a matching mode config option, but no models block: the
+  # model is fixed per process (`muse acp --model`) or in the CLI settings, so
+  # model selection is unavailable. set_mode and set_config_option work; set_model,
+  # session/fork, session/close and session/delete answer -32601, and no steering
+  # extension is advertised, so mid-turn input queues. Chunks carry messageIds and
+  # each turn ends with a standard usage_update. Verified on 1.4.28 with the echo
+  # provider; tool calls and permissions against a model-backed provider need a
+  # `muse login` sign-in and are not covered by the live test.
+  - id: "muse"
+    displayName: "Muse"
+    iconBase: "muse"
+    binaryNames: ["muse"]
+    launchArgs: "acp"
+    prerequisites: "Requires the Muse CLI. Sign in once with muse login (or start muse and sign in) before connecting; the ACP entry point is muse acp."
+    docsUrl: "https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp"
+    requiresMessageQueue: true
+    supportsMessageIds: true
+    supportsSessionSetMode: true
+    supportsModelSelection: false
+    requiresModelInSettings: true
+    supportTier: LIMITED
+    limitationsKey: "Harness.Limitations.Muse"
+    unsupportedModelSelectionMessage: "MSG_MuseUnsupportedModelSelection"
+    unsupportedModelSelectionPlaceholder: "MSG_MuseUnsupportedModelSelectionPlaceholder"
+    install:
+      windows: "powershell -c \"irm https://dev.meta.ai/install.ps1 | iex\""
+      mac: "curl -fsSL https://dev.meta.ai/install.sh | bash"
+      linux: "curl -fsSL https://dev.meta.ai/install.sh | bash"
+    activation:
+      command: "muse login"
+      hint: "Sign in once, or set META_API_KEY for non-interactive use."
   - id: "unknown"
     displayName: "Agent"
     iconBase: "agent"

@@ -48,7 +48,7 @@ final class LatexMathRenderer {
     /** Formulas render slightly larger than the chat text so sub/superscripts stay legible. */
     private static final float FONT_FACTOR = 1.1f;
     /** Bumped when the source template or cache layout changes. */
-    private static final String CACHE_VERSION = "1";
+    private static final String CACHE_VERSION = "2";
 
     private static final LongHashFunction HASHER = LongHashFunction.xx();
     private static volatile Boolean available;
@@ -186,7 +186,7 @@ final class LatexMathRenderer {
                     "-no-shell-escape", "eq.tex"))) {
                 return null;
             }
-            if (!run(dir, List.of(dvipng, "-T", "tight", "-D", Integer.toString(dpi(fontSize)),
+            if (!run(dir, List.of(dvipng, "-T", "tight", "-D", Integer.toString(dpi(fontSize, display)),
                     "-bg", "Transparent", "-fg", colorSpec(color), "-o", "eq.png", "eq.dvi"))) {
                 return null;
             }
@@ -207,11 +207,13 @@ final class LatexMathRenderer {
      * The standalone-less TeX document: {@code article} is in every distribution, and
      * {@code -T tight} crops the page to the formula. Content goes in verbatim between math
      * delimiters; shell escape stays off and absolute/dotfile inputs are refused.
+     * Inline math stays in text style so it sits at body size; display math uses the
+     * display style.
      */
     static String document(String latex, boolean display) {
         String body = display
                 ? "\\[" + latex + "\\]"
-                : "$\\displaystyle " + latex + "$";
+                : "$" + latex + "$";
         return "\\documentclass[border=" + BORDER_POINTS + "pt]{article}\n"
                 + "\\usepackage{amsmath,amssymb}\n"
                 + "\\pagestyle{empty}\n"
@@ -220,9 +222,15 @@ final class LatexMathRenderer {
                 + "\\end{document}\n";
     }
 
-    /** dvipng dpi: the chat font size in points, plus {@link #FONT_FACTOR}. */
-    static int dpi(int fontSize) {
-        float pixels = fontSize * 96f / DOCUMENT_POINTS * FONT_FACTOR;
+    /**
+     * Display math keeps the slight upscale so stacked structure stays legible; inline math
+     * renders at body size so it sits inside its line instead of towering over the text.
+     * Inline callers must pass {@code display = false} — no one-argument convenience
+     * overload is kept, so the rendering mode is always explicit at the call site.
+     */
+    static int dpi(int fontSize, boolean display) {
+        float factor = display ? FONT_FACTOR : 1.0f;
+        float pixels = fontSize * 96f / DOCUMENT_POINTS * factor;
         return Math.max(72, Math.round(pixels));
     }
 
@@ -232,7 +240,8 @@ final class LatexMathRenderer {
                 color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f);
     }
 
-    /** Cache name keyed by formula, style, size, colour and template version. */
+    /** Cache name keyed by formula, style, size, colour, display mode and template version;
+     *  CACHE_VERSION must be bumped whenever the inline/display rendering changes. */
     private static String cacheName(String latex, boolean display, int fontSize, Color color) {
         String key = CACHE_VERSION + '\0' + display + '\0' + fontSize + '\0'
                 + color.getRGB() + '\0' + latex;

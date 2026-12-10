@@ -23,15 +23,17 @@ class LatexMathRendererTest {
         assertTrue(display.contains("\\pagestyle{empty}"), display);
 
         String inline = LatexMathRenderer.document("x^2", false);
-        assertTrue(inline.contains("$\\displaystyle x^2$"), inline);
+        assertTrue(inline.contains("$x^2$"), inline);
     }
 
     @Test
     void mathIsSlightlyLargerThanTheChatFont() {
-        assertTrue(LatexMathRenderer.dpi(14) > 14 * 96 / 12,
-                "dpi=" + LatexMathRenderer.dpi(14));
-        assertTrue(LatexMathRenderer.dpi(14) < 14 * 96 / 12 * 1.5,
-                "dpi=" + LatexMathRenderer.dpi(14));
+        assertTrue(LatexMathRenderer.dpi(14, true) > 14 * 96 / 12,
+                "dpi=" + LatexMathRenderer.dpi(14, true));
+        assertTrue(LatexMathRenderer.dpi(14, true) < 14 * 96 / 12 * 1.5,
+                "dpi=" + LatexMathRenderer.dpi(14, true));
+        assertEquals(Math.round(14 * 96 / 12f), LatexMathRenderer.dpi(14, false),
+                "inline math renders at body size");
     }
 
     @Test

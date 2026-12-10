@@ -45,6 +45,7 @@ public final class HarnessCatalog {
     public static final Harness DIRAC = CATALOG.require("dirac");
     public static final Harness KIRO = CATALOG.require("kiro");
     public static final Harness AGY = CATALOG.require("agy");
+    public static final Harness MUSE = CATALOG.require("muse");
 
     /** OpenCode v2 build that does not advertise mid-turn steering (before 2.2.7): same
      *  identity as {@link #OPENCODE}, but messages queue until turn end. Selected by

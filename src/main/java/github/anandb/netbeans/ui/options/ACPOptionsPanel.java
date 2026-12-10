@@ -396,6 +396,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         harnessCombo.setToolTipText(tooltip("TT_Harness"));
         harnessCombo.addActionListener(evt -> {
             refreshHarnessHint();
+            updateGeminiModelHint();
             controller.changed();
         });
         JLabel harnessLabel = new JLabel(scopedLabel("LBL_Harness", PluginSettings.Effect.IDE_RESTART));
@@ -1930,17 +1931,36 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         }
     }
 
-    /** Shows a reminder to change --model when the selected binary is Gemini. */
+    /**
+     * Shows the model hint for the effective harness. A harness that
+     * requires its model in settings (Muse) has no in-session model
+     * selection, so this indicates its model must be specified here, in
+     * Process Arguments; Gemini only carries a default.
+     */
     private void updateGeminiModelHint() {
-        String binName = BinaryResolver.binaryNameFromPath(getExecutablePath());
-        Harness h = binName != null ? HarnessCatalog.byBinaryName(binName) : null;
-        if (h != null && "gemini".equals(h.id())) {
+        Harness h = effectiveHarness();
+        if (h != null && h.requiresModelInSettings()) {
+            argsHintLabel.setText(NbBundle.getMessage(UIBundle.class,
+                    "MSG_ModelRequiredInSettings", h.displayName()));
+            argsHintLabel.setVisible(true);
+        } else if (h != null && HarnessCatalog.GEMINI.id().equals(h.id())) {
             argsHintLabel.setText(NbBundle.getMessage(UIBundle.class, "MSG_GeminiDefaultModel"));
             argsHintLabel.setVisible(true);
         } else {
             argsHintLabel.setText("");
             argsHintLabel.setVisible(false);
         }
+    }
+
+    /** Explicit harness choice when one is made, otherwise the harness detected from the path. */
+    private Harness effectiveHarness() {
+        // instanceof: the combo can transiently hold a plain item (or null)
+        // before populate; foreign items mean Auto-detect, not a crash.
+        if (harnessCombo.getSelectedItem()
+                instanceof HarnessSelection.Selection selection && !selection.auto()) {
+            return selection.harness();
+        }
+        return detectedHarness();
     }
 
     /** Harness detected from the current path, or {@link HarnessCatalog#UNKNOWN}. */
@@ -2023,6 +2043,9 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     /** Path field changed: re-run detection without touching an explicit harness choice. */
     private void onPathChanged() {
         refreshHarnessHint();
+        // Auto mode derives the harness from the path, so the model hint
+        // must track path edits too, not just combo selections.
+        updateGeminiModelHint();
         controller.changed();
     }
 

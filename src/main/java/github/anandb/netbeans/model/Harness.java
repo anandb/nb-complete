@@ -65,7 +65,13 @@ public record Harness(
         boolean stripsSystemReminders,
         /** True when the harness sends its full system prompt as an agent thought chunk,
          *  which the UI hides instead of rendering as reasoning (OpenHands). */
-        boolean sendsSystemPromptAsThought) {
+        boolean sendsSystemPromptAsThought,
+        /** True when this harness has no in-session model selection and will not
+         *  run usefully without a model named at launch, so the model must be
+         *  specified in the NetBeans settings (Options -> BeanBot, Process
+         *  Arguments, e.g. {@code acp --model <model>} for Muse). Other
+         *  harnesses either select a model in-session or ship a default. */
+        boolean requiresModelInSettings) {
 
     /** Starts a fluent definition; see {@link HarnessBuilder} for the defaults an entry overrides. */
     public static HarnessBuilder builder(String id, String displayName, String iconBase) {
@@ -117,7 +123,7 @@ public record Harness(
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought);
+                sendsSystemPromptAsThought, requiresModelInSettings);
     }
 
     /** True when the given binary basename belongs to this harness, with or
