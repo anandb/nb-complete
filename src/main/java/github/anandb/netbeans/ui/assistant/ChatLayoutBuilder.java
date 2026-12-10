@@ -498,7 +498,7 @@ public final class ChatLayoutBuilder {
                 JMenuItem forceHolidayItem = new JMenuItem(NbBundle.getMessage(
                         UIBundle.class, "LBL_HelpForceHoliday"));
                 forceHolidayItem.setIcon(ThemeManager.getIcon(
-                        "holidays/thanksgiving-pumpkin.svg", 16));
+                        "holidays/pi-symbol.svg", 16));
                 forceHolidayItem.addActionListener(ev -> topComponent.forceHolidaySupport());
                 helpPopup.add(forceHolidayItem);
             }

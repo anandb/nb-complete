@@ -2,320 +2,217 @@
   "celebrationMinutes": 60,
   "holidays": [
     {
-      "greeting": "Happy New Year",
+      "greeting": "Happy Unix Epoch Day",
       "date": "01-01",
       "icons": [
-        "holidays/newyear-fireworks.svg",
-        "holidays/newyear-popper.svg",
-        "holidays/newyear-clock.svg",
-        "holidays/newyear-calendar.svg"
+        "holidays/unix-epoch.svg"
       ]
     },
     {
-      "greeting": "Happy Pongal",
-      "date": "01-14",
+      "greeting": "Happy Donald Knuth Day",
+      "date": "01-10",
       "icons": [
-        "holidays/pongal-sun.svg",
-        "holidays/pongal-pot.svg",
-        "holidays/pongal-sheaf.svg",
-        "holidays/pongal-rice.svg"
+        "holidays/knuth-tex.svg"
       ]
     },
     {
-      "greeting": "Happy Australia Day",
-      "date": "01-26",
+      "greeting": "Happy e-Day",
+      "date": "02-07",
       "icons": [
-        "holidays/australia-kangaroo.svg",
-        "holidays/australia-boomerang.svg",
-        "holidays/australia-flag.svg",
-        "holidays/australia-sun.svg"
+        "holidays/euler-e.svg"
       ]
     },
     {
-      "greeting": "Happy Valentine's Day",
-      "date": "02-14",
+      "greeting": "Happy Python Birthday",
+      "date": "02-20",
       "icons": [
-        "holidays/valentine-heart.svg",
-        "holidays/valentine-letter.svg",
-        "holidays/valentine-chocolate.svg",
-        "holidays/valentine-rose.svg"
-      ]
-    },
-    {
-      "greeting": "Happy Carnival",
-      "date": "02-16",
-      "icons": [
-        "holidays/carnival-popper.svg",
-        "holidays/carnival-confetti.svg",
-        "holidays/carnival-mask.svg",
-        "holidays/carnival-drum.svg"
-      ]
-    },
-    {
-      "greeting": "Happy Lunar New Year",
-      "date": "02-17",
-      "icons": [
-        "holidays/lunar-lantern.svg",
-        "holidays/lunar-firecracker.svg",
-        "holidays/lunar-envelope.svg",
-        "holidays/lunar-dragon.svg"
+        "holidays/python-snake.svg"
       ]
     },
     {
       "greeting": "Happy Pi Day",
       "date": "03-14",
       "icons": [
-        "holidays/pi-symbol.svg",
-        "holidays/pi-compass.svg",
-        "holidays/pi-pizza.svg",
-        "holidays/pi-ruler.svg"
+        "holidays/pi-symbol.svg"
       ]
     },
     {
-      "greeting": "Happy St. Patrick's Day",
-      "date": "03-17",
+      "greeting": "Happy Emmy Noether Day",
+      "date": "03-23",
       "icons": [
-        "holidays/patrick-shamrock.svg",
-        "holidays/patrick-clover.svg",
-        "holidays/patrick-rainbow.svg",
-        "holidays/patrick-mug.svg"
+        "holidays/noether-symmetry.svg"
       ]
     },
     {
-      "greeting": "Happy Nowruz",
-      "date": "03-20",
+      "greeting": "Happy Git Birthday",
+      "date": "04-07",
       "icons": [
-        "holidays/nowruz-tulip.svg",
-        "holidays/nowruz-sprout.svg",
-        "holidays/nowruz-fire.svg",
-        "holidays/nowruz-egg.svg"
+        "holidays/git-branch.svg"
       ]
     },
     {
-      "greeting": "Happy Tolkien Reading Day",
-      "date": "03-25",
+      "greeting": "Happy Euler's Birthday",
+      "date": "04-15",
       "icons": [
-        "holidays/tolkien-door.svg",
-        "holidays/tolkien-books.svg",
-        "holidays/tolkien-pipe.svg",
-        "holidays/tolkien-lantern.svg"
+        "holidays/euler-graph.svg"
       ]
     },
     {
-      "greeting": "Happy Songkran",
-      "date": "04-13",
+      "greeting": "Happy Claude Shannon Day",
+      "date": "04-30",
       "icons": [
-        "holidays/songkran-droplet.svg",
-        "holidays/songkran-wave.svg",
-        "holidays/songkran-pistol.svg",
-        "holidays/songkran-splash.svg"
+        "holidays/shannon-bits.svg"
       ]
     },
     {
-      "greeting": "Happy Earth Day",
-      "date": "04-22",
+      "greeting": "Happy Edsger Dijkstra Day",
+      "date": "05-11",
       "icons": [
-        "holidays/earth-globe-americas.svg",
-        "holidays/earth-globe-europe-africa.svg",
-        "holidays/earth-globe-asia.svg",
-        "holidays/earth-seedling.svg"
+        "holidays/dijkstra-path.svg"
       ]
     },
     {
-      "greeting": "Happy Labor Day",
-      "date": "05-01",
+      "greeting": "Happy Java Birthday",
+      "date": "05-23",
       "icons": [
-        "holidays/labor-tools.svg",
-        "holidays/labor-toolbox.svg",
-        "holidays/labor-factory.svg",
-        "holidays/labor-worker.svg"
+        "holidays/java-cup.svg"
       ]
     },
     {
-      "greeting": "May the Fourth Be With You",
-      "date": "05-04",
+      "greeting": "Happy Blaise Pascal Day",
+      "date": "06-19",
       "icons": [
-        "holidays/starwars-comet.svg",
-        "holidays/starwars-robot.svg",
-        "holidays/starwars-saucer.svg",
-        "holidays/starwars-galaxy.svg"
+        "holidays/pascal-triangle.svg"
       ]
     },
     {
-      "greeting": "Happy Africa Day",
-      "date": "05-25",
+      "greeting": "Happy Alan Turing Day",
+      "date": "06-23",
       "icons": [
-        "holidays/africa-globe.svg",
-        "holidays/africa-lion.svg",
-        "holidays/africa-palm.svg",
-        "holidays/africa-elephant.svg"
+        "holidays/turing-tape.svg"
       ]
     },
     {
-      "greeting": "Happy Summer Solstice",
-      "date": "06-21",
+      "greeting": "Happy Tau Day",
+      "date": "06-28",
       "icons": [
-        "holidays/summer-sun.svg",
-        "holidays/summer-sunflower.svg",
-        "holidays/summer-wreath.svg",
-        "holidays/summer-sunrise.svg",
-        "holidays/summer-stonehenge.svg"
+        "holidays/tau-symbol.svg"
       ]
     },
     {
-      "greeting": "Happy Moon Landing Day",
-      "date": "07-20",
+      "greeting": "Happy Leibniz Day",
+      "date": "07-01",
       "icons": [
-        "holidays/moon-full.svg",
-        "holidays/moon-rocket.svg",
-        "holidays/moon-astronaut.svg",
-        "holidays/moon-star.svg"
+        "holidays/leibniz-integral.svg"
       ]
     },
     {
-      "greeting": "Happy World Elephant Day",
-      "date": "08-12",
+      "greeting": "Happy Pi Approximation Day",
+      "date": "07-22",
       "icons": [
-        "holidays/elephant.svg",
-        "holidays/elephant-blue.svg",
-        "holidays/elephant-pastel.svg",
-        "holidays/elephant-pixel.svg"
+        "holidays/pi-approx.svg"
+      ]
+    },
+    {
+      "greeting": "Happy World Wide Web Day",
+      "date": "08-01",
+      "icons": [
+        "holidays/www-globe.svg"
+      ]
+    },
+    {
+      "greeting": "Happy Margaret Hamilton Day",
+      "date": "08-17",
+      "icons": [
+        "holidays/hamilton-apollo.svg"
+      ]
+    },
+    {
+      "greeting": "Happy Linux Birthday",
+      "date": "08-25",
+      "icons": [
+        "holidays/linux-penguin.svg"
+      ]
+    },
+    {
+      "greeting": "Happy First Computer Bug Day",
+      "date": "09-09",
+      "icons": [
+        "holidays/first-bug-moth.svg"
       ]
     },
     {
       "greeting": "Happy Programmer's Day",
       "date": "09-13",
       "icons": [
-        "holidays/programmer-keyboard.svg",
-        "holidays/programmer-laptop.svg",
-        "holidays/programmer-bug.svg",
-        "holidays/programmer-mouse.svg"
+        "holidays/programmer-laptop.svg"
       ]
     },
     {
-      "greeting": "Happy Oktoberfest",
-      "date": "09-20",
+      "greeting": "Happy Bernhard Riemann Day",
+      "date": "09-17",
       "icons": [
-        "holidays/oktoberfest-beer.svg",
-        "holidays/oktoberfest-cheers.svg",
-        "holidays/oktoberfest-pretzel.svg",
-        "holidays/oktoberfest-accordion.svg"
+        "holidays/riemann-surface.svg"
       ]
     },
     {
-      "greeting": "Happy Mid-Autumn Festival",
-      "date": "09-25",
+      "greeting": "Happy Ada Lovelace Day",
+      "nthWeekday": {
+        "month": 10,
+        "weekday": "TUESDAY",
+        "occurrence": 2
+      },
       "icons": [
-        "holidays/midautumn-mooncake.svg",
-        "holidays/midautumn-moon.svg",
-        "holidays/midautumn-rabbit.svg",
-        "holidays/midautumn-lantern.svg"
+        "holidays/ada-quill.svg"
       ]
     },
     {
-      "greeting": "Happy Halloween",
-      "date": "10-31",
+      "greeting": "Happy Quaternion Day",
+      "date": "10-16",
       "icons": [
-        "holidays/halloween-pumpkin.svg",
-        "holidays/halloween-ghost.svg",
-        "holidays/halloween-bat.svg",
-        "holidays/halloween-cat.svg"
+        "holidays/quaternion-ijk.svg"
       ]
     },
     {
-      "greeting": "Happy Día de los Muertos",
-      "date": "11-01",
-      "icons": [
-        "holidays/muertos-skull.svg",
-        "holidays/muertos-pumpkin.svg",
-        "holidays/muertos-candle.svg",
-        "holidays/muertos-bouquet.svg"
-      ]
-    },
-    {
-      "greeting": "Happy Godzilla Day",
-      "date": "11-03",
-      "icons": [
-        "holidays/godzilla.svg",
-        "holidays/godzilla-ghidorah.svg",
-        "holidays/godzilla-dragon.svg",
-        "holidays/godzilla-fire.svg"
-      ]
-    },
-    {
-      "greeting": "Happy Diwali",
+      "greeting": "Happy Internet Day",
       "date": "10-29",
       "icons": [
-        "holidays/diwali-diya.svg",
-        "holidays/diwali-candle.svg",
-        "holidays/diwali-firecracker.svg",
-        "holidays/diwali-sparkler.svg"
+        "holidays/arpanet-nodes.svg"
+      ]
+    },
+    {
+      "greeting": "Happy George Boole Day",
+      "date": "11-02",
+      "icons": [
+        "holidays/boole-gate.svg"
       ]
     },
     {
       "greeting": "Happy Fibonacci Day",
       "date": "11-23",
       "icons": [
-        "holidays/fibonacci-shell.svg",
-        "holidays/fibonacci-doughnut.svg",
-        "holidays/fibonacci-snail.svg",
-        "holidays/fibonacci-maple-leaf.svg"
+        "holidays/fibonacci-shell.svg"
       ]
     },
     {
-      "greeting": "Happy Thanksgiving",
-      "date": "11-26",
+      "greeting": "Happy Grace Hopper Day",
+      "date": "12-09",
       "icons": [
-        "holidays/thanksgiving-pumpkin.svg",
-        "holidays/thanksgiving-turkey.svg",
-        "holidays/thanksgiving-leaf.svg",
-        "holidays/thanksgiving-pie.svg",
-        "holidays/thanksgiving-corn.svg",
-        "holidays/thanksgiving-turkey-leg.svg"
+        "holidays/grace-compiler.svg"
       ]
     },
     {
-      "greeting": "Happy Ada Lovelace Day",
-      "date": "12-10",
+      "greeting": "Happy Ramanujan Day",
+      "date": "12-22",
       "icons": [
-        "holidays/ada-notepad.svg",
-        "holidays/ada-quill.svg",
-        "holidays/ada-computer.svg",
-        "holidays/ada-abacus.svg"
+        "holidays/ramanujan-series.svg"
       ]
     },
     {
-      "greeting": "Happy Winter Solstice",
-      "date": "12-21",
+      "greeting": "Happy John von Neumann Day",
+      "date": "12-28",
       "icons": [
-        "holidays/winter-snowglobe.svg",
-        "holidays/winter-snowman.svg",
-        "holidays/winter-snowflake.svg",
-        "holidays/winter-evergreen.svg"
-      ]
-    },
-    {
-      "greeting": "Happy Festivus",
-      "date": "12-23",
-      "icons": [
-        "holidays/festivus-pole.svg",
-        "holidays/festivus-dinner.svg",
-        "holidays/festivus-wrestling.svg",
-        "holidays/festivus-grievances.svg"
-      ]
-    },
-    {
-      "greeting": "Merry Christmas",
-      "date": "12-25",
-      "icons": [
-        "holidays/christmas-tree.svg",
-        "holidays/christmas-gift.svg",
-        "holidays/christmas-snowflake.svg",
-        "holidays/christmas-bell.svg",
-        "holidays/christmas-santa.svg",
-        "holidays/christmas-snowman.svg",
-        "holidays/christmas-star.svg",
-        "holidays/christmas-candy.svg"
+        "holidays/vonneumann-cpu.svg"
       ]
     }
   ]

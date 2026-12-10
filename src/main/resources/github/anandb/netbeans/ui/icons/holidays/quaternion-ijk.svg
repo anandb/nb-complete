@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Quaternion Day: three orthogonal i, j, k rotation rings. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="18" cy="18" rx="14" ry="6.2" fill="none" stroke="#FF6B6B" stroke-width="2.4"/>
+  <ellipse cx="18" cy="18" rx="14" ry="6.2" transform="rotate(60 18 18)" fill="none" stroke="#20C997" stroke-width="2.4"/>
+  <ellipse cx="18" cy="18" rx="14" ry="6.2" transform="rotate(-60 18 18)" fill="none" stroke="#339AF0" stroke-width="2.4"/>
+  <circle cx="18" cy="18" r="3.6" fill="#FFD43B" stroke="#FFFFFF" stroke-width="1.2"/>
+</svg>

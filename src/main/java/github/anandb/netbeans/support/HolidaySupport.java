@@ -3,12 +3,15 @@ package github.anandb.netbeans.support;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.MonthDay;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,10 +20,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /**
  * Holiday decoration data for the assistant's support button.
  *
- * <p>{@value #RESOURCE} holds each holiday's date, how long a celebration lasts and its
- * icons. While the IDE is active on a holiday the button starts one celebration at a random
- * moment, holds it for {@code celebrationMinutes} from then, and shows that holiday only once
- * per year. Each date belongs to exactly one holiday.</p>
+ * <p>{@value #RESOURCE} holds each holiday's date rule (fixed month-day or Nth weekday of a
+ * month), how long a celebration lasts and its icons. While the IDE is active on a holiday
+ * the button starts one celebration at a random moment, holds it for
+ * {@code celebrationMinutes} from then, and shows that holiday only once per year. Each date
+ * belongs to at most one holiday.</p>
  */
 public final class HolidaySupport {
 
@@ -30,22 +34,108 @@ public final class HolidaySupport {
     private static final ObjectMapper MAPPER = MapperSupplier.get();
     private static final Logger LOG = Logger.from(HolidaySupport.class);
 
+    /** Resolves a holiday's calendar date for any year. */
+    public sealed interface DateRule permits FixedDate, NthWeekday {
+
+        /** @return the concrete date in {@code year} */
+        LocalDate dateIn(int year);
+
+        /** @return whether this rule falls on {@code date} */
+        default boolean matches(LocalDate date) {
+            return dateIn(date.getYear()).equals(date);
+        }
+
+        /** @return whether two rules can land on the same date in any year */
+        boolean canOverlap(DateRule other);
+    }
+
+    /** A holiday on the same month and day every year (e.g. {@code 03-14}). */
+    public record FixedDate(MonthDay monthDay) implements DateRule {
+
+        public FixedDate {
+            Objects.requireNonNull(monthDay, "monthDay");
+        }
+
+        @Override
+        public LocalDate dateIn(int year) {
+            return monthDay.atYear(year);
+        }
+
+        @Override
+        public boolean matches(LocalDate date) {
+            return monthDay.equals(MonthDay.from(date));
+        }
+
+        @Override
+        public boolean canOverlap(DateRule other) {
+            if (other instanceof FixedDate fixed) {
+                return monthDay.equals(fixed.monthDay);
+            }
+            return other.canOverlap(this);
+        }
+    }
+
+    /** A holiday on the Nth weekday of a month (e.g. second Tuesday of October). */
+    public record NthWeekday(Month month, DayOfWeek dayOfWeek, int occurrence) implements DateRule {
+
+        public NthWeekday {
+            Objects.requireNonNull(month, "month");
+            Objects.requireNonNull(dayOfWeek, "dayOfWeek");
+            if (occurrence < 1 || occurrence > 4) {
+                throw new IllegalArgumentException(
+                        "\"occurrence\" must be an integer from 1 to 4 (got " + occurrence + ").");
+            }
+        }
+
+        @Override
+        public LocalDate dateIn(int year) {
+            return LocalDate.of(year, month, 1)
+                    .with(TemporalAdjusters.dayOfWeekInMonth(occurrence, dayOfWeek));
+        }
+
+        @Override
+        public boolean canOverlap(DateRule other) {
+            if (other instanceof NthWeekday nth) {
+                return month == nth.month && dayOfWeek == nth.dayOfWeek
+                        && occurrence == nth.occurrence;
+            }
+            if (other instanceof FixedDate fixed) {
+                int minDay = 7 * (occurrence - 1) + 1;
+                int maxDay = 7 * occurrence;
+                int day = fixed.monthDay().getDayOfMonth();
+                return fixed.monthDay().getMonth() == month && day >= minDay && day <= maxDay;
+            }
+            return false;
+        }
+    }
+
     /**
-     * One holiday: the greeting shown in the tooltip, its month-day date and the icons used
-     * during a celebration.
+     * One holiday: the greeting shown in the tooltip, its date rule and the icons used during
+     * a celebration.
      */
-    public record Theme(MonthDay date, String greeting, List<String> icons) {
+    public record Theme(DateRule rule, String greeting, List<String> icons) {
 
         public Theme {
+            Objects.requireNonNull(rule, "A holiday needs a date rule.");
             if (greeting == null || greeting.isBlank()) {
                 throw new IllegalArgumentException("A holiday needs a non-blank greeting.");
             }
             icons = List.copyOf(icons);
         }
 
-        /** @return whether this holiday falls on {@code day} */
-        public boolean contains(MonthDay day) {
-            return date.equals(day);
+        /** Convenience constructor for a fixed month-day holiday. */
+        public Theme(MonthDay date, String greeting, List<String> icons) {
+            this(new FixedDate(date), greeting, icons);
+        }
+
+        /** @return whether this holiday falls on {@code date} */
+        public boolean contains(LocalDate date) {
+            return rule.matches(date);
+        }
+
+        /** @return the concrete date of this holiday in {@code year} */
+        public LocalDate dateIn(int year) {
+            return rule.dateIn(year);
         }
     }
 
@@ -57,7 +147,7 @@ public final class HolidaySupport {
 
     /**
      * @param celebrationMinutes how long each celebration lasts, measured from its start
-     * @param themes holidays; dates are unique, one holiday per day
+     * @param themes holidays; dates do not overlap, one holiday per day
      */
     public HolidaySupport(int celebrationMinutes, List<Theme> themes) {
         this.celebrationMinutes = Math.max(1, celebrationMinutes);
@@ -71,10 +161,9 @@ public final class HolidaySupport {
 
     /** @return the holidays covering {@code date}, in configured order */
     public List<Theme> themesOn(LocalDate date) {
-        MonthDay day = MonthDay.from(date);
         List<Theme> matching = new ArrayList<>();
         for (Theme theme : themes) {
-            if (theme.contains(day)) {
+            if (theme.contains(date)) {
                 matching.add(theme);
             }
         }
@@ -146,12 +235,14 @@ public final class HolidaySupport {
             throw new IllegalArgumentException("\"holidays\" must be a non-empty array.");
         }
         List<Theme> themes = new ArrayList<>();
-        Set<MonthDay> dates = new HashSet<>();
         for (int i = 0; i < holidaysNode.size(); i++) {
             Theme theme = parseTheme(holidaysNode.get(i), i);
-            if (!dates.add(theme.date())) {
-                throw new IllegalArgumentException(
-                        "Holiday date " + theme.date() + " is used by more than one holiday.");
+            for (Theme existing : themes) {
+                if (existing.rule().canOverlap(theme.rule())) {
+                    throw new IllegalArgumentException(
+                            "Holiday \"" + theme.greeting() + "\" can overlap \""
+                                    + existing.greeting() + "\".");
+                }
             }
             themes.add(theme);
         }
@@ -177,7 +268,7 @@ public final class HolidaySupport {
             throw new IllegalArgumentException(where + " needs a non-blank \"greeting\".");
         }
         where = where + " (" + greeting + ")";
-        MonthDay date = parseMonthDay(node.get("date"), where + ", \"date\"");
+        DateRule rule = parseDateRule(node, where);
         JsonNode iconsNode = node.path("icons");
         if (!iconsNode.isArray() || iconsNode.isEmpty()) {
             throw new IllegalArgumentException(where + " needs a non-empty \"icons\" array.");
@@ -190,7 +281,40 @@ public final class HolidaySupport {
             }
             icons.add(iconName);
         }
-        return new Theme(date, greeting, icons);
+        return new Theme(rule, greeting, icons);
+    }
+
+    private static DateRule parseDateRule(JsonNode node, String where) {
+        boolean hasDate = node.has("date");
+        boolean hasNth = node.has("nthWeekday");
+        if (hasDate && hasNth) {
+            throw new IllegalArgumentException(
+                    where + " must specify either \"date\" or \"nthWeekday\", not both.");
+        }
+        if (hasDate) {
+            return new FixedDate(parseMonthDay(node.get("date"), where + ", \"date\""));
+        }
+        if (hasNth) {
+            return parseNthWeekday(node.get("nthWeekday"), where + ", \"nthWeekday\"");
+        }
+        throw new IllegalArgumentException(where + " needs \"date\" or \"nthWeekday\".");
+    }
+
+    private static NthWeekday parseNthWeekday(JsonNode node, String where) {
+        if (node == null || !node.isObject()) {
+            throw new IllegalArgumentException(where + " must be a JSON object.");
+        }
+        int monthNumber = requireCount(node, "month", 1, 12);
+        int occurrence = requireCount(node, "occurrence", 1, 4);
+        String weekdayText = node.path("weekday").asText("").trim();
+        DayOfWeek dayOfWeek;
+        try {
+            dayOfWeek = DayOfWeek.valueOf(weekdayText.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(
+                    where + " has invalid \"weekday\" (got \"" + weekdayText + "\").", e);
+        }
+        return new NthWeekday(Month.of(monthNumber), dayOfWeek, occurrence);
     }
 
     private static MonthDay parseMonthDay(JsonNode node, String where) {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- John von Neumann Day: stored-program CPU and memory bus diagram. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="4" y="4" width="28" height="10" rx="2.5" fill="#1C7ED6" stroke="#74C0FC" stroke-width="1.4"/>
+  <rect x="8" y="7.5" width="6" height="3" rx="0.8" fill="#D0EBFF"/>
+  <rect x="16" y="7.5" width="12" height="3" rx="0.8" fill="#FFD43B"/>
+  <line x1="13" y1="14" x2="13" y2="22" stroke="#FFD43B" stroke-width="2.4"/>
+  <line x1="23" y1="14" x2="23" y2="22" stroke="#63E6BE" stroke-width="2.4"/>
+  <rect x="4" y="22" width="28" height="10" rx="2.5" fill="#2B8A3E" stroke="#8CE99A" stroke-width="1.4"/>
+  <circle cx="10" cy="27" r="2" fill="#D3F9D8"/>
+  <circle cx="18" cy="27" r="2" fill="#FFD43B"/>
+  <circle cx="26" cy="27" r="2" fill="#D3F9D8"/>
+</svg>

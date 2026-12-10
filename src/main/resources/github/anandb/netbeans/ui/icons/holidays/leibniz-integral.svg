@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gottfried Leibniz Day: integral symbol and binary dots. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="32" height="32" rx="8" fill="#087F5B" stroke="#63E6BE" stroke-width="1.5"/>
+  <path d="M21 8.5c-1.8-1.4-4.2-.6-4.7 2.2l-2.6 14.6c-.5 2.8-2.9 3.6-4.7 2.2"
+        fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <ellipse cx="26.5" cy="13.5" rx="2.3" ry="3.2" fill="none" stroke="#FFD43B" stroke-width="2"/>
+  <path d="M25.6 21.8l1.2-1v6.4M25 27.2h3.4" fill="none" stroke="#C3FAE8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

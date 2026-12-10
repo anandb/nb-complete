@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Claude Shannon Day: information wave and binary bits. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="32" height="32" rx="7" fill="#0B7285" stroke="#3BC9DB" stroke-width="1.5"/>
+  <path d="M6 13c2.5-6 5.5-6 8 0s5.5 6 8 0 5.5-6 8 0"
+        fill="none" stroke="#FFD43B" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="10.5" cy="25.5" rx="2.6" ry="3.8" fill="none" stroke="#FFFFFF" stroke-width="2.1"/>
+  <path d="M17 22.8l1.6-1.1v7.6M16.8 29.3h3.6" fill="none" stroke="#99E9F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="25.5" cy="25.5" rx="2.6" ry="3.8" fill="none" stroke="#FFFFFF" stroke-width="2.1"/>
+</svg>

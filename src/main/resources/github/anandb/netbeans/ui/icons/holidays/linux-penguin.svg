@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Linux's Birthday: flat-vector penguin. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="18" cy="19.5" rx="11.5" ry="13.5" fill="#2F3640" stroke="#8395A7" stroke-width="1.3"/>
+  <ellipse cx="18" cy="22" rx="7.6" ry="9.8" fill="#F8F9FA"/>
+  <circle cx="14" cy="13.2" r="2.5" fill="#FFFFFF"/>
+  <circle cx="22" cy="13.2" r="2.5" fill="#FFFFFF"/>
+  <circle cx="14.4" cy="13.4" r="1.2" fill="#1E272E"/>
+  <circle cx="21.6" cy="13.4" r="1.2" fill="#1E272E"/>
+  <polygon points="18,19.4 14.4,15.6 21.6,15.6" fill="#FF9F1A" stroke="#E67E22" stroke-width="0.8" stroke-linejoin="round"/>
+  <ellipse cx="12.2" cy="32.2" rx="4.2" ry="2.2" fill="#FF9F1A"/>
+  <ellipse cx="23.8" cy="32.2" rx="4.2" ry="2.2" fill="#FF9F1A"/>
+</svg>

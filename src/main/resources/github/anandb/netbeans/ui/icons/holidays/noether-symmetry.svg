@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Emmy Noether Day: algebraic symmetry ring and conservation emblem. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="18,2.5 31.4,10.2 31.4,25.8 18,33.5 4.6,25.8 4.6,10.2"
+           fill="#AE3EC9" stroke="#EEBEFA" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="18,7.5 27,23.2 9,23.2" fill="none" stroke="#FFD43B" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="18,28.5 9,12.8 27,12.8" fill="none" stroke="#63E6BE" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="18" cy="18" r="3" fill="#FFFFFF"/>
+</svg>

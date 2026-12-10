@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tau Day: circle badge with Greek letter tau (2*pi). -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="18" cy="18" r="16" fill="#0CA678" stroke="#63E6BE" stroke-width="1.5"/>
+  <path d="M9.5 13.5c2-1.8 5.2-1.8 8.5-1.4s6.8 0.4 8.8-1.1"
+        fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M18.2 12.6v11.2c0 2.5 1.4 3.7 3.6 3.5"
+        fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

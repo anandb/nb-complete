@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Leonhard Euler Day: graph theory nodes and edges. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <line x1="18" y1="7" x2="7" y2="20" stroke="#74C0FC" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="18" y1="7" x2="29" y2="20" stroke="#74C0FC" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="7" y1="20" x2="29" y2="20" stroke="#74C0FC" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="7" y1="20" x2="18" y2="29" stroke="#74C0FC" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="29" y1="20" x2="18" y2="29" stroke="#74C0FC" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="18" y1="7" x2="18" y2="29" stroke="#4DABF7" stroke-width="2" stroke-dasharray="3 2.5"/>
+  <circle cx="18" cy="7" r="4.2" fill="#FF6B6B" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="7" cy="20" r="4.2" fill="#FAB005" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="29" cy="20" r="4.2" fill="#20C997" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="18" cy="29" r="4.2" fill="#9775FA" stroke="#FFFFFF" stroke-width="1.4"/>
+</svg>

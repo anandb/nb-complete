@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Margaret Hamilton Day: Apollo guidance code stack and lunar orbit arc. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="32" height="32" rx="8" fill="#1E293B" stroke="#74C0FC" stroke-width="1.5"/>
+  <rect x="6" y="13" width="12" height="16" rx="1.5" fill="#F8F9FA"/>
+  <line x1="8.5" y1="17" x2="15.5" y2="17" stroke="#339AF0" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="8.5" y1="21" x2="14" y2="21" stroke="#339AF0" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="8.5" y1="25" x2="15.5" y2="25" stroke="#339AF0" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M18 28c6-1.5 11-7 11-16" fill="none" stroke="#FFD43B" stroke-width="2.2" stroke-dasharray="2.8 2.2" stroke-linecap="round"/>
+  <polygon points="29,7.5 32.5,14 29,12.5 25.5,14" fill="#FF6B6B"/>
+</svg>

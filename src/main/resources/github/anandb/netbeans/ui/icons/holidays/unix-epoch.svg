@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Unix Epoch Day: terminal showing timestamp 0 (1970-01-01T00:00:00Z). -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="4" width="32" height="28" rx="4" fill="#2B3440" stroke="#7F8FA6" stroke-width="1.5"/>
+  <path d="M2 8a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v3H2V8z" fill="#3D4959"/>
+  <circle cx="7" cy="7.5" r="1.4" fill="#FF6B6B"/>
+  <circle cx="11.5" cy="7.5" r="1.4" fill="#FFD43B"/>
+  <circle cx="16" cy="7.5" r="1.4" fill="#51CF66"/>
+  <path d="M8 17l4.5 4.2L8 25.4" fill="none" stroke="#51CF66" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="22.5" cy="21.2" rx="4.2" ry="5.6" fill="none" stroke="#69DB7C" stroke-width="2.4"/>
+  <line x1="20" y1="24.2" x2="25" y2="18.2" stroke="#69DB7C" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

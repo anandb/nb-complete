@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bernhard Riemann Day: complex plane with critical line and zeta zeros. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="32" height="32" rx="8" fill="#364FC7" stroke="#91A7FF" stroke-width="1.5"/>
+  <line x1="5" y1="18" x2="31" y2="18" stroke="#BAC8FF" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="14" y1="5" x2="14" y2="31" stroke="#BAC8FF" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="22.5" y1="5" x2="22.5" y2="31" stroke="#FFD43B" stroke-width="2.2" stroke-dasharray="3 2"/>
+  <circle cx="22.5" cy="9.5" r="2.4" fill="#FFD43B" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="22.5" cy="14.5" r="2.2" fill="#63E6BE" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="22.5" cy="21.5" r="2.2" fill="#63E6BE" stroke="#FFFFFF" stroke-width="1"/>
+  <circle cx="22.5" cy="26.5" r="2.4" fill="#FFD43B" stroke="#FFFFFF" stroke-width="1"/>
+</svg>

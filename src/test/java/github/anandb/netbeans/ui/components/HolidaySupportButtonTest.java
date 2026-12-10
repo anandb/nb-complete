@@ -21,13 +21,13 @@ import github.anandb.netbeans.support.PluginSettings;
 class HolidaySupportButtonTest {
 
     private static final String TOOLTIP = "Support this Project";
-    private static final LocalDateTime THANKSGIVING =
-            LocalDateTime.of(2026, 11, 26, 10, 30);
+    private static final LocalDateTime PI_DAY =
+            LocalDateTime.of(2026, 3, 14, 10, 30);
 
     @Test
     void celebrationStartsAtRandomTimeAndLastsItsConfiguredMinutes() {
-        AtomicReference<LocalDateTime> now = new AtomicReference<>(THANKSGIVING);
-        HolidaySupportButton button = button(thanksgivingCalendar(), now,
+        AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
+        HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), new AtomicBoolean(true));
 
         Icon sprout = button.getIcon();
@@ -35,13 +35,13 @@ class HolidaySupportButtonTest {
 
         button.refreshState();
         assertNotSame(sprout, button.getIcon(), "active IDE starts a celebration");
-        assertEquals("Happy Thanksgiving", button.getToolTipText());
+        assertEquals("Happy Pi Day", button.getToolTipText());
 
-        now.set(THANKSGIVING.plusMinutes(59));
+        now.set(PI_DAY.plusMinutes(59));
         button.refreshState();
         assertNotSame(sprout, button.getIcon(), "the celebration holds for the hour");
 
-        now.set(THANKSGIVING.plusMinutes(61));
+        now.set(PI_DAY.plusMinutes(61));
         button.refreshState();
         assertSame(sprout, button.getIcon(), "the hour ends");
         assertEquals(TOOLTIP, button.getToolTipText());
@@ -51,28 +51,28 @@ class HolidaySupportButtonTest {
 
     @Test
     void oneCelebrationPerHolidayThenNoMore() {
-        AtomicReference<LocalDateTime> now = new AtomicReference<>(THANKSGIVING);
-        HolidaySupportButton button = button(thanksgivingCalendar(), now,
+        AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
+        HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), new AtomicBoolean(true));
 
         Icon sprout = button.getIcon();
         button.refreshState();
         assertNotSame(sprout, button.getIcon(), "the holiday's celebration starts");
 
-        now.set(THANKSGIVING.plusMinutes(61));
+        now.set(PI_DAY.plusMinutes(61));
         button.refreshState();
         assertSame(sprout, button.getIcon(), "the celebration ended");
 
-        now.set(THANKSGIVING.plusMinutes(150));
+        now.set(PI_DAY.plusMinutes(150));
         button.refreshState();
         assertSame(sprout, button.getIcon(), "the holiday is not celebrated twice");
         assertEquals(TOOLTIP, button.getToolTipText());
 
-        now.set(LocalDateTime.of(2026, 11, 27, 12, 0));
+        now.set(LocalDateTime.of(2026, 3, 15, 12, 0));
         button.refreshState();
         assertSame(sprout, button.getIcon(), "the next day is not a holiday");
 
-        now.set(LocalDateTime.of(2027, 11, 26, 10, 30));
+        now.set(LocalDateTime.of(2027, 3, 14, 10, 30));
         button.refreshState();
         assertNotSame(sprout, button.getIcon(), "the holiday can celebrate again next year");
 
@@ -81,9 +81,9 @@ class HolidaySupportButtonTest {
 
     @Test
     void anInactiveIdeDoesNotStartACelebration() {
-        AtomicReference<LocalDateTime> now = new AtomicReference<>(THANKSGIVING);
+        AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
         AtomicBoolean active = new AtomicBoolean(false);
-        HolidaySupportButton button = button(thanksgivingCalendar(), now,
+        HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), active);
 
         Icon sprout = button.getIcon();
@@ -102,13 +102,13 @@ class HolidaySupportButtonTest {
     void forcedCelebrationLastsItsConfiguredMinutesThenRestoresTheSprout() {
         AtomicReference<LocalDateTime> now =
                 new AtomicReference<>(LocalDateTime.of(2026, 7, 1, 12, 0));
-        HolidaySupportButton button = button(thanksgivingCalendar(), now,
+        HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), new AtomicBoolean(true));
 
         Icon sprout = button.getIcon();
         button.forceCelebration();
         assertNotSame(sprout, button.getIcon(), "forcing decorates immediately");
-        assertEquals("Happy Thanksgiving", button.getToolTipText());
+        assertEquals("Happy Pi Day", button.getToolTipText());
 
         now.set(LocalDateTime.of(2026, 7, 1, 12, 30));
         button.refreshState();
@@ -125,8 +125,8 @@ class HolidaySupportButtonTest {
     @Test
     void disabledOptionSuppressesAutomaticAndForcedCelebrations() {
         PluginSettings.setHolidaySupportEnabled(false);
-        AtomicReference<LocalDateTime> now = new AtomicReference<>(THANKSGIVING);
-        HolidaySupportButton button = button(thanksgivingCalendar(), now,
+        AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
+        HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), new AtomicBoolean(true));
         try {
             Icon sprout = button.getIcon();
@@ -150,10 +150,10 @@ class HolidaySupportButtonTest {
                 now::get, random, active::get);
     }
 
-    private static HolidaySupport thanksgivingCalendar() {
+    private static HolidaySupport piDayCalendar() {
         return new HolidaySupport(60, List.of(
-                new HolidaySupport.Theme(MonthDay.of(11, 26),
-                        "Happy Thanksgiving", List.of("holidays/thanksgiving-pumpkin.svg"))));
+                new HolidaySupport.Theme(MonthDay.of(3, 14),
+                        "Happy Pi Day", List.of("holidays/pi-symbol.svg"))));
     }
 
     private static Random alwaysZero() {

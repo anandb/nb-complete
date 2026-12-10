@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Blaise Pascal Day: symmetric Pascal's triangle rows. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="18,3 33,31 3,31" fill="#1864AB" stroke="#74C0FC" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle cx="18" cy="10.5" r="2.3" fill="#FFD43B"/>
+  <circle cx="14.5" cy="16.5" r="2.3" fill="#74C0FC"/>
+  <circle cx="21.5" cy="16.5" r="2.3" fill="#74C0FC"/>
+  <circle cx="11" cy="22.5" r="2.3" fill="#63E6BE"/>
+  <circle cx="18" cy="22.5" r="2.3" fill="#FFD43B"/>
+  <circle cx="25" cy="22.5" r="2.3" fill="#63E6BE"/>
+  <circle cx="7.8" cy="28" r="2" fill="#FFFFFF"/>
+  <circle cx="14.6" cy="28" r="2" fill="#FFFFFF"/>
+  <circle cx="21.4" cy="28" r="2" fill="#FFFFFF"/>
+  <circle cx="28.2" cy="28" r="2" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- George Boole Day: digital AND logic gate. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <line x1="3" y1="13" x2="10" y2="13" stroke="#63E6BE" stroke-width="2.8" stroke-linecap="round"/>
+  <line x1="3" y1="23" x2="10" y2="23" stroke="#63E6BE" stroke-width="2.8" stroke-linecap="round"/>
+  <line x1="27" y1="18" x2="33" y2="18" stroke="#FFD43B" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M10 8h8a10 10 0 0 1 0 20h-8V8z" fill="#1098AD" stroke="#99E9F2" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="4.5" cy="13" r="2" fill="#51CF66"/>
+  <circle cx="4.5" cy="23" r="2" fill="#51CF66"/>
+  <circle cx="31.5" cy="18" r="2.2" fill="#FFD43B"/>
+</svg>

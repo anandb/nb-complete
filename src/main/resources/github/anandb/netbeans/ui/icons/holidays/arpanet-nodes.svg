@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Internet Day: first ARPANET message between two connected host nodes. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <path d="M10 25C11 13 17 10 26 11" fill="none" stroke="#4DABF7" stroke-width="2.4" stroke-dasharray="3.2 2.4" stroke-linecap="round"/>
+  <circle cx="17.5" cy="13.2" r="2.8" fill="#FFD43B" stroke="#FFFFFF" stroke-width="1"/>
+  <rect x="3" y="21" width="12" height="10" rx="2" fill="#2B3440" stroke="#74C0FC" stroke-width="1.5"/>
+  <rect x="5" y="23" width="8" height="5" rx="0.8" fill="#51CF66"/>
+  <rect x="21" y="5" width="12" height="10" rx="2" fill="#2B3440" stroke="#74C0FC" stroke-width="1.5"/>
+  <rect x="23" y="7" width="8" height="5" rx="0.8" fill="#339AF0"/>
+  <line x1="6" y1="33" x2="12" y2="33" stroke="#74C0FC" stroke-width="2" stroke-linecap="round"/>
+  <line x1="24" y1="17" x2="30" y2="17" stroke="#74C0FC" stroke-width="2" stroke-linecap="round"/>
+</svg>

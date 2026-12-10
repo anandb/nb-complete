@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Alan Turing Day: Turing machine tape and read-write head. -->
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="18,14 12.5,5 23.5,5" fill="#FA5252" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="2" y="16" width="32" height="14" rx="2.5" fill="#F1F3F5" stroke="#495057" stroke-width="1.6"/>
+  <rect x="13" y="16" width="10" height="14" fill="#FFF3BF" stroke="#F08C00" stroke-width="1.8"/>
+  <ellipse cx="7.5" cy="23" rx="2.1" ry="3.2" fill="none" stroke="#495057" stroke-width="1.8"/>
+  <path d="M17.2 20.6l1.1-0.9v6.6M16.6 26.3h3.2" fill="none" stroke="#D9480F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="28.5" cy="23" rx="2.1" ry="3.2" fill="none" stroke="#495057" stroke-width="1.8"/>
+</svg>
