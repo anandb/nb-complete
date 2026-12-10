@@ -37,7 +37,7 @@ Each converter runs with a 15-second timeout; a missing, timed-out or failing to
 
 #### Math formulas
 
-When `latex` and `dvipng` are both installed, `` `$...$` `` renders inline inside its paragraph and `` `$$...$$` `` renders centered as a display formula. Without the tools — or while a formula is still rendering, or when TeX rejects it — the literal text stays in place, so nothing is ever lost.
+When `latex` and `dvipng` are both installed, `` `$...$` `` renders inline inside its paragraph and `` `$$...$$` `` renders centered as a display formula. Without the tools — or while a formula is still rendering, or when TeX rejects it — the literal text stays in place, so nothing is ever lost. Inline math renders at body size (display math keeps its slightly larger rendering); put a long or tall formula (fractions, stacked scripts) in display math so it does not tower over its line.
 
 Rendering runs off the UI thread with shell escape disabled and TeX confined to a temp directory. Output is a tightly cropped PNG with a transparent background, drawn in the chat color at a size derived from the chat font, and cached in the temp directory so repeat views are instant. A formula TeX rejects is never retried; fix the source instead.
 

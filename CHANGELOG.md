@@ -11,6 +11,17 @@
   pending permission or question. Steering stays off until a newer build is tested. Sign in
   once with `agy acp --login`; the Antigravity CLI is required. `session/delete` is not
   implemented.
+- **Muse harness**: Muse joins the catalog with its `muse acp` entry point. Approval
+  modes (Allow all, Ask before unmatched actions, Ask on request, Deny unmatched actions),
+  session list/load/resume, live titles, standard token usage and MCP server attachment
+  all work. It is marked **Limited**: the model is fixed per process (`muse acp --model`),
+  so there is no in-session model dropdown, and `session/fork`, `session/close` and
+  `session/delete` answer method-not-found. Mid-turn messages queue: Muse advertises no
+  steering extension, and a second prompt into a running turn has unverified wire
+  semantics (still to re-probe with a model-backed turn, `muse login` required).
+  Verified against Muse Code 1.4.28 with the credential-free echo provider
+  (`MuseLiveAcpSmokeTest`, `-Dmuse.live=true`); tool calls and permissions against a
+  model-backed provider need a `muse login` sign-in.
 
 ## v1.34.0 (Changes since v1.33.0)
 

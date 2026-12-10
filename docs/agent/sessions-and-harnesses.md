@@ -235,6 +235,31 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 - `session/new`'s `cwd` is honored by the agent's file tools; the Antigravity project
   concept stays inside the CLI.
 
+## Muse ACP Quirks
+
+- `muse acp` advertises `loadSession`, session capabilities `{list,resume}` (no
+  `close`, `fork` or `delete`), prompt `image` + `embeddedContext`, MCP `http`, and
+  no `_meta.steering`. Verified against Muse Code 1.4.28 with `--provider echo`.
+- `session/new` returns approval modes
+  `allowAll`/`promptUnmatched`/`onRequest`/`denyUnmatched` with a matching `mode`
+  config option, and no `models` block: the model is fixed per process
+  (`muse acp --model`) or in the CLI settings. `session/set_mode` and
+  `session/set_config_option` work; `session/set_model` answers `-32601`, and the
+  catalog sets `supportsModelSelection: false` (LIMITED) with a `--model`
+  placeholder.
+- The queue is the conservative default: with no steering extension and no observed
+  mid-turn second prompt (echo answers instantly), `requiresMessageQueue: true` keeps
+  mid-turn input honest. Re-probe with `MuseLiveAcpSmokeTest` (`-Dmuse.live=true`):
+  before enabling any interleave, verify a second prompt into a running
+  model-backed turn (needs `muse login`) steers instead of racing it.
+- Chunks carry stable top-level `messageId`s, usage arrives as standard
+  `usage_update` frames (with `_meta.dev.muse`), and `session/load` replays history
+  updates. `session/list`, `session/resume` and `session/load` accept the standard
+  `mcpServers` array; Muse's own embedded server stays attached alongside the
+  plugin's (`sendsMcpServerConfig`).
+- Tool calls and permission requests are untested: the echo provider never calls
+  tools, and a model-backed run needs a `muse login` sign-in.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies

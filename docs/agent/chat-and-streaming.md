@@ -93,9 +93,11 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   inline `<img align='middle'>` (`<p align='center'>` for display), so it stays inside its
   paragraph; a pending formula keeps its literal text and a finished render re-runs the
   bubble. The PNG is cached under `beanbot-math-<xxHash64>` in the temp directory, keyed by
-  formula, style, size, colour and template version; a formula TeX rejects is never retried.
-  Inline math uses `\displaystyle` so fractions stay readable, and the dpi is 1.1× the chat
-  font so equations read slightly larger than the body.
+  formula, style, size, colour, display mode and template version; a formula TeX
+  rejects is never retried.
+  Inline math renders at body size (display math keeps its slightly larger 1.1× dpi
+  rendering), so a tall formula (fractions, stacked scripts) can overflow its line;
+  put such formulas in display math.
 
 ## OpenCode `session_info_update` metadata
 

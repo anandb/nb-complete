@@ -57,6 +57,7 @@ This is a complete list of topics in this guide, use it to directly jump to that
 > [[Message History]]
 > [[Mini Assistant]]
 > [[Mini Assistant Permission Requests]]
+> [[Muse Agent]]
 > [[New Session Confirm Bar]]
 > [[Oh My Pi Agent]]
 > [[Onboarding]]

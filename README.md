@@ -85,13 +85,14 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 
 | Harness | Harness | Harness |
 | --- | --- | --- |
-| [Oh My Pi](https://omp.sh/docs/acp) | [OpenCode](https://opencode.ai/docs/) | [Codex](https://github.com/agentclientprotocol/codex-acp) |
-| [OpenClaw](https://docs.openclaw.ai/install) | [Pi](https://github.com/georgeharker/pi-acp) | [Goose](https://goose-docs.ai/docs/getting-started/installation) |
-| [Copilot](https://github.com/github/copilot-cli) | [Claude](https://github.com/agentclientprotocol/claude-agent-acp) | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) |
-| [Gemini](https://geminicli.com/docs/get-started/installation/) | [Devin](https://docs.devin.ai/cli) | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) |
-| [Cline](https://docs.cline.bot/usage/acp) | [Jcode](https://jcode.sh/docs) | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) |
-| [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Grok](https://x.ai/cli) | [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) |
-| [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Kiro](https://kiro.dev/docs/cli/acp/) | [Antigravity](https://antigravity.google/docs/cli/acp/) |
+| [Antigravity](https://antigravity.google/docs/cli/acp/) | [Claude](https://github.com/agentclientprotocol/claude-agent-acp) | [Cline](https://docs.cline.bot/usage/acp) |
+| [Codex](https://github.com/agentclientprotocol/codex-acp) | [Copilot](https://github.com/github/copilot-cli) | [Devin](https://docs.devin.ai/cli) |
+| [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Gemini](https://geminicli.com/docs/get-started/installation/) | [Goose](https://goose-docs.ai/docs/getting-started/installation) |
+| [Grok](https://x.ai/cli) | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) | [Jcode](https://jcode.sh/docs) |
+| [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) | [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Kiro](https://kiro.dev/docs/cli/acp/) |
+| [Muse](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) | [Oh My Pi](https://omp.sh/docs/acp) | [OpenClaw](https://docs.openclaw.ai/install) |
+| [OpenCode](https://opencode.ai/docs/) | [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) | [Pi](https://github.com/georgeharker/pi-acp) |
+| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) | | |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The catalog
 is defined in `src/main/resources/github/anandb/netbeans/model/harness-catalog.yaml`.
