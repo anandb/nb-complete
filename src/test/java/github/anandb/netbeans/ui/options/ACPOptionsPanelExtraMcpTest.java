@@ -166,6 +166,8 @@ class ACPOptionsPanelExtraMcpTest {
         PluginSettings.setExtraMcpServers(ExtraMcpServers.HTTP_EXAMPLE);
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         panel.load();
+        // Drain the async pretty-print so `before` is deterministic.
+        SwingUtilities.invokeAndWait(() -> {});
         RSyntaxTextArea area = area(panel);
         String before = area.getText();
 
