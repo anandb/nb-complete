@@ -1,8 +1,8 @@
-:: Copilot Agent {"position":"2800,1200","size":"100,100"}
+:: GitHub Copilot CLI {"position":"2800,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Copilot Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">GitHub Copilot CLI</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
@@ -23,7 +23,7 @@ The executable you configure in BeanBot is <code>copilot</code>, run with the la
 
 **Authenticate first**: run <code>copilot login</code> once in a terminal (or use <code>/login</code> inside the CLI) with an active Copilot subscription. BeanBot cannot complete this for you. A fine-grained personal access token with the "Copilot Requests" permission also works via the `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` environment variables.
 
-Copilot Agent in BeanBot supports:
+GitHub Copilot CLI in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] the active editor state is attached to your prompts.
 - **[[MCP Tools]]**: Copilot accepts a per-session HTTP/SSE MCP server, so BeanBot hands it the plugin's internal server automatically — no manual MCP registration is needed.
 - **Model Selection**: exposed as an ACP config option, so the in-session model dropdown works.

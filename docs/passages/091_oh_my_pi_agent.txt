@@ -1,8 +1,8 @@
-:: Oh My Pi Agent {"position":"2200,1200","size":"100,100"}
+:: Oh My Pi {"position":"2200,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Oh My Pi Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Oh My Pi</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
@@ -22,7 +22,7 @@ Then run <code>omp</code> in a terminal and use <code>/login</code> to authentic
 
 The executable you configure in BeanBot is <code>omp</code>, run with the default launch argument <code>acp</code>.
 
-Oh My Pi Agent in BeanBot supports:
+Oh My Pi in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] Seamlessly injects the active editor state into agent prompts.
 - **MCP Servers**: Automatically registers and injects the plug-in's [[MCP Tools]].
 - **[[Queuing Messages]]**: a message sent mid-turn is injected into the running turn — Oh My Pi advertises the cross-adapter <code>&#95;session/steering</code> extension — instead of starting a second turn.

@@ -1,8 +1,8 @@
-:: Kilo Code Agent {"position":"2400,1400","size":"100,100"}
+:: Kilo Code {"position":"2400,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Kilo Code Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Kilo Code</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

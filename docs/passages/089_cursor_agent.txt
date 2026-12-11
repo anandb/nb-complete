@@ -6,9 +6,9 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-Cursor's CLI and desktop app were renamed to **Grok Build**. BeanBot no longer offers a separate Cursor harness: the unified CLI is supported as [[Grok Agent]], whichever of the <code>grok</code> or <code>cursor-agent</code> commands you launch.
+Cursor's CLI and desktop app were renamed to **Grok Build**. BeanBot no longer offers a separate Cursor harness: the unified CLI is supported as [[Grok CLI]], whichever of the <code>grok</code> or <code>cursor-agent</code> commands you launch.
 
 Migrate a Cursor CLI install with <code>cursor-agent update --channel grok</code> (or <code>grok update --channel unified</code>), then sign in once with <code>grok login</code>. Your Cursor sessions, MCP servers, skills, hooks and settings are imported.
 
 > [[Post Install]]
-> [[Grok Agent]]
+> [[Grok CLI]]

@@ -1,8 +1,8 @@
-:: OpenClaw Agent {"position":"2300,1200","size":"100,100"}
+:: OpenClaw {"position":"2300,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">OpenClaw Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">OpenClaw</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
@@ -21,7 +21,7 @@ Requires **Node 24.16+ or 26.1+** — Node 26 is recommended, and the installer 
 
 The executable you configure in BeanBot is <code>openclaw</code>, run with the default launch argument <code>acp</code>.
 
-OpenClaw Agent in BeanBot supports:
+OpenClaw in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] Seamlessly injects the active editor state into agent prompts.
 - **[[Permission Requests]]**: Gateway exec-approval prompts during a turn are relayed into BeanBot's permission UI.
 - **Thinking Responses**: Model thinking streams into the chat as thought bubbles.

@@ -69,7 +69,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "codex",
-    "displayName" : "Codex",
+    "displayName" : "OpenAI Codex CLI",
     "iconBase" : "codex",
     "binaryNames" : [ "codex-acp" ],
     "launchArgs" : "",
@@ -205,7 +205,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "copilot",
-    "displayName" : "Copilot",
+    "displayName" : "GitHub Copilot CLI",
     "iconBase" : "copilot",
     "binaryNames" : [ "copilot" ],
     "launchArgs" : "--acp",
@@ -239,7 +239,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "claude",
-    "displayName" : "Claude",
+    "displayName" : "Claude Code",
     "iconBase" : "claude",
     "binaryNames" : [ "claude-agent-acp" ],
     "launchArgs" : "",
@@ -273,7 +273,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "hermes",
-    "displayName" : "Hermes",
+    "displayName" : "Hermes Agent",
     "iconBase" : "hermes",
     "binaryNames" : [ "hermes" ],
     "launchArgs" : "acp",
@@ -307,7 +307,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "gemini",
-    "displayName" : "Gemini",
+    "displayName" : "Gemini CLI",
     "iconBase" : "gemini",
     "binaryNames" : [ "gemini" ],
     "launchArgs" : "--acp --model gemini-3.8-flash",
@@ -341,7 +341,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "devin",
-    "displayName" : "Devin",
+    "displayName" : "Devin CLI",
     "iconBase" : "devin",
     "binaryNames" : [ "devin" ],
     "launchArgs" : "acp",
@@ -545,7 +545,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "grok",
-    "displayName" : "Grok",
+    "displayName" : "Grok CLI",
     "iconBase" : "grok",
     "binaryNames" : [ "grok", "cursor-agent" ],
     "launchArgs" : "agent stdio",
@@ -579,7 +579,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "openhands",
-    "displayName" : "OpenHands",
+    "displayName" : "OpenHands CLI",
     "iconBase" : "openhands",
     "binaryNames" : [ "openhands" ],
     "launchArgs" : "acp",
@@ -647,7 +647,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "kiro",
-    "displayName" : "Kiro",
+    "displayName" : "Kiro CLI",
     "iconBase" : "kiro",
     "binaryNames" : [ "kiro-cli" ],
     "launchArgs" : "acp --agent-engine=v3",
@@ -681,7 +681,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "agy",
-    "displayName" : "Antigravity",
+    "displayName" : "Antigravity CLI",
     "iconBase" : "agy",
     "binaryNames" : [ "agy" ],
     "launchArgs" : "acp",
@@ -715,7 +715,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "muse",
-    "displayName" : "Muse",
+    "displayName" : "Muse Code",
     "iconBase" : "muse",
     "binaryNames" : [ "muse" ],
     "launchArgs" : "acp",
@@ -749,7 +749,7 @@
     "bootstrapModelName" : ""
   }, {
     "id" : "junie",
-    "displayName" : "Junie",
+    "displayName" : "Junie CLI",
     "iconBase" : "junie",
     "binaryNames" : [ "junie" ],
     "launchArgs" : "--acp=true",
@@ -943,5 +943,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "agy", "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "junie", "kilo", "kimi", "kiro", "muse", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "agy", "claude", "cline", "devin", "dirac", "gemini", "copilot", "goose", "grok", "hermes", "jcode", "junie", "kilo", "kimi", "kiro", "muse", "omp", "codex", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

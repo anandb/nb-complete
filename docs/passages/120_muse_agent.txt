@@ -1,8 +1,8 @@
-:: Muse Agent {"position":"3600,1400","size":"100,100"}
+:: Muse Code {"position":"3600,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Muse Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Muse Code</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

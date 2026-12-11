@@ -1,8 +1,8 @@
-:: Goose Agent {"position":"1700,1200","size":"100,100"}
+:: Goose {"position":"1700,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Goose Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Goose</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

@@ -17,6 +17,10 @@
   `authenticate` is not implemented. A second prompt into a running turn is unverified, so
   mid-turn input queues when steering is unavailable. Verified against Junie 26.12.1 (4289.3)
   with `scripts/probe_acp.py`.
+- **Clearer harness names**: the onboarding chooser, README and user guide now use the products'
+  names — OpenAI Codex CLI, Gemini CLI, Claude Code, GitHub Copilot CLI, Grok CLI, Kiro CLI,
+  Devin CLI, OpenHands CLI, Antigravity CLI, Muse Code, Junie CLI and Hermes Agent — and their
+  guide pages are titled the same way.
 - **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
   (Default, Accept edits, Auto, Plan), model and thinking-level config options, session
   list/load/resume/close/fork, permission requests and token usage all work. Mid-turn messages

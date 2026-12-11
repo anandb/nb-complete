@@ -9,7 +9,7 @@
 
 <p align="left">
   <strong>An agentic coding environment, integrated into NetBeans.</strong><br>
-  Bring Claude, OpenCode, Codex, Gemini, Goose and other coding harnesses into your NetBeans workflow.
+  Bring Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose and other coding harnesses into your NetBeans workflow.
 </p>
 
 **Code with AI. Stay in your IDE.**
@@ -36,7 +36,7 @@ between applications.
 
 | | |
 | --- | --- |
-| **One assistant, many agents** | Pick the harness you already pay for — Claude, OpenCode, Codex, Gemini, Goose, Copilot, Cline and more — without changing editors. |
+| **One assistant, many agents** | Pick the harness you already pay for — Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose, GitHub Copilot CLI, Cline and more — without changing editors. |
 | **Agentic, not autocomplete** | Agents read project context, navigate the editor, run tools and return diffs instead of suggesting a few lines. |
 | **The IDE is the toolbelt** | An embedded MCP server exposes open projects, editor context, file search, Git/Mercurial and stash diffs to the agent. |
 | **Understand what it costs** | Per-turn usage that the harness reports is persisted locally and broken down by model and agent. |
@@ -85,13 +85,13 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 
 | Harness | Harness | Harness |
 | --- | --- | --- |
-| [Antigravity](https://antigravity.google/docs/cli/acp/) | [Claude](https://github.com/agentclientprotocol/claude-agent-acp) | [Cline](https://docs.cline.bot/usage/acp) |
-| [Codex](https://github.com/agentclientprotocol/codex-acp) | [Copilot](https://github.com/github/copilot-cli) | [Devin](https://docs.devin.ai/cli) |
-| [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Gemini](https://geminicli.com/docs/get-started/installation/) | [Goose](https://goose-docs.ai/docs/getting-started/installation) |
-| [Grok](https://x.ai/cli) | [Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) | [Jcode](https://jcode.sh/docs) |
-| [Junie](https://junie.jetbrains.com/docs/junie-cli-acp.html) | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) | [Kimi Code](https://moonshotai.github.io/kimi-code/) |
-| [Kiro](https://kiro.dev/docs/cli/acp/) | [Muse](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) | [Oh My Pi](https://omp.sh/docs/acp) |
-| [OpenClaw](https://docs.openclaw.ai/install) | [OpenCode](https://opencode.ai/docs/) | [OpenHands](https://docs.openhands.dev/openhands/usage/run-openhands/acp) |
+| [Antigravity CLI](https://antigravity.google/docs/cli/acp/) | [Claude Code](https://github.com/agentclientprotocol/claude-agent-acp) | [Cline](https://docs.cline.bot/usage/acp) |
+| [Devin CLI](https://docs.devin.ai/cli) | [Dirac](https://github.com/dirac-run/dirac#install-dirac) | [Gemini CLI](https://geminicli.com/docs/get-started/installation/) |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | [Goose](https://goose-docs.ai/docs/getting-started/installation) | [Grok CLI](https://x.ai/cli) |
+| [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) | [Jcode](https://jcode.sh/docs) | [Junie CLI](https://junie.jetbrains.com/docs/junie-cli-acp.html) |
+| [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) | [Kimi Code](https://moonshotai.github.io/kimi-code/) | [Kiro CLI](https://kiro.dev/docs/cli/acp/) |
+| [Muse Code](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) | [Oh My Pi](https://omp.sh/docs/acp) | [OpenClaw](https://docs.openclaw.ai/install) |
+| [OpenAI Codex CLI](https://github.com/agentclientprotocol/codex-acp) | [OpenCode](https://opencode.ai/docs/) | [OpenHands CLI](https://docs.openhands.dev/openhands/usage/run-openhands/acp) |
 | [Pi](https://github.com/georgeharker/pi-acp) | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) | |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The catalog

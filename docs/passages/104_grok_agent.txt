@@ -1,8 +1,8 @@
-:: Grok Agent {"position":"2800,1400","size":"100,100"}
+:: Grok CLI {"position":"2800,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Grok Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Grok CLI</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

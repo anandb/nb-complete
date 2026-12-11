@@ -1,8 +1,8 @@
-:: Claude Agent {"position":"1900,1200","size":"100,100"}
+:: Claude Code {"position":"1900,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Claude Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Claude Code</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

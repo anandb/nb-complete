@@ -73,7 +73,7 @@ class ACPOptionsPanelHarnessTest {
 
         panel.store();
         assertEquals("copilot", prefs.get(PreferenceKeys.ACP_HARNESS_ID, null));
-        assertEquals("Copilot", prefs.get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, null));
+        assertEquals("GitHub Copilot CLI", prefs.get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, null));
     }
 
     @Test

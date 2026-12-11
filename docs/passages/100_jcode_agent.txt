@@ -1,8 +1,8 @@
-:: Jcode Agent {"position":"2500,1400","size":"100,100"}
+:: Jcode {"position":"2500,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Jcode Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Jcode</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
@@ -19,7 +19,7 @@ The installer puts the <code>jcode</code> launcher in <code>~/.local/bin</code> 
 
 The executable you configure in BeanBot is <code>jcode</code>, run with the default launch argument <code>acp</code>.
 
-**Authentication** is a CLI prerequisite: run <code>jcode login</code> once in a terminal (or import an existing provider credential — Jcode detects Claude Code, Codex, Gemini CLI, OpenCode and Pi credentials after asking) before connecting. Jcode advertises no ACP authenticate methods, so a fresh install without credentials fails <code>session/new</code> — sign in first, then pick Jcode in the chooser.
+**Authentication** is a CLI prerequisite: run <code>jcode login</code> once in a terminal (or import an existing provider credential — Jcode detects Claude Code, OpenAI Codex CLI, Gemini CLI, OpenCode and Pi credentials after asking) before connecting. Jcode advertises no ACP authenticate methods, so a fresh install without credentials fails <code>session/new</code> — sign in first, then pick Jcode in the chooser.
 
 Jcode in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] Seamlessly injects the active editor state into agent prompts.

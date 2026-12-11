@@ -673,7 +673,7 @@ class HarnessCatalogTest {
         // question with -32603; the catalog therefore queues mid-turn input.
         assertEquals(List.of("agy"), HarnessCatalog.AGY.binaryNames());
         assertEquals("acp", HarnessCatalog.AGY.launchArgs());
-        assertEquals("Antigravity", HarnessCatalog.AGY.displayName());
+        assertEquals("Antigravity CLI", HarnessCatalog.AGY.displayName());
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy.exe"));
         assertTrue(HarnessCatalog.AGY.requiresMessageQueue());
@@ -722,7 +722,7 @@ class HarnessCatalogTest {
         // is fixed per process via `muse acp --model`, hence LIMITED support.
         assertEquals(List.of("muse"), HarnessCatalog.MUSE.binaryNames());
         assertEquals("acp", HarnessCatalog.MUSE.launchArgs());
-        assertEquals("Muse", HarnessCatalog.MUSE.displayName());
+        assertEquals("Muse Code", HarnessCatalog.MUSE.displayName());
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse"));
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse.exe"));
         assertTrue(HarnessCatalog.MUSE.requiresMessageQueue());
@@ -770,7 +770,7 @@ class HarnessCatalogTest {
         // Second-prompt semantics stay unverified, so mid-turn input keeps the queue fallback.
         assertEquals(List.of("junie"), HarnessCatalog.JUNIE.binaryNames());
         assertEquals("--acp=true", HarnessCatalog.JUNIE.launchArgs());
-        assertEquals("Junie", HarnessCatalog.JUNIE.displayName());
+        assertEquals("Junie CLI", HarnessCatalog.JUNIE.displayName());
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byId("junie"));
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie"));
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie.exe"));

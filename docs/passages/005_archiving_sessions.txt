@@ -12,7 +12,7 @@ Keep your active session list clean by archiving old conversations instead of de
 
 The session context menu also provides **Archive All** and **Archive Others**. Archive All hides every listed session; Archive Others hides every listed session except the currently selected one. If Archive All leaves no visible sessions, the mini assistant closes; Archive Others keeps the selected session available.
 
-Archiving is a BeanBot feature, not the Harness. For agents that publish a session list, BeanBot filters archived rows after fetching them from the server — the conversation is still on the server. For [[Gemini Agent]], sessions are tracked only on this machine: archive hides them in the dropdown; there is no remote list to keep them on.
+Archiving is a BeanBot feature, not the Harness. For agents that publish a session list, BeanBot filters archived rows after fetching them from the server — the conversation is still on the server. For [[Gemini CLI]], sessions are tracked only on this machine: archive hides them in the dropdown; there is no remote list to keep them on.
 
 
 > [[Session Dropdown Menu]]

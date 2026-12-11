@@ -39,7 +39,7 @@ harnesses:
   # Codex via codex-acp. ACP v1; mid-turn steering exists only as the
   # _session/steering extension this client does not implement, so messages queue.
   - id: "codex"
-    displayName: "Codex"
+    displayName: "OpenAI Codex CLI"
     iconBase: "codex"
     binaryNames: ["codex-acp"]
     prerequisites: "Requires Node.js and a ChatGPT account or OPENAI_API_KEY. Bundles the Codex CLI, so a separate codex install is not needed."
@@ -118,7 +118,7 @@ harnesses:
       hint: "Connect a model provider once."
 
   - id: "copilot"
-    displayName: "Copilot"
+    displayName: "GitHub Copilot CLI"
     iconBase: "copilot"
     binaryNames: ["copilot"]
     launchArgs: "--acp"
@@ -133,7 +133,7 @@ harnesses:
       hint: "Sign in with an account that has Copilot access, or set GITHUB_TOKEN."
 
   - id: "claude"
-    displayName: "Claude"
+    displayName: "Claude Code"
     iconBase: "claude"
     binaryNames: ["claude-agent-acp"]
     prerequisites: "Requires Node.js 22+. Bundles the Claude Agent SDK, so a separate claude CLI install is not needed."
@@ -148,7 +148,7 @@ harnesses:
       hint: "Set ANTHROPIC_API_KEY before the first session."
 
   - id: "hermes"
-    displayName: "Hermes"
+    displayName: "Hermes Agent"
     iconBase: "hermes"
     binaryNames: ["hermes"]
     launchArgs: "acp"
@@ -167,7 +167,7 @@ harnesses:
       hint: "Start it once and connect a model provider."
 
   - id: "gemini"
-    displayName: "Gemini"
+    displayName: "Gemini CLI"
     iconBase: "gemini"
     binaryNames: ["gemini"]
     launchArgs: "--acp --model gemini-3.8-flash"
@@ -191,7 +191,7 @@ harnesses:
       hint: "The first run opens the Google sign-in flow; set GEMINI_API_KEY to skip it."
 
   - id: "devin"
-    displayName: "Devin"
+    displayName: "Devin CLI"
     iconBase: "devin"
     binaryNames: ["devin"]
     launchArgs: "acp"
@@ -329,7 +329,7 @@ harnesses:
   # session list/close/resume, and both report usage in the prompt result plus
   # _x.ai/session_notification frames.
   - id: "grok"
-    displayName: "Grok"
+    displayName: "Grok CLI"
     iconBase: "grok"
     binaryNames: ["grok", "cursor-agent"]
     launchArgs: "agent stdio"
@@ -357,7 +357,7 @@ harnesses:
   # into an agent model that expects a header DICT, so an injected MCP server fails
   # validation; BeanBot leaves the internal server out (configure MCP in the CLI).
   - id: "openhands"
-    displayName: "OpenHands"
+    displayName: "OpenHands CLI"
     iconBase: "openhands"
     binaryNames: ["openhands"]
     launchArgs: "acp"
@@ -417,7 +417,7 @@ harnesses:
   # Chunks carry no top-level messageId (ids live in _meta.kiro). A plain second prompt
   # steers the running turn but answers end_turn immediately, so the client queues instead.
   - id: "kiro"
-    displayName: "Kiro"
+    displayName: "Kiro CLI"
     iconBase: "kiro"
     binaryNames: ["kiro-cli"]
     launchArgs: "acp --agent-engine=v3"
@@ -448,7 +448,7 @@ harnesses:
   # x.ai/interject answer -32601 and the _session/steer notification is ignored.
   # session/delete is absent.
   - id: "agy"
-    displayName: "Antigravity"
+    displayName: "Antigravity CLI"
     iconBase: "agy"
     binaryNames: ["agy"]
     launchArgs: "acp"
@@ -477,7 +477,7 @@ harnesses:
   # provider; tool calls and permissions against a model-backed provider need a
   # `muse login` sign-in and are not covered by the live test.
   - id: "muse"
-    displayName: "Muse"
+    displayName: "Muse Code"
     iconBase: "muse"
     binaryNames: ["muse"]
     launchArgs: "acp"
@@ -512,7 +512,7 @@ harnesses:
   # injects mid-turn input (`outcome: injected`), but a second prompt into a running turn
   # is unverified, so mid-turn input also queues as a fallback.
   - id: "junie"
-    displayName: "Junie"
+    displayName: "Junie CLI"
     iconBase: "junie"
     binaryNames: ["junie"]
     launchArgs: "--acp=true"

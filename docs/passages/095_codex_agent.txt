@@ -1,8 +1,8 @@
-:: Codex Agent {"position":"2200,1200","size":"100,100"}
+:: OpenAI Codex CLI {"position":"2200,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Codex Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">OpenAI Codex CLI</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
@@ -20,7 +20,7 @@ The package bundles the Codex CLI, so a separate `codex` install is not needed. 
 
 The executable you configure in BeanBot is <code>codex-acp</code>.
 
-Codex Agent in BeanBot supports:
+OpenAI Codex CLI in BeanBot supports:
 - [[Editor Context->Automatic Context Capture]] the active editor state is attached to your prompts.
 - **[[MCP Tools]]**: codex-acp accepts a per-session HTTP MCP server, so BeanBot hands it the plugin's internal server automatically — no manual MCP registration is needed.
 - **Model Selection**: exposed as an ACP config option, so the in-session model dropdown works (reasoning effort rides along in the model id).

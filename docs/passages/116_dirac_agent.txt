@@ -1,8 +1,8 @@
-:: Dirac Agent {"position":"3100,1400","size":"100,100"}
+:: Dirac {"position":"3100,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Dirac Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Dirac</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 

@@ -40,4 +40,4 @@ Every preference is documented on the page for its section.
 > [[Mini Assistant]] / [[Send to Assistant]]
 > [[Customising the Toolbar]]
 > [[Starting a Session]]
-> [[Gemini Agent]]
+> [[Gemini CLI]]

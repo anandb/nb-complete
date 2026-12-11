@@ -1,8 +1,8 @@
-:: PI Agent {"position":"1600,1200","size":"100,100"}
+:: Pi {"position":"1600,1200","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">PI Agent</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Pi</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
