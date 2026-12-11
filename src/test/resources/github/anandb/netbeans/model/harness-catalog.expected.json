@@ -30,7 +30,8 @@
     "mcpAuth" : "NONE",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "opencode",
     "displayName" : "OpenCode",
@@ -62,7 +63,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "codex",
     "displayName" : "Codex",
@@ -94,7 +96,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "openclaw",
     "displayName" : "OpenClaw",
@@ -126,7 +129,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "pi",
     "displayName" : "Pi",
@@ -158,7 +162,8 @@
     "mcpAuth" : "NONE",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "goose",
     "displayName" : "Goose",
@@ -190,7 +195,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "copilot",
     "displayName" : "Copilot",
@@ -222,7 +228,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "claude",
     "displayName" : "Claude",
@@ -254,7 +261,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "hermes",
     "displayName" : "Hermes",
@@ -286,7 +294,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "gemini",
     "displayName" : "Gemini",
@@ -318,7 +327,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : true
+    "requiresModelInSettings" : true,
+    "bootstrapModelId" : ""
   }, {
     "id" : "devin",
     "displayName" : "Devin",
@@ -350,7 +360,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "kilo",
     "displayName" : "Kilo Code",
@@ -382,7 +393,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "cline",
     "displayName" : "Cline",
@@ -414,7 +426,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "jcode",
     "displayName" : "Jcode",
@@ -446,7 +459,8 @@
     "mcpAuth" : "NONE",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "qwen",
     "displayName" : "Qwen Code",
@@ -478,7 +492,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "kimi",
     "displayName" : "Kimi Code",
@@ -510,7 +525,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : true,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "grok",
     "displayName" : "Grok",
@@ -542,7 +558,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "openhands",
     "displayName" : "OpenHands",
@@ -574,7 +591,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : true,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "dirac",
     "displayName" : "Dirac",
@@ -606,7 +624,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "kiro",
     "displayName" : "Kiro",
@@ -638,7 +657,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "agy",
     "displayName" : "Antigravity",
@@ -670,7 +690,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   }, {
     "id" : "muse",
     "displayName" : "Muse",
@@ -702,7 +723,41 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : true
+    "requiresModelInSettings" : true,
+    "bootstrapModelId" : ""
+  }, {
+    "id" : "junie",
+    "displayName" : "Junie",
+    "iconBase" : "junie",
+    "binaryNames" : [ "junie" ],
+    "launchArgs" : "--acp=true",
+    "requiresMessageQueue" : true,
+    "sendsMcpServerConfig" : true,
+    "injectsEditorContext" : true,
+    "supportsMessageIds" : true,
+    "supportsMcpServer" : true,
+    "supportsSessionSetMode" : false,
+    "supportsSessionSetConfigOption" : true,
+    "supportsSessionSetModel" : true,
+    "supportsModelSelection" : true,
+    "supportsSessionList" : true,
+    "supportsAgentList" : true,
+    "separateBubblesPerReplayChunk" : false,
+    "supportTier" : "FULL",
+    "limitationsKey" : "",
+    "unsupportedModelSelectionMessage" : "",
+    "unsupportedModelSelectionPlaceholder" : "",
+    "installWindows" : "powershell -NoProfile -Command \"iex (irm 'https://junie.jetbrains.com/install.ps1')\"",
+    "installMac" : "curl -fsSL https://junie.jetbrains.com/install.sh | bash",
+    "installLinux" : "curl -fsSL https://junie.jetbrains.com/install.sh | bash",
+    "prerequisites" : "Requires the Junie CLI. Sign in once with junie (JetBrains account, or set JUNIE_API_KEY) before connecting; the ACP entry point is junie --acp=true.",
+    "docsUrl" : "https://junie.jetbrains.com/docs/junie-cli-acp.html",
+    "windowsInstallSubDirs" : [ ],
+    "mcpAuth" : "BEARER",
+    "stripsSystemReminders" : false,
+    "sendsSystemPromptAsThought" : false,
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : "junie-lite"
   } ],
   "unknown" : {
     "id" : "unknown",
@@ -735,7 +790,8 @@
     "mcpAuth" : "BEARER",
     "stripsSystemReminders" : false,
     "sendsSystemPromptAsThought" : false,
-    "requiresModelInSettings" : false
+    "requiresModelInSettings" : false,
+    "bootstrapModelId" : ""
   },
   "activations" : {
     "agy" : {
@@ -785,6 +841,10 @@
     "jcode" : {
       "hint" : "Sign in once, or import an existing provider credential.",
       "command" : "jcode login"
+    },
+    "junie" : {
+      "hint" : "Sign in once with a JetBrains account or set JUNIE_API_KEY.",
+      "command" : "junie"
     },
     "kilo" : {
       "hint" : "Sign in once, or start kilo and use /connect.",
@@ -842,6 +902,7 @@
     "grok" : "grok",
     "hermes" : "hermes",
     "jcode" : "jcode",
+    "junie" : "junie",
     "kilo" : "kilo",
     "kilocode" : "kilo",
     "kimi" : "kimi",
@@ -858,5 +919,5 @@
     "openma-pi-acp" : "pi",
     "qwen" : "qwen"
   },
-  "sortedIds" : [ "agy", "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "kilo", "kimi", "kiro", "muse", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
+  "sortedIds" : [ "agy", "claude", "cline", "codex", "copilot", "devin", "dirac", "gemini", "goose", "grok", "hermes", "jcode", "junie", "kilo", "kimi", "kiro", "muse", "omp", "openclaw", "opencode", "openhands", "pi", "qwen" ]
 }

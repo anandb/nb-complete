@@ -3,6 +3,19 @@
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
 ### Features
+- **Junie harness**: Junie joins the catalog with its `junie --acp=true` entry point. Initialize
+  advertises session list/load/resume/fork/close/delete, image and embedded context, MCP servers
+  over HTTP/SSE, `_meta.steering` and stable message ids. Steering is verified: a steer into a
+  running turn answers `outcome: injected` and its guidance reaches the final answer; standard
+  `usage_update` frames populate token usage. Junie's model selector is server-driven: when
+  `session/new` omits the model option (JetBrains AI access not yet confirmed), BeanBot
+  bootstraps with the free **Junie Lite** tier (`junie-lite`) so the first prompt works; Junie
+  then publishes the account's grouped model list, which replaces the bootstrap row, so a paid
+  account keeps its own models. `session/set_mode` answers method-not-found, so modes switch
+  through `session/set_config_option`. Sign in once with `junie` or set `JUNIE_API_KEY`; ACP
+  `authenticate` is not implemented. A second prompt into a running turn is unverified, so
+  mid-turn input queues when steering is unavailable. Verified against Junie 26.12.1 (4289.3)
+  with `scripts/probe_acp.py`.
 - **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
   (Default, Accept edits, Auto, Plan), model and thinking-level config options, session
   list/load/resume/close/fork, permission requests and token usage all work. Mid-turn messages

@@ -499,6 +499,38 @@ harnesses:
     activation:
       command: "muse login"
       hint: "Sign in once, or set META_API_KEY for non-interactive use."
+
+  # Junie (`junie --acp=true`). ACP v1 over stdio: initialize advertises
+  # loadSession, sessionCapabilities {fork,list,resume,delete,close}, prompt
+  # image+embeddedContext, MCP http+sse and `_meta.steering.supported`.
+  # session/new returns no models or modes block; while the JetBrains AI entitlement is
+  # unconfirmed it also omits the model option, and prompts answer -32002 until a model
+  # is set. Bootstrapping with `junie-lite` (free with every JetBrains account) makes the
+  # server publish the account's real grouped model list, which replaces the bootstrap row.
+  # The agent mode and Brave Mode also arrive as config options; session/set_mode answers
+  # -32601. Chunks carry stable message ids and turns end with usage_update. Steering
+  # injects mid-turn input (`outcome: injected`), but a second prompt into a running turn
+  # is unverified, so mid-turn input also queues as a fallback.
+  - id: "junie"
+    displayName: "Junie"
+    iconBase: "junie"
+    binaryNames: ["junie"]
+    launchArgs: "--acp=true"
+    prerequisites: "Requires the Junie CLI. Sign in once with junie (JetBrains account, or set JUNIE_API_KEY) before connecting; the ACP entry point is junie --acp=true."
+    docsUrl: "https://junie.jetbrains.com/docs/junie-cli-acp.html"
+    requiresMessageQueue: true
+    supportsSessionSetMode: false
+    supportsSessionSetConfigOption: true
+    supportsSessionSetModel: true
+    supportsMessageIds: true
+    bootstrapModelId: "junie-lite"
+    install:
+      windows: "powershell -NoProfile -Command \"iex (irm 'https://junie.jetbrains.com/install.ps1')\""
+      mac: "curl -fsSL https://junie.jetbrains.com/install.sh | bash"
+      linux: "curl -fsSL https://junie.jetbrains.com/install.sh | bash"
+    activation:
+      command: "junie"
+      hint: "Sign in once with a JetBrains account or set JUNIE_API_KEY."
   - id: "unknown"
     displayName: "Agent"
     iconBase: "agent"

@@ -19,14 +19,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(22, HarnessCatalog.ALL.size());
+        assertEquals(23, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands", "dirac", "kiro", "agy", "muse")));
+                "grok", "openhands", "dirac", "kiro", "agy", "muse", "junie")));
     }
 
     @Test
@@ -35,7 +35,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands", "dirac", "kiro", "agy", "muse"),
+                "openhands", "dirac", "kiro", "agy", "muse", "junie"),
                 allIds);
     }
 
@@ -73,6 +73,7 @@ class HarnessCatalogTest {
         assertEquals("kiro-cli login", HarnessCatalog.activation("kiro").command());
         assertEquals("agy acp --login", HarnessCatalog.activation("agy").command());
         assertEquals("muse login", HarnessCatalog.activation("muse").command());
+        assertEquals("junie", HarnessCatalog.activation("junie").command());
         // Unknown ids and the fallback harness yield an empty activation.
         assertTrue(HarnessCatalog.activation("nope").hint().isBlank());
         assertTrue(HarnessCatalog.activation(null).hint().isBlank());
@@ -755,6 +756,64 @@ class HarnessCatalogTest {
                 "/github/anandb/netbeans/ui/icons/muse_dark.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource(
                 "/github/anandb/netbeans/support/critical_rules/muse.md"));
+    }
+
+    @Test
+    void junieCapabilitiesMatchHandshake() {
+        // Pinned against Junie 26.12.1 (4289.3) `junie --acp=true` (scripts/probe_acp.py):
+        // initialize advertises loadSession, sessionCapabilities {fork,list,resume,delete,close},
+        // prompt image+embeddedContext, MCP http+sse and `_meta.steering.supported`.
+        // session/new returns no models, modes or model option; prompts answer -32002 until
+        // `session/set_model` selects `junie-lite`. The server then streams stable messageIds,
+        // usage updates, and the grouped model option. set_mode answers -32601 while
+        // set_config_option works, and `_session/steering` answers `outcome: injected`.
+        // Second-prompt semantics stay unverified, so mid-turn input keeps the queue fallback.
+        assertEquals(List.of("junie"), HarnessCatalog.JUNIE.binaryNames());
+        assertEquals("--acp=true", HarnessCatalog.JUNIE.launchArgs());
+        assertEquals("Junie", HarnessCatalog.JUNIE.displayName());
+        assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byId("junie"));
+        assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie"));
+        assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie.exe"));
+        assertTrue(HarnessCatalog.JUNIE.requiresMessageQueue());
+        assertTrue(HarnessCatalog.JUNIE.sendsMcpServerConfig());
+        assertTrue(HarnessCatalog.JUNIE.injectsEditorContext());
+        assertTrue(HarnessCatalog.JUNIE.supportsMessageIds());
+        assertTrue(HarnessCatalog.JUNIE.supportsMcpServer());
+        assertFalse(HarnessCatalog.JUNIE.supportsSessionSetMode());
+        assertTrue(HarnessCatalog.JUNIE.supportsSessionSetConfigOption());
+        assertTrue(HarnessCatalog.JUNIE.supportsSessionSetModel());
+        assertTrue(HarnessCatalog.JUNIE.supportsModelSelection());
+        assertFalse(HarnessCatalog.JUNIE.requiresModelInSettings());
+        assertTrue(HarnessCatalog.JUNIE.supportsSessionList());
+        assertTrue(HarnessCatalog.JUNIE.supportsAgentList());
+        assertEquals("junie-lite", HarnessCatalog.JUNIE.bootstrapModelId());
+        assertFalse(HarnessCatalog.JUNIE.hasLimitedSupport());
+        assertTrue(HarnessCatalog.JUNIE.limitations().isBlank());
+        assertEquals(McpAuthMode.BEARER, HarnessCatalog.JUNIE.mcpAuth());
+        assertEquals("powershell -NoProfile -Command \"iex (irm 'https://junie.jetbrains.com/install.ps1')\"",
+                HarnessCatalog.JUNIE.installWindows());
+        assertEquals("curl -fsSL https://junie.jetbrains.com/install.sh | bash",
+                HarnessCatalog.JUNIE.installMac());
+        assertEquals("curl -fsSL https://junie.jetbrains.com/install.sh | bash",
+                HarnessCatalog.JUNIE.installLinux());
+        assertEquals("https://junie.jetbrains.com/docs/junie-cli-acp.html",
+                HarnessCatalog.JUNIE.docsUrl());
+        assertEquals("junie.svg", HarnessCatalog.harnessIconName("junie"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/junie.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/ui/icons/junie_dark.svg"));
+        assertNotNull(HarnessCatalogTest.class.getResource(
+                "/github/anandb/netbeans/support/critical_rules/junie.md"));
+    }
+
+    @Test
+    void onlyJunieDeclaresABootstrapModel() {
+        for (Harness h : HarnessCatalog.ALL) {
+            assertEquals("junie".equals(h.id()), !h.bootstrapModelId().isEmpty(),
+                    h.id() + " bootstrap model");
+        }
+        assertEquals("", HarnessCatalog.UNKNOWN.bootstrapModelId());
     }
 
     @Test

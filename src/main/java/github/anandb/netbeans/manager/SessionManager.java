@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
+import github.anandb.netbeans.model.SessionConfigSelectOption;
 import github.anandb.netbeans.model.ConfigOptionConverter;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.SessionStore;
@@ -2110,6 +2111,11 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     private void notifySessionLoaded(String sessionId, List<SessionConfigOption> options, boolean isStartup) {
+        // A config response may omit the model row; do not replace a model the user
+        // already selected with the catalog default.
+        if (!modelBySession.containsKey(sessionId)) {
+            options = withBootstrapModel(processManager.getCapabilities(), options);
+        }
         // Remember the effective model for attribution. session/new, session/load
         // and set_config_option all funnel through here, and a harness may report
         // the model only as a config option (see getSessionModelId).
@@ -2118,6 +2124,44 @@ public class SessionManager implements SessionQuery, SessionControl,
             modelBySession.put(sessionId, modelId);
         }
         events.sessionLoaded(sessionId, options, isStartup);
+    }
+
+    /**
+     * Adds the catalog's bootstrap model as a synthetic option when a harness omits
+     * its model option. Junie answers every prompt with
+     * {@code -32002 model_not_available} until the client selects a model, and only
+     * then sends its grouped {@code model} config option; the config confirmation
+     * sends the synthetic selection through {@code session/set_model}
+     * ({@code supportsSessionSetModel}). The harness then publishes the account's
+     * own model list, which replaces this row. Harnesses with no bootstrap keep
+     * their options untouched.
+     */
+    static List<SessionConfigOption> withBootstrapModel(Harness harness,
+                                                        List<SessionConfigOption> options) {
+        if (harness == null || isBlank(harness.bootstrapModelId()) || hasModelOption(options)) {
+            return options;
+        }
+        List<SessionConfigOption> merged = options == null
+                ? new ArrayList<>() : new ArrayList<>(options);
+        String model = harness.bootstrapModelId();
+        merged.add(0, new SessionConfigOption("model", "Model", "Select the AI model",
+                "model", "select", model,
+                List.of(new SessionConfigSelectOption(model, model, null))));
+        return merged;
+    }
+
+    /** True when the options already declare a model row, by id, category or name. */
+    private static boolean hasModelOption(List<SessionConfigOption> options) {
+        if (options == null) {
+            return false;
+        }
+        for (SessionConfigOption option : options) {
+            if (option != null && ("model".equals(option.id()) || "model".equals(option.category())
+                    || "Model".equalsIgnoreCase(option.name()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

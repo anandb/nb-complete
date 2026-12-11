@@ -40,6 +40,43 @@ class SessionTest {
     }
 
     @Test
+    void blankCategoryIsInferredFromAStandardOptionId() {
+        // Junie reports its agent mode as {"id":"mode"} without a category; the id is the
+        // only signal ConfigPanelController has to bind the mode combo.
+        assertEquals("mode", new SessionConfigOption("mode", "Mode", null, null,
+                "select", "default", null).category());
+        assertEquals("model", new SessionConfigOption("model", "Model", null, "",
+                "select", "m1", null).category());
+        assertEquals("mode", new SessionConfigOption("mode", "Mode", null, "mode",
+                "select", "default", null).category());
+        assertNull(new SessionConfigOption("brave_mode", "Brave Mode", null, null,
+                "select", "brave-auto", null).category());
+    }
+
+    @Test
+    void groupedModelOptionsAreFlattenedToLeaves() throws Exception {
+        // Junie's model option groups rows by provider: {group, name, options:[...]}.
+        String json = """
+                {"id":"model","name":"Model","category":"model","type":"select",
+                 "currentValue":"v1:12:jetbrains-ai:junie-lite",
+                 "options":[{"group":"jetbrains-ai","name":"JetBrains AI","options":[
+                    {"value":"v1:12:jetbrains-ai:junie-lite","name":"Lite","description":""},
+                    {"value":"v1:12:jetbrains-ai:gpt-6-luna","name":"Luna","description":""}]}]}
+                """;
+        SessionConfigOption option = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readValue(json, SessionConfigOption.class);
+        assertEquals(List.of("v1:12:jetbrains-ai:junie-lite", "v1:12:jetbrains-ai:gpt-6-luna"),
+                option.options().stream().map(SessionConfigSelectOption::value).toList());
+    }
+
+    @Test
+    void categoryLessModeOptionKeepsItsIdAsTheCategory() {
+        SessionConfigOption option = new SessionConfigOption("mode", "Mode", null, null,
+                "select", "default", null);
+        assertEquals("mode", option.category());
+    }
+
+    @Test
     void projectNameUsesTheEffectiveDirectory() {
         assertEquals("proj", new Session("1", "T", "/work/proj", null, null, null,
                 null, null, null, null).projectName());

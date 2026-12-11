@@ -16,6 +16,7 @@ import org.mockito.Mockito;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.AvailableMode;
+import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ModeAgentMapping;
 import github.anandb.netbeans.model.ModelRecords.ConfigItem;
@@ -125,6 +126,46 @@ class ConfigPanelControllerModeOptionTest {
         });
     }
 
+    @Test
+    void categoryLessModeOptionBindsTheJunieAgentMode() throws Exception {
+        List<SessionConfigOption> options = junieOptions();
+        SwingUtilities.invokeAndWait(() -> {
+            ConfigPanelController panel = newPanel(HarnessCatalog.JUNIE);
+            controller.set(panel);
+            panel.updateConfigControls(options);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JComboBox<ConfigItem> mode = controller.get().getModeCombo();
+                assertTrue(indexOfValue(mode, "default") >= 0, "Default must be listed");
+                assertTrue(indexOfValue(mode, "plan") >= 0, "Plan must be listed");
+                assertEquals(-1, indexOfValue(mode, "brave-auto"),
+                        "Brave Mode must not populate the mode combo");
+
+                controller.get().sendCurrentSelections("s1", options);
+                verify(sessionRef.get()).setSessionConfigOption("s1", "mode", "default");
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("brave_mode"), anyString());
+                // The synthetic bootstrap model is selected through session/set_model.
+                verify(sessionRef.get()).setSessionModel("s1", "junie-lite");
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("model"), anyString());
+
+                selectThroughPopup(mode, indexOfValue(mode, "plan"));
+                // Junie has no session/set_mode; the switch travels through set_config_option.
+                verify(sessionRef.get()).setSessionConfigOption("s1", "mode", "plan");
+                verify(sessionRef.get(), never()).setSessionMode(anyString(), anyString());
+
+                JComboBox<ConfigItem> model = controller.get().getModelCombo();
+                selectThroughPopup(model, indexOfValue(model, "v1:12:jetbrains-ai:gpt-6-luna"));
+                verify(sessionRef.get()).setSessionModel("s1", "v1:12:jetbrains-ai:gpt-6-luna");
+            } finally {
+                closeStaticMocks();
+            }
+        });
+    }
+
     /** The installed 0.6.0 shape: booleans converted to select rows in the mode category. */
     private static List<SessionConfigOption> diracOptions() {
         return List.of(
@@ -139,8 +180,32 @@ class ConfigPanelControllerModeOptionTest {
                                 new SessionConfigSelectOption("true", "On", null))));
     }
 
+    /** Junie's session/new shape: the agent mode has no category, Brave Mode has the mode category. */
+    private static List<SessionConfigOption> junieOptions() {
+        return List.of(
+                new SessionConfigOption("model", "Model", "Select the AI model", "model",
+                        "select", "junie-lite",
+                        List.of(new SessionConfigSelectOption("junie-lite", "junie-lite", null),
+                                new SessionConfigSelectOption("v1:12:jetbrains-ai:gpt-6-luna",
+                                        "GPT-6 Luna", null))),
+                new SessionConfigOption("mode", "Mode", "How Junie approaches your request", null,
+                        "select", "default",
+                        List.of(new SessionConfigSelectOption("default", "Default", null),
+                                new SessionConfigSelectOption("plan", "Plan", null))),
+                new SessionConfigOption("brave_mode", "Brave Mode", "How Junie asks before commands",
+                        "mode", "select", "brave-auto",
+                        List.of(new SessionConfigSelectOption("off", "Safe", null),
+                                new SessionConfigSelectOption("brave-auto", "Auto", null),
+                                new SessionConfigSelectOption("on", "Brave", null))));
+    }
+
     /** Installs the static mocks, the session double and the controller under test. Runs on the EDT. */
     private ConfigPanelController newPanel() {
+        return newPanel(HarnessCatalog.DIRAC);
+    }
+
+    /** Installs the static mocks, the session double and the controller under test. Runs on the EDT. */
+    private ConfigPanelController newPanel(Harness harness) {
         platformBridgeMock = Mockito.mockStatic(PlatformBridge.class);
         themeManagerMock = Mockito.mockStatic(ThemeManager.class);
         pluginSettingsMock = Mockito.mockStatic(PluginSettings.class);
@@ -151,10 +216,12 @@ class ConfigPanelControllerModeOptionTest {
                 .thenReturn(CompletableFuture.completedFuture(null));
         when(session.setSessionMode(anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null));
+        when(session.setSessionModel(anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(null));
         sessionRef.set(session);
 
         ProcessControl processControl = mock(ProcessControl.class);
-        when(processControl.getCapabilities()).thenReturn(HarnessCatalog.DIRAC);
+        when(processControl.getCapabilities()).thenReturn(harness);
         platformBridgeMock.when(PlatformBridge::processServiceSafe)
                 .thenReturn((ProcessService) () -> processControl);
         platformBridgeMock.when(PlatformBridge::sessionServiceSafe)

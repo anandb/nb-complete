@@ -260,6 +260,39 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 - Tool calls and permission requests are untested: the echo provider never calls
   tools, and a model-backed run needs a `muse login` sign-in.
 
+## Junie ACP Quirks
+
+- `junie --acp=true` advertises `loadSession` inside `agentCapabilities`, session capabilities
+  `{fork,list,resume,delete,close}`, prompt `image` + `embeddedContext`, MCP `http` + `sse`,
+  `_meta.steering.supported`, and one `authMethods` entry (`jetbrains-account`, type `agent`).
+- `session/new` may omit the `model` config option while the JetBrains AI entitlement is not
+  confirmed; prompts then answer `-32002 No models are currently available for submission`.
+  `session/set_model` with `junie-lite` (the free tier included with every JetBrains account)
+  initializes the provider, and the server then pushes a `config_option_update` with the grouped
+  `model` option reflecting the account's confirmed access. `SessionConfigOption` flattens the
+  provider groups into leaf rows. The catalog therefore carries a **bootstrap** model
+  (`bootstrapModelId: "junie-lite"`, not a session default);
+  `SessionManager.withBootstrapModel` synthesizes that row only when the server reports none and
+  no model was already selected, and `supportsSessionSetModel: true` sends the confirmation
+  through `session/set_model`. The server's list replaces the synthetic row, so a paid account
+  sees its own models. `--model junie-lite` at launch is accepted but does not select a model for
+  ACP.
+- The agent mode (`default`/`plan`) and Brave Mode (`off`/`brave-auto`/`on`) also arrive as
+  config options. The `mode` option carries no `category` (the id is the only signal), and
+  `session/set_mode` answers `-32601` with a hint to use `session/set_config_option`; the
+  catalog keeps `supportsSessionSetMode: false`. `SessionConfigOption` infers a blank category
+  from the ids `mode`/`model`; `brave_mode` stays secondary so the agent dropdown binds the
+  agent mode.
+- An unauthenticated session opens fine; the first prompt answers `No models are currently
+  available for submission`. Sign-in happens in the CLI (`junie` once, or `JUNIE_API_KEY`):
+  the plugin does not implement ACP `authenticate`.
+- `_session/steering` is real: a steer into a running turn answers `outcome: injected` and its
+  text reaches the model's final answer (verified on 26.12.1). Chunks carry stable message ids
+  and turns end with standard `usage_update` frames. A second `session/prompt` into a running
+  turn is unverified, so `requiresMessageQueue` stays true as the fallback.
+- Reproduce the model/steering behavior with
+  `scripts/probe_acp.py --model-id junie-lite --prompt ... --steer ...`.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies

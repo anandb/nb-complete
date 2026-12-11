@@ -71,7 +71,13 @@ public record Harness(
          *  specified in the NetBeans settings (Options -> BeanBot, Process
          *  Arguments, e.g. {@code acp --model <model>} for Muse). Other
          *  harnesses either select a model in-session or ship a default. */
-        boolean requiresModelInSettings) {
+        boolean requiresModelInSettings,
+        /** Model id the client selects on a new session when the harness omits
+         *  its model config option (Junie answers every prompt with
+         *  {@code -32002 model_not_available} until a model is set). It is a
+         *  bootstrap, not the session default: the harness then publishes the
+         *  account's real model list. Empty when no bootstrap is needed. */
+        String bootstrapModelId) {
 
     /** Starts a fluent definition; see {@link HarnessBuilder} for the defaults an entry overrides. */
     public static HarnessBuilder builder(String id, String displayName, String iconBase) {
@@ -123,7 +129,7 @@ public record Harness(
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought, requiresModelInSettings);
+                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId);
     }
 
     /** True when the given binary basename belongs to this harness, with or

@@ -457,7 +457,7 @@ public class ConfigPanelController {
                 if (selectedValue != null && !selectedValue.isEmpty() && !selectedValue.equals(currentValue)) {
                     LOG.fine("Applying pre-selected config: {0}={1} (server default was {2})",
                             new Object[]{opt.id(), selectedValue, currentValue});
-                    sessionService.get().setSessionConfigOption(sessionId, opt.id(), selectedValue);
+                    applyConfigValue(sessionId, opt, selectedValue);
                 }
             }
         }
@@ -476,8 +476,22 @@ public class ConfigPanelController {
             if (combo == null) continue;
             ConfigItem selected = (ConfigItem) combo.getSelectedItem();
             if (selected != null && selected.value() != null && !selected.value().isEmpty()) {
-                sessionService.get().setSessionConfigOption(sessionId, opt.id(), selected.value());
+                applyConfigValue(sessionId, opt, selected.value());
             }
+        }
+    }
+
+    /**
+     * Sends one config selection through the request the harness supports. A model row
+     * on a {@code supportsSessionSetModel} harness must travel through
+     * {@code session/set_model}; its {@code set_config_option} path rejects the bare id
+     * (Junie answers "Unsupported or unavailable Junie model config value").
+     */
+    private void applyConfigValue(String sessionId, SessionConfigOption opt, String value) {
+        if ("model".equals(opt.category()) && agentSupportsSessionSetModel()) {
+            sessionService.get().setSessionModel(sessionId, value);
+        } else {
+            sessionService.get().setSessionConfigOption(sessionId, opt.id(), value);
         }
     }
 

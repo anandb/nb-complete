@@ -526,6 +526,24 @@ class SessionManagerTest {
     }
 
     @Test
+    void junieGetsABootstrapModelBeforeTheServerReportsOne() {
+        List<SessionConfigOption> options = SessionManager.withBootstrapModel(HarnessCatalog.JUNIE, null);
+        assertEquals(1, options.size());
+        assertEquals("model", options.get(0).category());
+        assertEquals("junie-lite", options.get(0).currentValue());
+        assertEquals("junie-lite", options.get(0).options().get(0).value());
+
+        // A server-reported model option (Junie after set_model) is left untouched.
+        List<SessionConfigOption> reported = List.of(new SessionConfigOption(
+                "model", "Model", "", "model", "select", "v1:12:jetbrains-ai:junie-lite", List.of()));
+        assertEquals(reported, SessionManager.withBootstrapModel(HarnessCatalog.JUNIE, reported));
+
+        // Harnesses that pick their own model get no synthetic row.
+        assertNull(SessionManager.withBootstrapModel(HarnessCatalog.OMP, null));
+        assertEquals("", HarnessCatalog.OMP.bootstrapModelId());
+    }
+
+    @Test
     void modelIdFromOptionsCanonicalisesTheSeparator() {
         // The store writes the canonical form, so the getter must answer in the
         // same form or a caller comparing the two sees a mismatch.

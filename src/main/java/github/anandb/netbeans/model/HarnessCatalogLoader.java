@@ -131,6 +131,7 @@ final class HarnessCatalogLoader {
             Boolean stripsSystemReminders,
             Boolean sendsSystemPromptAsThought,
             Boolean requiresModelInSettings,
+            String bootstrapModelId,
             Boolean listed,
             ActivationEntry activation) {
 
@@ -172,6 +173,7 @@ final class HarnessCatalogLoader {
                 builder.sendsSystemPromptAsThought(sendsSystemPromptAsThought);
             }
             if (requiresModelInSettings != null) builder.requiresModelInSettings(requiresModelInSettings);
+            if (bootstrapModelId != null) builder.bootstrapModelId(bootstrapModelId);
 
             String limitationKey = nullToEmpty(limitationsKey);
             SupportTier tier = supportTier == null
