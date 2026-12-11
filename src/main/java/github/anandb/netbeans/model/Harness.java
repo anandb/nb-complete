@@ -28,12 +28,21 @@ public record Harness(
         boolean supportsMessageIds,
         boolean supportsMcpServer,
         boolean supportsSessionSetMode,
+        /** True when {@code session/set_config_option} may be sent. Runtime-stamped from the
+         *  session response: an agent that reports a {@code configOptions} array accepts the
+         *  RPC; the catalog default holds only until the session answers. */
         boolean supportsSessionSetConfigOption,
         /** True when model switching must go through ACP {@code session/set_model} (Hermes). */
         boolean supportsSessionSetModel,
+        /** True when a model row is selectable. Runtime-stamped from the session response:
+         *  a model-category config option (or legacy {@code models}) enables the dropdown. */
         boolean supportsModelSelection,
+        /** True when {@code session/list} may be called. Runtime-stamped from the
+         *  {@code initialize} handshake ({@code sessionCapabilities.list}); the catalog
+         *  default holds only until the handshake answers. */
         boolean supportsSessionList,
-        /** True when the agent/mode dropdown is offered; false disables it (OpenClaw). */
+        /** True when the agent/mode dropdown is offered. Runtime-stamped from the session
+         *  response: a mode-category config option (or legacy {@code modes}) enables it. */
         boolean supportsAgentList,
         /** True when a session replay must render every {@code agent_message_chunk}
          *  as its own bubble instead of merging the chunks of one turn. Jcode
@@ -171,24 +180,36 @@ public record Harness(
         return "grok".equals(id);
     }
 
-    /**
-     * True when the harness adds input to a running turn through Dirac's
-     * {@code dev.dirac/whisper} notification. The running build must also advertise
-     * it at the handshake; {@code ProcessControl.supportsWhisperSteering()} is the
-     * per-connection check.
-     */
-    public boolean supportsWhisperSteer() {
-        return "dirac".equals(id);
+    /** Returns a copy stamped with the handshake's {@code sessionCapabilities.list} answer. */
+    public Harness withSessionList(boolean value) {
+        return new Harness(id, displayName, iconBase, binaryNames, launchArgs, requiresMessageQueue,
+                sendsMcpServerConfig, injectsEditorContext, supportsMessageIds, supportsMcpServer,
+                supportsSessionSetMode, supportsSessionSetConfigOption, supportsSessionSetModel,
+                supportsModelSelection, value, supportsAgentList, separateBubblesPerReplayChunk,
+                supportTier, limitationsKey, unsupportedModelSelectionMessage,
+                unsupportedModelSelectionPlaceholder, installWindows, installMac, installLinux,
+                prerequisites, docsUrl, windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
+                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
+                bootstrapModelName);
     }
 
     /**
-     * True when the harness steers a running turn through Kiro's
-     * {@code _session/steer} notification. Sent without a JSON-RPC {@code id} so
-     * the reply's {@code end_turn} never reaches the client.
-     * Text-only: messages with attachments fall back to the queue route.
+     * Returns a copy stamped with what the session response proved: whether a
+     * {@code configOptions} array was on the wire, and whether model and agent-mode rows
+     * with selectable values exist among the resolved options.
      */
-    public boolean supportsKiroSteer() {
-        return "kiro".equals(id);
+    public Harness withSessionDerivedFlags(boolean configOptionRpc, boolean modelSelectable,
+            boolean agentSelectable) {
+        return new Harness(id, displayName, iconBase, binaryNames, launchArgs, requiresMessageQueue,
+                sendsMcpServerConfig, injectsEditorContext, supportsMessageIds, supportsMcpServer,
+                supportsSessionSetMode, configOptionRpc, supportsSessionSetModel,
+                modelSelectable, supportsSessionList, agentSelectable,
+                separateBubblesPerReplayChunk, supportTier, limitationsKey,
+                unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
+                installWindows, installMac, installLinux, prerequisites, docsUrl,
+                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
+                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
+                bootstrapModelName);
     }
 
     /** True when the harness retitles a session server-side

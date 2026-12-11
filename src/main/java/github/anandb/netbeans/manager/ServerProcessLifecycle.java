@@ -21,6 +21,7 @@ import github.anandb.netbeans.contract.RpcFailure;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.HarnessCatalog;
+import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.AgentUtils;
@@ -653,6 +654,11 @@ class ServerProcessLifecycle {
                         // it does not offer `_session/steering` (before 2.2.7).
                         capabilities = HarnessCatalog.forAgentVersion(
                                 capabilities, agentVersion, sessionSteeringSupported);
+                        // session/list is stamped per connection like close/delete: the
+                        // handshake is authoritative, the catalog default only fills the
+                        // window before the response arrives.
+                        capabilities = capabilities.withSessionList(
+                                sessionCaps != null && sessionCaps.has("list"));
                         if (capabilities != null && capabilities.supportsInterject()) {
                             probeInterject(client);
                         }
@@ -702,6 +708,52 @@ class ServerProcessLifecycle {
      */
     private static McpAuthMode mcpAuthMode() {
         return configuredHarness().mcpAuth();
+    }
+
+    /**
+     * Stamps the flags the session response can prove onto the resolved harness:
+     * whether a {@code configOptions} array was on the wire ({@code session/set_config_option}
+     * is the contract for anything it contains), and whether model and agent-mode rows with
+     * selectable values exist. Idempotent per response; the latest answer wins, which matches
+     * one harness per process. Test hook: {@link #deriveSessionFlags}.
+     */
+    void applySessionConfigCapabilities(List<SessionConfigOption> options,
+                                        boolean configOptionsOnWire) {
+        Harness stamped = deriveSessionFlags(capabilities, options, configOptionsOnWire);
+        if (stamped != capabilities) {
+            capabilities = stamped;
+        }
+    }
+
+    /**
+     * Derives the session-response capability stamps. Package-private static for tests:
+     * a {@code configOptions} array on the wire means {@code session/set_config_option} is
+     * honored; a model or mode row with selectable values enables that dropdown. Returns
+     * the same instance when nothing would change.
+     */
+    static Harness deriveSessionFlags(Harness current, List<SessionConfigOption> options,
+                                      boolean configOptionsOnWire) {
+        if (current == null) {
+            return null;
+        }
+        boolean modelSelectable = hasSelectableOption(options, "model");
+        boolean agentSelectable = hasSelectableOption(options, "mode");
+        if (current.supportsSessionSetConfigOption() == configOptionsOnWire
+                && current.supportsModelSelection() == modelSelectable
+                && current.supportsAgentList() == agentSelectable) {
+            return current;
+        }
+        return current.withSessionDerivedFlags(configOptionsOnWire, modelSelectable, agentSelectable);
+    }
+
+    /** True when {@code options} carry a row of the given category with selectable values. */
+    private static boolean hasSelectableOption(List<SessionConfigOption> options, String category) {
+        if (options == null) {
+            return false;
+        }
+        return options.stream().anyMatch(option ->
+                category.equals(option.category())
+                        && option.options() != null && !option.options().isEmpty());
     }
 
     /** Configured harness before the handshake: stored id, then binary name, then {@link HarnessCatalog#UNKNOWN}. */

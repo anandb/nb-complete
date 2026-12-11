@@ -63,9 +63,6 @@ harnesses:
     docsUrl: "https://docs.openclaw.ai/install"
     requiresMessageQueue: true
     sendsMcpServerConfig: false
-    supportsModelSelection: false
-    supportsSessionList: false
-    supportsAgentList: false
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.OpenClaw"
     unsupportedModelSelectionMessage: "MSG_OpenClawUnsupportedModelSelection"
@@ -175,9 +172,6 @@ harnesses:
     docsUrl: "https://geminicli.com/docs/get-started/installation/"
     supportsMessageIds: true
     supportsSessionSetMode: true
-    supportsSessionSetConfigOption: false
-    supportsModelSelection: false
-    supportsSessionList: false
     requiresModelInSettings: true
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Gemini"
@@ -239,7 +233,6 @@ harnesses:
     sendsMcpServerConfig: false
     supportsMcpServer: false
     supportsSessionSetMode: true
-    supportsSessionList: false
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Cline"
     install:
@@ -263,8 +256,6 @@ harnesses:
     requiresMessageQueue: true
     sendsMcpServerConfig: false
     supportsMcpServer: false
-    supportsSessionList: false
-    supportsAgentList: false
     separateBubblesPerReplayChunk: true
     mcpAuth: none
     supportTier: LIMITED
@@ -335,7 +326,6 @@ harnesses:
     launchArgs: "agent stdio"
     requiresMessageQueue: true
     supportsSessionSetMode: true
-    supportsAgentList: true
     prerequisites: "Requires the Grok CLI. Sign in with grok login (or set XAI_API_KEY) before the first session."
     docsUrl: "https://x.ai/cli"
     install:
@@ -365,9 +355,6 @@ harnesses:
     sendsMcpServerConfig: false
     supportsMcpServer: false
     supportsSessionSetMode: true
-    supportsSessionSetConfigOption: false
-    supportsModelSelection: false
-    supportsSessionList: false
     sendsSystemPromptAsThought: true
     unsupportedModelSelectionMessage: "MSG_OpenHandsUnsupportedModelSelection"
     unsupportedModelSelectionPlaceholder: "MSG_OpenHandsUnsupportedModelSelectionPlaceholder"
@@ -486,7 +473,6 @@ harnesses:
     requiresMessageQueue: true
     supportsMessageIds: true
     supportsSessionSetMode: true
-    supportsModelSelection: false
     requiresModelInSettings: true
     supportTier: LIMITED
     limitationsKey: "Harness.Limitations.Muse"
@@ -520,7 +506,6 @@ harnesses:
     docsUrl: "https://junie.jetbrains.com/docs/junie-cli-acp.html"
     requiresMessageQueue: true
     supportsSessionSetMode: false
-    supportsSessionSetConfigOption: true
     supportsSessionSetModel: true
     supportsMessageIds: true
     bootstrapModelId: "junie-lite"

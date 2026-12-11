@@ -4,6 +4,30 @@ Part of the agent instructions. Index and always-apply rules: [`AGENTS.md`](../.
 
 Read this when: working on session lifecycle, session/load, harness identity, working directories or harness quirks.
 
+## Runtime-Stamped Capability Flags
+
+Four `Harness` flags are no longer catalog facts; the wire stamps them per connection
+(`ServerProcessLifecycle.deriveSessionFlags` and the initialize stamp):
+
+- `supportsSessionList` ← `agentCapabilities.sessionCapabilities.list` (handshake).
+- `supportsSessionSetConfigOption` ← the session response carried a `configOptions` array
+  (an agent that reports options accepts the RPC; `config_option_update` re-stamps true).
+- `supportsModelSelection` / `supportsAgentList` ← a model / mode row with selectable
+  values among the resolved session options (legacy `models`/`modes` convert to rows).
+The catalog default (`true` for all four) only fills the window before the wire answers.
+Do not re-add catalog overrides for them: gemini and openhands lose `session/list` and
+`session/set_config_option` because their responses carry neither, openclaw and jcode
+report no mode rows, and a model-backed Muse run reports a real `model` option.
+
+Deliberately still static, because the wire cannot express the difference:
+`supportsSessionSetMode` (kilo/grok use `session/set_mode` with no legacy `modes` field,
+goose has the field but must switch through its `mode` config option),
+`supportsSessionSetModel` (Hermes reports a `model` config option that is a silent no-op),
+and `supportsMessageIds` (pi's streaming ids change every chunk; omp's replay ids change
+at turn boundaries while the previous bubble still streams). The whisper and Kiro steer
+routes key on the handshake advertisement alone (`ProcessControl.supportsWhisperSteering()`
+/ `supportsKiroSteering()`); the old id gates are gone.
+
 ## Hermes Lost-Turn Attach (`unknown_execution`)
 
 - Hermes 0.23's gateway marks a turn lost when the gateway restarted as a pending admission
@@ -247,9 +271,11 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   `allowAll`/`promptUnmatched`/`onRequest`/`denyUnmatched` with a matching `mode`
   config option, and no `models` block: the model is fixed per process
   (`muse acp --model`) or in the CLI settings. `session/set_mode` and
-  `session/set_config_option` work; `session/set_model` answers `-32601`, and the
-  catalog sets `supportsModelSelection: false` (LIMITED) with a `--model`
-  placeholder.
+  `session/set_config_option` work; `session/set_model` answers `-32601`.
+  `supportsModelSelection` is runtime-stamped from the session response, and a
+  model-backed run (wire log 2026-12-10, Muse 1.4.28) reports a real `model`
+  config option with options — the model dropdown enables there. The echo probe
+  saw no model row, which is why the catalog once pinned it false.
 - The queue is the conservative default: with no steering extension and no observed
   mid-turn second prompt (echo answers instantly), `requiresMessageQueue: true` keeps
   mid-turn input honest. Re-probe with `MuseLiveAcpSmokeTest` (`-Dmuse.live=true`):

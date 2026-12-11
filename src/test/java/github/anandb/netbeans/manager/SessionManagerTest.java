@@ -226,7 +226,8 @@ class SessionManagerTest {
                 .put("title", "Gemini");
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mockResponse));
-        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI);
+        // session/list is runtime-stamped; the stamp decides local tracking.
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI.withSessionList(false));
         sessionManager.createSession("/test/cwd").get(5, TimeUnit.SECONDS);
         assertTrue(cacheManager().getLocallyCreatedIds(null).contains("gemini-id"));
     }
@@ -249,7 +250,7 @@ class SessionManagerTest {
         Method updateMeta = SessionMetadataStore.class.getDeclaredMethod("update",
                 String.class, Function.class);
         updateMeta.setAccessible(true);
-        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI);
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI.withSessionList(false));
         ProjectQuery pq = mock(ProjectQuery.class);
         Project project = mock(Project.class);
         String projectPath = projectRoot.toFile().getAbsolutePath();
@@ -1513,7 +1514,7 @@ class SessionManagerTest {
 
     @Test
     void loadSessionWithoutCwdFailsFastForGemini() {
-        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI);
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI.withSessionList(false));
         sessionManager.addSessionListener(mockListener());
         assertFalse(sessionManager.loadSession("s1"));
         assertEquals(SessionState.IDLE, sessionManager.getCurrentState());
@@ -1803,7 +1804,12 @@ class SessionManagerTest {
 
     @Test
     void setSessionConfigOptionSkippedWhenUnsupported() throws Exception {
-        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GEMINI);
+        // supportsSessionSetConfigOption is runtime-stamped; simulate a harness the
+        // stamp has disabled (the pre-session default is "supported").
+        when(processManager.getCapabilities()).thenReturn(Harness.builder("gemini", "Gemini CLI", "gemini")
+                .binaryNames("gemini")
+                .supportsSessionSetConfigOption(false)
+                .build());
         sessionManager.setSessionConfigOption("s1", "effort", "high").get(5, TimeUnit.SECONDS);
         verify(processManager, never()).sendRequest(eq("session/set_config_option"), any(),
                 eq(30L), eq(TimeUnit.SECONDS));
@@ -2283,7 +2289,7 @@ class SessionManagerTest {
         // Jcode advertises session/fork but not session/list: a fork the local list
         // does not know about would be dropped by the next refresh.
         NbPreferences.forModule(PreferenceKeys.class).put(PreferenceKeys.ACP_HARNESS_ID, "jcode");
-        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.JCODE);
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.JCODE.withSessionList(false));
         when(processManager.isSessionForkSupported()).thenReturn(true);
         // Hold the refresh so it cannot rebuild the list from the (empty) project set.
         when(processManager.whenReady()).thenReturn(new CompletableFuture<>());

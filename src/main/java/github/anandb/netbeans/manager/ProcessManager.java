@@ -34,6 +34,7 @@ import org.openide.util.lookup.ServiceProvider;
 
 import github.anandb.netbeans.contract.PermissionHandler;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
+import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.PreferenceKeys;
 
@@ -343,6 +344,14 @@ public class ProcessManager implements ProcessControl {
                 availableCommands = List.copyOf(update.update().availableCommands());
             }
         }
+        // A config_option_update proves session/set_config_option and reports the
+        // options it carries; re-derive the model/agent stamps from them (Junie
+        // publishes its model row this way after the bootstrap).
+        if (update.update() != null && "config_option_update".equals(update.type())
+                && update.update().configOptions() != null) {
+            serverLifecycle.applySessionConfigCapabilities(
+                    update.update().configOptions(), true);
+        }
         for (Consumer<SessionUpdate> listener : sseListeners) {
             try {
                 listener.accept(update);
@@ -594,6 +603,16 @@ public class ProcessManager implements ProcessControl {
     @Override
     public Harness getCapabilities() {
         return serverLifecycle.getCapabilities();
+    }
+
+    /**
+     * Stamps what the session response proved onto the resolved harness (see
+     * {@link ServerProcessLifecycle#applySessionConfigCapabilities}). Called from
+     * the session-option funnels: session/new, session/load and config_option_update.
+     */
+    public void applySessionConfigCapabilities(List<SessionConfigOption> options,
+                                               boolean configOptionsOnWire) {
+        serverLifecycle.applySessionConfigCapabilities(options, configOptionsOnWire);
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.close}. */

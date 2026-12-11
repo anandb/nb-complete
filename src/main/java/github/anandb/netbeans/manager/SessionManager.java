@@ -941,21 +941,25 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String sessionId, String cwd) {
-        return loadSessionFromServer(sessionId, cwd, false);
+        return loadSessionFromServer(sessionId, cwd, false).thenApply(outcome ->
+                outcome == null ? null : outcome.options());
     }
+
+    /** A load's resolved options plus whether the response carried a configOptions array. */
+    private record LoadedOptions(List<SessionConfigOption> options, boolean configOptionsOnWire) {}
 
     /**
      * @param forceLoad when true, always use {@code session/load} so the harness
      *                  replays the full history; {@code session/resume} is never used.
      */
-    private CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(
+    private CompletableFuture<LoadedOptions> loadSessionFromServer(
             String sessionId, String cwd, boolean forceLoad) {
         LOG.fine("loadSessionFromServer: called with {0}, cwd={1}, forceLoad={2}", sessionId, cwd, forceLoad);
         final String targetCwd = ProjectPaths.nativeForm(cwd);
         final long start = System.nanoTime();
         final boolean resume = !forceLoad && shouldResumeExisting(sessionId, targetCwd);
         final String operation = resume ? "session/resume" : "session/load";
-        CompletableFuture<List<SessionConfigOption>> attempt = withMcpFallback(operation,
+        CompletableFuture<LoadedOptions> attempt = withMcpFallback(operation,
                 () -> withStartupRetry(operation,
                         () -> withModelRestoreRetry(operation,
                                 retry -> sendLoadSessionRequest(sessionId, targetCwd, start,
@@ -974,7 +978,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         return sendLoadSessionRequest(sessionId, targetCwd, start, forceLoad, true, true);
                     }
                     return ex == null ? CompletableFuture.completedFuture(res)
-                            : CompletableFuture.<List<SessionConfigOption>>failedFuture(ex);
+                            : CompletableFuture.<LoadedOptions>failedFuture(ex);
                 })
                 .thenCompose(f -> f)
                 .handle((res, ex) -> {
@@ -1024,14 +1028,14 @@ public class SessionManager implements SessionQuery, SessionControl,
                 && shouldCloseBeforeLoad(sessionId);
     }
 
-    private CompletableFuture<List<SessionConfigOption>> sendLoadSessionRequest(
+    private CompletableFuture<LoadedOptions> sendLoadSessionRequest(
             String sessionId, String cwd, long start, boolean forceLoad, boolean readOnlyRetry,
             boolean allowClose) {
         boolean resumeExisting = !forceLoad && shouldResumeExisting(sessionId, cwd);
         // The wire-level request future, so a cancel of the returned chain can
         // reach the RPC instead of abandoning it as an orphan load.
         AtomicReference<CompletableFuture<JsonNode>> rpc = new AtomicReference<>();
-        CompletableFuture<List<SessionConfigOption>> future = processManager.whenReady()
+        CompletableFuture<LoadedOptions> future = processManager.whenReady()
                 .thenCompose(v -> processManager.getToolExecutor().waitForReady())
                 .orTimeout(2, TimeUnit.MINUTES)
                 // Only the session loaded by THIS server process can hold in-flight
@@ -1062,7 +1066,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                     LOG.fine("loadSessionFromServer: got response {0}", res);
                     if (res != null && res.has("configOptions")) {
                         try {
-                            return MAPPER.convertValue(res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
+                            return new LoadedOptions(MAPPER.convertValue(res.get("configOptions"),
+                                    new TypeReference<List<SessionConfigOption>>() {}), true);
                         } catch (Exception e) {
                             LOG.warn("Failed to parse configOptions: {0}", ExceptionUtils.getMessage(e), e);
                         }
@@ -1077,14 +1082,14 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     ? MAPPER.convertValue(res.get("modes"), ModesInfo.class) : null;
                             List<SessionConfigOption> resolved = ConfigOptionConverter.fromModelsAndModes(models, modes);
                             if (resolved != null) {
-                                return resolved;
+                                return new LoadedOptions(resolved, false);
                             }
                         } catch (Exception e) {
                             LOG.warn("Failed to parse models/modes from session/load: {0}",
                                     ExceptionUtils.getMessage(e), e);
                         }
                     }
-                    return null;
+                    return new LoadedOptions(null, false);
                 });
         future.whenComplete((res, ex) -> {
             if (ex instanceof CancellationException) {
@@ -1190,7 +1195,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
 
         explicitSessionOps.incrementAndGet();
-        CompletableFuture<List<SessionConfigOption>> loadFuture = withMcpFallback("session/load (export)",
+        CompletableFuture<LoadedOptions> loadFuture = withMcpFallback("session/load (export)",
                 () -> withStartupRetry("session/load (export)",
                         () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start, false)
                 .handle((res, ex) -> {
@@ -1205,7 +1210,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 false);
                     }
                     return ex == null ? CompletableFuture.completedFuture(res)
-                            : CompletableFuture.<List<SessionConfigOption>>failedFuture(ex);
+                            : CompletableFuture.<LoadedOptions>failedFuture(ex);
                 })
                 .thenCompose(f -> f);
         loadFuture.whenComplete((res, ex) -> {
@@ -1236,14 +1241,14 @@ public class SessionManager implements SessionQuery, SessionControl,
      * starts with an empty collector — a retry replays the whole transcript, so
      * updates collected by the failed attempt must not survive into the next.
      */
-    private CompletableFuture<List<SessionConfigOption>> sendExportLoad(TranscriptCapture capture,
+    private CompletableFuture<LoadedOptions> sendExportLoad(TranscriptCapture capture,
             String sessionId, String cwd, long start, boolean readOnlyRetry) {
         if (capture.isAborted()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "the transcript export was cancelled"));
         }
         capture.resetForRetry();
-        CompletableFuture<List<SessionConfigOption>> raw =
+        CompletableFuture<LoadedOptions> raw =
                 sendLoadSessionRequest(sessionId, cwd, start, true, readOnlyRetry, true);
         capture.setLoadFuture(raw);
         return raw;
@@ -1369,7 +1374,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             List<SessionConfigOption> configOptions = MAPPER.convertValue(
                                     res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
                             if (sessionId.equals(currentSessionId)) {
-                                notifySessionLoaded(sessionId, configOptions, false);
+                                notifySessionLoaded(sessionId, configOptions, false, true);
                             }
                         } catch (Exception e) {
                             LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
@@ -1516,7 +1521,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                             resolvedOptions = ConfigOptionConverter.fromModelsAndModes(
                                     session.models(), session.modes());
                         }
-                        notifySessionLoaded(session.id(), resolvedOptions, true);
+                        notifySessionLoaded(session.id(), resolvedOptions, true,
+                                session.configOptions() != null);
                         // The MCP receipt goes out after the session is in the UI and before the
                         // preamble, so it is the first thing the thread shows for this session.
                         publishMcpStatus(session.id());
@@ -1637,7 +1643,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             CompletableFuture<Void> prepared = prepareSessionLoad(sessionId, cwd);
             prepared
                     .thenCompose(v -> loadSessionFromServer(sessionId, cwd, forceLoad))
-                    .thenAccept(configOptions -> {
+                    .thenAccept(outcome -> {
                         if (processManager.isSessionLoadUnsupported()) {
                             // loadSessionFromServer mapped -32601 to a null result;
                             // never present that as a successful load.
@@ -1646,7 +1652,9 @@ public class SessionManager implements SessionQuery, SessionControl,
                         if (sessionId.equals(this.currentSessionId)) {
                             events.sessionProgress(60);
                             stateMachine.transitionTo(SessionState.STREAMING);
-                            notifySessionLoaded(sessionId, configOptions, isStartup);
+                            notifySessionLoaded(sessionId,
+                                    outcome == null ? null : outcome.options(), isStartup,
+                                    outcome != null && outcome.configOptionsOnWire());
 
                             if (manualReconnectPending) {
                                 manualReconnectPending = false;
@@ -2113,7 +2121,8 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
     }
 
-    private void notifySessionLoaded(String sessionId, List<SessionConfigOption> options, boolean isStartup) {
+    private void notifySessionLoaded(String sessionId, List<SessionConfigOption> options,
+                                     boolean isStartup, boolean configOptionsOnWire) {
         // A config response may omit the model row; do not replace a model the user
         // already selected with the catalog default.
         if (!modelBySession.containsKey(sessionId)) {
@@ -2125,6 +2134,12 @@ public class SessionManager implements SessionQuery, SessionControl,
                 requestBootstrapModel(sessionId, processManager.getCapabilities());
             }
             options = resolved;
+        }
+        // Stamp what this response proved about the harness (set_config_option support,
+        // model/agent dropdowns). Skipped when nothing was learned: a load that reported
+        // neither options nor models/modes must not downgrade an earlier session/new stamp.
+        if (options != null || configOptionsOnWire) {
+            processManager.applySessionConfigCapabilities(options, configOptionsOnWire);
         }
         // Remember the effective model for attribution. session/new, session/load
         // and set_config_option all funnel through here, and a harness may report

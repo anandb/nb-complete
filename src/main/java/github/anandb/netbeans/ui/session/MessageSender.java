@@ -704,10 +704,12 @@ public class MessageSender {
         if (caps != null && caps.supportsInterject() && InterjectSupport.isSupported()) {
             return tryInterject(text, proc);
         }
-        if (caps != null && caps.supportsWhisperSteer() && proc.supportsWhisperSteering()) {
+        // Whisper and Kiro steer are per-connection: the contract reads the
+        // handshake advertisement, so no catalog id gate is needed here.
+        if (proc.supportsWhisperSteering()) {
             return tryWhisperSteer(text, proc);
         }
-        if (caps != null && caps.supportsKiroSteer() && proc.supportsKiroSteering()) {
+        if (proc.supportsKiroSteering()) {
             return tryKiroSteer(text, proc);
         }
         return false;

@@ -113,11 +113,7 @@ final class HarnessCatalogLoader {
             Boolean supportsMessageIds,
             Boolean supportsMcpServer,
             Boolean supportsSessionSetMode,
-            Boolean supportsSessionSetConfigOption,
             Boolean supportsSessionSetModel,
-            Boolean supportsModelSelection,
-            Boolean supportsSessionList,
-            Boolean supportsAgentList,
             Boolean separateBubblesPerReplayChunk,
             SupportTier supportTier,
             String limitationsKey,
@@ -152,13 +148,7 @@ final class HarnessCatalogLoader {
             if (supportsMessageIds != null) builder.supportsMessageIds(supportsMessageIds);
             if (supportsMcpServer != null) builder.supportsMcpServer(supportsMcpServer);
             if (supportsSessionSetMode != null) builder.supportsSessionSetMode(supportsSessionSetMode);
-            if (supportsSessionSetConfigOption != null) {
-                builder.supportsSessionSetConfigOption(supportsSessionSetConfigOption);
-            }
             if (supportsSessionSetModel != null) builder.supportsSessionSetModel(supportsSessionSetModel);
-            if (supportsModelSelection != null) builder.supportsModelSelection(supportsModelSelection);
-            if (supportsSessionList != null) builder.supportsSessionList(supportsSessionList);
-            if (supportsAgentList != null) builder.supportsAgentList(supportsAgentList);
             if (separateBubblesPerReplayChunk != null) {
                 builder.separateBubblesPerReplayChunk(separateBubblesPerReplayChunk);
             }

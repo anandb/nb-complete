@@ -153,8 +153,10 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void geminiLacksSessionList() {
-        assertFalse(HarnessCatalog.GEMINI.supportsSessionList());
+    void geminiDefaultsThenStampsSessionList() {
+        // session/list is runtime-stamped from the handshake; the catalog only
+        // carries the pre-handshake default, which is "supported".
+        assertTrue(HarnessCatalog.GEMINI.supportsSessionList());
         assertFalse(HarnessCatalog.GEMINI.requiresMessageQueue());
     }
 
@@ -260,20 +262,19 @@ class HarnessCatalogTest {
     }
 
     @Test
-    void openclawLacksAgentList() {
-        assertFalse(HarnessCatalog.OPENCLAW.supportsAgentList());
+    void openclawDefaultsToAgentListUntilStamped() {
+        // supportsAgentList derives from the session response; openclaw reports
+        // no mode rows, so the stamp disables the dropdown at runtime.
+        assertTrue(HarnessCatalog.OPENCLAW.supportsAgentList());
     }
 
     @Test
-    void allHarnessesExceptModelessOnesSupportAgentList() {
+    void everyHarnessDefaultsToAgentList() {
+        // The pre-session default is "offered"; the session response stamps the
+        // real answer (openclaw and jcode report no mode rows).
         for (Harness h : HarnessCatalog.ALL) {
-            if ("openclaw".equals(h.id()) || "jcode".equals(h.id())) {
-                continue;
-            }
-            assertTrue(h.supportsAgentList(), h.id() + " should support agent list");
+            assertTrue(h.supportsAgentList(), h.id() + " should default to agent list");
         }
-        assertFalse(HarnessCatalog.JCODE.supportsAgentList());
-        assertTrue(HarnessCatalog.GROK.supportsAgentList());
         assertTrue(HarnessCatalog.UNKNOWN.supportsAgentList());
     }
 
@@ -409,7 +410,7 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.CLINE.supportsSessionSetConfigOption());
         assertFalse(HarnessCatalog.CLINE.supportsSessionSetModel());
         assertTrue(HarnessCatalog.CLINE.supportsModelSelection());
-        assertFalse(HarnessCatalog.CLINE.supportsSessionList());
+        assertTrue(HarnessCatalog.CLINE.supportsSessionList());
         assertTrue(HarnessCatalog.CLINE.supportsAgentList());
         assertEquals("npm i -g cline", HarnessCatalog.CLINE.installWindows());
         assertEquals("npm i -g cline", HarnessCatalog.CLINE.installMac());
@@ -442,8 +443,8 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.JCODE.supportsSessionSetConfigOption());
         assertFalse(HarnessCatalog.JCODE.supportsSessionSetModel());
         assertTrue(HarnessCatalog.JCODE.supportsModelSelection());
-        assertFalse(HarnessCatalog.JCODE.supportsSessionList());
-        assertFalse(HarnessCatalog.JCODE.supportsAgentList());
+        assertTrue(HarnessCatalog.JCODE.supportsSessionList());
+        assertTrue(HarnessCatalog.JCODE.supportsAgentList());
         assertTrue(HarnessCatalog.JCODE.separateBubblesPerReplayChunk());
         assertEquals(McpAuthMode.NONE, HarnessCatalog.JCODE.mcpAuth());
         assertEquals("powershell -c \"irm https://jcode.sh/install.ps1 | iex\"",
@@ -571,10 +572,10 @@ class HarnessCatalogTest {
         assertFalse(HarnessCatalog.OPENHANDS.supportsMcpServer());
         assertTrue(HarnessCatalog.OPENHANDS.supportsSessionSetMode());
         assertTrue(HarnessCatalog.OPENHANDS.supportsAgentList());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsSessionSetConfigOption());
         assertFalse(HarnessCatalog.OPENHANDS.supportsSessionSetModel());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsModelSelection());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsSessionList());
+        assertTrue(HarnessCatalog.OPENHANDS.supportsSessionSetConfigOption());
+        assertTrue(HarnessCatalog.OPENHANDS.supportsModelSelection());
+        assertTrue(HarnessCatalog.OPENHANDS.supportsSessionList());
         assertFalse(HarnessCatalog.OPENHANDS.supportsSessionRename());
         assertFalse(HarnessCatalog.OPENHANDS.supportsInterject());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.OPENHANDS.mcpAuth());
@@ -611,7 +612,6 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.DIRAC.supportsModelSelection());
         assertTrue(HarnessCatalog.DIRAC.supportsSessionList());
         assertTrue(HarnessCatalog.DIRAC.supportsAgentList());
-        assertTrue(HarnessCatalog.DIRAC.supportsWhisperSteer());
         assertTrue(HarnessCatalog.DIRAC.hasLimitedSupport());
         assertFalse(HarnessCatalog.DIRAC.limitations().isBlank());
         assertEquals("https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp",
@@ -733,7 +733,10 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.MUSE.supportsSessionSetMode());
         assertTrue(HarnessCatalog.MUSE.supportsSessionSetConfigOption());
         assertFalse(HarnessCatalog.MUSE.supportsSessionSetModel());
-        assertFalse(HarnessCatalog.MUSE.supportsModelSelection());
+        // The catalog default stays "selectable"; a model-backed muse session
+        // (wire log 2026-12-10) reports a real model option, which the runtime
+        // stamp keeps, while a model-pinned run disables it.
+        assertTrue(HarnessCatalog.MUSE.supportsModelSelection());
         assertTrue(HarnessCatalog.MUSE.requiresModelInSettings());
         assertTrue(HarnessCatalog.GEMINI.requiresModelInSettings());
         assertTrue(HarnessCatalog.MUSE.supportsSessionList());

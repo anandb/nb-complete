@@ -22,10 +22,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import github.anandb.netbeans.model.SessionConfigOption;
+import github.anandb.netbeans.model.SessionConfigSelectOption;
+
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -37,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -315,6 +320,61 @@ class ServerProcessLifecycleTest {
     void reconnectRPAndTaskManagement() {
         assertNull(lifecycle.reconnectRP());
         lifecycle.setReconnectTask(null);
+    }
+
+    @Test
+    void sessionResponseStampsDerivedFlags() {
+        // A configOptions array on the wire plus model and mode rows proves all three.
+        Harness stamped = ServerProcessLifecycle.deriveSessionFlags(flagsFalseBase(),
+                selectable("model", "mode"), true);
+        assertTrue(stamped.supportsSessionSetConfigOption());
+        assertTrue(stamped.supportsModelSelection());
+        assertTrue(stamped.supportsAgentList());
+    }
+
+    @Test
+    void legacyModesOnlyStampAgentButNotConfigOptionRpc() {
+        // openhands shape: no configOptions array, legacy modes converted to a mode row.
+        Harness stamped = ServerProcessLifecycle.deriveSessionFlags(
+                flagsFalseBase(), selectable("mode"), false);
+        assertFalse(stamped.supportsSessionSetConfigOption());
+        assertFalse(stamped.supportsModelSelection());
+        assertTrue(stamped.supportsAgentList());
+    }
+
+    @Test
+    void derivationWithoutLearningKeepsTheInstance() {
+        Harness base = flagsFalseBase();
+        assertSame(ServerProcessLifecycle.deriveSessionFlags(base, null, false), base);
+        assertNotSame(ServerProcessLifecycle.deriveSessionFlags(
+                base, selectable("model", "mode"), true), base);
+    }
+
+    @Test
+    void applySessionConfigCapabilitiesStampsTheResolvedHarness() {
+        lifecycle.applySessionConfigCapabilities(selectable("model"), true);
+        assertTrue(lifecycle.getCapabilities().supportsSessionSetConfigOption());
+        assertTrue(lifecycle.getCapabilities().supportsModelSelection());
+        assertFalse(lifecycle.getCapabilities().supportsAgentList());
+    }
+
+    /** A harness with the three session-derived flags off, like a catalog base entry. */
+    private static Harness flagsFalseBase() {
+        return Harness.builder("t", "T", "t")
+                .supportsSessionSetConfigOption(false)
+                .supportsModelSelection(false)
+                .supportsAgentList(false)
+                .build();
+    }
+
+    /** One converted config row per named category, each carrying a selectable value. */
+    private static List<SessionConfigOption> selectable(String... categories) {
+        List<SessionConfigOption> options = new ArrayList<>();
+        for (String category : categories) {
+            options.add(new SessionConfigOption(category, category, null, category, "select",
+                    null, List.of(new SessionConfigSelectOption("v", "V", null))));
+        }
+        return options;
     }
 
     /** Minimal ToolExecutor that does nothing. */

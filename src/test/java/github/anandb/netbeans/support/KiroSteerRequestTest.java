@@ -9,8 +9,6 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import github.anandb.netbeans.model.HarnessCatalog;
-
 /**
  * Pins Kiro's steer contract: the {@code _session/steer} notification payload
  * ({@code {sessionId, message}}) and the initialize advertisement
@@ -61,11 +59,10 @@ class KiroSteerRequestTest {
     }
 
     @Test
-    void kiroCatalogAndMethodStayAligned() {
-        // The id check, the method constant and the advertisement parser live in three
-        // files; this pins them together so a rename cannot silently break the route.
-        assertTrue(HarnessCatalog.KIRO.supportsKiroSteer(),
-                "KIRO must be the id the steer route keys on");
+    void methodConstantStaysStable() {
+        // The method constant and the advertisement parser live together; the steer
+        // route keys on the handshake advertisement, not a catalog id, so nothing
+        // may silently rename the notification.
         assertEquals("_session/steer", KiroSteerRequest.METHOD);
     }
 
