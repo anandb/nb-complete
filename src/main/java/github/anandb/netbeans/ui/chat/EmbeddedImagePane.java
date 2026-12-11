@@ -59,6 +59,8 @@ final class EmbeddedImagePane extends JPanel {
     private static final int MAX_BASE64_CHARS = 14 * 1024 * 1024;
     /** Pixel count beyond which a payload is refused instead of decoded into memory. */
     private static final long MAX_PIXELS = 40_000_000L;
+    /** An SVG smaller than this on both sides is enlarged until its shorter side reaches it. */
+    static final int MIN_SVG_SIDE = 256;
 
     private String mimeType;
     private final String data;
@@ -67,8 +69,12 @@ final class EmbeddedImagePane extends JPanel {
     private final JLabel label = new JLabel();
     private final JMenuItem openInBrowserItem = new JMenuItem(
             NbBundle.getMessage(UIBundle.class, "LBL_OpenImageInBrowser"));
+    private final JMenuItem fitWidthItem = new JMenuItem(
+            NbBundle.getMessage(UIBundle.class, "LBL_FitImageWidth"));
     /** Decoded raster at full size; display fitting copies it smaller. */
     private BufferedImage source;
+    /** True once the user chose Fit Width: the longer side becomes the bubble width. */
+    private boolean fitWidth;
     /** Content width of the icon currently shown, or -1 before the first fit. */
     private int fittedWidth = -1;
     /** SVG/WebP payload waiting for the first layout, so conversion uses the real width. */
@@ -105,7 +111,22 @@ final class EmbeddedImagePane extends JPanel {
             LOG.info("Image: open in browser action (event delay {0} ms)", delay);
             openInBrowser();
         });
+        fitWidthItem.setEnabled(false);
+        fitWidthItem.addActionListener(e -> {
+            LOG.info("Image: fit width action for {0}", describe());
+            fitWidth = true;
+            fittedWidth = -1;
+            int width = availableWidth();
+            if (externalBytes != null && ExternalRasterizer.isSvg(mimeType)) {
+                externalQueued = false; // rasterize the vector again at the larger size
+                rasterizePendingExternal(width);
+            } else {
+                fitTo(width);
+                revalidate();
+            }
+        });
         JPopupMenu menu = new JPopupMenu();
+        menu.add(fitWidthItem);
         menu.add(openInBrowserItem);
         label.setComponentPopupMenu(menu);
         setComponentPopupMenu(menu);
@@ -113,8 +134,9 @@ final class EmbeddedImagePane extends JPanel {
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                rasterizePendingExternal();
-                fitTo(getWidth() - getInsets().left - getInsets().right);
+                int width = availableWidth();
+                rasterizePendingExternal(width);
+                fitTo(width);
             }
         });
 
@@ -250,28 +272,33 @@ final class EmbeddedImagePane extends JPanel {
 
     /**
      * Starts external rasterization on the EDT, once the pane sits in the bubble and has
-     * a width; SVG uses that width, WebP downscales to it when the source is larger.
+     * a width; SVG renders at the size the bubble displays, WebP at its native size.
      */
     private void startExternalRasterization(byte[] payload) {
         if (getParent() == null || externalBytes != null) {
             return;
         }
         externalBytes = payload;
-        rasterizePendingExternal();
+        rasterizePendingExternal(availableWidth());
     }
 
-    private void rasterizePendingExternal() {
-        if (externalBytes == null || externalQueued) {
-            return;
-        }
-        int width = availableWidth();
-        if (width <= 0) {
+    /**
+     * Rasterizes the pending payload at {@code width}, the bubble content width its caller
+     * already measured; a non-positive width waits for {@code componentResized}.
+     */
+    private void rasterizePendingExternal(int width) {
+        if (externalBytes == null || externalQueued || width <= 0) {
             return; // componentResized retries after the first layout
         }
         externalQueued = true;
         byte[] payload = externalBytes;
+        boolean fitToWidth = fitWidth;
         DECODE_RP.post(() -> {
-            BufferedImage image = ExternalRasterizer.rasterize(mimeType, payload, width);
+            Dimension target = ExternalRasterizer.isSvg(mimeType)
+                    ? svgRasterSize(ExternalRasterizer.svgSize(payload), width, fitToWidth) : null;
+            BufferedImage image = target == null
+                    ? ExternalRasterizer.rasterize(mimeType, payload, width, 0)
+                    : ExternalRasterizer.rasterize(mimeType, payload, target.width, target.height);
             if (image != null && (long) image.getWidth() * image.getHeight() > MAX_PIXELS) {
                 image = null;
             }
@@ -298,6 +325,7 @@ final class EmbeddedImagePane extends JPanel {
         label.setForeground(placeholderColor());
         label.setToolTipText(mimeType + " · " + image.getWidth() + "×" + image.getHeight());
         openInBrowserItem.setEnabled(true);
+        fitWidthItem.setEnabled(true);
         source = image;
         fittedWidth = -1;
         fitTo(availableWidth());
@@ -307,15 +335,16 @@ final class EmbeddedImagePane extends JPanel {
 
     /**
      * Fits the image to the bubble's current content width, preserving the aspect ratio and
-     * never upscaling past the decoded size. A resize re-scales only when the target width
-     * actually changed, so the layout pass that follows does not loop.
+     * never upscaling past the decoded size unless Fit Width was chosen. A resize re-scales
+     * only when the target width actually changed, so the layout pass that follows does not
+     * loop.
      */
     private void fitTo(int availableContentWidth) {
         BufferedImage image = source;
         if (image == null || availableContentWidth <= 0) {
             return;
         }
-        Dimension target = fittedSize(image.getWidth(), image.getHeight(), availableContentWidth);
+        Dimension target = displaySize(image.getWidth(), image.getHeight(), availableContentWidth);
         if (target.width == fittedWidth) {
             return;
         }
@@ -325,6 +354,13 @@ final class EmbeddedImagePane extends JPanel {
         label.setIcon(new ImageIcon(shown));
         // componentResized fires inside a layout pass: never revalidate from there.
         repaint();
+    }
+
+    /** Display size for the current fit mode; only Fit Width scales an image up. */
+    private Dimension displaySize(int imageWidth, int imageHeight, int availableWidth) {
+        return fitWidth
+                ? fitWidthSize(imageWidth, imageHeight, availableWidth)
+                : fittedSize(imageWidth, imageHeight, availableWidth);
     }
 
     /**
@@ -341,9 +377,68 @@ final class EmbeddedImagePane extends JPanel {
         return new Dimension(width, height);
     }
 
+    /**
+     * Content size of an image after Fit Width: the longer side becomes {@code availableWidth},
+     * the other keeps the aspect ratio. Unlike {@link #fittedSize}, a small image grows. A
+     * non-positive width keeps the decoded size.
+     */
+    static Dimension fitWidthSize(int imageWidth, int imageHeight, int availableWidth) {
+        if (imageWidth <= 0 || imageHeight <= 0) {
+            return new Dimension(1, 1);
+        }
+        if (availableWidth <= 0) {
+            return new Dimension(imageWidth, imageHeight);
+        }
+        double scale = availableWidth / (double) Math.max(imageWidth, imageHeight);
+        return new Dimension(Math.max(1, (int) Math.round(imageWidth * scale)),
+                Math.max(1, (int) Math.round(imageHeight * scale)));
+    }
+
+    /** Raster size for a vector payload in the requested fit mode; null when it declares none. */
+    private static Dimension svgRasterSize(Dimension intrinsic, int bubbleWidth,
+            boolean fitToWidth) {
+        if (intrinsic == null) {
+            return null;
+        }
+        return fitToWidth
+                ? fitWidthSize(intrinsic.width, intrinsic.height, bubbleWidth)
+                : svgTargetSize(intrinsic, bubbleWidth);
+    }
+
+    /**
+     * Raster size for an SVG of {@code intrinsic} size in a bubble {@code bubbleWidth} wide.
+     * A vector smaller than 256 px on both sides is enlarged until its shorter side reaches
+     * 256, then a side longer than the bubble shrinks until the longer side matches the
+     * bubble. The aspect ratio is kept throughout, so the result is what the bubble shows.
+     * {@code null} intrinsic size (an SVG declaring no usable size) returns {@code null} and
+     * the caller renders at the bubble width.
+     */
+    static Dimension svgTargetSize(Dimension intrinsic, int bubbleWidth) {
+        if (intrinsic == null || intrinsic.width <= 0 || intrinsic.height <= 0) {
+            return null;
+        }
+        double scale = 1;
+        if (intrinsic.width < MIN_SVG_SIDE && intrinsic.height < MIN_SVG_SIDE) {
+            scale = MIN_SVG_SIDE / (double) Math.min(intrinsic.width, intrinsic.height);
+        }
+        double width = intrinsic.width * scale;
+        double height = intrinsic.height * scale;
+        if (bubbleWidth > 0 && Math.max(width, height) > bubbleWidth) {
+            double fit = bubbleWidth / Math.max(width, height);
+            width *= fit;
+            height *= fit;
+        }
+        return new Dimension(Math.max(1, (int) Math.round(width)),
+                Math.max(1, (int) Math.round(height)));
+    }
+
     /** Content width this segment gets from the bubble; decoded width before the first layout. */
     private int availableWidth() {
-        Insets insets = getInsets();
+        return contentWidth(getInsets());
+    }
+
+    /** Content width from the bubble's width minus {@code insets}; decoded width before layout. */
+    private int contentWidth(Insets insets) {
         Container parent = getParent();
         int width = parent != null ? parent.getWidth() : 0;
         if (width <= 0) {
@@ -359,13 +454,15 @@ final class EmbeddedImagePane extends JPanel {
             return super.getPreferredSize();
         }
         Insets insets = getInsets();
-        Dimension content = fittedSize(image.getWidth(), image.getHeight(), availableWidth());
+        Dimension content = displaySize(image.getWidth(), image.getHeight(),
+                contentWidth(insets));
         return new Dimension(content.width + insets.left + insets.right,
                 content.height + insets.top + insets.bottom);
     }
 
     private void showFallback(String reason) {
         openInBrowserItem.setEnabled(false);
+        fitWidthItem.setEnabled(false);
         label.setIcon(null);
         label.setForeground(placeholderColor());
         label.setText(reason == null ? "[Image: " + mimeType + "]"

@@ -3,9 +3,11 @@ package github.anandb.netbeans.ui.chat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +39,7 @@ class ExternalRasterizerTest {
                 "no rsvg-convert or inkscape on PATH");
 
         BufferedImage image = ExternalRasterizer.rasterize(
-                "image/svg+xml", SVG.getBytes(StandardCharsets.UTF_8), 300);
+                "image/svg+xml", SVG.getBytes(StandardCharsets.UTF_8), 300, 0);
 
         assertNotNull(image, "the converter produced no image");
         assertEquals(300, image.getWidth());
@@ -45,11 +47,63 @@ class ExternalRasterizerTest {
     }
 
     @Test
+    void convertsSvgAtTheExactRequestedSize() {
+        assumeTrue(available("rsvg-convert") || available("inkscape"),
+                "no rsvg-convert or inkscape on PATH");
+
+        BufferedImage image = ExternalRasterizer.rasterize(
+                "image/svg+xml", SVG.getBytes(StandardCharsets.UTF_8), 256, 128);
+
+        assertNotNull(image, "the converter produced no image");
+        assertEquals(256, image.getWidth());
+        assertEquals(128, image.getHeight());
+    }
+
+    @Test
+    void svgSizeComesFromTheRootWidthAndHeight() {
+        assertEquals(new Dimension(100, 50),
+                ExternalRasterizer.svgSize(SVG.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void svgSizeFallsBackToTheViewBox() {
+        String svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'>"
+                + "<rect width='24' height='12'/></svg>";
+
+        assertEquals(new Dimension(24, 12),
+                ExternalRasterizer.svgSize(svg.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void svgPercentageSidesFallBackToTheViewBox() {
+        String svg = "<svg width='100%' height='100%' viewBox='0 0 24 12'></svg>";
+
+        assertEquals(new Dimension(24, 12),
+                ExternalRasterizer.svgSize(svg.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void svgSizeConvertsAbsoluteUnits() {
+        String svg = "<svg width='1in' height='2.54cm'></svg>";
+
+        assertEquals(new Dimension(96, 96),
+                ExternalRasterizer.svgSize(svg.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void svgWithoutAUsableSizeIsUnknown() {
+        assertNull(ExternalRasterizer.svgSize(
+                "<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>"
+                        .getBytes(StandardCharsets.UTF_8)));
+        assertNull(ExternalRasterizer.svgSize(null));
+    }
+
+    @Test
     void decodesWebpAtItsNativeSize() {
         assumeTrue(available("dwebp"), "no dwebp on PATH");
         byte[] payload = webp(WEBP_LOSSY);
 
-        BufferedImage nativeSize = ExternalRasterizer.rasterize("image/webp", payload, 50);
+        BufferedImage nativeSize = ExternalRasterizer.rasterize("image/webp", payload, 50, 0);
         assertNotNull(nativeSize, "dwebp produced no image");
         assertEquals(100, nativeSize.getWidth(), "the bubble scales display, not the decode");
         assertEquals(50, nativeSize.getHeight());
@@ -70,7 +124,7 @@ class ExternalRasterizerTest {
         assumeTrue(available("dot"), "no Graphviz on PATH");
 
         BufferedImage image = ExternalRasterizer.rasterize("text/vnd.graphviz",
-                "digraph G { a -> b }\n".getBytes(StandardCharsets.UTF_8), 300);
+                "digraph G { a -> b }\n".getBytes(StandardCharsets.UTF_8), 300, 0);
 
         assertNotNull(image, "Graphviz produced no image");
         assertTrue(image.getWidth() > 0 && image.getHeight() > 0);
@@ -90,7 +144,7 @@ class ExternalRasterizerTest {
         assumeTrue(available("gnuplot"), "no gnuplot on PATH");
 
         BufferedImage image = ExternalRasterizer.rasterize("text/x-gnuplot",
-                "plot sin(x)\n".getBytes(StandardCharsets.UTF_8), 300);
+                "plot sin(x)\n".getBytes(StandardCharsets.UTF_8), 300, 0);
 
         assertNotNull(image, "gnuplot produced no image");
         assertEquals(1024, image.getWidth());

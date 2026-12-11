@@ -50,7 +50,9 @@
   crawls through the pane at the typewriter drip rate. Corrupt or oversized payloads keep the
   placeholder instead of an empty gap, and a data URL written inside inline or fenced code
   renders literally as an example. SVG images rasterize through `rsvg-convert` or `inkscape`
-  when either is on PATH, at the bubble width with the aspect ratio preserved. WebP decodes
+  when either is on PATH, at the size the bubble shows: a vector under 256 px on both sides is
+  enlarged until its shorter side reaches 256, and a longer side shrinks to the bubble width,
+  with the aspect ratio preserved. WebP decodes
   through `dwebp` at its native size, gnuplot scripts render at 1024×768, and the bubble scales
   the result down for display; opening in the browser shows the full-size image. ImageMagick
   (`magick`/`convert`) is a fallback for both, tried last. Graphviz DOT
@@ -58,8 +60,10 @@
   engines supported) and gnuplot scripts (`text/x-gnuplot`) are
   accepted too, so an agent can send a graph or plot as source instead of a bitmap. An agent can
   also reference a local file, `![plot](file:///tmp/plot.png)`, so large images stay out of the
-  conversation text; the IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to 10 MB. Right-click an
-  image and choose **Open in Browser** for a larger view; browser-renderable formats open from
+  conversation text; the IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to 10 MB. Right-click
+  an image and choose **Fit Width** to scale its longer side to the bubble width with the
+  aspect ratio kept (a small image grows), or **Open in Browser** for a larger view;
+  browser-renderable formats open from
   the original payload (SVG stays vector), a file reference opens that exact file, and source
   formats open the converted PNG. Without a working converter, the placeholder stays.
 

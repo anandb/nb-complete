@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.chat;
 
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +37,14 @@ final class ExternalRasterizer {
     private static final Pattern GRAPHVIZ_LAYOUT = Pattern.compile(
             "layout\\s*=\\s*\"?(" + String.join("|", GRAPHVIZ_ENGINES) + ")\\b",
             Pattern.CASE_INSENSITIVE);
+    /** The root {@code <svg>} start tag, the only place intrinsic dimensions are declared. */
+    private static final Pattern SVG_ROOT = Pattern.compile("<svg\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+    /** One quoted attribute of that tag. */
+    private static final Pattern SVG_ATTRIBUTE = Pattern.compile(
+            "([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
+    /** An SVG length with an optional CSS unit. */
+    private static final Pattern SVG_LENGTH = Pattern.compile(
+            "([+-]?(?:\\d+\\.?\\d*|\\.\\d+))\\s*([a-zA-Z%]*)");
 
     private ExternalRasterizer() {}
 
@@ -72,16 +81,19 @@ final class ExternalRasterizer {
     }
 
     /**
-     * Rasterizes {@code payload} at full size; the bubble scales the result down for display.
-     * SVG is the exception: it is rendered at {@code width} because a vector has no raster
-     * size of its own, and the original SVG is what "open in browser" shows.
+     * Rasterizes {@code payload}; the bubble scales the result down for display. SVG is the
+     * exception: a vector has no raster size of its own, so it renders at exactly
+     * {@code width}×{@code height} when both are positive, or at {@code width} keeping the
+     * file's aspect ratio when {@code height} is not. The original SVG is what "open in
+     * browser" shows.
      */
-    static BufferedImage rasterize(String mimeType, byte[] payload, int width) {
+    static BufferedImage rasterize(String mimeType, byte[] payload, int width, int height) {
         if (payload == null || payload.length == 0 || width <= 0) {
             return null;
         }
         if (isSvg(mimeType)) {
-            return rasterize(payload, ".svg", (input, output) -> convertSvg(input, output, width));
+            return rasterize(payload, ".svg", (input, output) ->
+                    convertSvg(input, output, width, Math.max(0, height)));
         }
         if (isWebp(mimeType)) {
             return rasterize(payload, ".webp", ExternalRasterizer::convertWebp);
@@ -91,6 +103,102 @@ final class ExternalRasterizer {
         }
         if (isGnuplot(mimeType)) {
             return rasterize(payload, ".gp", ExternalRasterizer::convertGnuplot);
+        }
+        return null;
+    }
+
+    /**
+     * Intrinsic size of an SVG: the root {@code width}/{@code height} attributes, completed
+     * from the {@code viewBox} when only one side is given, and the {@code viewBox} alone when
+     * neither is. Absolute units convert to pixels; a percentage or relative unit counts as
+     * missing. Returns {@code null} when the file declares no usable size.
+     */
+    static Dimension svgSize(byte[] payload) {
+        if (payload == null || payload.length == 0) {
+            return null;
+        }
+        Matcher root = SVG_ROOT.matcher(new String(payload, StandardCharsets.UTF_8));
+        if (!root.find()) {
+            return null;
+        }
+        String width = null;
+        String height = null;
+        String viewBox = null;
+        Matcher attribute = SVG_ATTRIBUTE.matcher(root.group());
+        while (attribute.find()) {
+            String value = attribute.group(2) != null ? attribute.group(2) : attribute.group(3);
+            switch (attribute.group(1).toLowerCase(Locale.ROOT)) {
+                case "width" -> width = value;
+                case "height" -> height = value;
+                case "viewbox" -> viewBox = value;
+                default -> { }
+            }
+        }
+        double w = lengthPx(width);
+        double h = lengthPx(height);
+        Dimension box = viewBoxSize(viewBox);
+        if (w <= 0 || h <= 0) {
+            if (box == null) {
+                return null;
+            }
+            if (w > 0) {
+                h = box.height * (w / box.width);
+            } else if (h > 0) {
+                w = box.width * (h / box.height);
+            } else {
+                w = box.width;
+                h = box.height;
+            }
+        }
+        return new Dimension(Math.max(1, (int) Math.round(w)), Math.max(1, (int) Math.round(h)));
+    }
+
+    /** Length in CSS pixels, or -1 for a missing, non-absolute or non-positive value. */
+    private static double lengthPx(String value) {
+        if (value == null) {
+            return -1;
+        }
+        Matcher matcher = SVG_LENGTH.matcher(value.trim());
+        if (!matcher.matches()) {
+            return -1;
+        }
+        double number;
+        try {
+            number = Double.parseDouble(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+        if (!(number > 0)) {
+            return -1;
+        }
+        return switch (matcher.group(2).toLowerCase(Locale.ROOT)) {
+            case "", "px" -> number;
+            case "pt" -> number * 96 / 72;
+            case "pc" -> number * 16;
+            case "mm" -> number * 96 / 25.4;
+            case "cm" -> number * 96 / 2.54;
+            case "in" -> number * 96;
+            default -> -1;
+        };
+    }
+
+    /** Width and height from a four-number {@code viewBox}, or null when it is not one. */
+    private static Dimension viewBoxSize(String viewBox) {
+        if (viewBox == null) {
+            return null;
+        }
+        String[] parts = viewBox.trim().split("[\\s,]+");
+        if (parts.length != 4) {
+            return null;
+        }
+        try {
+            double width = Double.parseDouble(parts[2]);
+            double height = Double.parseDouble(parts[3]);
+            if (width > 0 && height > 0) {
+                return new Dimension((int) Math.round(width), (int) Math.round(height));
+            }
+        } catch (NumberFormatException e) {
+            // Not a usable viewBox; the caller falls back to the bubble width.
         }
         return null;
     }
@@ -166,30 +274,46 @@ final class ExternalRasterizer {
         return false;
     }
 
-    private static boolean convertSvg(Path input, Path output, int width) {
+    private static boolean convertSvg(Path input, Path output, int width, int height) {
+        String widthArg = Integer.toString(width);
+        String heightArg = height > 0 ? Integer.toString(height) : null;
         String rsvg = BinaryResolver.findToolOnPath("rsvg-convert");
-        if (rsvg != null && run(List.of(rsvg,
-                "--width", Integer.toString(width),
-                "--output", output.toString(), input.toString()))) {
-            return true;
+        if (rsvg != null) {
+            List<String> command = heightArg == null
+                    ? List.of(rsvg, "--width", widthArg, "--output", output.toString(),
+                            input.toString())
+                    : List.of(rsvg, "--width", widthArg, "--height", heightArg,
+                            "--output", output.toString(), input.toString());
+            if (run(command)) {
+                return true;
+            }
         }
         String inkscape = BinaryResolver.findToolOnPath("inkscape");
-        if (inkscape != null && run(List.of(inkscape,
-                "--export-type=png", "--export-filename=" + output,
-                "--export-width=" + width, input.toString()))) {
-            return true;
+        if (inkscape != null) {
+            List<String> command = heightArg == null
+                    ? List.of(inkscape, "--export-type=png",
+                            "--export-filename=" + output, "--export-width=" + widthArg,
+                            input.toString())
+                    : List.of(inkscape, "--export-type=png",
+                            "--export-filename=" + output, "--export-width=" + widthArg,
+                            "--export-height=" + heightArg, input.toString());
+            if (run(command)) {
+                return true;
+            }
         }
-        return convertSvgWithImageMagick(input, output, width);
+        return convertSvgWithImageMagick(input, output, width, height);
     }
 
     /** Last-resort SVG fallback; some distributions' policy.xml blocks the SVG coder. */
-    private static boolean convertSvgWithImageMagick(Path input, Path output, int width) {
+    private static boolean convertSvgWithImageMagick(Path input, Path output, int width,
+            int height) {
         String tool = imageMagickTool();
         if (tool == null) {
             return false;
         }
+        String geometry = height > 0 ? width + "x" + height : width + "x";
         return run(List.of(tool, "-background", "none", input.toString(),
-                "-resize", width + "x", output.toString()));
+                "-resize", geometry, output.toString()));
     }
 
     /** Decodes WebP at its native size: {@code dwebp} first, then ImageMagick. */

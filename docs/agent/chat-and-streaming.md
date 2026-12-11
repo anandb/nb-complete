@@ -43,13 +43,17 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   Data URLs inside inline code spans (`insideInlineCode`, matching equal-length backtick runs)
   or fenced code render literally — they are examples, not images.
   Decoding runs on a dedicated `RequestProcessor` at full resolution; the bitmap is fitted to
-  the bubble content width on every resize and never upscaled (10 MB bytes, 40 MP guards).
-  The full-size raster is kept so the display can rescale without re-decoding.
+  the bubble content width on every resize and never upscaled past its raster (10 MB bytes,
+  40 MP guards). The full-size raster is kept so the display can rescale without re-decoding.
   SVG and WebP are rasterized by `ExternalRasterizer`, all tools resolved through
   `BinaryResolver.findToolOnPath` (PATH, common install dirs, Windows `.exe` forms): SVG
   tries `rsvg-convert`, `inkscape`, then ImageMagick (`magick`/`convert`); WebP tries
-  `dwebp` then ImageMagick. SVG renders at the bubble content width; WebP decodes at its
-  native size, and gnuplot renders at a full 1024×768; the bubble does the display scaling. Aspect ratio is
+  `dwebp` then ImageMagick. A vector has no raster size of its own, so an SVG rasterizes at
+  the size the bubble displays: its root `width`/`height` (or the `viewBox` when those are
+  missing or relative), below 256 px on both sides, is enlarged until the shorter side
+  reaches 256; a side longer than the bubble then shrinks so the longer side matches the
+  bubble width. WebP decodes at its native size, and gnuplot renders at a full 1024×768; the
+  bubble does the display scaling. Aspect ratio is
   preserved, every conversion has a 5 s timeout and deletes its temp files; without a working
   converter, or for corrupt or oversized payloads, the text placeholder remains. ImageMagick's
   SVG coder is blocked by default `policy.xml` on some distributions, so that fallback can
@@ -59,7 +63,9 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   engines supported); `text/x-gnuplot` runs the script under a `pngcairo` terminal at 1024×768,
   falling back to `png`. The IDE writes the gnuplot terminal/output, so a
   script that sets its own output yields no image.
-  Right-clicking an image offers **Open in Browser**: formats a browser renders (PNG, JPEG,
+  Right-clicking an image offers **Fit Width**, which sets the display so the longer side is
+  the bubble content width and the other keeps the aspect ratio (the only mode that enlarges a
+  small image), and **Open in Browser**: formats a browser renders (PNG, JPEG,
   GIF, WebP, SVG) are written from the original payload, so SVG stays vector and raster keeps
   full resolution; DOT/gnuplot write the converted PNG. The bytes are cached under
   `beanbot-image-<xxHash64>` in the temp directory and reused across clicks and sessions (the
