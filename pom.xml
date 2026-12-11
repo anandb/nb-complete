@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.anandb</groupId>
     <artifactId>beanbot</artifactId>
-    <version>1.35.1</version>
+    <version>1.36.0-SNAPSHOT</version>
     <packaging>nbm</packaging>
 
     <name>Coding Assistant</name>
@@ -388,18 +388,38 @@
                                 <goal>copy-resources</goal>
                             </goals>
                             <configuration>
-                                <outputDirectory>${project.basedir}/src/main/java/github/anandb/netbeans/ui</outputDirectory>
+                                <outputDirectory>${project.build.directory}/generated-sources/bundles</outputDirectory>
                                 <resources>
                                     <resource>
-                                        <directory>${project.basedir}/src/main/resources/github/anandb/netbeans/ui</directory>
+                                        <directory>${project.basedir}/src/main/resources</directory>
                                         <includes>
-                                            <include>**/Bundle.properties</include>
+                                            <include>github/anandb/netbeans/ui/**/Bundle.properties</include>
                                         </includes>
                                     </resource>
                                 </resources>
-                                <!-- Bundle copies are annotations-only source copies; always refresh so the
-                                     generated src/main/java copies never shadow a newer resource. -->
+                                <!-- Bundle copies are annotations-only source copies under target/,
+                                     registered as a source root below; always refresh so stale copies
+                                     never shadow a newer resource. -->
                                 <changeDetection>always</changeDetection>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>3.6.0</version>
+                    <executions>
+                        <execution>
+                            <id>add-bundle-source-root</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>add-source</goal>
+                            </goals>
+                            <configuration>
+                                <sources>
+                                    <source>${project.build.directory}/generated-sources/bundles</source>
+                                </sources>
                             </configuration>
                         </execution>
                     </executions>

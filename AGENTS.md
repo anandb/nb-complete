@@ -45,7 +45,7 @@ accepted edge or file changes.
   Keep lines ≤120 characters and comments to 1–2 lines.
 - **Log with index placeholders** (`{0}`), exception as the last argument, and no `warning()`.
 - **Tests run headless**: mock the UI instead of constructing windows or dialogs.
-- **Edit bundle strings only under `src/main/resources/`**; the `src/main/java/` copy is generated.
+- **Edit bundle strings only under `src/main/resources/`**; the `target/generated-sources/bundles` copy is generated.
 
 ## Project Overview
 - **Project**: Coding Assistant (NetBeans IDE plugin, Java 17, Maven)
