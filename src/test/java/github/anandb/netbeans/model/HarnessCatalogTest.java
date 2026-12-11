@@ -787,6 +787,7 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.JUNIE.supportsSessionList());
         assertTrue(HarnessCatalog.JUNIE.supportsAgentList());
         assertEquals("junie-lite", HarnessCatalog.JUNIE.bootstrapModelId());
+        assertEquals("Lite", HarnessCatalog.JUNIE.bootstrapModelName());
         assertFalse(HarnessCatalog.JUNIE.hasLimitedSupport());
         assertTrue(HarnessCatalog.JUNIE.limitations().isBlank());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.JUNIE.mcpAuth());

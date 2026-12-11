@@ -36,6 +36,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -124,6 +125,8 @@ public class SessionManager implements SessionQuery, SessionControl,
      * alone cannot answer {@link #getSessionModelId}.
      */
     private final Map<String, String> modelBySession = new ConcurrentHashMap<>();
+    /** Sessions whose bootstrap model was already requested (one request per session). */
+    private final Set<String> bootstrapModelRequested = ConcurrentHashMap.newKeySet();
 
     private final SessionMetadataStore metadata = new SessionMetadataStore(SessionManager::agentName);
 
@@ -2114,7 +2117,14 @@ public class SessionManager implements SessionQuery, SessionControl,
         // A config response may omit the model row; do not replace a model the user
         // already selected with the catalog default.
         if (!modelBySession.containsKey(sessionId)) {
-            options = withBootstrapModel(processManager.getCapabilities(), options);
+            List<SessionConfigOption> resolved = withBootstrapModel(
+                    processManager.getCapabilities(), options);
+            if (resolved != options) {
+                // Select it now, before the user can send the first prompt: a loaded
+                // Junie session rejects that prompt with -32002 until set_model runs.
+                requestBootstrapModel(sessionId, processManager.getCapabilities());
+            }
+            options = resolved;
         }
         // Remember the effective model for attribution. session/new, session/load
         // and set_config_option all funnel through here, and a harness may report
@@ -2126,15 +2136,31 @@ public class SessionManager implements SessionQuery, SessionControl,
         events.sessionLoaded(sessionId, options, isStartup);
     }
 
+    /** Sends the bootstrap model once per session; a failure leaves the prompt error visible. */
+    private void requestBootstrapModel(String sessionId, Harness harness) {
+        if (harness == null || isBlank(harness.bootstrapModelId())
+                || !bootstrapModelRequested.add(sessionId)) {
+            return;
+        }
+        rpcClient.setSessionModel(sessionId, harness.bootstrapModelId())
+                .whenComplete((res, ex) -> {
+                    if (ex != null) {
+                        bootstrapModelRequested.remove(sessionId);
+                        LOG.warn("Bootstrap model selection failed for {0}: {1}", sessionId,
+                                ExceptionUtils.getMessage(ex));
+                    }
+                });
+    }
+
     /**
      * Adds the catalog's bootstrap model as a synthetic option when a harness omits
      * its model option. Junie answers every prompt with
      * {@code -32002 model_not_available} until the client selects a model, and only
-     * then sends its grouped {@code model} config option; the config confirmation
-     * sends the synthetic selection through {@code session/set_model}
-     * ({@code supportsSessionSetModel}). The harness then publishes the account's
-     * own model list, which replaces this row. Harnesses with no bootstrap keep
-     * their options untouched.
+     * then sends its grouped {@code model} config option. The caller also sends
+     * {@code session/set_model} for this row ({@code supportsSessionSetModel}), so a
+     * loaded session can prompt immediately; the harness then publishes the
+     * account's own model list, which replaces the row. Harnesses with no bootstrap
+     * keep their options untouched.
      */
     static List<SessionConfigOption> withBootstrapModel(Harness harness,
                                                         List<SessionConfigOption> options) {
@@ -2144,9 +2170,10 @@ public class SessionManager implements SessionQuery, SessionControl,
         List<SessionConfigOption> merged = options == null
                 ? new ArrayList<>() : new ArrayList<>(options);
         String model = harness.bootstrapModelId();
+        String name = isBlank(harness.bootstrapModelName()) ? model : harness.bootstrapModelName();
         merged.add(0, new SessionConfigOption("model", "Model", "Select the AI model",
                 "model", "select", model,
-                List.of(new SessionConfigSelectOption(model, model, null))));
+                List.of(new SessionConfigSelectOption(model, name, null))));
         return merged;
     }
 

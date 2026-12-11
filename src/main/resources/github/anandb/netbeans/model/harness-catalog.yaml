@@ -524,6 +524,7 @@ harnesses:
     supportsSessionSetModel: true
     supportsMessageIds: true
     bootstrapModelId: "junie-lite"
+    bootstrapModelName: "Lite"
     install:
       windows: "powershell -NoProfile -Command \"iex (irm 'https://junie.jetbrains.com/install.ps1')\""
       mac: "curl -fsSL https://junie.jetbrains.com/install.sh | bash"

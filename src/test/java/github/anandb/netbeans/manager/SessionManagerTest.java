@@ -532,6 +532,7 @@ class SessionManagerTest {
         assertEquals("model", options.get(0).category());
         assertEquals("junie-lite", options.get(0).currentValue());
         assertEquals("junie-lite", options.get(0).options().get(0).value());
+        assertEquals("Lite", options.get(0).options().get(0).name());
 
         // A server-reported model option (Junie after set_model) is left untouched.
         List<SessionConfigOption> reported = List.of(new SessionConfigOption(

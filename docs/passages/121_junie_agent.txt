@@ -26,10 +26,11 @@ Junie in BeanBot supports:
 - **[[Permission Requests]]**: tool and command approvals flow through the standard permission request; Brave Mode controls how many of them Junie raises.
 - **Steering**: Junie advertises the cross-adapter <code>&#95;session/steering</code> extension; a steer answers <code>outcome: injected</code> and its text joins the running turn (the follow-up reached the model's final answer in testing). If the steer route is unavailable, BeanBot queues the message instead of sending a second prompt.
 - **MCP tools**: Junie advertises MCP servers over HTTP and SSE, so the plugin's IDE tools are offered beside its built-in tools.
-- **Model selection**: Junie's model list is server-driven. When `session/new` carries no model
-  option (the account's JetBrains AI access is not confirmed yet), BeanBot bootstraps with
-  **Junie Lite** (<code>junie-lite</code>), the free tier included with every JetBrains account;
-  Junie then publishes the account's actual model list grouped by provider, which replaces the
+- **Model selection**: Junie's model list is server-driven. When `session/new` or
+  `session/load` carries no model option (the account's JetBrains AI access is not confirmed
+  yet), BeanBot selects **Junie Lite** immediately so the first prompt works; the selector
+  shows it as **Lite** under the JetBrains AI group, and "Junie Lite" is the tier name. Junie
+  then publishes the account's actual model list grouped by provider, which replaces the
   bootstrap row. Paid access therefore offers its own models, and switching sends
   <code>session/set&#95;model</code>. The response stream carries message ids and per-turn token
   usage.

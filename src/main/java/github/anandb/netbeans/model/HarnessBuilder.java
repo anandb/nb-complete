@@ -44,6 +44,7 @@ public final class HarnessBuilder {
     private boolean sendsSystemPromptAsThought;
     private boolean requiresModelInSettings;
     private String bootstrapModelId = "";
+    private String bootstrapModelName = "";
     private String unsupportedModelSelectionMessage = "";
     private String unsupportedModelSelectionPlaceholder = "";
     private String installWindows = "";
@@ -192,6 +193,12 @@ public final class HarnessBuilder {
         return this;
     }
 
+    /** Display name for the bootstrap row; empty uses the model id. */
+    public HarnessBuilder bootstrapModelName(String value) {
+        this.bootstrapModelName = value == null ? "" : value;
+        return this;
+    }
+
     public HarnessBuilder windowsInstallSubDirs(String... dirs) {
         this.windowsInstallSubDirs = List.of(dirs);
         return this;
@@ -206,6 +213,7 @@ public final class HarnessBuilder {
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId);
+                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
+                bootstrapModelName);
     }
 }

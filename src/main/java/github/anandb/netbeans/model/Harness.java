@@ -77,7 +77,9 @@ public record Harness(
          *  {@code -32002 model_not_available} until a model is set). It is a
          *  bootstrap, not the session default: the harness then publishes the
          *  account's real model list. Empty when no bootstrap is needed. */
-        String bootstrapModelId) {
+        String bootstrapModelId,
+        /** Display name for the bootstrap row; empty falls back to the id. */
+        String bootstrapModelName) {
 
     /** Starts a fluent definition; see {@link HarnessBuilder} for the defaults an entry overrides. */
     public static HarnessBuilder builder(String id, String displayName, String iconBase) {
@@ -129,7 +131,8 @@ public record Harness(
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId);
+                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
+                bootstrapModelName);
     }
 
     /** True when the given binary basename belongs to this harness, with or

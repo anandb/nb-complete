@@ -269,14 +269,15 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
   confirmed; prompts then answer `-32002 No models are currently available for submission`.
   `session/set_model` with `junie-lite` (the free tier included with every JetBrains account)
   initializes the provider, and the server then pushes a `config_option_update` with the grouped
-  `model` option reflecting the account's confirmed access. `SessionConfigOption` flattens the
+  `model` option reflecting the account's confirmed access. The row is named `Lite` under the
+  `JetBrains AI` group ("Junie Lite" is the tier name). `SessionConfigOption` flattens the
   provider groups into leaf rows. The catalog therefore carries a **bootstrap** model
-  (`bootstrapModelId: "junie-lite"`, not a session default);
+  (`bootstrapModelId: "junie-lite"`, `bootstrapModelName: "Lite"`, not a session default);
   `SessionManager.withBootstrapModel` synthesizes that row only when the server reports none and
-  no model was already selected, and `supportsSessionSetModel: true` sends the confirmation
-  through `session/set_model`. The server's list replaces the synthetic row, so a paid account
-  sees its own models. `--model junie-lite` at launch is accepted but does not select a model for
-  ACP.
+  no model was already selected, and `SessionManager` sends `session/set_model` immediately so a
+  loaded session can prompt without failing. The server's list replaces the synthetic row, so a
+  paid account sees its own models. `--model junie-lite` at launch is accepted but does not
+  select a model for ACP.
 - The agent mode (`default`/`plan`) and Brave Mode (`off`/`brave-auto`/`on`) also arrive as
   config options. The `mode` option carries no `category` (the id is the only signal), and
   `session/set_mode` answers `-32601` with a hint to use `session/set_config_option`; the
