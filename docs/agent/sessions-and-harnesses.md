@@ -52,17 +52,20 @@ Read this when: working on session lifecycle, session/load, harness identity, wo
   and `ACPOptionsPanel.store()`. The Options **Harness** combo
   (`support/HarnessSelection`) lets the user pin a catalog harness when the binary name
   cannot identify it — the normal case for a container launcher (`docker`, `podman`,
-  `nerdctl`, `finch`) or a wrapper script.
+  `nerdctl`, `finch`) or a wrapper script. It also offers **Generic ACP** (`unknown`) for a
+  binary the catalog cannot identify.
 - Precedence: an explicit choice wins; `Auto-detect` derives the id from the binary
   basename via `HarnessCatalog.byBinaryName`. A stored id the path cannot explain is an
   explicit choice and must survive `load()` and later path edits; a conflict is surfaced
-  with a one-click switch, never auto-corrected.
+  with a one-click switch, never auto-corrected. An explicit `unknown` is kept even when the
+  binary name matches a catalog harness.
 - `store()` must persist `HarnessSelection.harnessId/displayName`, not re-derive the id
   from the basename when a harness is selected, and the combo must not copy a harness's
   `launchArgs()` into Process Arguments — with a container launcher those arguments belong
   to `docker`/`podman` and rewriting them corrupts the command.
-- Runtime resolution is unchanged: `ServerProcessLifecycle.initializeProtocol()` reads
-  `acpHarnessId` → `byId`, falls back to `byBinaryName`, then `UNKNOWN`.
+- Runtime resolution: `ServerProcessLifecycle.initializeProtocol()` reads `acpHarnessId` →
+  `byId`; an explicit `unknown` stays `UNKNOWN`. A blank or unrecognized id falls back to
+  `byBinaryName`, then `UNKNOWN`.
 
 ## session/close Before session/load (Do Not Break)
 

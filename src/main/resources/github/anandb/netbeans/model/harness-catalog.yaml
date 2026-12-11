@@ -533,7 +533,7 @@ harnesses:
       command: "junie"
       hint: "Sign in once with a JetBrains account or set JUNIE_API_KEY."
   - id: "unknown"
-    displayName: "Agent"
+    displayName: "Generic ACP"
     iconBase: "agent"
     requiresMessageQueue: true
     listed: false

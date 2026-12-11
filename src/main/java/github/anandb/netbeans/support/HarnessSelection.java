@@ -56,6 +56,10 @@ public final class HarnessSelection {
      */
     public static Selection resolve(String storedHarnessId, String binaryName) {
         Harness detected = detect(binaryName);
+        if (HarnessCatalog.UNKNOWN.id().equals(storedHarnessId)) {
+            // Explicit "Generic ACP": keep it even when the binary name is recognizable.
+            return new Selection(HarnessCatalog.UNKNOWN, false);
+        }
         Harness stored = HarnessCatalog.byId(storedHarnessId);
         if (stored != HarnessCatalog.UNKNOWN && stored != detected) {
             return new Selection(stored, false);

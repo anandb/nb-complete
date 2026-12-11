@@ -17,6 +17,10 @@
   `authenticate` is not implemented. A second prompt into a running turn is unverified, so
   mid-turn input queues when steering is unavailable. Verified against Junie 26.12.1 (4289.3)
   with `scripts/probe_acp.py`.
+- **Generic ACP in the harness selector**: the Options **Harness** dropdown now includes
+  **Generic ACP** (`unknown`) for a binary the catalog cannot identify. It is an explicit
+  choice: it survives path edits and is kept even when the binary name matches a catalog
+  harness, instead of falling back to detection.
 - **Clearer harness names**: the onboarding chooser, README and user guide now use the products'
   names — OpenAI Codex CLI, Gemini CLI, Claude Code, GitHub Copilot CLI, Grok CLI, Kiro CLI,
   Devin CLI, OpenHands CLI, Antigravity CLI, Muse Code, Junie CLI and Hermes Agent — and their

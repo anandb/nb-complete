@@ -784,7 +784,7 @@
   } ],
   "unknown" : {
     "id" : "unknown",
-    "displayName" : "Agent",
+    "displayName" : "Generic ACP",
     "iconBase" : "agent",
     "binaryNames" : [ ],
     "launchArgs" : "",

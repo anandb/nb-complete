@@ -389,6 +389,8 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         // because those arguments belong to the launcher, not to the harness.
         harnessCombo = new JComboBox<>();
         harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, true));
+        // Explicit fallback for a binary the catalog cannot identify.
+        harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, false));
         for (Harness harness : HarnessCatalog.sortedByName()) {
             harnessCombo.addItem(new HarnessSelection.Selection(harness, false));
         }

@@ -708,9 +708,11 @@ class ServerProcessLifecycle {
     private static Harness configuredHarness() {
         String harnessId = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
                 .get(PreferenceKeys.ACP_HARNESS_ID, null);
-        Harness harness = harnessId == null || harnessId.isEmpty()
-                ? null : HarnessCatalog.byId(harnessId);
-        if (harness == null || harness == HarnessCatalog.UNKNOWN) {
+        boolean explicitUnknown = HarnessCatalog.UNKNOWN.id().equals(harnessId);
+        Harness harness = explicitUnknown
+                ? HarnessCatalog.UNKNOWN
+                : harnessId == null || harnessId.isEmpty() ? null : HarnessCatalog.byId(harnessId);
+        if (harness == null || (harness == HarnessCatalog.UNKNOWN && !explicitUnknown)) {
             harness = HarnessCatalog.byBinaryName(BinaryResolver.resolveBinaryName());
         }
         return harness;

@@ -72,6 +72,16 @@ class HarnessSelectionTest {
     }
 
     @Test
+    void explicitUnknownStaysExplicitEvenWhenThePathDetectsAnotherHarness() {
+        HarnessSelection.Selection selection = HarnessSelection.resolve("unknown", "copilot");
+
+        assertFalse(selection.auto(), "Generic ACP is a deliberate choice");
+        assertEquals(HarnessCatalog.UNKNOWN, selection.harness());
+        assertEquals("unknown", HarnessSelection.harnessId(selection, "copilot"));
+        assertEquals("Generic ACP", HarnessSelection.displayName(selection, "copilot"));
+    }
+
+    @Test
     void nullSelectionFallsBackToAuto() {
         assertEquals("copilot", HarnessSelection.harnessId(null, "copilot"));
         assertEquals("", HarnessSelection.harnessId(null, "docker"));

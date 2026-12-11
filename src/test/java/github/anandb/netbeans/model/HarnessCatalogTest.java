@@ -146,7 +146,7 @@ class HarnessCatalogTest {
     @Test
     void unknownHarnessHasGenericCapabilities() {
         Harness u = HarnessCatalog.UNKNOWN;
-        assertEquals("Agent", u.displayName());
+        assertEquals("Generic ACP", u.displayName());
         assertTrue(u.sendsMcpServerConfig());
         assertTrue(u.supportsMcpServer());
         assertFalse(u.supportsMessageIds());

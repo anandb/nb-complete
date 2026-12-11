@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 
+import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
@@ -92,6 +93,21 @@ class ACPOptionsPanelHarnessTest {
         assertEquals("Goose", prefs.get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, null));
         assertEquals(containerArgs, prefs.get(PreferenceKeys.PROCESS_ARGUMENTS, null),
                 "the harness choice must not rewrite the container command");
+    }
+
+    @Test
+    void storedUnknownHarnessStaysExplicitAndStoresItsLabel() throws Exception {
+        seed("/usr/bin/copilot", HarnessCatalog.UNKNOWN.id(), "acp");
+        ACPOptionsPanel panel = loadPanel();
+
+        HarnessSelection.Selection selection = selectedChoice(panel);
+        assertFalse(selection.auto(), "Generic ACP is an explicit choice");
+        assertEquals(HarnessCatalog.UNKNOWN, selection.harness());
+
+        panel.store();
+        assertEquals(HarnessCatalog.UNKNOWN.id(), prefs.get(PreferenceKeys.ACP_HARNESS_ID, null));
+        assertEquals(HarnessCatalog.UNKNOWN.displayName(),
+                prefs.get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, null));
     }
 
     @Test
