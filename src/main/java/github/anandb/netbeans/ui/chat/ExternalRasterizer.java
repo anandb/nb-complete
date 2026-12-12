@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
 import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
 
 /**
@@ -32,10 +33,9 @@ final class ExternalRasterizer {
     private static final int PLOT_WIDTH = 1024;
     private static final int PLOT_HEIGHT = 768;
 
-    private static final List<String> GRAPHVIZ_ENGINES =
-            List.of("dot", "neato", "fdp", "sfdp", "twopi", "circo", "osage", "patchwork");
     private static final Pattern GRAPHVIZ_LAYOUT = Pattern.compile(
-            "layout\\s*=\\s*\"?(" + String.join("|", GRAPHVIZ_ENGINES) + ")\\b",
+            "layout\\s*=\\s*\"?("
+                    + String.join("|", ExternalToolAvailability.GRAPHVIZ_ENGINES) + ")\\b",
             Pattern.CASE_INSENSITIVE);
     /** The root {@code <svg>} start tag, the only place intrinsic dimensions are declared. */
     private static final Pattern SVG_ROOT = Pattern.compile("<svg\\b[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -80,6 +80,10 @@ final class ExternalRasterizer {
                 "text/x-gnuplot", 0, "text/x-gnuplot".length());
     }
 
+    /** Rasterization outcome carrying either the decoded image or a user-facing failure reason. */
+    record Result(BufferedImage image, String failureReason) {
+    }
+
     /**
      * Rasterizes {@code payload}; the bubble scales the result down for display. SVG is the
      * exception: a vector has no raster size of its own, so it renders at exactly
@@ -88,23 +92,48 @@ final class ExternalRasterizer {
      * browser" shows.
      */
     static BufferedImage rasterize(String mimeType, byte[] payload, int width, int height) {
+        return rasterizeWithReason(mimeType, payload, width, height).image();
+    }
+
+    /**
+     * Like {@link #rasterize}, but distinguishes a missing converter binary (returning an
+     * install hint naming the optional tool) from a conversion failure.
+     */
+    static Result rasterizeWithReason(String mimeType, byte[] payload, int width, int height) {
         if (payload == null || payload.length == 0 || width <= 0) {
-            return null;
+            return new Result(null, "unsupported format");
         }
         if (isSvg(mimeType)) {
-            return rasterize(payload, ".svg", (input, output) ->
+            return rasterize(mimeType, payload, ".svg", (input, output) ->
                     convertSvg(input, output, width, Math.max(0, height)));
         }
         if (isWebp(mimeType)) {
-            return rasterize(payload, ".webp", ExternalRasterizer::convertWebp);
+            return rasterize(mimeType, payload, ".webp", ExternalRasterizer::convertWebp);
         }
         if (isGraphviz(mimeType)) {
-            return rasterize(payload, ".dot", ExternalRasterizer::convertGraphviz);
+            return rasterize(mimeType, payload, ".dot", ExternalRasterizer::convertGraphviz);
         }
         if (isGnuplot(mimeType)) {
-            return rasterize(payload, ".gp", ExternalRasterizer::convertGnuplot);
+            return rasterize(mimeType, payload, ".gp", ExternalRasterizer::convertGnuplot);
         }
-        return null;
+        return new Result(null, "unsupported format");
+    }
+
+    /** User-facing fallback message naming the optional tool(s) needed for {@code mimeType}. */
+    static String missingToolReason(String mimeType) {
+        if (isSvg(mimeType)) {
+            return "install rsvg-convert (librsvg), inkscape, or ImageMagick to render inline";
+        }
+        if (isWebp(mimeType)) {
+            return "install dwebp (libwebp) or ImageMagick to render inline";
+        }
+        if (isGraphviz(mimeType)) {
+            return "install graphviz (dot) to render inline";
+        }
+        if (isGnuplot(mimeType)) {
+            return "install gnuplot to render inline";
+        }
+        return "unsupported format";
     }
 
     /**
@@ -207,25 +236,28 @@ final class ExternalRasterizer {
      * Runs the Graphviz engine a {@code layout=} attribute names (default {@code dot}),
      * falling back to the first engine on PATH when that binary is missing.
      */
-    private static boolean convertGraphviz(Path input, Path output) {
+    private static Outcome convertGraphviz(Path input, Path output) {
         byte[] dot;
         try {
             dot = Files.readAllBytes(input);
         } catch (IOException e) {
             LOG.fine("Couldn't read the Graphviz source: {0}", e.getMessage());
-            return false;
+            return Outcome.FAILED;
         }
         String tool = BinaryResolver.findToolOnPath(graphvizEngine(dot));
         if (tool == null) {
-            for (String engine : GRAPHVIZ_ENGINES) {
+            for (String engine : ExternalToolAvailability.GRAPHVIZ_ENGINES) {
                 tool = BinaryResolver.findToolOnPath(engine);
                 if (tool != null) {
                     break;
                 }
             }
         }
-        return tool != null && run(List.of(tool, "-Tpng", input.toString(),
-                "-o", output.toString()));
+        if (tool == null) {
+            return Outcome.TOOL_MISSING;
+        }
+        return run(List.of(tool, "-Tpng", input.toString(), "-o", output.toString()))
+                ? Outcome.OK : Outcome.FAILED;
     }
 
     /** The layout engine requested by a {@code layout=} graph attribute, defaulting to dot. */
@@ -242,17 +274,17 @@ final class ExternalRasterizer {
      * the plain png terminal when pngcairo is not compiled in. The IDE owns terminal and
      * output; a script that sets its own output produces no image and falls back.
      */
-    private static boolean convertGnuplot(Path input, Path output) {
-        String gnuplot = BinaryResolver.findToolOnPath("gnuplot");
+    private static Outcome convertGnuplot(Path input, Path output) {
+        String gnuplot = BinaryResolver.findToolOnPath(ExternalToolAvailability.GNUPLOT_TOOL);
         if (gnuplot == null) {
-            return false;
+            return Outcome.TOOL_MISSING;
         }
         String script;
         try {
             script = Files.readString(input, StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOG.fine("Couldn't read the gnuplot script: {0}", e.getMessage());
-            return false;
+            return Outcome.FAILED;
         }
         for (String terminal : List.of("pngcairo", "png")) {
             Path wrapper = null;
@@ -263,7 +295,7 @@ final class ExternalRasterizer {
                         + "set output '" + output.toString().replace("'", "''") + "'\n";
                 Files.writeString(wrapper, header + script, StandardCharsets.UTF_8);
                 if (run(List.of(gnuplot, wrapper.toString()))) {
-                    return true;
+                    return Outcome.OK;
                 }
             } catch (IOException e) {
                 LOG.fine("Couldn't write the gnuplot wrapper: {0}", e.getMessage());
@@ -271,25 +303,28 @@ final class ExternalRasterizer {
                 delete(wrapper);
             }
         }
-        return false;
+        return Outcome.FAILED;
     }
 
-    private static boolean convertSvg(Path input, Path output, int width, int height) {
+    private static Outcome convertSvg(Path input, Path output, int width, int height) {
         String widthArg = Integer.toString(width);
         String heightArg = height > 0 ? Integer.toString(height) : null;
+        boolean foundAny = false;
         String rsvg = BinaryResolver.findToolOnPath("rsvg-convert");
         if (rsvg != null) {
+            foundAny = true;
             List<String> command = heightArg == null
                     ? List.of(rsvg, "--width", widthArg, "--output", output.toString(),
                             input.toString())
                     : List.of(rsvg, "--width", widthArg, "--height", heightArg,
                             "--output", output.toString(), input.toString());
             if (run(command)) {
-                return true;
+                return Outcome.OK;
             }
         }
         String inkscape = BinaryResolver.findToolOnPath("inkscape");
         if (inkscape != null) {
+            foundAny = true;
             List<String> command = heightArg == null
                     ? List.of(inkscape, "--export-type=png",
                             "--export-filename=" + output, "--export-width=" + widthArg,
@@ -298,37 +333,51 @@ final class ExternalRasterizer {
                             "--export-filename=" + output, "--export-width=" + widthArg,
                             "--export-height=" + heightArg, input.toString());
             if (run(command)) {
-                return true;
+                return Outcome.OK;
             }
         }
-        return convertSvgWithImageMagick(input, output, width, height);
+        Outcome magick = convertSvgWithImageMagick(input, output, width, height);
+        if (magick == Outcome.OK) {
+            return Outcome.OK;
+        }
+        return (foundAny || magick == Outcome.FAILED) ? Outcome.FAILED : Outcome.TOOL_MISSING;
     }
 
     /** Last-resort SVG fallback; some distributions' policy.xml blocks the SVG coder. */
-    private static boolean convertSvgWithImageMagick(Path input, Path output, int width,
+    private static Outcome convertSvgWithImageMagick(Path input, Path output, int width,
             int height) {
         String tool = imageMagickTool();
         if (tool == null) {
-            return false;
+            return Outcome.TOOL_MISSING;
         }
         String geometry = height > 0 ? width + "x" + height : width + "x";
         return run(List.of(tool, "-background", "none", input.toString(),
-                "-resize", geometry, output.toString()));
+                "-resize", geometry, output.toString())) ? Outcome.OK : Outcome.FAILED;
     }
 
     /** Decodes WebP at its native size: {@code dwebp} first, then ImageMagick. */
-    private static boolean convertWebp(Path input, Path output) {
+    private static Outcome convertWebp(Path input, Path output) {
+        boolean foundAny = false;
         String dwebp = BinaryResolver.findToolOnPath("dwebp");
-        if (dwebp != null && run(List.of(dwebp, "-quiet", input.toString(),
-                "-o", output.toString()))) {
-            return true;
+        if (dwebp != null) {
+            foundAny = true;
+            if (run(List.of(dwebp, "-quiet", input.toString(), "-o", output.toString()))) {
+                return Outcome.OK;
+            }
         }
-        return convertWebpWithImageMagick(input, output);
+        Outcome magick = convertWebpWithImageMagick(input, output);
+        if (magick == Outcome.OK) {
+            return Outcome.OK;
+        }
+        return (foundAny || magick == Outcome.FAILED) ? Outcome.FAILED : Outcome.TOOL_MISSING;
     }
 
-    private static boolean convertWebpWithImageMagick(Path input, Path output) {
+    private static Outcome convertWebpWithImageMagick(Path input, Path output) {
         String tool = imageMagickTool();
-        return tool != null && run(List.of(tool, input.toString(), output.toString()));
+        if (tool == null) {
+            return Outcome.TOOL_MISSING;
+        }
+        return run(List.of(tool, input.toString(), output.toString())) ? Outcome.OK : Outcome.FAILED;
     }
 
     /** ImageMagick 7 ({@code magick}) or its 6-era {@code convert} alias. */
@@ -342,25 +391,39 @@ final class ExternalRasterizer {
         if (payload == null || payload.length == 0) {
             return null;
         }
-        return rasterize(payload, ".webp", ExternalRasterizer::convertWebpWithImageMagick);
+        return rasterize("image/webp", payload, ".webp",
+                ExternalRasterizer::convertWebpWithImageMagick).image();
+    }
+
+    private enum Outcome {
+        OK, TOOL_MISSING, FAILED
     }
 
     private interface Conversion {
-        boolean convert(Path input, Path output);
+        Outcome convert(Path input, Path output);
     }
 
     /** Runs one converter over a temp copy of {@code payload} and reads the PNG result. */
-    private static BufferedImage rasterize(byte[] payload, String suffix, Conversion conversion) {
+    private static Result rasterize(String mimeType, byte[] payload, String suffix,
+            Conversion conversion) {
         Path input = null;
         Path output = null;
         try {
             input = Files.createTempFile("beanbot-image-", suffix);
             output = Files.createTempFile("beanbot-image-", ".png");
             Files.write(input, payload);
-            return conversion.convert(input, output) ? ImageIO.read(output.toFile()) : null;
+            Outcome outcome = conversion.convert(input, output);
+            if (outcome == Outcome.TOOL_MISSING) {
+                return new Result(null, missingToolReason(mimeType));
+            }
+            if (outcome != Outcome.OK) {
+                return new Result(null, "conversion failed");
+            }
+            BufferedImage image = ImageIO.read(output.toFile());
+            return image != null ? new Result(image, null) : new Result(null, "conversion failed");
         } catch (IOException | RuntimeException e) {
             LOG.fine("Image rasterization failed: {0}", e.getMessage());
-            return null;
+            return new Result(null, "conversion failed");
         } finally {
             delete(input);
             delete(output);

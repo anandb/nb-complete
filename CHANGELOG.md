@@ -41,6 +41,12 @@
 - **Image Fit Width toggle**: right-clicking an inline chat image and selecting **Fit Width** now
   toggles between stretched fit-width display and the image's original dimensions (with a check
   mark showing the active state).
+- **Optional renderer discovery & visual guidance**: `ExternalRasterizer` and `EmbeddedImagePane`
+  now distinguish missing optional tools from conversion failures — showing actionable install
+  hints (for Graphviz, gnuplot, SVG, and WebP) and keeping right-click **Open in Browser** enabled
+  on SVG/WebP fallbacks. `PreambleSender` injects a one-line summary of detected IDE-host inline
+  renderers at session start (`ExternalToolAvailability`), and the default `preamble.md` now
+  encourages diagrams, charts, wireframes, and visual diffs with optional-tool fallback guidance.
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks

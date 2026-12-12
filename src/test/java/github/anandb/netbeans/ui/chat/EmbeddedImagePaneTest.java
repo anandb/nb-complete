@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.chat;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -208,5 +209,58 @@ class EmbeddedImagePaneTest {
         assertEquals(".jpg", EmbeddedImagePane.extensionFor("image/jpeg"));
         assertEquals(".webp", EmbeddedImagePane.extensionFor("image/webp"));
         assertEquals(".png", EmbeddedImagePane.extensionFor("text/vnd.graphviz"));
+    }
+
+    @Test
+    void svgFallbackKeepsOpenInBrowserEnabledWhileGraphvizDisablesIt() throws Exception {
+        TestUiUtils.setupTestUIManager();
+        String invalidSvg = Base64.getEncoder().encodeToString(
+                "not valid svg xml".getBytes(StandardCharsets.UTF_8));
+        String invalidDot = Base64.getEncoder().encodeToString(
+                "not valid dot {{{".getBytes(StandardCharsets.UTF_8));
+
+        EmbeddedImagePane[] panes = new EmbeddedImagePane[2];
+        JPanel[] parents = new JPanel[2];
+        SwingUtilities.invokeAndWait(() -> {
+            panes[0] = new EmbeddedImagePane("image/svg+xml", invalidSvg);
+            parents[0] = new JPanel(new BorderLayout());
+            parents[0].add(panes[0], BorderLayout.CENTER);
+            parents[0].setSize(624, 400);
+
+            panes[1] = new EmbeddedImagePane("text/vnd.graphviz", invalidDot);
+            parents[1] = new JPanel(new BorderLayout());
+            parents[1].add(panes[1], BorderLayout.CENTER);
+            parents[1].setSize(624, 400);
+        });
+        try {
+            awaitFallbackText(panes[0]);
+            awaitFallbackText(panes[1]);
+            SwingUtilities.invokeAndWait(() -> {
+                JMenuItem svgFit = (JMenuItem) panes[0].getComponentPopupMenu().getComponent(0);
+                JMenuItem svgOpen = (JMenuItem) panes[0].getComponentPopupMenu().getComponent(1);
+                assertFalse(svgFit.isEnabled());
+                assertTrue(svgOpen.isEnabled(),
+                        "SVG fallback should still allow Open in Browser");
+
+                JMenuItem dotFit = (JMenuItem) panes[1].getComponentPopupMenu().getComponent(0);
+                JMenuItem dotOpen = (JMenuItem) panes[1].getComponentPopupMenu().getComponent(1);
+                assertFalse(dotFit.isEnabled());
+                assertFalse(dotOpen.isEnabled(),
+                        "Graphviz DOT cannot open directly in a browser without a raster");
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                panes[0].removeNotify();
+                panes[1].removeNotify();
+            });
+        }
+    }
+
+    private static void awaitFallbackText(EmbeddedImagePane pane) {
+        await().atMost(10, TimeUnit.SECONDS).until(() -> {
+            String[] text = new String[1];
+            SwingUtilities.invokeAndWait(() -> text[0] = ((JLabel) pane.getComponent(0)).getText());
+            return text[0] != null && text[0].contains("—");
+        });
     }
 }

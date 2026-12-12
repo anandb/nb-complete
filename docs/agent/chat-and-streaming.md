@@ -62,8 +62,15 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   bubble does the display scaling. Aspect ratio is
   preserved, every conversion has a 5 s timeout and deletes its temp files; without a working
   converter, or for corrupt or oversized payloads, the text placeholder remains. ImageMagick's
-  SVG coder is blocked by default `policy.xml` on some distributions, so that fallback can
-  fail without affecting the others.
+  `ExternalRasterizer` converts SVG (`rsvg-convert`, `inkscape`, or ImageMagick), WebP
+  (`dwebp` or ImageMagick), Graphviz DOT, and gnuplot via `BinaryResolver.findToolOnPath`,
+  distinguishing a missing optional binary (which shows an actionable install hint in the
+  placeholder, while keeping **Open in Browser** enabled for browser-native SVG/WebP) from a
+  conversion error. `ExternalToolAvailability` probes the same binaries off the EDT and
+  `PreambleSender` inserts a one-line `IDE inline renderers` status summary between critical
+  rules and the user preamble so sessions know which optional renderers are installed on the
+  IDE host. Some distributions block ImageMagick's SVG coder in `policy.xml`, so that fallback
+  can fail without affecting the others.
   Non-image data URLs also render: `text/vnd.graphviz` (and `text/x-graphviz`) runs Graphviz
   with `-Tpng`, choosing the engine from a `layout=` graph attribute (default `dot`, all eight
   engines supported); `text/x-gnuplot` runs the script under a `pngcairo` terminal at 1024×768,

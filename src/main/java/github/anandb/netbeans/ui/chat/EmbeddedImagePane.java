@@ -301,18 +301,23 @@ final class EmbeddedImagePane extends JPanel {
         DECODE_RP.post(() -> {
             Dimension target = ExternalRasterizer.isSvg(mimeType)
                     ? svgRasterSize(ExternalRasterizer.svgSize(payload), width, fitToWidth) : null;
-            BufferedImage image = target == null
-                    ? ExternalRasterizer.rasterize(mimeType, payload, width, 0)
-                    : ExternalRasterizer.rasterize(mimeType, payload, target.width, target.height);
+            ExternalRasterizer.Result result = target == null
+                    ? ExternalRasterizer.rasterizeWithReason(mimeType, payload, width, 0)
+                    : ExternalRasterizer.rasterizeWithReason(mimeType, payload,
+                            target.width, target.height);
+            BufferedImage image = result.image();
+            String failure = result.failureReason();
             if (image != null && (long) image.getWidth() * image.getHeight() > MAX_PIXELS) {
                 image = null;
+                failure = "image too large";
             }
             BufferedImage raster = image;
+            String reason = failure;
             SwingUtilities.invokeLater(() -> {
                 if (generation != rasterGeneration) {
                     return;
                 }
-                apply(raster, raster == null ? "unsupported format" : null);
+                apply(raster, raster == null ? reason : null);
             });
         });
     }
@@ -480,7 +485,7 @@ final class EmbeddedImagePane extends JPanel {
     }
 
     private void showFallback(String reason) {
-        openInBrowserItem.setEnabled(false);
+        openInBrowserItem.setEnabled(canOpenFallbackInBrowser());
         fitWidth = false;
         fitWidthItem.setSelected(false);
         fitWidthItem.setEnabled(false);
@@ -492,13 +497,18 @@ final class EmbeddedImagePane extends JPanel {
         repaint();
     }
 
+    /** Browser-native payloads (SVG, WebP, etc.) can still open in the browser without inline rasterization. */
+    private boolean canOpenFallbackInBrowser() {
+        return isBrowserImage(mimeType) && (fileUri != null || externalBytes != null);
+    }
+
     /**
      * Right-click action: the browser gets the original bytes for formats it renders (full
      * resolution / vector), and the converted raster for source formats (DOT, gnuplot).
      */
     private void openInBrowser() {
         BufferedImage image = source;
-        if (image == null) {
+        if (image == null && !canOpenFallbackInBrowser()) {
             LOG.info("Image: open in browser ignored (no raster yet) for {0}", describe());
             return;
         }
@@ -516,10 +526,12 @@ final class EmbeddedImagePane extends JPanel {
         }
         String mime = mimeType;
         String payload = data;
+        byte[] rawBytes = externalBytes;
         DECODE_RP.post(() -> {
             try {
                 Path file = isBrowserImage(mime)
-                        ? cachedImageFile(Base64.getMimeDecoder().decode(payload), extensionFor(mime))
+                        ? cachedImageFile(rawBytes != null ? rawBytes
+                                : Base64.getMimeDecoder().decode(payload), extensionFor(mime))
                         : cachedImageFile(pngBytes(image), ".png");
                 browse(file, clickNanos);
             } catch (IOException | RuntimeException e) {

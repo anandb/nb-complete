@@ -15,6 +15,10 @@ import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
+import github.anandb.netbeans.support.BinaryResolver;
 
 class ExternalRasterizerTest {
 
@@ -162,6 +166,41 @@ class ExternalRasterizerTest {
         assertTrue(ExternalRasterizer.isWebp("IMAGE/WEBP"));
         assertFalse(ExternalRasterizer.supports("image/png"));
         assertFalse(ExternalRasterizer.supports(null));
+    }
+
+    @Test
+    void missingToolReasonNamesOptionalPackagePerFormat() {
+        assertTrue(ExternalRasterizer.missingToolReason("image/svg+xml").contains("rsvg-convert"));
+        assertTrue(ExternalRasterizer.missingToolReason("image/webp").contains("dwebp"));
+        assertTrue(ExternalRasterizer.missingToolReason("text/vnd.graphviz").contains("graphviz"));
+        assertTrue(ExternalRasterizer.missingToolReason("text/x-graphviz").contains("graphviz"));
+        assertTrue(ExternalRasterizer.missingToolReason("text/x-gnuplot").contains("gnuplot"));
+        assertEquals("unsupported format", ExternalRasterizer.missingToolReason("image/png"));
+    }
+
+    @Test
+    void rasterizeWithReasonReportsInstallHintWhenConvertersAreAbsent() {
+        try (MockedStatic<BinaryResolver> resolver = Mockito.mockStatic(BinaryResolver.class)) {
+            resolver.when(() -> BinaryResolver.findToolOnPath(Mockito.anyString())).thenReturn(null);
+
+            ExternalRasterizer.Result dot = ExternalRasterizer.rasterizeWithReason(
+                    "text/vnd.graphviz", "digraph G { a -> b }".getBytes(StandardCharsets.UTF_8), 300, 0);
+            ExternalRasterizer.Result plot = ExternalRasterizer.rasterizeWithReason(
+                    "text/x-gnuplot", "plot sin(x)".getBytes(StandardCharsets.UTF_8), 300, 0);
+            ExternalRasterizer.Result svg = ExternalRasterizer.rasterizeWithReason(
+                    "image/svg+xml", SVG.getBytes(StandardCharsets.UTF_8), 300, 0);
+            ExternalRasterizer.Result webp = ExternalRasterizer.rasterizeWithReason(
+                    "image/webp", webp(WEBP_LOSSLESS), 300, 0);
+
+            assertNull(dot.image());
+            assertTrue(dot.failureReason().contains("graphviz"));
+            assertNull(plot.image());
+            assertTrue(plot.failureReason().contains("gnuplot"));
+            assertNull(svg.image());
+            assertTrue(svg.failureReason().contains("rsvg-convert"));
+            assertNull(webp.image());
+            assertTrue(webp.failureReason().contains("dwebp"));
+        }
     }
 
     private static byte[] webp(String base64) {

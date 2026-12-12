@@ -3,11 +3,13 @@ package github.anandb.netbeans.manager;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import github.anandb.netbeans.model.SessionConfigOption;
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 
@@ -73,21 +75,36 @@ final class PreambleSender {
     }
 
     /**
-     * Builds the startup prompt chunks (critical rules, then the user preamble) or
-     * returns {@code null} when the Enable Session Preamble checkbox is off or the
-     * combined text is empty. The checkbox gates the whole prompt: no critical rules,
-     * no WSL block, no user preamble. Chunks are split on {@code "\n---\n"}.
+     * Builds the startup prompt chunks (critical rules, detected IDE inline renderers,
+     * then the user preamble) or returns {@code null} when the Enable Session Preamble
+     * checkbox is off or both rules and preamble are empty. The checkbox gates the whole
+     * prompt: no critical rules, no WSL block, no renderer line, no user preamble.
+     * Chunks are split on {@code "\n---\n"}.
      */
     static String[] preambleChunks() {
+        return preambleChunks(ExternalToolAvailability::preambleLine);
+    }
+
+    static String[] preambleChunks(Supplier<String> renderersLineSupplier) {
         if (!PluginSettings.isPreambleEnabled()) {
             return null;
         }
         String rules = PluginSettings.getCriticalRules();
         String preamble = PluginSettings.getPreamble();
+        if (isBlank(rules) && isBlank(preamble)) {
+            return null;
+        }
+        String renderers = renderersLineSupplier == null ? null : renderersLineSupplier.get();
 
         StringBuilder combined = new StringBuilder();
         if (!isBlank(rules)) {
             combined.append(rules);
+        }
+        if (!isBlank(renderers)) {
+            if (!combined.isEmpty()) {
+                combined.append("\n\n");
+            }
+            combined.append(renderers);
         }
         if (!isBlank(preamble)) {
             if (!combined.isEmpty()) {

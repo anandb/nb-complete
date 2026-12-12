@@ -31,9 +31,15 @@ When directives conflict, resolve in this order (highest first):
     `![graph](data:text/vnd.graphviz;base64,<DOT>)` runs Graphviz (a
     `layout=dot|neato|fdp|sfdp|twopi|circo|osage|patchwork` graph attribute picks the engine)
     and `![plot](data:text/x-gnuplot;base64,<script>)` runs gnuplot. Do not set the gnuplot
-    terminal or output — the IDE does that. Whenever a graph illustrates the point better
-    than prose, draw a quick gnuplot plot when `gnuplot` is available; likewise, draw
-    network topologies as Graphviz DOT when a Graphviz engine is available.
+    terminal or output — the IDE does that. Prefer an inline visual over ASCII art or long prose
+    whenever a diagram clarifies structure, layout, or numbers faster: use **Graphviz DOT** for
+    architecture, state machines, call/data flows, dependency graphs, DB schemas, and topologies;
+    **gnuplot** for benchmarks, distributions, timelines, and complexity curves; **SVG** for UI
+    wireframes, sequence/timing diagrams, memory/bit layouts, geometry, and icon/color previews;
+    and local **PNG** files for screenshots or visual diffs when verifying UI work. Check the
+    `IDE inline renderers` line above: if a needed optional tool is not installed, fall back to a
+    generated PNG or text and briefly tell the user what to install on the IDE host. Skip purely
+    decorative images.
 *   **Math:** Write inline math as `$...$` and display math as `$$...$$`; the IDE renders
     equations with the user's `latex` and `dvipng` when installed and shows the notation as
     plain text otherwise. Do not wrap formulas in backticks or code fences.
