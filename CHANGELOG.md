@@ -36,6 +36,8 @@
 - **Help button behavior**: the toolbar help button now flashes only on first installs rather than
   on every upgrade, with its blink duration doubled (`HELP_FLASH_TICKS` 48 -> 96), and opens the
   help menu on both left and right click.
+- **Open as Markdown Project icon**: replaced the document icon (`markdown_project.svg` and
+  `markdown_project_dark.svg`) with a theme-aware open folder carrying `MD`.
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks
