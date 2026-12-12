@@ -343,20 +343,25 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     /**
-     * Keeps sessions whose cwd (or directory) is one of the open project roots.
-     * Same visibility rule as session/list: a closed project must not keep
-     * client-tracked Gemini rows in the dropdown. IDs stay in prefs so the
-     * session returns when that project is opened again.
+     * Keeps sessions whose cwd (or directory) matches one of the open project roots
+     * after canonical/native-form normalization (and WSL mount-path matching when WSL
+     * mode is enabled on Windows). Used for both locally-tracked harnesses and
+     * {@code session/list} harnesses that ignore the {@code cwd} query parameter.
      */
     static List<Session> retainSessionsForDirectories(List<Session> sessions, List<String> directories) {
         if (sessions == null || sessions.isEmpty()
                 || directories == null || directories.isEmpty()) {
             return new ArrayList<>();
         }
+        Set<String> allowed = ProjectPaths.normalizedDirectorySet(directories);
+        if (allowed.isEmpty()) {
+            return new ArrayList<>();
+        }
         List<Session> retained = new ArrayList<>();
         for (Session s : sessions) {
-            String cwd = s.cwd() != null ? s.cwd() : s.directory();
-            if (cwd != null && directories.contains(cwd)) {
+            String cwd = s.effectiveDirectory();
+            String normalized = ProjectPaths.normalizeDirectoryForMatch(cwd);
+            if (normalized != null && allowed.contains(normalized)) {
                 retained.add(s);
             }
         }
@@ -660,6 +665,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .thenApply(res -> parseSessionPage(res, directory))
                 .thenApply(SessionManager::distinctById)
                 .thenApply(SessionManager::rootSessionsOnly)
+                .thenApply(sessions -> isBlank(directory)
+                        ? sessions : retainSessionsForDirectories(sessions, List.of(directory)))
                 .thenApply(SessionManager::limitSessions);
     }
 
@@ -770,6 +777,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         LOG.fine("getSessionsForDirectories: querying {0} directories: {1}", directories.size(), directories);
         return getSessionsBatched(directories, 2, 0)
+                .thenApply(SessionManager::distinctById)
                 .orTimeout(3, TimeUnit.MINUTES);
     }
 

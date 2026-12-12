@@ -42,6 +42,10 @@
 - **Wire-log name**: `ACP_WIRE_LOG` now only locates the directory; the file is always
   `wire_<yyyyMMdd>-<harness>.log`, so a per-start file name in the variable no longer leaks
   into it.
+- **Session list directory filter**: `session/list` responses are filtered to the open project
+  directories (using canonical/native-form path matching) before applying the 20-row dropdown cap
+  and deduplicated across directories, so harnesses that ignore `params.cwd` (such as Antigravity)
+  no longer leak off-project sessions (for example `/tmp`) into the dropdown.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 

@@ -169,12 +169,15 @@ content.
   subagent sessions as roots and puts the hierarchy there). `SessionManager.parseSessionPage`
   lifts `parentID` so descendant updates route; the dropdown keeps root sessions only and the
   20-row cap counts roots, not subagents.
-- `session/list` loads the **first page only** and caps the dropdown at
-  `SESSION_LIST_LIMIT` (20) rows: `SessionManager.getSessionsOnce` calls
-  `rpcClient.getSessions(directory, null)` once, `distinctById` drops a duplicate id
-  and `limitSessions` truncates. `nextCursor` is deliberately not followed — loading
-  every page floods the dropdown with the user's whole history. Do NOT reintroduce
-  cursor pagination.
+- `session/list` loads the **first page only**, filters rows to the queried directory via
+  `retainSessionsForDirectories` (canonical/native-form path comparison, plus WSL mount paths on
+  Windows) **before** truncating, and caps the dropdown at `SESSION_LIST_LIMIT` (20) rows:
+  `SessionManager.getSessionsOnce` calls `rpcClient.getSessions(directory, null)` once,
+  `distinctById` drops a duplicate id, `rootSessionsOnly` drops subagents, directory filtering
+  drops off-project rows from harnesses that ignore `params.cwd`, and `limitSessions` truncates.
+  `getSessionsForDirectories` deduplicates again across directories via `distinctById`.
+  `nextCursor` is deliberately not followed — loading every page floods the dropdown with the
+  user's whole history. Do NOT reintroduce cursor pagination.
 - `onSessionRenamed` must capture `wasSelected` BEFORE replacing the dropdown
   item: the replacement removes the object that was selected, which clears the
   combo selection, and the closed dropdown then renders blank or the old title.
@@ -268,6 +271,9 @@ content.
   arrives both as `usage_update` and in the prompt result.
 - `session/new`'s `cwd` is honored by the agent's file tools; the Antigravity project
   concept stays inside the CLI.
+- `session/list` ignores the `params.cwd` filter and returns sessions from every workspace
+  (`/tmp`, `~/.gemini`, etc.); `SessionManager.getSessionsOnce` filters rows back down to the
+  queried open project directory before applying `SESSION_LIST_LIMIT`.
 
 ## Muse ACP Quirks
 

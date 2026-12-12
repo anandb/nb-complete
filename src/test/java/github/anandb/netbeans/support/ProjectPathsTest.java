@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,5 +84,19 @@ class ProjectPathsTest {
         String once = ProjectPaths.nativeForm("//SRV1/PROJETS", '\\');
         assertEquals(once, ProjectPaths.nativeForm(once, '\\'));
         assertNull(ProjectPaths.nativeForm(null, '\\'));
+    }
+
+    @Test
+    void normalizeDirectoryForMatchHandlesBlankTrailingSlashAndWslOnWindows(@TempDir File dir) {
+        assertNull(ProjectPaths.normalizeDirectoryForMatch(null));
+        assertNull(ProjectPaths.normalizeDirectoryForMatch("   "));
+        assertEquals(ProjectPaths.normalizeDirectoryForMatch(dir.getPath()),
+                ProjectPaths.normalizeDirectoryForMatch(dir.getPath() + "/"));
+
+        Set<String> wslSet = ProjectPaths.normalizedDirectorySet(
+                List.of("C:\\Users\\Dev\\Proj"), true, true);
+        assertTrue(wslSet.contains(ProjectPaths.normalizeDirectoryForMatch("/mnt/c/Users/Dev/Proj/", true)));
+        assertTrue(wslSet.contains(ProjectPaths.normalizeDirectoryForMatch("/mnt/c/users/dev/proj", true)));
+        assertFalse(wslSet.contains(ProjectPaths.normalizeDirectoryForMatch("/mnt/c/Users/Dev/Proj-2", true)));
     }
 }

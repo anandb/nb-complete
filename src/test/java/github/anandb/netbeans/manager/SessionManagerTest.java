@@ -2497,8 +2497,13 @@ class SessionManagerTest {
     @Test
     void getSessionsForDirectoriesQueriesEachDir() throws Exception {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(
-                        mapper.readTree("{\"sessions\":[{\"sessionId\":\"a\",\"cwd\":\"/x\"}]}")));
+                .thenAnswer(inv -> {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> params = inv.getArgument(1);
+                    String cwd = String.valueOf(params.get("cwd"));
+                    return CompletableFuture.completedFuture(mapper.readTree(
+                            "{\"sessions\":[{\"sessionId\":\"s-" + cwd + "\",\"cwd\":\"" + cwd + "\"}]}"));
+                });
         List<Session> sessions = sessionManager.getSessionsForDirectories(List.of("/a", "/b"))
                 .get(5, TimeUnit.SECONDS);
         verify(processManager, times(2)).sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS));
@@ -2771,5 +2776,93 @@ class SessionManagerTest {
         assertEquals(1, sessions.size());
         assertEquals("My Chat", sessions.get(0).title(),
                 "server-provided title must be preserved");
+    }
+
+    @Test
+    void getSessionsFiltersOutOffProjectRowsFromUnfilteredHarness() throws Exception {
+        // Antigravity (agy) ignores session/list's cwd filter and returns sessions from
+        // every workspace (/tmp, /tmp/agytest, ~/.gemini, open project).
+        ObjectNode page = mapper.createObjectNode();
+        ArrayNode rows = mapper.createArrayNode();
+        rows.add(mapper.createObjectNode().put("sessionId", "s-gemini").put("cwd", "/home/user/.gemini"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-proj").put("cwd", "/workspace/nb-complete"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-tmp").put("cwd", "/tmp"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-sib").put("cwd", "/workspace/nb-complete-2"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-sub").put("cwd", "/workspace/nb-complete/docs"));
+        page.set("sessions", rows);
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions("/workspace/nb-complete")
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(List.of("s-proj"), sessions.stream().map(Session::id).toList(),
+                "only sessions matching the queried project root must be retained");
+    }
+
+    @Test
+    void getSessionsFiltersByDirectoryBeforeApplyingListLimit() throws Exception {
+        ObjectNode page = mapper.createObjectNode();
+        ArrayNode rows = mapper.createArrayNode();
+        for (int i = 1; i <= 15; i++) {
+            rows.add(mapper.createObjectNode().put("sessionId", "off-" + i).put("cwd", "/tmp"));
+        }
+        for (int i = 1; i <= 10; i++) {
+            rows.add(mapper.createObjectNode().put("sessionId", "in-" + i).put("cwd", "/workspace/proj"));
+        }
+        page.set("sessions", rows);
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions("/workspace/proj")
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(10, sessions.size(),
+                "off-project rows must not consume the 20-row dropdown cap");
+        assertTrue(sessions.stream().allMatch(s -> s.id().startsWith("in-")));
+    }
+
+    @Test
+    void getSessionsRetainsRowsOmittingCwdAndNormalizesTrailingSlashesAndSymlinks(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
+        java.nio.file.Path realProj = java.nio.file.Files.createDirectories(tempDir.resolve("real-proj"));
+        java.nio.file.Path linkProj = tempDir.resolve("link-proj");
+        java.nio.file.Files.createSymbolicLink(linkProj, realProj);
+
+        ObjectNode page = mapper.createObjectNode();
+        ArrayNode rows = mapper.createArrayNode();
+        rows.add(mapper.createObjectNode().put("sessionId", "s-trailing").put("cwd", realProj + "/"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-link").put("cwd", linkProj.toString()));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-nocwd"));
+        rows.add(mapper.createObjectNode().put("sessionId", "s-other").put("cwd", tempDir.toString()));
+        page.set("sessions", rows);
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions(realProj.toString())
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(List.of("s-trailing", "s-link", "s-nocwd"),
+                sessions.stream().map(Session::id).toList());
+    }
+
+    @Test
+    void getSessionsForDirectoriesDeduplicatesAcrossEquivalentRoots(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
+        java.nio.file.Path realProj = java.nio.file.Files.createDirectories(tempDir.resolve("proj"));
+        java.nio.file.Path linkProj = tempDir.resolve("proj-link");
+        java.nio.file.Files.createSymbolicLink(linkProj, realProj);
+
+        JsonNode page = mapper.readTree("{\"sessions\":[{\"sessionId\":\"shared\",\"cwd\":\""
+                + realProj.toString().replace("\\", "\\\\") + "\"}]}");
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessionsForDirectories(
+                        List.of(realProj.toString(), linkProj.toString()))
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(List.of("shared"), sessions.stream().map(Session::id).toList(),
+                "merged multi-directory queries must deduplicate by session id");
     }
 }

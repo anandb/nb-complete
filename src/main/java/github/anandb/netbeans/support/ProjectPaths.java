@@ -2,6 +2,10 @@ package github.anandb.netbeans.support;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
@@ -82,6 +86,65 @@ public final class ProjectPaths {
         } catch (IOException ex) {
             return file.getAbsoluteFile().toPath().normalize().toString();
         }
+    }
+
+    /**
+     * Normalizes {@code directories} for directory equality checks (canonical/native-form
+     * paths, case-insensitive on Windows, plus WSL {@code /mnt/<drive>/...} forms when WSL
+     * mode is enabled on Windows).
+     */
+    public static Set<String> normalizedDirectorySet(Collection<String> directories) {
+        return normalizedDirectorySet(directories, Utilities.isWindows(), PluginSettings.isUseWsl());
+    }
+
+    static Set<String> normalizedDirectorySet(Collection<String> directories,
+            boolean windows, boolean wsl) {
+        Set<String> allowed = new HashSet<>();
+        if (directories == null) {
+            return allowed;
+        }
+        boolean wslOnWindows = windows && wsl;
+        for (String dir : directories) {
+            String normalized = normalizeDirectoryForMatch(dir, windows);
+            if (normalized != null) {
+                allowed.add(normalized);
+            }
+            if (wslOnWindows && dir != null && !dir.isBlank()) {
+                String wslPath = normalizeDirectoryForMatch(BinaryResolver.toWslPath(dir), true);
+                if (wslPath != null) {
+                    allowed.add(wslPath);
+                }
+            }
+        }
+        return allowed;
+    }
+
+    /**
+     * Normalizes a single directory path for equality comparisons against
+     * {@link #normalizedDirectorySet(Collection)}.
+     */
+    public static String normalizeDirectoryForMatch(String path) {
+        return normalizeDirectoryForMatch(path, Utilities.isWindows());
+    }
+
+    static String normalizeDirectoryForMatch(String path, boolean windows) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        String trimmed = path.trim();
+        if (windows && trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+            String posix = trimmed.replace('\\', '/');
+            while (posix.length() > 1 && posix.endsWith("/")) {
+                posix = posix.substring(0, posix.length() - 1);
+            }
+            return posix.toLowerCase(Locale.ROOT);
+        }
+        String nativePath = nativeForm(trimmed, windows ? '\\' : File.separatorChar);
+        String canonical = canonicalPath(nativePath);
+        if (canonical == null) {
+            return null;
+        }
+        return windows ? canonical.toLowerCase(Locale.ROOT) : canonical;
     }
 
     /**
