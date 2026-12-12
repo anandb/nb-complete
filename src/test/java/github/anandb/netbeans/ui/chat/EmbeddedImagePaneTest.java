@@ -18,6 +18,9 @@ import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
+import javax.swing.Icon;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -124,11 +127,35 @@ class EmbeddedImagePaneTest {
         try {
             JMenuItem fitWidth = (JMenuItem) pane[0].getComponentPopupMenu().getComponent(0);
             awaitEnabled(fitWidth);
-            SwingUtilities.invokeAndWait(fitWidth::doClick);
+            SwingUtilities.invokeAndWait(() -> {
+                JLabel imageLabel = (JLabel) pane[0].getComponent(0);
+                assertTrue(fitWidth instanceof JCheckBoxMenuItem);
+                assertFalse(fitWidth.isSelected());
 
-            Dimension preferred = pane[0].getPreferredSize();
-            assertEquals(624, preferred.width, "the longer side did not take the bubble width");
-            assertEquals(308, preferred.height, "the aspect ratio was not kept");
+                fitWidth.doClick();
+                assertTrue(fitWidth.isSelected());
+                Dimension stretched = pane[0].getPreferredSize();
+                assertEquals(624, stretched.width, "the longer side did not take the bubble width");
+                assertEquals(308, stretched.height, "the aspect ratio was not kept");
+                Icon stretchedIcon = imageLabel.getIcon();
+                assertEquals(600, stretchedIcon.getIconWidth());
+                assertEquals(300, stretchedIcon.getIconHeight());
+
+                fitWidth.doClick();
+                assertFalse(fitWidth.isSelected());
+                Dimension restored = pane[0].getPreferredSize();
+                assertEquals(224, restored.width, "second click did not restore the original width");
+                assertEquals(108, restored.height, "second click did not restore the original height");
+                Icon restoredIcon = imageLabel.getIcon();
+                assertEquals(200, restoredIcon.getIconWidth());
+                assertEquals(100, restoredIcon.getIconHeight());
+
+                fitWidth.doClick();
+                assertTrue(fitWidth.isSelected());
+                Dimension restretched = pane[0].getPreferredSize();
+                assertEquals(624, restretched.width, "third click did not stretch again");
+                assertEquals(308, restretched.height, "third click did not keep the aspect ratio");
+            });
         } finally {
             SwingUtilities.invokeAndWait(() -> pane[0].removeNotify());
         }

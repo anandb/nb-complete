@@ -38,6 +38,9 @@
   help menu on both left and right click.
 - **Open as Markdown Project icon**: replaced the document icon (`markdown_project.svg` and
   `markdown_project_dark.svg`) with a theme-aware open folder carrying `MD`.
+- **Image Fit Width toggle**: right-clicking an inline chat image and selecting **Fit Width** now
+  toggles between stretched fit-width display and the image's original dimensions (with a check
+  mark showing the active state).
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks

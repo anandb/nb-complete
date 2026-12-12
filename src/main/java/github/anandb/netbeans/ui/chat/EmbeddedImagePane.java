@@ -24,6 +24,7 @@ import java.util.Objects;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
@@ -69,11 +70,11 @@ final class EmbeddedImagePane extends JPanel {
     private final JLabel label = new JLabel();
     private final JMenuItem openInBrowserItem = new JMenuItem(
             NbBundle.getMessage(UIBundle.class, "LBL_OpenImageInBrowser"));
-    private final JMenuItem fitWidthItem = new JMenuItem(
+    private final JCheckBoxMenuItem fitWidthItem = new JCheckBoxMenuItem(
             NbBundle.getMessage(UIBundle.class, "LBL_FitImageWidth"));
     /** Decoded raster at full size; display fitting copies it smaller. */
     private BufferedImage source;
-    /** True once the user chose Fit Width: the longer side becomes the bubble width. */
+    /** True while Fit Width is toggled on: the longer side becomes the bubble width. */
     private boolean fitWidth;
     /** Content width of the icon currently shown, or -1 before the first fit. */
     private int fittedWidth = -1;
@@ -81,6 +82,8 @@ final class EmbeddedImagePane extends JPanel {
     private byte[] externalBytes;
     /** True once an external conversion has been started; results are not retried. */
     private boolean externalQueued;
+    /** Incremented on each external rasterization request so stale completions are ignored. */
+    private int rasterGeneration;
     /** When this pane was created, so the log can report the time-to-image. */
     private final long createdNanos = System.nanoTime();
 
@@ -113,16 +116,17 @@ final class EmbeddedImagePane extends JPanel {
         });
         fitWidthItem.setEnabled(false);
         fitWidthItem.addActionListener(e -> {
-            LOG.info("Image: fit width action for {0}", describe());
-            fitWidth = true;
+            fitWidth = fitWidthItem.isSelected();
+            LOG.info("Image: fit width {0} for {1}", fitWidth ? "on" : "off", describe());
             fittedWidth = -1;
             int width = availableWidth();
             if (externalBytes != null && ExternalRasterizer.isSvg(mimeType)) {
-                externalQueued = false; // rasterize the vector again at the larger size
+                externalQueued = false; // rasterize the vector again at the target size
                 rasterizePendingExternal(width);
             } else {
                 fitTo(width);
                 revalidate();
+                repaintContainer();
             }
         });
         JPopupMenu menu = new JPopupMenu();
@@ -291,6 +295,7 @@ final class EmbeddedImagePane extends JPanel {
             return; // componentResized retries after the first layout
         }
         externalQueued = true;
+        int generation = ++rasterGeneration;
         byte[] payload = externalBytes;
         boolean fitToWidth = fitWidth;
         DECODE_RP.post(() -> {
@@ -303,8 +308,12 @@ final class EmbeddedImagePane extends JPanel {
                 image = null;
             }
             BufferedImage raster = image;
-            SwingUtilities.invokeLater(() ->
-                    apply(raster, raster == null ? "unsupported format" : null));
+            SwingUtilities.invokeLater(() -> {
+                if (generation != rasterGeneration) {
+                    return;
+                }
+                apply(raster, raster == null ? "unsupported format" : null);
+            });
         });
     }
 
@@ -331,6 +340,16 @@ final class EmbeddedImagePane extends JPanel {
         fitTo(availableWidth());
         // The first layout measured the placeholder, so the bubble needs one more pass.
         revalidate();
+        repaintContainer();
+    }
+
+    private void repaintContainer() {
+        Container parent = getParent();
+        if (parent != null) {
+            parent.repaint();
+        } else {
+            repaint();
+        }
     }
 
     /**
@@ -462,6 +481,8 @@ final class EmbeddedImagePane extends JPanel {
 
     private void showFallback(String reason) {
         openInBrowserItem.setEnabled(false);
+        fitWidth = false;
+        fitWidthItem.setSelected(false);
         fitWidthItem.setEnabled(false);
         label.setIcon(null);
         label.setForeground(placeholderColor());

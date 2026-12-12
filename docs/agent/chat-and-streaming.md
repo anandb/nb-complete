@@ -69,9 +69,10 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   engines supported); `text/x-gnuplot` runs the script under a `pngcairo` terminal at 1024×768,
   falling back to `png`. The IDE writes the gnuplot terminal/output, so a
   script that sets its own output yields no image.
-  Right-clicking an image offers **Fit Width**, which sets the display so the longer side is
-  the bubble content width and the other keeps the aspect ratio (the only mode that enlarges a
-  small image), and **Open in Browser**: formats a browser renders (PNG, JPEG,
+  Right-clicking an image offers **Fit Width**, a toggle that sets the display so the longer
+  side is the bubble content width and the other keeps the aspect ratio (the only mode that
+  enlarges a small image; toggling it off restores the original dimensions), and **Open in
+  Browser**: formats a browser renders (PNG, JPEG,
   GIF, WebP, SVG) are written from the original payload, so SVG stays vector and raster keeps
   full resolution; DOT/gnuplot write the converted PNG. The bytes are cached under
   `beanbot-image-<xxHash64>` in the temp directory and reused across clicks and sessions (the
