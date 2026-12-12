@@ -32,7 +32,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -79,6 +78,7 @@ import github.anandb.netbeans.support.MapperSupplier;
 import github.anandb.netbeans.support.ModelIdNormalizer;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;
+import github.anandb.netbeans.support.SessionTimestamps;
 import github.anandb.netbeans.support.SlidingTask;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
@@ -598,6 +598,11 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     @Override
+    public String getLastViewedSessionId() {
+        return metadata.lastViewedSessionId();
+    }
+
+    @Override
     public String getCurrentSessionDirectory() {
         return lastProjectDir;
     }
@@ -667,7 +672,21 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .thenApply(SessionManager::rootSessionsOnly)
                 .thenApply(sessions -> isBlank(directory)
                         ? sessions : retainSessionsForDirectories(sessions, List.of(directory)))
+                .thenApply(SessionManager::sortByUpdatedAtDesc)
                 .thenApply(SessionManager::limitSessions);
+    }
+
+    /**
+     * Sorts sessions newest-first by {@code updatedAt}. Uses stable TimSort so rows with
+     * equal or absent ({@code 0L}) timestamps preserve their existing order (for example
+     * locally-tracked sessions ordered newest-first by {@link SessionStore}).
+     */
+    static List<Session> sortByUpdatedAtDesc(List<Session> sessions) {
+        List<Session> sorted = new ArrayList<>(sessions);
+        sorted.sort((s1, s2) -> Long.compare(
+                SessionTimestamps.parseNanos(s2.updatedAt()),
+                SessionTimestamps.parseNanos(s1.updatedAt())));
+        return sorted;
     }
 
     /** A paging server can repeat a row on a page boundary; one dropdown entry per id. */
@@ -778,6 +797,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         LOG.fine("getSessionsForDirectories: querying {0} directories: {1}", directories.size(), directories);
         return getSessionsBatched(directories, 2, 0)
                 .thenApply(SessionManager::distinctById)
+                .thenApply(SessionManager::sortByUpdatedAtDesc)
                 .orTimeout(3, TimeUnit.MINUTES);
     }
 
@@ -868,6 +888,10 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     s.parentID(), s.updatedAt(), s.mcpServers(),
                                     s.configOptions(), s.models(), s.modes());
                             LOG.info("session/new reconstructed session, id is now: {0}", s.id());
+                        }
+
+                        if (StringUtils.isBlank(s.updatedAt())) {
+                            s = s.withUpdatedAt(Instant.now().toString());
                         }
 
                         // Log models and modes if present
@@ -1463,10 +1487,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     return getSessionsForDirectories(openProjectDirs);
                 })
                 .thenAccept(sessions -> {
-                    List<Session> filteredSessions = new ArrayList<>(sessions);
-                    filteredSessions.sort((s1, s2) ->
-                        Long.compare(parseTimestamp(s2.updatedAt()), parseTimestamp(s1.updatedAt()))
-                    );
+                    List<Session> filteredSessions = sortByUpdatedAtDesc(sessions);
 
                     LOG.info("refreshSessions: got {0} sessions", filteredSessions.size());
                     cacheManager.setCachedSessions(filteredSessions, agentName(), false);
@@ -1944,6 +1965,7 @@ public class SessionManager implements SessionQuery, SessionControl,
      * until the next {@code session/list}.
      */
     private void dropSessionLocally(String sessionId) {
+        metadata.clearLastViewedSessionIdIfMatches(sessionId);
         if (sessionId.equals(currentSessionId)) {
             closeSession();
         }
@@ -2269,6 +2291,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (modelId != null) {
             modelBySession.put(sessionId, modelId);
         }
+        metadata.setLastViewedSessionId(sessionId);
         events.sessionLoaded(sessionId, options, isStartup);
     }
 
@@ -2568,22 +2591,6 @@ public class SessionManager implements SessionQuery, SessionControl,
             cause = cause.getCause();
         }
         return false;
-    }
-
-    private long parseTimestamp(String ts) {
-        if (ts == null) return 0;
-        try {
-            // Use full nanosecond resolution rather than truncating to millis: two
-            // sessions updated within the same millisecond (e.g. a sub-agent spawned
-            // by a tool call) would otherwise compare equal, yielding an unstable
-            // "most recent" sort order. Preserving fractional-second precision keeps
-            // the comparison deterministic even for near-simultaneous updates.
-            Instant inst = OffsetDateTime.parse(ts).toInstant();
-            return inst.getEpochSecond() * 1_000_000_000L + inst.getNano();
-        } catch (Exception e) {
-            LOG.warn("Failed to parse timestamp: {0}", ts, e);
-            return 0;
-        }
     }
 
     private boolean isInvalidParamsError(Throwable t) {

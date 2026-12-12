@@ -20,6 +20,14 @@ public interface SessionQuery {
     /** Returns the current active session ID, or null if no session is active. */
     String getCurrentSessionId();
 
+    /**
+     * Returns the persisted last viewed session ID for the active harness, or null when none
+     * is recorded. Memory-backed via {@link SessionStore}, safe to call from the EDT.
+     */
+    default String getLastViewedSessionId() {
+        return null;
+    }
+
     /** Returns the working directory of the current session, or null. */
     String getCurrentSessionDirectory();
 

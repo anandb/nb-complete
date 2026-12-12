@@ -171,13 +171,21 @@ content.
   20-row cap counts roots, not subagents.
 - `session/list` loads the **first page only**, filters rows to the queried directory via
   `retainSessionsForDirectories` (canonical/native-form path comparison, plus WSL mount paths on
-  Windows) **before** truncating, and caps the dropdown at `SESSION_LIST_LIMIT` (20) rows:
+  Windows) and sorts by `updatedAt` descending (`SessionTimestamps.parseNanos`) **before**
+  truncating to `SESSION_LIST_LIMIT` (20) rows:
   `SessionManager.getSessionsOnce` calls `rpcClient.getSessions(directory, null)` once,
   `distinctById` drops a duplicate id, `rootSessionsOnly` drops subagents, directory filtering
-  drops off-project rows from harnesses that ignore `params.cwd`, and `limitSessions` truncates.
-  `getSessionsForDirectories` deduplicates again across directories via `distinctById`.
+  drops off-project rows from harnesses that ignore `params.cwd`, `sortByUpdatedAtDesc` orders
+  newest-first, and `limitSessions` truncates.
+  `getSessionsForDirectories` deduplicates and sorts again across directories.
   `nextCursor` is deliberately not followed — loading every page floods the dropdown with the
   user's whole history. Do NOT reintroduce cursor pagination.
+- The last viewed session id per harness is persisted in the H2 `harness_state` table via
+  `SessionStore` (loaded into memory at startup by `H2UsageStatsStore.load()` so EDT reads never
+  touch disk). `SessionManager.notifySessionLoaded` records it, `dropSessionLocally` clears it on
+  explicit deletion, and `closeSession()` preserves it so IDE shutdown does not wipe it. On
+  startup (`currentSessionId == null`), `SessionLifecycleHandler.onSessionListUpdated` restores
+  that session if it is visible in the dropdown before falling back to index `0`.
 - `onSessionRenamed` must capture `wasSelected` BEFORE replacing the dropdown
   item: the replacement removes the object that was selected, which clears the
   combo selection, and the closed dropdown then renders blank or the old title.

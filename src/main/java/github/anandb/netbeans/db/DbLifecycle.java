@@ -60,8 +60,10 @@ final class DbLifecycle {
      * Version 9 adds the {@code message_usage} table for goose's per-message
      * {@code message_usage} custom notification; purely additive, so released
      * rows are untouched and no migration branch is needed.
+     * Version 10 adds the {@code harness_state} table for per-harness UI state
+     * (last viewed session id); purely additive, so no migration branch is needed.
      */
-    private static final int SCHEMA_VERSION = 9;
+    private static final int SCHEMA_VERSION = 10;
 
     /**
      * Open attempts allowed per process: the startup attempt plus the single

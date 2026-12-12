@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -46,6 +47,15 @@ final class SessionDatasets {
      * "unknown" rather than "clear".
      */
     private volatile boolean metadataLoaded;
+
+    /** Last viewed session id per harness bucket, memory-backed for EDT reads. */
+    private final Map<String, String> lastViewedSessions = new ConcurrentHashMap<>();
+
+    /**
+     * Harness buckets whose last viewed session was written after the last cache load.
+     * A write that races startup must not be overwritten by the older database snapshot.
+     */
+    private final Set<String> lastViewedDirty = ConcurrentHashMap.newKeySet();
 
     private final Logger log;
 
@@ -272,6 +282,56 @@ final class SessionDatasets {
             metadata.put(entry.getKey(), Collections.unmodifiableMap(newestFirst));
         }
         metadataLoaded = true;
+    }
+
+    String lastViewedSessionId(String harnessId) {
+        return lastViewedSessions.get(SessionStore.bucketName(harnessId));
+    }
+
+    void setLastViewedSessionId(Db db, String harnessId, String sessionId) {
+        String bucket = SessionStore.bucketName(harnessId);
+        lastViewedDirty.add(bucket);
+        if (sessionId == null || sessionId.isBlank()) {
+            lastViewedSessions.remove(bucket);
+            db.runDb(() -> {
+                try (PreparedStatement ps = db.connection().prepareStatement(Sql.get("delete_harness_state"))) {
+                    ps.setString(1, bucket);
+                    ps.executeUpdate();
+                } catch (SQLException e) {
+                    log.log(Level.WARNING, "Failed to clear last viewed session for {0}", bucket, e);
+                }
+            });
+            return;
+        }
+        lastViewedSessions.put(bucket, sessionId);
+        db.runDb(() -> {
+            try (PreparedStatement ps = db.connection().prepareStatement(Sql.get("merge_harness_state"))) {
+                ps.setString(1, bucket);
+                ps.setString(2, sessionId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                log.log(Level.WARNING, "Failed to save last viewed session for {0}", bucket, e);
+            }
+        });
+    }
+
+    void loadHarnessState(Db db) throws SQLException {
+        Map<String, String> loaded = new HashMap<>();
+        try (PreparedStatement ps = db.connection().prepareStatement(Sql.get("select_all_harness_state"));
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String bucket = SessionStore.bucketName(rs.getString(1));
+                String sessionId = rs.getString(2);
+                if (sessionId != null && !sessionId.isBlank()) {
+                    loaded.put(bucket, sessionId);
+                }
+            }
+        }
+        loaded.forEach((bucket, sessionId) -> {
+            if (!lastViewedDirty.contains(bucket)) {
+                lastViewedSessions.put(bucket, sessionId);
+            }
+        });
     }
 
     void upsertSessionMeta(Db db, String bucket, String sessionId, SessionMetadata meta,

@@ -307,6 +307,7 @@ class SessionManagerTest {
 
         private final List<String> history = new ArrayList<>();
         private final Map<String, Map<String, SessionMetadata>> metadata = new LinkedHashMap<>();
+        private final Map<String, String> lastViewed = new LinkedHashMap<>();
 
         @Override
         public void load() {
@@ -352,6 +353,21 @@ class SessionManagerTest {
                 }
             });
             metadata.put(SessionStore.bucketName(harnessId), next);
+        }
+
+        @Override
+        public String lastViewedSessionId(String harnessId) {
+            return lastViewed.get(SessionStore.bucketName(harnessId));
+        }
+
+        @Override
+        public void setLastViewedSessionId(String harnessId, String sessionId) {
+            String bucket = SessionStore.bucketName(harnessId);
+            if (sessionId == null || sessionId.isBlank()) {
+                lastViewed.remove(bucket);
+            } else {
+                lastViewed.put(bucket, sessionId);
+            }
         }
     }
 
@@ -2864,5 +2880,83 @@ class SessionManagerTest {
 
         assertEquals(List.of("shared"), sessions.stream().map(Session::id).toList(),
                 "merged multi-directory queries must deduplicate by session id");
+    }
+
+    @Test
+    void getSessionsSortsByUpdatedAtDescendingBeforeApplyingListLimit() throws Exception {
+        ObjectNode page = mapper.createObjectNode();
+        ArrayNode rows = mapper.createArrayNode();
+        // Server returns 25 sessions oldest-first; the 5 newest are beyond index 20.
+        for (int i = 1; i <= 25; i++) {
+            String ts = String.format("2026-12-12T00:%02d:00Z", i);
+            rows.add(mapper.createObjectNode()
+                    .put("sessionId", "s-" + i)
+                    .put("cwd", "/proj")
+                    .put("updatedAt", ts));
+        }
+        page.set("sessions", rows);
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions("/proj")
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(20, sessions.size(), "limit must cap at 20 after sorting");
+        assertEquals("s-25", sessions.get(0).id(), "newest session must sort first");
+        assertEquals("s-6", sessions.get(19).id(), "oldest 5 sessions must be the ones dropped");
+    }
+
+    @Test
+    void getSessionsSupportsTimestampAliasesAndCreatedAtFallbackWithoutOverwritingUpdatedAt() throws Exception {
+        JsonNode page = mapper.readTree("{\"sessions\":["
+                + "{\"sessionId\":\"created-only\",\"cwd\":\"/proj\",\"createdAt\":\"2026-12-10T00:00:00Z\"},"
+                + "{\"sessionId\":\"snake-updated\",\"cwd\":\"/proj\",\"updated_at\":\"2026-12-12T00:00:00\"},"
+                + "{\"sessionId\":\"both-fields\",\"cwd\":\"/proj\","
+                + "\"updatedAt\":\"2026-12-11T00:00:00Z\",\"createdAt\":\"2026-01-01T00:00:00Z\"}"
+                + "]}");
+        when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(page));
+
+        List<Session> sessions = sessionManager.getSessions("/proj")
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(List.of("snake-updated", "both-fields", "created-only"),
+                sessions.stream().map(Session::id).toList(),
+                "updated_at, updatedAt (not overwritten by createdAt), and createdAt fallback must sort descending");
+    }
+
+    @Test
+    void createSessionStampsUpdatedAtWhenServerOmitsIt() throws Exception {
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        mapper.createObjectNode().put("sessionId", "new-1").put("title", "New")));
+
+        Session created = sessionManager.createSession("/proj").get(5, TimeUnit.SECONDS);
+
+        assertNotNull(created.updatedAt(), "missing updatedAt on session/new must be stamped");
+        assertFalse(created.updatedAt().isBlank());
+    }
+
+    @Test
+    void lastViewedSessionRecordedOnLoadPreservedOnCloseAndClearedOnDelete() throws Exception {
+        seedCachedSession("s1", "/proj");
+        stubSessionLoad(mapper.createObjectNode());
+        when(processManager.isSessionDeleteSupported()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded();
+        assertEquals("s1", sessionManager.getLastViewedSessionId(),
+                "loading a session must record it as last viewed");
+
+        sessionManager.closeSession();
+        assertEquals("s1", sessionManager.getLastViewedSessionId(),
+                "closing a session (including IDE shutdown) must keep the last viewed id");
+
+        assertTrue(sessionManager.deleteSession("s1").get(5, TimeUnit.SECONDS));
+        assertNull(sessionManager.getLastViewedSessionId(),
+                "explicitly deleting the last viewed session must clear it");
     }
 }

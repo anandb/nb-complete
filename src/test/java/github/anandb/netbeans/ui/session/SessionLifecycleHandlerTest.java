@@ -646,4 +646,60 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
     }
 
+    @Test
+    void startupRestoresLastViewedSessionEvenWhenNotFirstInDropdown() throws Exception {
+        setUpMocks(false);
+        stubCurrent(null);
+        when(sessionControl.getLastViewedSessionId()).thenReturn("s2");
+        List<Session> list = sessions(session("s1", false), session("s2", false), session("s3", false));
+        when(sessionControl.getCustomTitle(anyString(), anyString()))
+                .thenAnswer(inv -> inv.getArgument(1));
+
+        SessionLifecycleHandler handler = newHandler();
+        handler.onSessionListUpdated(list);
+        flushEdt();
+
+        assertEquals("s2", ((SessionItem) sessionDropdown.getSelectedItem()).session().id(),
+                "startup must restore the persisted last viewed session");
+        verify(sessionControl).loadSession("s2");
+    }
+
+    @Test
+    void startupFallsBackToFirstVisibleWhenLastViewedIsHiddenOrMissing() throws Exception {
+        setUpMocks(false);
+        stubCurrent(null);
+        when(sessionControl.getLastViewedSessionId()).thenReturn("arch-last");
+        List<Session> list = sessions(session("vis-1", false), session("arch-last", true));
+        when(sessionControl.getCustomTitle(anyString(), anyString()))
+                .thenAnswer(inv -> inv.getArgument(1));
+
+        SessionLifecycleHandler handler = newHandler();
+        handler.onSessionListUpdated(list);
+        flushEdt();
+
+        assertEquals("vis-1", ((SessionItem) sessionDropdown.getSelectedItem()).session().id(),
+                "hidden last viewed session must fall back to the first visible session");
+        verify(sessionControl).loadSession("vis-1");
+    }
+
+    @Test
+    void startupDoesNotLoopOnFailedLastViewedSession() throws Exception {
+        setUpMocks(false);
+        stubCurrent(null);
+        when(sessionControl.getLastViewedSessionId()).thenReturn("s2");
+        List<Session> list = sessions(session("s1", false), session("s2", false));
+        when(sessionControl.getCustomTitle(anyString(), anyString()))
+                .thenAnswer(inv -> inv.getArgument(1));
+
+        SessionLifecycleHandler handler = newHandler();
+        handler.onSessionListUpdated(list);
+        flushEdt();
+        verify(sessionControl).loadSession("s2");
+
+        // Second refresh after s2 failed to load (currentId still null): must skip s2 and try s1.
+        handler.onSessionListUpdated(list);
+        flushEdt();
+        verify(sessionControl).loadSession("s1");
+    }
+
 }

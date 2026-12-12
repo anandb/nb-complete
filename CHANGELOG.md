@@ -46,6 +46,11 @@
   directories (using canonical/native-form path matching) before applying the 20-row dropdown cap
   and deduplicated across directories, so harnesses that ignore `params.cwd` (such as Antigravity)
   no longer leak off-project sessions (for example `/tmp`) into the dropdown.
+- **Session date/time sorting and restart restore**: sessions are now sorted by `updatedAt`
+  descending before the 20-row dropdown cap (with support for snake_case aliases, `createdAt`
+  fallback, zone-less ISO-8601, and numeric epoch timestamps, plus stamping newly created sessions
+  that omit `updatedAt`). The last viewed session per harness is persisted in the H2 database
+  (`harness_state`) and restored automatically when reopening the IDE.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 

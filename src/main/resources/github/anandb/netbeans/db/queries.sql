@@ -109,6 +109,15 @@ SELECT harness_id, model_id, name, description, last_seen FROM harness_model
 -- name: delete_harness_models
 DELETE FROM harness_model WHERE harness_id = ?
 
+-- name: select_all_harness_state
+SELECT harness_id, last_session_id FROM harness_state
+
+-- name: merge_harness_state
+MERGE INTO harness_state (harness_id, last_session_id) VALUES (?, ?)
+
+-- name: delete_harness_state
+DELETE FROM harness_state WHERE harness_id = ?
+
 -- name: select_meta_value
 SELECT meta_value FROM usage_meta WHERE meta_key = ?
 

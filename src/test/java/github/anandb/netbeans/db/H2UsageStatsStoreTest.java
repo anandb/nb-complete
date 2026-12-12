@@ -187,7 +187,7 @@ class H2UsageStatsStoreTest {
         assertEquals(1, totals.size());
         assertEquals(5, totals.get(0).calls(), "the legacy turn aggregate still sums with the new row");
         assertEquals(0, totals.get(0).failures(), "legacy rows are treated as successful");
-        assertEquals("9", upgradedScalarVersion(fileUrl));
+        assertEquals("10", upgradedScalarVersion(fileUrl));
 
         try (Connection c = DriverManager.getConnection(fileUrl);
                 Statement st = c.createStatement();
@@ -617,8 +617,8 @@ class H2UsageStatsStoreTest {
         upgraded.recordUsageUpdate(new UsageUpdateRow(att("s1", "pi", "m1", "/proj/a"), NOW, 20, null, 0.6, "USD"));
         assertEquals(0.6, upgraded.query(1, null, NOW).totalCost(), 1e-9);
 
-        assertEquals("9", upgradedScalarVersion(fileUrl),
-                "version 9 adds the message_usage table on top of the tool-call columns");
+        assertEquals("10", upgradedScalarVersion(fileUrl),
+                "version 10 adds the harness_state table on top of version 9");
         upgraded.shutdown();
     }
 
@@ -640,7 +640,7 @@ class H2UsageStatsStoreTest {
         H2UsageStatsStore upgraded = new H2UsageStatsStore(fileUrl);
         upgraded.load();
         assertEquals(List.of(new AvailableModel("a", "A", null)), upgraded.getModels("omp"));
-        assertEquals("9", upgradedScalarVersion(fileUrl));
+        assertEquals("10", upgradedScalarVersion(fileUrl));
         try (Connection c = DriverManager.getConnection(fileUrl);
                 Statement st = c.createStatement();
                 ResultSet rs = st.executeQuery(
@@ -1433,6 +1433,71 @@ class H2UsageStatsStoreTest {
         assertNotNull(root.get("modelList.bad", null), "a bad key is kept for inspection");
         assertNull(root.get("pinnedMessages.good", null), "the readable key is deleted");
         assertTrue(store.isPinned("good", "m1"));
+    }
+
+    @Test
+    void lastViewedSessionPersistsAcrossReopenAndSurvivesReset(@TempDir Path tempDir) {
+        String fileUrl = "jdbc:h2:" + tempDir.resolve("last-viewed").toAbsolutePath().toString().replace('\\', '/');
+        H2UsageStatsStore first = new H2UsageStatsStore(fileUrl);
+        try {
+            first.load();
+            assertNull(first.lastViewedSessionId("agy"));
+
+            first.setLastViewedSessionId("agy", "sess-42");
+            first.setLastViewedSessionId("omp", "omp-7");
+            assertEquals("sess-42", first.lastViewedSessionId("agy"));
+            assertTrue(first.resetAll(), "resetAll clears usage stats only");
+            first.flush();
+        } finally {
+            first.shutdown();
+        }
+
+        H2UsageStatsStore reopened = new H2UsageStatsStore(fileUrl);
+        try {
+            reopened.load();
+            assertEquals("sess-42", reopened.lastViewedSessionId("agy"),
+                    "last viewed session must survive restart and resetAll");
+            assertEquals("omp-7", reopened.lastViewedSessionId("omp"));
+
+            reopened.setLastViewedSessionId("agy", null);
+            assertNull(reopened.lastViewedSessionId("agy"));
+            reopened.flush();
+        } finally {
+            reopened.shutdown();
+        }
+
+        H2UsageStatsStore afterClear = new H2UsageStatsStore(fileUrl);
+        try {
+            afterClear.load();
+            assertNull(afterClear.lastViewedSessionId("agy"), "clearing must remove the row");
+            assertEquals("omp-7", afterClear.lastViewedSessionId("omp"));
+        } finally {
+            afterClear.shutdown();
+        }
+    }
+
+    @Test
+    void lastViewedSessionWriteBeforeLoadIsNotOverwrittenByOlderSnapshot(@TempDir Path tempDir) {
+        String fileUrl = "jdbc:h2:" + tempDir.resolve("last-viewed-race").toAbsolutePath().toString().replace('\\', '/');
+        H2UsageStatsStore seed = new H2UsageStatsStore(fileUrl);
+        try {
+            seed.load();
+            seed.setLastViewedSessionId("agy", "old-sess");
+            seed.flush();
+        } finally {
+            seed.shutdown();
+        }
+
+        H2UsageStatsStore racing = new H2UsageStatsStore(fileUrl);
+        try {
+            // Write arrives before load() finishes reading the older DB row.
+            racing.setLastViewedSessionId("agy", "new-sess");
+            racing.load();
+            assertEquals("new-sess", racing.lastViewedSessionId("agy"),
+                    "in-memory write racing startup load must win over older snapshot");
+        } finally {
+            racing.shutdown();
+        }
     }
 
     private static Preferences prefs() {

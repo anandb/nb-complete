@@ -221,6 +221,7 @@ public class H2UsageStatsStore
         call(() -> {
             sessions.loadHistory(sessionDb);
             sessions.loadMetadata(sessionDb);
+            sessions.loadHarnessState(sessionDb);
             loadPins();
             loadModels();
             return null;
@@ -277,6 +278,16 @@ public class H2UsageStatsStore
     @Override
     public void saveSessionMetadataBulk(String harnessId, Map<String, SessionMetadata> updates) {
         sessions.saveSessionMetadataBulk(sessionDb, harnessId, updates);
+    }
+
+    @Override
+    public String lastViewedSessionId(String harnessId) {
+        return sessions.lastViewedSessionId(harnessId);
+    }
+
+    @Override
+    public void setLastViewedSessionId(String harnessId, String sessionId) {
+        sessions.setLastViewedSessionId(sessionDb, harnessId, sessionId);
     }
 
     // ---- PinnedMessageControl and ModelListControl ----

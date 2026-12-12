@@ -99,4 +99,20 @@ public interface SessionStore {
         }
         updates.forEach((sessionId, metadata) -> saveSessionMetadata(harnessId, sessionId, metadata));
     }
+
+    /**
+     * Persisted last viewed session id for {@code harnessId}, or null when none is recorded.
+     * Memory only, never blocks.
+     */
+    default String lastViewedSessionId(String harnessId) {
+        return null;
+    }
+
+    /**
+     * Records the last viewed session id for {@code harnessId}, or clears it when
+     * {@code sessionId} is null or blank. Updates memory immediately and persists
+     * asynchronously.
+     */
+    default void setLastViewedSessionId(String harnessId, String sessionId) {
+    }
 }

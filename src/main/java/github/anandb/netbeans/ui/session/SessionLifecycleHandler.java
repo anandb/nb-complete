@@ -617,9 +617,23 @@ public class SessionLifecycleHandler implements SessionListener {
                         // refresh after each refusal, walk the whole list — so fall
                         // through to the WelcomeScreen instead.
                         boolean canLoad = sessionService.get().canLoadSessions();
+                        SessionItem lastViewedMatch = null;
+                        if (canLoad && currentId == null) {
+                            String lastViewedId = sessionService.get().getLastViewedSessionId();
+                            if (lastViewedId != null && !lastViewedId.equals(lastAutoLoadSessionId)) {
+                                for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
+                                    SessionItem item = sessionDropdown.getItemAt(i);
+                                    if (item != null && lastViewedId.equals(item.session().id())
+                                            && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
+                                        lastViewedMatch = item;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         String prevDir = sessionService.get().getCurrentSessionDirectory();
                         SessionItem sameProjectMatch = null;
-                        for (int i = 0; canLoad && i < sessionDropdown.getItemCount(); i++) {
+                        for (int i = 0; canLoad && lastViewedMatch == null && i < sessionDropdown.getItemCount(); i++) {
                             SessionItem item = sessionDropdown.getItemAt(i);
                             if (item != null && prevDir != null
                                     && prevDir.equals(item.session().effectiveDirectory())
@@ -631,7 +645,7 @@ public class SessionLifecycleHandler implements SessionListener {
                         }
                         // Exclude archived sessions from the fallback unless the
                         // show-archived toggle is active.
-                        SessionItem fallback = sameProjectMatch;
+                        SessionItem fallback = lastViewedMatch != null ? lastViewedMatch : sameProjectMatch;
                         if (fallback == null && canLoad) {
                             for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                                 SessionItem item = sessionDropdown.getItemAt(i);
@@ -643,8 +657,8 @@ public class SessionLifecycleHandler implements SessionListener {
                             }
                         }
                         if (fallback != null) {
-                            LOG.fine("Auto-selecting fallback session: {0} (sameProject={1})",
-                                    fallback.session().id(), sameProjectMatch != null);
+                            LOG.fine("Auto-selecting fallback session: {0} (lastViewed={1}, sameProject={2})",
+                                    fallback.session().id(), lastViewedMatch != null, sameProjectMatch != null);
                             statusController.setInputEnabled(false);
                             lastAutoLoadSessionId = fallback.session().id();
                             sessionDropdown.setSelectedItem(fallback);

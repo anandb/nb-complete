@@ -3,6 +3,8 @@ package github.anandb.netbeans.model;
 import java.io.File;
 import org.apache.commons.lang3.StringUtils;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
@@ -20,6 +22,31 @@ public record Session(
     ModelsInfo models,
     ModesInfo modes
 ) {
+    /**
+     * Deserializes a session from JSON, accepting snake_case aliases for {@code updatedAt}
+     * and falling back to {@code createdAt}/{@code created_at} only when {@code updatedAt}
+     * is absent or blank.
+     */
+    @JsonCreator
+    public static Session fromJson(
+            @JsonProperty("sessionId") String id,
+            @JsonProperty("title") String title,
+            @JsonProperty("cwd") String cwd,
+            @JsonProperty("directory") String directory,
+            @JsonProperty("parentID") String parentID,
+            @JsonProperty("updatedAt")
+            @JsonAlias({"updated_at", "lastUpdatedAt", "last_updated_at"}) String updatedAt,
+            @JsonProperty("createdAt")
+            @JsonAlias({"created_at"}) String createdAt,
+            @JsonProperty("mcpServers") List<Object> mcpServers,
+            @JsonProperty("configOptions") List<SessionConfigOption> configOptions,
+            @JsonProperty("models") ModelsInfo models,
+            @JsonProperty("modes") ModesInfo modes) {
+        String effectiveUpdatedAt = !StringUtils.isBlank(updatedAt) ? updatedAt : createdAt;
+        return new Session(id, title, cwd, directory, parentID, effectiveUpdatedAt,
+                mcpServers, configOptions, models, modes);
+    }
+
     public String effectiveDirectory() {
         return cwd() != null ? cwd() : directory();
     }
@@ -35,6 +62,12 @@ public record Session(
     /** Creates a copy with models and modes filled in. */
     public Session withModelsAndModes(ModelsInfo models, ModesInfo modes) {
         return new Session(id, title, cwd, directory, parentID, updatedAt,
+                mcpServers, configOptions, models, modes);
+    }
+
+    /** Creates a copy with {@code updatedAt} replaced. */
+    public Session withUpdatedAt(String newUpdatedAt) {
+        return new Session(id, title, cwd, directory, parentID, newUpdatedAt,
                 mcpServers, configOptions, models, modes);
     }
 }

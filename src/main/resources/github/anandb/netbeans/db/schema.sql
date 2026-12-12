@@ -133,6 +133,12 @@ CREATE TABLE IF NOT EXISTS harness_model (
     PRIMARY KEY (harness_id, position)
 );
 
+-- Per-harness UI state that survives IDE restarts (currently the last viewed session id).
+CREATE TABLE IF NOT EXISTS harness_state (
+    harness_id VARCHAR(128) PRIMARY KEY,
+    last_session_id VARCHAR(512)
+);
+
 CREATE INDEX IF NOT EXISTS idx_usage_update_ts ON usage_update (captured_at);
 CREATE INDEX IF NOT EXISTS idx_prompt_usage_ts ON prompt_usage (captured_at);
 CREATE INDEX IF NOT EXISTS idx_message_event_ts ON message_event (captured_at);

@@ -159,6 +159,50 @@ final class SessionMetadataStore {
         update(sessionId, m -> new SessionMetadata(m.title(), used + "," + size, m.hidden(), m.cwd()));
     }
 
+    /** Persisted last viewed session id for the current harness, or null when none is stored. */
+    String lastViewedSessionId() {
+        SessionStore store = store();
+        if (store == null) {
+            return null;
+        }
+        String harness = harnessId.get();
+        String id = store.lastViewedSessionId(harness);
+        if (id == null && harness != null) {
+            id = store.lastViewedSessionId(null);
+        }
+        return id;
+    }
+
+    /** Records the last viewed session id for the current harness. */
+    void setLastViewedSessionId(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        SessionStore store = store();
+        if (store == null) {
+            return;
+        }
+        store.setLastViewedSessionId(harnessId.get(), sessionId);
+    }
+
+    /** Clears the persisted last viewed session id when it matches {@code sessionId}. */
+    void clearLastViewedSessionIdIfMatches(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        SessionStore store = store();
+        if (store == null) {
+            return;
+        }
+        String harness = harnessId.get();
+        if (sessionId.equals(store.lastViewedSessionId(harness))) {
+            store.setLastViewedSessionId(harness, null);
+        }
+        if (harness != null && sessionId.equals(store.lastViewedSessionId(null))) {
+            store.setLastViewedSessionId(null, null);
+        }
+    }
+
     /**
      * Restores the locally-created sessions into the cache manager, newest first.
      * Only meaningful for a harness without {@code session/list}: every session it
