@@ -329,6 +329,9 @@ class HarnessCatalogTest {
         assertTrue(HarnessCatalog.OMP.supportsMcpServer());
         assertTrue(HarnessCatalog.OMP.supportsSessionSetMode());
         assertTrue(HarnessCatalog.OMP.supportsSessionList());
+        // omp folds harness-injected reminders into the user turn and replays them
+        // as user_message_chunk on session/load; strip them from user bubbles.
+        assertTrue(HarnessCatalog.OMP.stripsSystemReminders());
         assertEquals("powershell -c \"irm https://omp.sh/install.ps1 | iex\"", HarnessCatalog.OMP.installWindows());
         assertEquals("curl -fsSL https://omp.sh/install | sh", HarnessCatalog.OMP.installLinux());
         assertEquals("https://omp.sh/docs/acp", HarnessCatalog.OMP.docsUrl());

@@ -12,7 +12,8 @@
 Harnesses send user text back with extra blocks attached. Two kinds matter:
 
 - `<metadata>` blocks and HTML comments, added by the harness or by a wrapper.
-- `<system-reminder>` blocks, which Kimi Code folds into the echoed user text.
+- `<system-reminder>` blocks, which Kimi Code and Oh My Pi fold into the echoed
+  user text (Oh My Pi also replays them as `user_message_chunk` on `session/load`).
 
 Rendering either kind clutters the transcript and makes the user's own message
 look different from what they typed. Stripping everything is also wrong: some
@@ -27,7 +28,7 @@ pass that would clean it up.
 
 - `<metadata>` and HTML-comment blocks are always stripped.
 - `<system-reminder>` blocks are stripped only for a harness whose catalog entry
-  sets `stripsSystemReminders` (currently Kimi Code). `MessageBubble` takes the
+  sets `stripsSystemReminders` (currently Kimi Code and Oh My Pi). `MessageBubble` takes the
   flag from `BubbleFactory`, which reads `ProcessControl.getCapabilities()`.
 - The strip runs through `ToolDataExtractor.stripMessageNoise`.
 - A user bubble left empty after stripping is dropped at add time in
@@ -42,7 +43,7 @@ pass that would clean it up.
 - **Always strip `<system-reminder>`.** Rejected: harnesses that need the
   reminder would lose content the model is supposed to see, and the plugin
   cannot tell which echo is which.
-- **Never strip.** Rejected: metadata blocks and Kimi's folded reminders leak
+- **Never strip.** Rejected: metadata blocks and folded reminders leak
   into every user bubble.
 - **Strip only at render time, not on copy.** Rejected: users copy a message and
   get blocks they never saw.

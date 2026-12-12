@@ -11,6 +11,7 @@ harnesses:
     docsUrl: "https://omp.sh/docs/acp"
     supportsMessageIds: true
     supportsSessionSetMode: true
+    stripsSystemReminders: true
     mcpAuth: none
     install:
       windows: "powershell -c \"irm https://omp.sh/install.ps1 | iex\""

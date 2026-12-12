@@ -119,6 +119,11 @@ are permanent" exclusion: it made a load that succeeds seconds later fail immedi
 extend the retry to other harnesses without re-measuring — so far only OMP has shown this
 transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are unchanged.
 
+OMP also folds harness-injected `<system-reminder>` blocks into the user turn and replays
+them as `user_message_chunk` on `session/load`. The catalog sets `stripsSystemReminders`,
+so a user bubble left empty after stripping is dropped instead of showing the reminder as
+the user's own text.
+
 ## ACP Server Working Directory (Experimental)
 
 - `projectSwitchRestart.enabled` is read at startup; changing it requires IDE restart. When on,

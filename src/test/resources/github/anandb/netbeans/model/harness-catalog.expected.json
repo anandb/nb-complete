@@ -28,7 +28,7 @@
     "docsUrl" : "https://omp.sh/docs/acp",
     "windowsInstallSubDirs" : [ "%LOCALAPPDATA%\\omp" ],
     "mcpAuth" : "NONE",
-    "stripsSystemReminders" : false,
+    "stripsSystemReminders" : true,
     "sendsSystemPromptAsThought" : false,
     "requiresModelInSettings" : false,
     "bootstrapModelId" : "",

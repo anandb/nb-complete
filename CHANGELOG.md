@@ -2,13 +2,6 @@
 
 ## v1.36.0-SNAPSHOT (Unreleased)
 
-### Changed
-- **Session and prompt state**: Stop is limited to a running prompt in the current session; session
-  updates and notifications keep their existing session-routing filters. Successful steering joins
-  the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
-
-## v1.35.1 / v1.35.0 (Changes since v1.34.0)
-
 ### Features
 - **Junie harness**: Junie joins the catalog with its `junie --acp=true` entry point. Initialize
   advertises session list/load/resume/fork/close/delete, image and embedded context, MCP servers
@@ -24,14 +17,23 @@
   `authenticate` is not implemented. A second prompt into a running turn is unverified, so
   mid-turn input queues when steering is unavailable. Verified against Junie 26.12.1 (4289.3)
   with `scripts/probe_acp.py`.
-- **Generic ACP in the harness selector**: the Options **Harness** dropdown now includes
-  **Generic ACP** (`unknown`) for a binary the catalog cannot identify. It is an explicit
-  choice: it survives path edits and is kept even when the binary name matches a catalog
-  harness, instead of falling back to detection.
+
+### Changed
 - **Clearer harness names**: the onboarding chooser, README and user guide now use the products'
   names — OpenAI Codex CLI, Gemini CLI, Claude Code, GitHub Copilot CLI, Grok CLI, Kiro CLI,
   Devin CLI, OpenHands CLI, Antigravity CLI, Muse Code, Junie CLI and Hermes Agent — and their
   guide pages are titled the same way.
+- **Session and prompt state**: Stop is limited to a running prompt in the current session; session
+  updates and notifications keep their existing session-routing filters. Successful steering joins
+  the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
+
+### Fixes
+- **Oh My Pi system reminders**: harness-injected `<system-reminder>` blocks replayed as user
+  messages are stripped from user bubbles instead of rendering as the user's own text.
+
+## v1.35.1 / v1.35.0 (Changes since v1.34.0)
+
+### Features
 - **Antigravity harness**: Antigravity joins the catalog with its `agy acp` entry point. Modes
   (Default, Accept edits, Auto, Plan), model and thinking-level config options, session
   list/load/resume/close/fork, permission requests and token usage all work. Mid-turn messages

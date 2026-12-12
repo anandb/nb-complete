@@ -276,7 +276,7 @@ divider and the input area (it must borrow space from the thread only).
   overload must delegate to the two-arg overload.
 - `<metadata>`/HTML-comment blocks are always stripped. `<system-reminder>` blocks are
   stripped only for a harness whose catalog entry sets `stripsSystemReminders` (Kimi
-  Code), because that harness folds them into echoed user text. `MessageBubble` takes
+  Code and Oh My Pi), because those harnesses fold them into echoed user text. `MessageBubble` takes
   the flag from `BubbleFactory`, which reads `ProcessControl.getCapabilities()`. A user
   bubble left empty after stripping is dropped at add time in
   `ChatThreadPanel.addSingleBubble` (user text renders immediately, so this needs no
