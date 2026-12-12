@@ -86,7 +86,7 @@ public final class PreferenceKeys {
     /** System property ({@code -D}) adding Help ▸ Force Holiday Button for testing. */
     public static final String HOLIDAY_TEST_PROP = "beanbot.holiday.test";
 
-    /** Set to "true" on install/upgrade, consumed once by ChatLayoutBuilder to flash the help button. */
+    /** Set to "true" on first install, cleared when the user clicks the help button or on upgrade. */
     public static final String HELP_FLASH_PENDING = "helpFlashPending";
 
     // Actions toggle keys (enabled by default)

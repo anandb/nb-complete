@@ -33,6 +33,9 @@
   file tools). Approvals are short-lived and one-shot; secret files and `.git`/`.hg`/`.mvn` writes
   remain hard-denied. Break mode enforces the active policy strictly with no escalation, and the
   Break-mode confirmation dialog now names the active policy and its effect on outside files.
+- **Help button behavior**: the toolbar help button now flashes only on first installs rather than
+  on every upgrade, with its blink duration doubled (`HELP_FLASH_TICKS` 48 -> 96), and opens the
+  help menu on both left and right click.
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks

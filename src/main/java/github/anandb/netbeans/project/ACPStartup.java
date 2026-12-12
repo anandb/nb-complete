@@ -17,6 +17,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.PreferencesMigrator;
 import java.util.logging.Level;
+import java.util.prefs.Preferences;
 import javax.swing.SwingUtilities;
 import org.openide.util.Lookup;
 import org.openide.windows.TopComponent;
@@ -103,15 +104,33 @@ public class ACPStartup implements Runnable {
                 NotificationDisplayer.Priority.LOW));
     }
 
+    /**
+     * Records a newly installed or upgraded plugin version and arms the help-button
+     * flash only on a first install (no previously recorded version).
+     *
+     * @return {@code true} when the version changed (install or upgrade), {@code false}
+     *         when the same version is already recorded
+     */
+    static boolean recordVersionChange(Preferences versionPrefs, Preferences flashPrefs, String currentVersion) {
+        String lastVersion = versionPrefs.get("lastVersion", "");
+        if (currentVersion.equals(lastVersion)) {
+            return false;
+        }
+        boolean firstInstall = lastVersion.isBlank();
+        LOG.info("New version detected ({0}), opening Assistant sidebar (docked left)...", currentVersion);
+        versionPrefs.put("lastVersion", currentVersion);
+        if (firstInstall) {
+            flashPrefs.put(PreferenceKeys.HELP_FLASH_PENDING, "true");
+        } else {
+            flashPrefs.put(PreferenceKeys.HELP_FLASH_PENDING, "false");
+        }
+        return true;
+    }
+
     private void checkVersionAndOpen() {
         String currentVersion = AgentUtils.getVersion();
-        String lastVersion = NbPreferences.forModule(ACPStartup.class).get("lastVersion", "");
-
-        if (!currentVersion.equals(lastVersion)) {
-            LOG.info("New version detected ({0}), opening Assistant sidebar (docked left)...", currentVersion);
-            NbPreferences.forModule(ACPStartup.class).put("lastVersion", currentVersion);
-            NbPreferences.forModule(PreferenceKeys.class).put(PreferenceKeys.HELP_FLASH_PENDING, "true");
-
+        if (recordVersionChange(NbPreferences.forModule(ACPStartup.class),
+                NbPreferences.forModule(PreferenceKeys.class), currentVersion)) {
             UpdateCheckerControl ucc = Lookup.getDefault().lookup(UpdateCheckerControl.class);
             if (ucc != null) {
                 ucc.onInstallOrUpgrade();

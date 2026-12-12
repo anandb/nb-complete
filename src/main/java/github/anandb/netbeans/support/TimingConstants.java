@@ -29,7 +29,7 @@ public final class TimingConstants {
     public static final int HELP_FLASH_INITIAL_DELAY_MS = 800;
 
     /** Number of flash toggle ticks for the help button. */
-    public static final int HELP_FLASH_TICKS = 48;
+    public static final int HELP_FLASH_TICKS = 96;
 
     /** Delay before the first session is loaded at startup (milliseconds).
      *  Lets the IDE and any running installer wizard finish settling before the

@@ -16,13 +16,13 @@ import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * Flashes a help button on startup for discoverability.
+ * Flashes a help button on first install for discoverability.
  * Self-contained — creates its own timer and cleans up when done.
  * Idempotent: calling {@link #flash} on an already-flashing button restarts
  * the flash cleanly, and {@link #stop} can be called externally to end it.
  */
 // DSL-CONTROLLER: not a view — flashTimer drives the help button's
-// "new-update" pulse animation. Stays imperative; the button it animates is
+// first-install pulse animation. Stays imperative; the button it animates is
 // bound by the future ChatToolbarSpec.
 final class HelpButtonFlash {
 

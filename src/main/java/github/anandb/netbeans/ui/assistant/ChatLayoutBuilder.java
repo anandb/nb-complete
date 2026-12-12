@@ -444,84 +444,7 @@ public final class ChatLayoutBuilder {
             NbBundle.getMessage(UIBundle.class, "HINT_QuickstartGuide"), null);
         helpBtn.setContentAreaFilled(false);
         helpBtn.setBorderPainted(false);
-        helpBtn.addActionListener(e -> {
-            PlatformBridge.prefStoreSafe()
-                    .put(PreferenceKeys.HELP_FLASH_PENDING, "false");
-            JPopupMenu helpPopup = new JPopupMenu();
-
-            JMenuItem openGuideItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_HelpOpenGuide"));
-            openGuideItem.setIcon(ThemeManager.getIcon("open-guide.svg", 16));
-            openGuideItem.addActionListener(ev -> UserGuideOpener.open(guideFallback(customGuideUrl)));
-            helpPopup.add(openGuideItem);
-
-            JMenuItem checkUpdatesItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_HelpCheckUpdates"));
-            checkUpdatesItem.addActionListener(ev -> {
-                UpdateCheckerControl updateChecker = PlatformBridge.serviceSafe(UpdateCheckerControl.class);
-                if (updateChecker == null) {
-                    topComponent.setStatus("STATUS_UpdateCheckerUnavailable");
-                } else {
-                    topComponent.setStatus("STATUS_CheckingForUpdates");
-                    updateChecker.checkNow().whenComplete((result, error) ->
-                        SwingUtilities.invokeLater(() -> {
-                            if (error != null || result == null
-                                    || result == UpdateCheckResult.CHECK_FAILED) {
-                                topComponent.setStatus("STATUS_UpdateCheckFailed");
-                            } else if (result == UpdateCheckResult.UPDATE_AVAILABLE) {
-                                topComponent.setStatus("STATUS_UpdateAvailable");
-                            } else if (result == UpdateCheckResult.UPDATE_SKIPPED) {
-                                topComponent.setStatus("STATUS_UpdateVersionSkipped");
-                            } else {
-                                topComponent.setStatus("STATUS_NoUpdatesAvailable");
-                            }
-                        }));
-                }
-            });
-            helpPopup.add(checkUpdatesItem);
-
-            JMenuItem shortcutsItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_HelpKeyboardShortcuts"));
-            shortcutsItem.addActionListener(ev -> KeyboardShortcutsDialog.show(topComponent));
-            helpPopup.add(shortcutsItem);
-
-            JMenuItem chooseAgentItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_HelpChooseAgent"));
-            chooseAgentItem.setIcon(ThemeManager.getIcon("run-harness.svg", 16));
-            chooseAgentItem.addActionListener(ev ->
-                CompletableFuture.runAsync(() -> {
-                    List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
-                    topComponent.showHarnessChooser(found);
-                }, SCAN_RP));
-            helpPopup.add(chooseAgentItem);
-
-            if (Boolean.getBoolean(PreferenceKeys.HOLIDAY_TEST_PROP)) {
-                JMenuItem forceHolidayItem = new JMenuItem(NbBundle.getMessage(
-                        UIBundle.class, "LBL_HelpForceHoliday"));
-                forceHolidayItem.setIcon(ThemeManager.getIcon(
-                        "holidays/pi-symbol.svg", 16));
-                forceHolidayItem.addActionListener(ev -> topComponent.forceHolidaySupport());
-                helpPopup.add(forceHolidayItem);
-            }
-
-            // The funding link lives on the composer toolbar (sprout icon), not here: a menu row
-            // is too easy to miss and a second entry would only split the same click.
-            helpPopup.addSeparator();
-            JMenuItem reportIssueItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "CTL_ReportIssue"));
-            reportIssueItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.issuesUrl(),
-                    "STATUS_IssueUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
-            helpPopup.add(reportIssueItem);
-
-            JMenuItem starOnGitHubItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "CTL_StarOnGitHub"));
-            starOnGitHubItem.setIcon(ThemeManager.getIcon("star.svg", 16));
-            starOnGitHubItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.projectUrl(),
-                    "STATUS_ProjectUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
-            helpPopup.add(starOnGitHubItem);
-
-            helpPopup.show(helpBtn, 0, helpBtn.getHeight());
-        });
+        wireLeftAndRightClick(helpBtn, () -> showHelpPopup(customGuideUrl));
 
         PulsingToggleButton breakModeBtn = UIUtils.createToggleToolbarButton("lock.svg", "take-break.svg",
                 NbBundle.getMessage(UIBundle.class, "HINT_BreakModeOff"));
@@ -980,6 +903,113 @@ public final class ChatLayoutBuilder {
         btn.setToolTipText(text);
         btn.getAccessibleContext().setAccessibleName(text);
         btn.getAccessibleContext().setAccessibleDescription(text);
+    }
+
+    /**
+     * Wires a toolbar button so both left-click (and keyboard activation via
+     * {@link JButton#addActionListener}) and right-click popup triggers run {@code openMenu}.
+     */
+    static void wireLeftAndRightClick(JButton button, Runnable openMenu) {
+        button.addActionListener(e -> openMenu.run());
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (isRightClickPopupTrigger(button, e)) {
+                    openMenu.run();
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (isRightClickPopupTrigger(button, e)) {
+                    openMenu.run();
+                }
+            }
+        });
+    }
+
+    private static boolean isRightClickPopupTrigger(JButton button, MouseEvent e) {
+        return button.isEnabled() && e.isPopupTrigger() && !SwingUtilities.isLeftMouseButton(e);
+    }
+
+    private void showHelpPopup(String customGuideUrl) {
+        HelpButtonFlash.stop(helpBtn);
+        PlatformBridge.prefStoreSafe()
+                .put(PreferenceKeys.HELP_FLASH_PENDING, "false");
+        JPopupMenu helpPopup = new JPopupMenu();
+
+        JMenuItem openGuideItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "LBL_HelpOpenGuide"));
+        openGuideItem.setIcon(ThemeManager.getIcon("open-guide.svg", 16));
+        openGuideItem.addActionListener(ev -> UserGuideOpener.open(guideFallback(customGuideUrl)));
+        helpPopup.add(openGuideItem);
+
+        JMenuItem checkUpdatesItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "LBL_HelpCheckUpdates"));
+        checkUpdatesItem.addActionListener(ev -> {
+            UpdateCheckerControl updateChecker = PlatformBridge.serviceSafe(UpdateCheckerControl.class);
+            if (updateChecker == null) {
+                topComponent.setStatus("STATUS_UpdateCheckerUnavailable");
+            } else {
+                topComponent.setStatus("STATUS_CheckingForUpdates");
+                updateChecker.checkNow().whenComplete((result, error) ->
+                    SwingUtilities.invokeLater(() -> {
+                        if (error != null || result == null
+                                || result == UpdateCheckResult.CHECK_FAILED) {
+                            topComponent.setStatus("STATUS_UpdateCheckFailed");
+                        } else if (result == UpdateCheckResult.UPDATE_AVAILABLE) {
+                            topComponent.setStatus("STATUS_UpdateAvailable");
+                        } else if (result == UpdateCheckResult.UPDATE_SKIPPED) {
+                            topComponent.setStatus("STATUS_UpdateVersionSkipped");
+                        } else {
+                            topComponent.setStatus("STATUS_NoUpdatesAvailable");
+                        }
+                    }));
+            }
+        });
+        helpPopup.add(checkUpdatesItem);
+
+        JMenuItem shortcutsItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "LBL_HelpKeyboardShortcuts"));
+        shortcutsItem.addActionListener(ev -> KeyboardShortcutsDialog.show(topComponent));
+        helpPopup.add(shortcutsItem);
+
+        JMenuItem chooseAgentItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "LBL_HelpChooseAgent"));
+        chooseAgentItem.setIcon(ThemeManager.getIcon("run-harness.svg", 16));
+        chooseAgentItem.addActionListener(ev ->
+            CompletableFuture.runAsync(() -> {
+                List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
+                topComponent.showHarnessChooser(found);
+            }, SCAN_RP));
+        helpPopup.add(chooseAgentItem);
+
+        if (Boolean.getBoolean(PreferenceKeys.HOLIDAY_TEST_PROP)) {
+            JMenuItem forceHolidayItem = new JMenuItem(NbBundle.getMessage(
+                    UIBundle.class, "LBL_HelpForceHoliday"));
+            forceHolidayItem.setIcon(ThemeManager.getIcon(
+                    "holidays/pi-symbol.svg", 16));
+            forceHolidayItem.addActionListener(ev -> topComponent.forceHolidaySupport());
+            helpPopup.add(forceHolidayItem);
+        }
+
+        // The funding link lives on the composer toolbar (sprout icon), not here: a menu row
+        // is too easy to miss and a second entry would only split the same click.
+        helpPopup.addSeparator();
+        JMenuItem reportIssueItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "CTL_ReportIssue"));
+        reportIssueItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.issuesUrl(),
+                "STATUS_IssueUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
+        helpPopup.add(reportIssueItem);
+
+        JMenuItem starOnGitHubItem = new JMenuItem(NbBundle.getMessage(
+                UIBundle.class, "CTL_StarOnGitHub"));
+        starOnGitHubItem.setIcon(ThemeManager.getIcon("star.svg", 16));
+        starOnGitHubItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.projectUrl(),
+                "STATUS_ProjectUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
+        helpPopup.add(starOnGitHubItem);
+
+        helpPopup.show(helpBtn, 0, helpBtn.getHeight());
     }
 
     /** Stops the debounce timer and unregisters the mini-assistant preference listener. */
