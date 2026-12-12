@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.IllegalComponentStateException;
@@ -126,6 +127,7 @@ public final class HolidaySupportButton extends JButton {
         getAccessibleContext().setAccessibleName(toolTip);
         getAccessibleContext().setAccessibleDescription(toolTip);
         UIUtils.styleToolbarButton(this);
+        setVisible(PluginSettings.isHolidaySupportEnabled());
         if (listener != null) {
             addActionListener(listener);
         }
@@ -157,11 +159,13 @@ public final class HolidaySupportButton extends JButton {
     }
 
     void refreshState() {
-        if (support == null) {
+        if (!PluginSettings.isHolidaySupportEnabled()) {
+            updateVisibility(false);
+            disableCelebration();
             return;
         }
-        if (!PluginSettings.isHolidaySupportEnabled()) {
-            disableCelebration();
+        updateVisibility(true);
+        if (support == null) {
             return;
         }
         LocalDateTime now = clock.get();
@@ -233,6 +237,7 @@ public final class HolidaySupportButton extends JButton {
      */
     public void forceCelebration() {
         if (!PluginSettings.isHolidaySupportEnabled()) {
+            updateVisibility(false);
             disableCelebration();
             return;
         }
@@ -288,8 +293,9 @@ public final class HolidaySupportButton extends JButton {
         setHolidayToolTip(null);
     }
 
-    /** Cancels any celebration and restores the sprout when the option is turned off. */
+    /** Cancels any celebration and stops the decision timer when the option is turned off. */
     private void disableCelebration() {
+        eventTimer.stop();
         forcedUntil = null;
         forcePending = false;
         celebrationEnd = null;
@@ -297,6 +303,18 @@ public final class HolidaySupportButton extends JButton {
         celebratedDays.clear();
         cooldownUntil = null;
         showBase();
+    }
+
+    private void updateVisibility(boolean visible) {
+        if (isVisible() == visible) {
+            return;
+        }
+        setVisible(visible);
+        Container parent = getParent();
+        if (parent != null) {
+            parent.revalidate();
+            parent.repaint();
+        }
     }
 
     private void onPreferenceChanged(PreferenceChangeEvent evt) {

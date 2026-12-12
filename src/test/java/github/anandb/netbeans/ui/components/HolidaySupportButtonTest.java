@@ -1,8 +1,10 @@
 package github.anandb.netbeans.ui.components;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
 import java.time.MonthDay;
@@ -123,20 +125,50 @@ class HolidaySupportButtonTest {
     }
 
     @Test
-    void disabledOptionSuppressesAutomaticAndForcedCelebrations() {
+    void disabledOptionHidesButtonAndSuppressesAutomaticAndForcedCelebrations() {
         PluginSettings.setHolidaySupportEnabled(false);
         AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
         HolidaySupportButton button = button(piDayCalendar(), now,
                 alwaysZero(), new AtomicBoolean(true));
         try {
+            assertFalse(button.isVisible(), "button starts hidden when disabled");
             Icon sprout = button.getIcon();
 
             button.refreshState();
+            assertFalse(button.isVisible(), "button stays hidden on refresh");
             assertSame(sprout, button.getIcon(), "no automatic celebration when disabled");
             assertEquals(TOOLTIP, button.getToolTipText());
 
             button.forceCelebration();
+            assertFalse(button.isVisible(), "forcing does not reveal the button when disabled");
             assertSame(sprout, button.getIcon(), "the test hook respects the option");
+            assertEquals(TOOLTIP, button.getToolTipText());
+
+            PluginSettings.setHolidaySupportEnabled(true);
+            button.refreshState();
+            assertTrue(button.isVisible(), "re-enabling the option shows the button again");
+        } finally {
+            PluginSettings.setHolidaySupportEnabled(true);
+            button.removeNotify();
+        }
+    }
+
+    @Test
+    void disablingOptionHidesVisibleButtonAndCancelsActiveCelebration() {
+        AtomicReference<LocalDateTime> now = new AtomicReference<>(PI_DAY);
+        HolidaySupportButton button = button(piDayCalendar(), now,
+                alwaysZero(), new AtomicBoolean(true));
+        try {
+            assertTrue(button.isVisible(), "button starts visible when enabled");
+            Icon sprout = button.getIcon();
+
+            button.refreshState();
+            assertNotSame(sprout, button.getIcon(), "celebration starts while enabled");
+
+            PluginSettings.setHolidaySupportEnabled(false);
+            button.refreshState();
+            assertFalse(button.isVisible(), "disabling hides the button");
+            assertSame(sprout, button.getIcon(), "active celebration is cancelled");
             assertEquals(TOOLTIP, button.getToolTipText());
         } finally {
             PluginSettings.setHolidaySupportEnabled(true);
