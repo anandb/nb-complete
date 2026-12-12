@@ -1,108 +1,86 @@
-# Agent Instructions for coding-assistant
+<!-- bmad:context -->
+<!-- Verified 2026-12-12 against b6e7d00. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
 
-Loaded by every harness. The detailed rules live in `docs/agent/`, one file per area: read the
-ones your task touches and skip the rest. This file keeps the overview, the build commands, the
-always-apply rules and the index. The memory protocol is in `docs/agent/memory.md`; the section at
-the end of this file only points to it.
+## nb-complete
 
-## Start Here
+NetBeans IDE plugin (Java 17, Maven, NetBeans RELEASE220) that wraps harness CLIs as ACP agents: chat,
+streaming, sessions, MCP tools, usage stats. Detailed rules live in `docs/agent/`, one file per area — read
+only the ones the task touches.
 
-| Working on | Read |
-| --- | --- |
-| Package dependencies, layer model, accepted debt | [architecture.md](docs/agent/architecture.md) |
-| Writing or editing Java, Swing or bundle code | [coding-rules.md](docs/agent/coding-rules.md) |
-| Messages, streaming, steering, plans, scrolling | [chat-and-streaming.md](docs/agent/chat-and-streaming.md) |
-| Session lifecycle, harness identity, harness quirks | [sessions-and-harnesses.md](docs/agent/sessions-and-harnesses.md) |
-| MCP tools, file guards, ignore files, `run_command` | [mcp-and-file-access.md](docs/agent/mcp-and-file-access.md) |
-| Swing components, shortcuts, annotations, mini assistant | [ui-and-swing.md](docs/agent/ui-and-swing.md) |
-| Usage stats, token panel, preferences, tasks, project events | [usage-and-data.md](docs/agent/usage-and-data.md) |
-| The user guide under `docs/passages/` | [user-guide.md](docs/agent/user-guide.md) |
-| Recalling or storing durable facts | [memory.md](docs/agent/memory.md) |
+## Policy
 
-`docs/agent/architecture.md` holds the debt registry that
-`src/test/.../architecture/LayerDependencyTest` enforces; update it in the same change when an
-accepted edge or file changes.
+- Never commit, push, tag or force-push without explicit permission in the conversation; show the diff and stop.
+- `main` is the only branch. Conventional subjects (`type(scope): imperative summary`), one purpose per commit.
+- Version and changelog move together: `pom.xml` carries the next `X.Y.Z-SNAPSHOT`, `CHANGELOG.md` gains its
+  `## vX.Y.Z` section. A `0.x` version is a test build and is never tagged.
+- Releases are tags: `.github/workflows/release.yml` fires on `v*`, running `./mvnw -B deploy -P release`.
+- Deferrals go to the `beanbot_todo.txt` backlog (todo.txt format, gitignored) — `TODO`/`FIXME`/`HACK`
+  comments fail the build. `tasks/` holds per-topic notes, also gitignored.
+- Planning output, specs and working notes go in `_bmad-output/` (gitignored). `docs/` is tracked project
+  documentation; never write generated notes there. Never commit or cite `_bmad-output/` as a repo artifact.
+- Specs carry `title/type/created/status` frontmatter; `done` and `superseded` go to `archive/`, and
+  `index.md` follows. Run `python3 _bmad/check_artifacts.py` after spec work when `_bmad/` tooling exists.
+- Edit bundle strings only under `src/main/resources/`; `target/generated-sources/bundles` is generated.
+- Conversation is plain, literal English — no idioms or figurative phrasing.
 
-## Always Apply
+## Where things are
 
-- **Never do I/O on the EDT**: file reads/writes, pipe writes and
-  `sendRequest`/`sendNotification` go through a dedicated `RequestProcessor`/executor owned by
-  the calling class — never the shared common pool — because a full pipe deadlocks the UI.
-- **Swing state changes from background threads** go through `SwingUtilities.invokeLater()`.
-- **Parse JSON-RPC with Jackson `JsonParser`**, never `BufferedReader.readLine()`, and echo
-  incoming `id` nodes verbatim — ACP ids may be strings.
-- **Preferences** go through `PluginSettings` accessors (`static volatile` cache + listener), never
-  a direct read in a hot path; UI code registers listeners through `PrefStore`.
-- **`ui/` reaches services through `contract/` ports via `Lookup`**, never
-  `SessionManager.getInstance()` / `ProcessManager.getInstance()`, never `ui/` → `manager/`/`mcp/`.
-- **Edit files with semantic tooling, never shell text hacks**: no `cat >`/heredoc rewrites,
-  `sed -i`, or `python -c` edits of tracked files — they bypass review and can mangle encoding
-  and line endings. Use `edit`/`write` for prose and single-site code edits, `ast_edit` (AST
-  pattern, staged for review) or `ast-grep` for repeated/structural code changes, and the
-  NetBeans MCP (`nb_write_to_file`, `nb_replace_lines`, `nb_insert_in_file`, `nb_delete_lines`,
-  `nb_find_java_type`, `nb_open_file`, `nb_find_file`) when the IDE's parse model matters:
-  refactors, imports, symbol moves. Shell redirection is for throwaway files outside the repo only.
-  Keep lines ≤120 characters and comments to 1–2 lines.
-- **Log with index placeholders** (`{0}`), exception as the last argument, and no `warning()`.
-- **Tests run headless**: mock the UI instead of constructing windows or dialogs.
-- **Edit bundle strings only under `src/main/resources/`**; the `target/generated-sources/bundles` copy is generated.
+- `docs/agent/`: `architecture.md` (layers, accepted debt), `coding-rules.md`, `chat-and-streaming.md`,
+  `sessions-and-harnesses.md`, `mcp-and-file-access.md`, `ui-and-swing.md`, `usage-and-data.md`,
+  `user-guide.md`, `memory.md`.
+- `docs/agent/architecture.md` holds the debt registry `LayerDependencyTest` enforces — update it in the same
+  change as an accepted edge or file.
+- User-guide prose is `docs/passages/`, compiled by `docs/stitch.py`; decisions are ADRs in `docs/adr/`.
+- Harness quirks are long-form in `docs/agent/sessions-and-harnesses.md` — read it before touching an adapter.
 
-## Project Overview
-- **Project**: Coding Assistant (NetBeans IDE plugin, Java 17, Maven)
-- **Current Stable Version**: 1.35.1
-- **Test Builds**: a `0.x` version in `pom.xml` is a test build, never a release. It is
-  numbered below the published `1.x` line on purpose, so an artifact built from it cannot be
-  mistaken for, or auto-updated over, a release; NetBeans treats it as a downgrade. Releases
-  always come from a `1.x` version and a `v*` tag.
-- **Key Tech**: NetBeans API (RELEASE220), Flexmark, Jackson, RSyntaxTextArea, JUnit 5.
+## Running and verifying
 
-## Build Commands
-- Use `./mvnw` (pinned Maven 3.9.x), never system `mvn`. Build: `./mvnw package`; clean:
-  `./mvnw clean`; quick package: `./mvnw package -DskipTests`.
-- Eventual Coverage Target is 96% on core modules (`contract/`, `support/`, `manager/`); `ui/` is
-  excluded (Swing code is hard to unit-test headlessly). Current: core ~82%, excluding `ui/` ~81%,
-  overall ~58%. Use JaCoCo when reporting it.
-- If a workflow helper fails and the user explicitly requests direct Bash, continue with these
-  project commands.
-- **Local test suites MUST use `-P random-test-order`**; CI intentionally uses default order.
-  The profile prints the random seed for reproducing failures.
-- Surefire runs `*Test`; Failsafe runs `*IT` during `verify`. Use `./mvnw verify` for integration
-  tests; `test` alone does not run them. Tests use the pinned `netbeans.user` directory.
-- **User guide**: `docs/stitch.py` needs `python3` and `tweego`; it compiles against the Harlowe
-  story format vendored at `docs/storyformats/harlowe-3` (3.3.9) via `TWEEGO_PATH`, not the older
-  format bundled with tweego. Output is gzipped at `target/generated-guide/UserGuide.html.gz`.
-  Stitch failures fail the build; `-DskipUserGuide=true` skips stitching and copying. Release
-  verification requires the output, so keep CI's pinned tweego install step. Bump the vendored
-  files, `FORMAT_VERSION` in `stitch.py` and `StoryData.format-version` together.
+- Always `./mvnw` (pinned 3.9.14); system Maven gets 3.10 staging metadata wrong.
+- `./mvnw -B verify` is the pre-handoff check and the only run executing `*IT` Failsafe tests; `test` skips them.
+- Add `-P random-test-order` locally (it prints the seed); CI keeps default order on purpose.
+- Checkstyle gates `process-classes` over **main and test** sources: 150 columns hard (120 target), no TODO
+  comments, no `sun.*`. Target `--release 17`; no preview features.
+- JUnit 5, Mockito and Awaitility only — no JUnit 4, `NbTestCase` or `NbModuleSuite`.
+- The test JVM pins `-Dnetbeans.user=target/test-userdir`; keep it, and never let a test resolve the
+  production store — inject a double at the `SessionStore` seam instead.
+- Coverage target is 96% on `contract/`, `support/` and `manager/`, with `ui/` excluded; measure with JaCoCo
+  rather than recording numbers here.
+- User-guide stitch needs `python3` and `tweego` (vendored Harlowe 3.3.9 via `TWEEGO_PATH`);
+  `-DskipUserGuide=true` skips it. Bump `FORMAT_VERSION`, the vendored files and `StoryData.format-version`
+  together.
 
-### Test NetBeans User Directory
-The build pins `-Dnetbeans.user=target/test-userdir` for the test JVM, because `Places.getUserDirectory()` is
-null outside a real IDE and `new File(null, "beanbot")` silently yields a *relative* path — which once put a
-stats database in the repository root. Keep that pin, and never let a test reach the production store: inject
-a double through `SessionManager.setStoreForTest` or the `SessionStore` seam rather than resolving the real
-one from Lookup.
+## Conventions that differ from defaults
 
-## BMAD Working Artifacts (`_bmad-output/`)
-- `_bmad-output/` is gitignored local state: never commit or cite it as a repo artifact. Maintain
-  its `index.md` when artifacts, pom version, README badge or passage count change.
-- Specs require `title/type/created/status` frontmatter; `done`/`superseded` specs belong in
-  `archive/`, and status must match the tree. Research epic status must match its spec.
-- Generated project docs are dated snapshots: regenerate with `bmad-document-project`, never
-  hand-edit. Run `python3 _bmad/check_artifacts.py` after spec/quick-dev/research work and before
-  release verification when `_bmad/` tooling is available.
-- Communication: Use plain, literal English in conversation —
-  no idioms, metaphors, or figurative phrases. Specs, code, and reviews keep normal precise
-  technical language.
+- Never do I/O on the EDT — files, pipes, `sendRequest`/`sendNotification`. Use a `RequestProcessor` or
+  executor owned by the calling class, never the shared common pool.
+- Background UI changes go through `SwingUtilities.invokeLater()`; when already on the EDT, mutate inline —
+  `invokeAndWait` from the EDT deadlocks.
+- Parse JSON-RPC with Jackson `JsonParser`, never `readLine()`. Echo ACP `id` nodes verbatim; they may be strings.
+- `ui/` reaches services through `contract/` ports via `Lookup`, never `Manager.getInstance()`.
+- Preferences go through `PluginSettings` accessors; hold one immutable snapshot per `static volatile` cache and
+  deregister the listener on close.
+- Log with `{0}` placeholders, the exception last, `LOG.log(Level...)` — there is no `warning()`.
+- `Locale.ROOT` for protocol ids, JSON keys, file names and log messages. Never log prompts, file contents or
+  MCP arguments/responses above FINE.
+- Edit with parser-aware tooling — refactorings, `ast-grep`/`ast_edit`, the `nb_*` MCP tools. Never `sed -i`,
+  heredoc rewrites or `python -c` on tracked files.
+- Regex: precompile `static final Pattern`, `Pattern.quote()` interpolated fragments, never hold a `Matcher` in
+  a field, bound untrusted input before matching.
+- Tests run headless: mock the UI, never construct windows or dialogs.
+- A bug fix ships with a failing-then-passing test, or records what manual smoke proved.
+- Protocol tests replay `src/test/resources/acp/*.jsonl` through the streaming parser. Wait on conditions
+  (Awaitility or a latch), never a new `Thread.sleep`.
 
-## Memory (GrayMatter)
+## Known pitfalls
 
-The memory protocol lives in [`docs/agent/memory.md`](docs/agent/memory.md): read it before
-your first reply, not on every turn. It is moved out of this file on purpose so every harness does
-not load it on every edit. When re-running `graymatter init` here, pass `--skip-instructions`;
-otherwise it appends the full protocol to this file again.
+- Mockito `mockStatic` is thread-local: when the code under test runs on the EDT, create the mocks, the
+  component and the assertions inside `invokeAndWait` blocks, or the stub silently misses.
+- `PlatformBridge.createDummy` returns `null` for any return type that is not primitive/String/List/Map/
+  CompletableFuture — null-check every capability probe.
+- Invisible components still mutate state: gate grouping side effects on visibility, or filtered messages
+  break bubble grouping.
+- `addPermissionResult` defers via `invokeLater` — flush the EDT queue before asserting component counts.
+- `mcp/` must never write to stdout or stderr; stdout is the MCP JSON-RPC transport.
+- `MessageBubble` extends `JPanel` — count labels by text, not panels, when asserting on the message container.
 
-# Agent Configuration
-
-- System Framework: BMAD Method Core
-- Skills Directory: .agents/skills/
-- Mode: Orchestrator / Terminal CLI Execution
+<!-- /bmad:context -->
