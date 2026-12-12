@@ -26,6 +26,6 @@
 
 ## Diagnostics
 
-- Set `ACP_WIRE_LOG` to a file path template to capture the JSON-RPC/SSE traffic. Each line is
-  `<local time> <json message>`; the file name is suffixed with the date and harness.
+- Set `ACP_WIRE_LOG` to a path to capture the JSON-RPC/SSE traffic; only its directory is used.
+  The file is `wire_<date>-<harness>.log`, and each line is `<local time> <json message>`.
 - Report an Issue from the help menu opens the project tracker.

@@ -1,6 +1,7 @@
 package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -44,6 +45,26 @@ class WireLoggerTest {
         Path expected = tmp.resolve("wire_" + today() + "-unknown.log");
         assertTrue(Files.exists(expected));
         assertLogged(expected, "{\"id\":0,\"method\":\"initialize\"}");
+    }
+
+    @Test
+    void ignoresAFileNameInTheConfiguredPath() throws IOException {
+        try (WireLogger logger = new WireLogger(tmp.resolve("wire_15_12122026.log").toString(), "omp")) {
+            logger.log("{\"id\":0}");
+        }
+
+        assertTrue(Files.exists(tmp.resolve("wire_" + today() + "-omp.log")),
+                "the configured file name must not leak into the log name");
+        assertFalse(Files.exists(tmp.resolve("wire_15_12122026_" + today() + "-omp.log")));
+    }
+
+    @Test
+    void anExistingDirectoryIsUsedAsTheLogDirectory() throws IOException {
+        try (WireLogger logger = new WireLogger(tmp.toString(), "omp")) {
+            logger.log("{\"id\":0}");
+        }
+
+        assertTrue(Files.exists(tmp.resolve("wire_" + today() + "-omp.log")));
     }
 
     @Test

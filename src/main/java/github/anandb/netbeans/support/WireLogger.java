@@ -27,6 +27,8 @@ public final class WireLogger implements Closeable {
     /** Local wall-clock time, no zone or offset, printed before every logged message. */
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+    /** Calendar day used in the fixed log file name. */
+    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
     private final boolean wireLoggingEnabled;
     private final BufferedWriter wireLogWriter;
 
@@ -42,30 +44,21 @@ public final class WireLogger implements Closeable {
     }
 
     /**
-     * Explicit-template constructor: names the log from {@code template} instead of the
-     * {@code ACP_WIRE_LOG} environment variable.
+     * Explicit-path constructor: the log is written in {@code template}'s directory (or in
+     * {@code template} itself when that is an existing directory), always named
+     * {@code wire_<yyyyMMdd>-<harnessId>.log}, instead of using the {@code ACP_WIRE_LOG}
+     * environment variable.
      */
     public WireLogger(String template, String harnessId) {
         String wireLogFileName = null;
         BufferedWriter writer = null;
         try {
             if (isNotBlank(template)) {
-                Path templatePath = Paths.get(template);
-                String baseName = templatePath.getFileName().toString();
-                int dotIdx = baseName.lastIndexOf('.');
-                if (dotIdx > 0) {
-                    baseName = baseName.substring(0, dotIdx);
-                }
-
+                Path dir = logDirectory(Paths.get(template));
                 String harness = defaultIfBlank(harnessId, "unknown");
-                wireLogFileName = baseName + "_"
-                        + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                        + "-" + harness + ".log";
-                Path parentDir = templatePath.getParent();
-                if (parentDir != null) {
-                    Files.createDirectories(parentDir);
-                    wireLogFileName = parentDir.resolve(wireLogFileName).toString();
-                }
+                wireLogFileName = dir.resolve("wire_"
+                        + LocalDate.now().format(FILE_DATE) + "-" + harness + ".log").toString();
+                Files.createDirectories(dir);
                 writer = new BufferedWriter(new OutputStreamWriter(
                         new FileOutputStream(wireLogFileName, true), StandardCharsets.UTF_8));
             }
@@ -76,6 +69,15 @@ public final class WireLogger implements Closeable {
         }
         this.wireLogWriter = writer;
         this.wireLoggingEnabled = (writer != null);
+    }
+
+    /** {@code ACP_WIRE_LOG} locates the log; only its directory is used. */
+    private static Path logDirectory(Path configured) {
+        if (Files.isDirectory(configured)) {
+            return configured;
+        }
+        Path parent = configured.getParent();
+        return parent != null ? parent : Paths.get(".");
     }
 
     public synchronized void log(String json) {

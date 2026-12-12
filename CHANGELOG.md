@@ -30,6 +30,9 @@
 ### Fixes
 - **Oh My Pi system reminders**: harness-injected `<system-reminder>` blocks replayed as user
   messages are stripped from user bubbles instead of rendering as the user's own text.
+- **Wire-log name**: `ACP_WIRE_LOG` now only locates the directory; the file is always
+  `wire_<yyyyMMdd>-<harness>.log`, so a per-start file name in the variable no longer leaks
+  into it.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
