@@ -6,6 +6,7 @@ import github.anandb.netbeans.model.Session;
 
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionState;
+import github.anandb.netbeans.model.TurnState;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -24,6 +25,16 @@ public interface SessionQuery {
 
     /** Returns the current session state. */
     SessionState getCurrentState();
+
+    /** Returns the current prompt state. */
+    default TurnState getTurnState() {
+        return TurnState.IDLE;
+    }
+
+    /** True when a prompt or its cancellation is active for the current session. */
+    default boolean isTurnActive() {
+        return getTurnState().isActive();
+    }
 
     /** Returns available config options for the given session. */
     CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String sessionId, String cwd);

@@ -6,6 +6,7 @@ import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
+import github.anandb.netbeans.model.TurnState;
 import java.util.List;
 
 /** Listener for session lifecycle events. */
@@ -23,6 +24,9 @@ public interface SessionListener {
 
     /** Fired to show/hide a loading indicator. */
     void onSessionLoading(boolean isLoading);
+
+    /** Fired when the current prompt state changes. */
+    default void onTurnStateChanged(TurnState state) {}
 
     /** Fired to report session loading progress (0-100). */
     default void onSessionProgress(int percent) {}
@@ -68,6 +72,14 @@ public interface SessionListener {
 
     /** Fired when an internal message completes. */
     default void onInternalMessageDone() {}
+    /** Internal prompt callbacks remain session-scoped across asynchronous loads. */
+    default void onInternalMessageSent(String sessionId) {
+        onInternalMessageSent();
+    }
+
+    default void onInternalMessageDone(String sessionId) {
+        onInternalMessageDone();
+    }
 
     /**
      * Fired once for a new session, after it exists and before the preamble is posted: the MCP

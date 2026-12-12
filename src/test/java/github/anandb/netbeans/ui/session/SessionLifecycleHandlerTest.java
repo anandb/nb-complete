@@ -42,6 +42,7 @@ import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.model.SessionUpdate;
+import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.TestUiUtils;
@@ -238,7 +239,79 @@ class SessionLifecycleHandlerTest {
         handler.onSessionUpdate(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
                 SessionUpdate.METHOD, new SessionUpdate.Params("s1", data)));
 
-        verify(sessionControl, timeout(2000)).onTurnEnded();
+        verify(sessionControl, timeout(2000)).onTurnEnded("s1");
+    }
+
+    @Test
+    void passiveUpdateDoesNotEnableStopWithoutAnActiveTurn() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        UpdateDispatcher dispatcher = (update, ui) -> ui.displayMessage(ProcessedMessage.createInfo("notice"));
+        PlatformBridge bridge = mock(PlatformBridge.class);
+        when(bridge.service(UpdateDispatcher.class)).thenReturn(dispatcher);
+        platformBridgeMock.when(PlatformBridge::get).thenReturn(bridge);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onSessionUpdate(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
+                SessionUpdate.METHOD, new SessionUpdate.Params("s1", null)));
+        flushEdt();
+
+        verify(chatPanel).addMessage(any(ProcessedMessage.class));
+        verify(statusController, never()).updateButtonState(true);
+    }
+
+    @Test
+    void stopButtonFollowsTurnStateEvents() throws Exception {
+        setUpMocks(false);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onTurnStateChanged(TurnState.RUNNING);
+        handler.onTurnStateChanged(TurnState.STOPPING);
+        flushEdt();
+
+        verify(statusController).updateButtonState(true);
+        verify(statusController).updateButtonState(false);
+    }
+
+    @Test
+    void anInternalMessageForAnotherSessionDoesNotEnableStop() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s2");
+        when(sessionControl.canStopMessage()).thenReturn(true);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onInternalMessageSent("s1");
+        flushEdt();
+
+        verify(statusController, never()).updateButtonState(true);
+    }
+
+    @Test
+    void anUntrackedInternalMessageDoesNotEnableStop() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onInternalMessageSent("s1");
+        flushEdt();
+
+        verify(statusController, never()).updateButtonState(true);
+    }
+
+    @Test
+    void aStalePromptCompletionEndsOnlyItsOwnSession() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        SessionLifecycleHandler handler = newHandler();
+        handler.onUserPromptSent();
+        verify(sessionControl).onTurnStarted("s1");
+
+        stubCurrent("s2");
+        handler.onTurnStateChanged(TurnState.IDLE);
+        handler.onMessageDone();
+
+        verify(sessionControl).onTurnEnded("s1");
+        verify(sessionControl, never()).onTurnEnded("s2");
     }
 
     private void stubCurrent(String currentId) {

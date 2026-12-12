@@ -120,24 +120,34 @@ public interface SessionControl extends SessionQuery {
     /** Re-filters the cached session list into the dropdown without querying server or reloading. */
     void refreshSessionList();
 
-    /** Stops the current message stream. */
+    /** Stops the active prompt; return promptly and enqueue protocol I/O off the EDT. */
     void stopCurrentMessage();
 
 
-    /** Notifies lifecycle services that a user turn has been accepted. */
+    /** Notifies lifecycle services that a user prompt has been accepted. */
     default void onTurnStarted() {
+    }
+
+    /** Starts turn tracking for an explicit session, defaulting to the current session. */
+    default void onTurnStarted(String sessionId) {
+        onTurnStarted();
     }
 
     /** Notifies lifecycle services that the current turn has ended. */
     void onTurnEnded();
 
-    /** Returns true if the state machine allows sending a new message. */
+    /** Ends only the turn associated with {@code sessionId}; stale session callbacks are ignored. */
+    default void onTurnEnded(String sessionId) {
+        onTurnEnded();
+    }
+
+    /** Returns true when the current session is ready to accept a prompt. */
     boolean canSendMessage();
 
-    /** Returns true if the state machine allows stopping the current message. */
+    /** Returns true only while a prompt is running for the current session. */
     boolean canStopMessage();
 
-    /** Forces the current message to cancel, transitioning directly to IDLE. */
+    /** Forces cancellation of the current prompt without changing session readiness. */
     void forceCancelCurrentMessage();
 
     /** Toggles the hidden attribute for a session in local storage. */

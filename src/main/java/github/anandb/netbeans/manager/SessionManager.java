@@ -72,6 +72,7 @@ import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.ContextReport;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionState;
+import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.MapperSupplier;
@@ -89,9 +90,7 @@ import github.anandb.netbeans.model.Harness;
  * Decouples session logic from the AssistantTopComponent UI.
  *
  * <h3>Lifecycle</h3>
- * Sessions transition through states managed by {@link SessionStateMachine}:
- * {@code IDLE → LOADING → STREAMING → STOPPING → IDLE}. The state machine
- * enforces valid transitions and fires listeners on change.
+ * Session readiness and prompt activity use separate state machines.
  *
  * <h3>SSE Message Routing</h3>
  * Incoming {@code session/update} messages from the ACP server are received
@@ -135,6 +134,8 @@ public class SessionManager implements SessionQuery, SessionControl,
     /** Stop-recovery timer; a named processor keeps it off the shared default pool. */
     private static final RequestProcessor STOP_RECOVERY_RP =
             new RequestProcessor("ACP-StopRecovery", 1);
+    private static final RequestProcessor STOP_REQUEST_RP =
+            new RequestProcessor("ACP-StopRequest", 1);
     private static final RequestProcessor SESSION_REFRESH_RP =
             new RequestProcessor("ACP-SessionRefresh", 1);
     /** Delayed session timers and retries; keeps them off the shared default pool. */
@@ -202,6 +203,10 @@ public class SessionManager implements SessionQuery, SessionControl,
     private static final String OMP_HARNESS_ID = "omp";
 
     private final SessionStateMachine stateMachine = new SessionStateMachine();
+    private final TurnStateMachine turnStateMachine = new TurnStateMachine();
+    private volatile String turnSessionId;
+    /** Turn identity for deferred Stop work; guarded by {@link #turnAdmissionLock}. */
+    private long turnEpoch;
     private volatile String currentSessionId;
     /** Server generation whose unsupported-load notice was already shown. */
     private volatile long loadUnsupportedNoticeGeneration = -1;
@@ -480,16 +485,14 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {
+            clearTurnState();
             stateMachine.transitionTo(SessionState.IDLE);
             events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_ServerDisconnected"));
         });
 
         // Reset sticky session state on EVERY manual server restart (Restart
         // Server button, global-config flow, executable-path preference change).
-        // The crash handler above covers the disconnect path; without this the
-        // manual restart path leaves a LOADING/STOPPING state machine in place,
-        // which makes the post-restart loadSession() refuse to run and freezes
-        // the panel until the whole IDE is restarted.
+        // The crash handler resets state on disconnect; this hook does the same before manual restarts.
         processManager.setPreRestartHandler(this::resetForServerRestart);
 
         // Auto-reload last session after successful reconnect
@@ -507,6 +510,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         });
 
         stateMachine.addListener(newState -> events.sessionLoading(newState == SessionState.LOADING));
+        turnStateMachine.addListener(events::turnStateChanged);
     }
 
     private void handleSseUpdate(SessionUpdate update) {
@@ -598,6 +602,18 @@ public class SessionManager implements SessionQuery, SessionControl,
         return stateMachine.getState();
     }
 
+    @Override
+    public TurnState getTurnState() {
+        return turnStateMachine.getState();
+    }
+
+    @Override
+    public boolean isTurnActive() {
+        String sid = turnSessionId;
+        return stateMachine.getState() == SessionState.STREAMING && sid != null
+                && sid.equals(currentSessionId) && turnStateMachine.getState().isActive();
+    }
+
     public SessionStateMachine getStateMachine() {
         return stateMachine;
     }
@@ -609,19 +625,14 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean canStopMessage() {
-        return stateMachine.canStopMessage();
+        String sid = turnSessionId;
+        return stateMachine.getState() == SessionState.STREAMING && sid != null
+                && sid.equals(currentSessionId) && turnStateMachine.getState() == TurnState.RUNNING;
     }
 
     @Override
     public void forceCancelCurrentMessage() {
-        if (!stateMachine.canStopMessage()) {
-            return;
-        }
-        stateMachine.transitionTo(SessionState.IDLE);
-        String sid = this.currentSessionId;
-        if (sid != null) {
-            processManager.stopMessage(sid);
-        }
+        stopCurrentMessage();
     }
 
     @Override
@@ -1146,9 +1157,8 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "the session is busy (state " + stateMachine.getState() + ")"));
         }
-        if (turnInFlight) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "a user turn is still running"));
+        if (turnInFlight || isTurnActive()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
         }
         TranscriptCapture existing = transcriptCapture.get();
         if (existing != null) {
@@ -1172,9 +1182,8 @@ public class SessionManager implements SessionQuery, SessionControl,
         TranscriptCapture capture = new TranscriptCapture(sessionId, processManager.serverGeneration(),
                 sid -> cacheManager.isDescendantOfCurrent(sid, sessionId), transcriptCaptureMaxDrainMs);
         synchronized (turnAdmissionLock) {
-            if (turnInFlight) {
-                return CompletableFuture.failedFuture(new IllegalStateException(
-                        "a user turn is still running"));
+            if (turnInFlight || isTurnActive()) {
+                return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
             }
             if (!transcriptCapture.compareAndSet(null, capture)) {
                 return CompletableFuture.failedFuture(new IllegalStateException(
@@ -1475,6 +1484,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.warn("Cannot create session in state {0}", stateMachine.getState());
             return;
         }
+        clearTurnState();
 
         if (explicitCwd == null) {
             stateMachine.transitionTo(SessionState.IDLE);
@@ -1572,10 +1582,6 @@ public class SessionManager implements SessionQuery, SessionControl,
         // collector is swallowing; hand the replay back to the display by
         // failing the capture first.
         abortTranscriptCapture(new IllegalStateException("the session was reloaded"));
-        // The load takes ownership of the session: a turn still marked in flight
-        // for its previous view must not block later transcript exports.
-        clearInFlightTurn();
-
         if (processManager.isSessionLoadUnsupported()) {
             // Discovered on a previous call; do not clear the current session or
             // re-issue a request the process already answered with -32601. Announce
@@ -1589,6 +1595,9 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.warn("Cannot load session in state {0}", stateMachine.getState());
             return false;
         }
+        // The load takes ownership of the session: a turn still marked in flight
+        // for its previous view must not block later transcript exports.
+        clearTurnState();
         // Look up session directory from cache
         String sessionCwd = cacheManager.getCachedSessions().stream()
                 .filter(s -> s.id().equals(sessionId))
@@ -1967,7 +1976,8 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     private CompletableFuture<JsonNode> sendAssistantPrompt(String sessionId, String text, String label) {
-        events.internalMessageSent();
+        boolean internalTurnStarted = startInternalTurn(sessionId);
+        events.internalMessageSent(sessionId);
 
         Map<String, Object> textBlock = new HashMap<>();
         textBlock.put("type", "text");
@@ -1985,13 +1995,17 @@ public class SessionManager implements SessionQuery, SessionControl,
                         events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_SendFailed",
                                 label, ExceptionUtils.getRootCauseMessage(ex)));
                     }
-                    events.internalMessageDone();
+                    if (internalTurnStarted) {
+                        endInternalTurn(sessionId);
+                    }
+                    events.internalMessageDone(sessionId);
                 });
     }
 
     @Override
     public void closeSession() {
         String sessionId = this.currentSessionId;
+        clearTurnState();
 
         // The id is nulled UNCONDITIONALLY: a close must always drop it.
         // Drop the stale project-dir fallback so that
@@ -2009,29 +2023,15 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
     }
 
-    /**
-     * Resets sticky session state before a MANUAL server restart (not a crash).
-     * The crash path already transitions to IDLE via {@code setCrashHandler};
-     * the manual restart path (Restart Harness button, executable-path
-     * preference change, OnboardingBubble) never touched the state machine.
-     * A state stuck in LOADING/STOPPING makes the post-restart loadSession()
-     * (which requires IDLE or STREAMING) refuse to run, so the panel stays
-     * frozen until the whole IDE is restarted. Called synchronously by
-     * {@link ProcessManager#restartServer()} before the process is torn down.
-     */
+    /** Resets prompt and session state before a manual server restart. */
     public void resetForServerRestart() {
         abortTranscriptCapture(new IllegalStateException("the server was restarted"));
-        // In-flight prompts die with the connection; the marker must not survive
-        // the restart or every later export refuses with "a turn is running".
-        clearInFlightTurn();
+        clearTurnState();
         if (stateMachine.getState() != SessionState.IDLE
                 && stateMachine.transitionTo(SessionState.IDLE)) {
             LOG.info("resetForServerRestart: transitioning to IDLE");
             events.sessionLoading(false);
         }
-        // The current session id is kept: ComponentLifecycleHandler.doRestart()
-        // reloads it once the restarted server is ready. In-flight prompts
-        // belong to the dying connection and are failed by AcpProtocolClient.close().
     }
 
     /** Release resources and unregister from ProcessManager SSE stream. */
@@ -2039,59 +2039,172 @@ public class SessionManager implements SessionQuery, SessionControl,
         processManager.removeSseListener(sseListener);
     }
 
+    /** The turn a Stop request belongs to; a newer turn must not inherit its deferred cancel. */
+    record StopRequest(String sessionId, long epoch, long serverGeneration) {
+    }
+
     @Override
     public void stopCurrentMessage() {
-        if (!stateMachine.canStopMessage()) {
+        StopRequest stop = markTurnStopping();
+        if (stop == null) {
             return;
         }
-        LOG.info("stopCurrentMessage: transitioning STOPPING, scheduling 5s safety timeout");
-        stateMachine.transitionTo(SessionState.STOPPING);
-        String sid = this.currentSessionId;
-        // Schedule safety timeout BEFORE potentially-blocking I/O, so the state
-        // always recovers even if ProcessManager.stopMessage() blocks on pipe write.
-        scheduleStopRecovery();
-        if (sid != null) {
-            processManager.stopMessage(sid);
+        LOG.info("stopCurrentMessage: transitioning turn to STOPPING, scheduling 5s recovery");
+        scheduleStopRecovery(stop);
+        STOP_REQUEST_RP.post(() -> dispatchStop(stop));
+    }
+
+    /** Validates the request and dispatches the cancel off the EDT; package-private for tests. */
+    void dispatchStop(StopRequest stop) {
+        synchronized (turnAdmissionLock) {
+            if (stop.epoch() != turnEpoch
+                    || !stop.sessionId().equals(turnSessionId)
+                    || turnStateMachine.getState() != TurnState.STOPPING
+                    || processManager.serverGeneration() != stop.serverGeneration()) {
+                return;
+            }
+            try {
+                // Queued under the lock so a prompt cannot start between the epoch check
+                // and the session-scoped cancel. ProcessManager only enqueues the write.
+                processManager.stopMessage(stop.sessionId());
+            } catch (Exception e) {
+                LOG.warn("Failed to send cancel for {0}: {1}",
+                        stop.sessionId(), ExceptionUtils.getMessage(e), e);
+            }
         }
     }
 
-    private void scheduleStopRecovery() {
-        STOP_RECOVERY_RP.post(() -> {
-            if (stateMachine.transitionToIf(SessionState.STOPPING, SessionState.STREAMING)) {
-                LOG.info("Safety timeout fired: transitioning STOPPING -> STREAMING");
+    /** Package-private for the stale-request test. */
+    StopRequest markTurnStopping() {
+        synchronized (turnAdmissionLock) {
+            String sessionId = turnSessionId;
+            if (sessionId == null || !sessionId.equals(currentSessionId)
+                    || stateMachine.getState() != SessionState.STREAMING
+                    || !turnStateMachine.transitionToIf(TurnState.RUNNING, TurnState.STOPPING)) {
+                return null;
             }
-        }, 5000);
+            return new StopRequest(sessionId, turnEpoch, processManager.serverGeneration());
+        }
     }
 
+    private void scheduleStopRecovery(StopRequest stop) {
+        STOP_RECOVERY_RP.post(() -> expireStop(stop), 5000);
+    }
 
-    /** Clears the in-flight turn marker: a session load or server restart takes
-     *  ownership of the session, so the old turn can no longer block a capture. */
-    private void clearInFlightTurn() {
+    /**
+     * Clears only the turn being stopped. The capture admission marker stays: an unanswered
+     * prompt is still live, and a transcript capture would cancel it server-side.
+     */
+    void expireStop(StopRequest stop) {
+        synchronized (turnAdmissionLock) {
+            if (stop.epoch() != turnEpoch
+                    || !stop.sessionId().equals(turnSessionId)
+                    || !turnStateMachine.transitionToIf(TurnState.STOPPING, TurnState.IDLE)) {
+                return;
+            }
+            turnSessionId = null;
+            LOG.info("Stop safety timeout fired: cleared turn for {0}", stop.sessionId());
+        }
+    }
+
+    private void clearTurnState() {
         synchronized (turnAdmissionLock) {
             turnInFlight = false;
+            turnSessionId = null;
+            if (turnStateMachine.getState() != TurnState.IDLE) {
+                turnStateMachine.transitionTo(TurnState.IDLE);
+            }
         }
     }
+
 
     @Override
     public void onTurnStarted() {
+        onTurnStarted(currentSessionId);
+    }
+
+    @Override
+    public void onTurnStarted(String sessionId) {
+        String sid = sessionId != null ? sessionId : currentSessionId;
+        if (sid == null) {
+            return;
+        }
         synchronized (turnAdmissionLock) {
-            // Backstop for a send that raced the send gate: a turn taking
-            // ownership aborts a capture admitted in between. The lock makes
-            // turn start and capture admission mutually exclusive.
             abortTranscriptCapture(new IllegalStateException("a user turn started"));
             turnInFlight = true;
+            startTurnLocked(sid);
+        }
+    }
+
+    private void startTurnLocked(String sessionId) {
+        TurnState state = turnStateMachine.getState();
+        if (state != TurnState.IDLE && !sessionId.equals(turnSessionId)) {
+            turnSessionId = null;
+            turnStateMachine.transitionTo(TurnState.IDLE);
+            state = TurnState.IDLE;
+        }
+        if (state == TurnState.IDLE) {
+            turnEpoch++;
+            turnSessionId = sessionId;
+            turnStateMachine.transitionTo(TurnState.RUNNING);
+        } else if (state == TurnState.STOPPING) {
+            turnEpoch++;
+            turnStateMachine.transitionTo(TurnState.RUNNING);
+        }
+    }
+
+    private boolean startInternalTurn(String sessionId) {
+        synchronized (turnAdmissionLock) {
+            if (sessionId == null) {
+                return false;
+            }
+            TurnState state = turnStateMachine.getState();
+            if (state != TurnState.IDLE && !sessionId.equals(turnSessionId)) {
+                turnSessionId = null;
+                turnStateMachine.transitionTo(TurnState.IDLE);
+                state = TurnState.IDLE;
+            }
+            if (state != TurnState.IDLE) {
+                return false;
+            }
+            turnEpoch++;
+            turnSessionId = sessionId;
+            return turnStateMachine.transitionTo(TurnState.RUNNING);
+        }
+    }
+
+    private void endInternalTurn(String sessionId) {
+        synchronized (turnAdmissionLock) {
+            if (turnInFlight || !Objects.equals(turnSessionId, sessionId)) {
+                return;
+            }
+            turnSessionId = null;
+            if (turnStateMachine.getState() != TurnState.IDLE) {
+                turnStateMachine.transitionTo(TurnState.IDLE);
+            }
         }
     }
 
     @Override
     public void onTurnEnded() {
+        onTurnEnded(turnSessionId != null ? turnSessionId : currentSessionId);
+    }
+
+    @Override
+    public void onTurnEnded(String sessionId) {
         synchronized (turnAdmissionLock) {
+            if (turnSessionId == null) {
+                turnInFlight = false;
+                return;
+            }
+            if (sessionId != null && !sessionId.equals(turnSessionId)) {
+                return;
+            }
             turnInFlight = false;
-        }
-        if (stateMachine.transitionToIf(SessionState.STOPPING, SessionState.STREAMING)) {
-            LOG.info("onTurnEnded: transitioning STOPPING -> STREAMING");
-        } else {
-            LOG.fine("onTurnEnded: current state={0} (no transition needed)", stateMachine.getState());
+            turnSessionId = null;
+            if (turnStateMachine.getState() != TurnState.IDLE) {
+                turnStateMachine.transitionTo(TurnState.IDLE);
+            }
         }
     }
 

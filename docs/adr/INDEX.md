@@ -57,6 +57,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0044](0044-basecollapsiblepane-listeners.md) | BaseCollapsiblePane listener retention | Proposed |
 | [0045](0045-mcp-bearer-header.md) | MCP Bearer-header authentication | Proposed |
 | [0046](0046-grok-build-cursor-merge.md) | Merge Cursor into Grok Build as one harness | Accepted |
+| [0047](0047-session-turn-state.md) | Separate session readiness from prompt activity | Proposed |
 
 ## How to add one
 

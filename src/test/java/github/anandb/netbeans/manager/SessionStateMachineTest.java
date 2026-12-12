@@ -17,11 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import github.anandb.netbeans.model.SessionState;
 
-/**
- * P0-002: Session state machine transitions.
- * Validates the state machine correctly handles all valid transitions
- * and rejects invalid ones.
- */
+/** P0-002: Session lifecycle state transitions. */
 @Tag("P0")
 @Tag("StateMachine")
 class SessionStateMachineTest {
@@ -52,33 +48,6 @@ class SessionStateMachineTest {
     }
 
     @Test
-    void streamingToStopping() {
-        stateMachine.transitionTo(SessionState.LOADING);
-        stateMachine.transitionTo(SessionState.STREAMING);
-        assertTrue(stateMachine.transitionTo(SessionState.STOPPING));
-        assertEquals(SessionState.STOPPING, stateMachine.getState());
-    }
-
-    @Test
-    void stoppingToIdle() {
-        stateMachine.transitionTo(SessionState.LOADING);
-        stateMachine.transitionTo(SessionState.STREAMING);
-        stateMachine.transitionTo(SessionState.STOPPING);
-        assertTrue(stateMachine.transitionTo(SessionState.IDLE));
-        assertEquals(SessionState.IDLE, stateMachine.getState());
-    }
-
-    @Test
-    void fullCycleIdleToIdle() {
-        // IDLE -> LOADING -> STREAMING -> STOPPING -> IDLE
-        assertTrue(stateMachine.transitionTo(SessionState.LOADING));
-        assertTrue(stateMachine.transitionTo(SessionState.STREAMING));
-        assertTrue(stateMachine.transitionTo(SessionState.STOPPING));
-        assertTrue(stateMachine.transitionTo(SessionState.IDLE));
-        assertEquals(SessionState.IDLE, stateMachine.getState());
-    }
-
-    @Test
     void loadingToIdleOnFailure() {
         stateMachine.transitionTo(SessionState.LOADING);
         assertTrue(stateMachine.transitionTo(SessionState.IDLE));
@@ -102,12 +71,11 @@ class SessionStateMachineTest {
     }
 
     @Test
-    void stoppingToStreamingOnRecovery() {
-        stateMachine.transitionTo(SessionState.LOADING);
-        stateMachine.transitionTo(SessionState.STREAMING);
-        stateMachine.transitionTo(SessionState.STOPPING);
+    void fullLifecycleReturnsToIdle() {
+        assertTrue(stateMachine.transitionTo(SessionState.LOADING));
         assertTrue(stateMachine.transitionTo(SessionState.STREAMING));
-        assertEquals(SessionState.STREAMING, stateMachine.getState());
+        assertTrue(stateMachine.transitionTo(SessionState.IDLE));
+        assertEquals(SessionState.IDLE, stateMachine.getState());
     }
 
     @Test
@@ -117,133 +85,81 @@ class SessionStateMachineTest {
     }
 
     @Test
-    void invalidTransitionIdleToStopping() {
-        assertFalse(stateMachine.transitionTo(SessionState.STOPPING));
-        assertEquals(SessionState.IDLE, stateMachine.getState());
-    }
-
-    @Test
-    void invalidTransitionLoadingToStopping() {
+    void transitionToIfRequiresExpectedState() {
         stateMachine.transitionTo(SessionState.LOADING);
-        assertFalse(stateMachine.transitionTo(SessionState.STOPPING));
+        assertFalse(stateMachine.transitionToIf(SessionState.IDLE, SessionState.STREAMING));
         assertEquals(SessionState.LOADING, stateMachine.getState());
-    }
-
-    @Test
-    void invalidTransitionStreamingToIdleViaTransitionToIf() {
-        stateMachine.transitionTo(SessionState.LOADING);
-        stateMachine.transitionTo(SessionState.STREAMING);
-
-        // Try to transition from LOADING (wrong expected state)
-        assertFalse(stateMachine.transitionToIf(SessionState.LOADING, SessionState.IDLE));
-        assertEquals(SessionState.STREAMING, stateMachine.getState());
-    }
-
-    @Test
-    void transitionToIfWithCorrectExpectedState() {
-        stateMachine.transitionTo(SessionState.LOADING);
         assertTrue(stateMachine.transitionToIf(SessionState.LOADING, SessionState.STREAMING));
         assertEquals(SessionState.STREAMING, stateMachine.getState());
     }
 
     @Test
     void listenerNotifiedOnTransition() {
-        List<SessionState> receivedStates = new ArrayList<>();
-        stateMachine.addListener(receivedStates::add);
-
+        List<SessionState> received = new ArrayList<>();
+        stateMachine.addListener(received::add);
         stateMachine.transitionTo(SessionState.LOADING);
         stateMachine.transitionTo(SessionState.STREAMING);
-
-        assertEquals(2, receivedStates.size());
-        assertEquals(SessionState.LOADING, receivedStates.get(0));
-        assertEquals(SessionState.STREAMING, receivedStates.get(1));
+        assertEquals(List.of(SessionState.LOADING, SessionState.STREAMING), received);
     }
 
     @Test
     void listenerNotCalledOnInvalidTransition() {
-        List<SessionState> receivedStates = new ArrayList<>();
-        stateMachine.addListener(receivedStates::add);
-
-        stateMachine.transitionTo(SessionState.STREAMING); // Invalid from IDLE
-
-        assertTrue(receivedStates.isEmpty());
+        List<SessionState> received = new ArrayList<>();
+        stateMachine.addListener(received::add);
+        stateMachine.transitionTo(SessionState.STREAMING);
+        assertTrue(received.isEmpty());
     }
 
     @Test
     void canSendMessageOnlyWhenStreaming() {
         assertFalse(stateMachine.canSendMessage());
-
         stateMachine.transitionTo(SessionState.LOADING);
         assertFalse(stateMachine.canSendMessage());
-
         stateMachine.transitionTo(SessionState.STREAMING);
         assertTrue(stateMachine.canSendMessage());
-
-        stateMachine.transitionTo(SessionState.STOPPING);
-        assertFalse(stateMachine.canSendMessage());
     }
 
     @Test
     void canLoadSessionWhenIdleOrStreaming() {
         assertTrue(stateMachine.canLoadSession());
-
         stateMachine.transitionTo(SessionState.LOADING);
         assertFalse(stateMachine.canLoadSession());
-
         stateMachine.transitionTo(SessionState.STREAMING);
         assertTrue(stateMachine.canLoadSession());
-
-        stateMachine.transitionTo(SessionState.STOPPING);
-        assertFalse(stateMachine.canLoadSession());
     }
 
     @Test
     void listenerExceptionDoesNotBreakTransition() {
-        stateMachine.addListener(state -> {
-            throw new RuntimeException("Listener error");
-        });
-
-        List<SessionState> secondListenerStates = new ArrayList<>();
-        stateMachine.addListener(secondListenerStates::add);
-
-        // Should not throw, and second listener should still be called
+        stateMachine.addListener(state -> { throw new RuntimeException("Listener error"); });
+        List<SessionState> received = new ArrayList<>();
+        stateMachine.addListener(received::add);
         assertTrue(stateMachine.transitionTo(SessionState.LOADING));
-        assertEquals(1, secondListenerStates.size());
-        assertEquals(SessionState.LOADING, secondListenerStates.get(0));
+        assertEquals(List.of(SessionState.LOADING), received);
     }
 
     @Test
     void concurrentTransitionsAreThreadSafe() throws Exception {
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(10);
-        AtomicReference<SessionState> finalState = new AtomicReference<>();
-        AtomicReference<Throwable> workerFailure = new AtomicReference<>();
-
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(10);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
         for (int i = 0; i < 10; i++) {
             new Thread(() -> {
                 try {
-                    startLatch.await(5, TimeUnit.SECONDS);
+                    start.await(5, TimeUnit.SECONDS);
                     stateMachine.transitionTo(SessionState.LOADING);
                     stateMachine.transitionTo(SessionState.STREAMING);
-                    stateMachine.transitionTo(SessionState.STOPPING);
                     stateMachine.transitionTo(SessionState.IDLE);
-                    finalState.set(stateMachine.getState());
                 } catch (Exception e) {
-                    // Keep the first failure and report it below: JUnit cannot see
-                    // an exception thrown on a worker thread, so swallowing it here
-                    // would let a broken transition look like a passing race test.
-                    workerFailure.compareAndSet(null, e);
+                    failure.compareAndSet(null, e);
                 } finally {
-                    doneLatch.countDown();
+                    done.countDown();
                 }
             }).start();
         }
-
-        startLatch.countDown();
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        assertNull(workerFailure.get(), () -> "worker thread failed: " + workerFailure.get());
-
-        // Final state should be IDLE (all threads completed the cycle)
-        assertEquals(SessionState.IDLE, finalState.get());
+        start.countDown();
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertNull(failure.get(), () -> "worker thread failed: " + failure.get());
+        assertEquals(SessionState.IDLE, stateMachine.getState(),
+                "every worker finishes the IDLE-based cycle");
     }
 }

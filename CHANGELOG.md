@@ -1,5 +1,12 @@
 # Release Notes
 
+## v1.36.0-SNAPSHOT (Unreleased)
+
+### Changed
+- **Session and prompt state**: Stop is limited to a running prompt in the current session; session
+  updates and notifications keep their existing session-routing filters. Successful steering joins
+  the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
+
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
 ### Features

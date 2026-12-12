@@ -9,6 +9,7 @@ import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
+import github.anandb.netbeans.model.TurnState;
 
 /**
  * Listener registry and fan-out for session lifecycle events.
@@ -29,6 +30,11 @@ final class SessionEventBus {
     void sessionLoading(boolean loading) {
         snapshot().forEach(l -> l.onSessionLoading(loading));
     }
+
+    void turnStateChanged(TurnState state) {
+        snapshot().forEach(listener -> listener.onTurnStateChanged(state));
+    }
+
 
     void sessionUpdate(SessionUpdate update) {
         snapshot().forEach(l -> l.onSessionUpdate(update));
@@ -80,12 +86,12 @@ final class SessionEventBus {
         snapshot().forEach(l -> l.onMcpServersStatus(status));
     }
 
-    void internalMessageSent() {
-        snapshot().forEach(SessionListener::onInternalMessageSent);
+    void internalMessageSent(String sessionId) {
+        snapshot().forEach(listener -> listener.onInternalMessageSent(sessionId));
     }
 
-    void internalMessageDone() {
-        snapshot().forEach(SessionListener::onInternalMessageDone);
+    void internalMessageDone(String sessionId) {
+        snapshot().forEach(listener -> listener.onInternalMessageDone(sessionId));
     }
 
     /** A copy keeps a listener that mutates the registry from causing a CME mid-fan-out. */

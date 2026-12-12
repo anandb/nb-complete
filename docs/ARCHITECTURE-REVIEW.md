@@ -165,7 +165,11 @@ The plugin embeds a **Model Context Protocol (MCP) server** so the AI subprocess
 ## 7. Project Lifecycle, Process & Session Management
 
 - **`project/ACPStartup`** (`@OnStart`): defers heavy initialization (preferences migration, update-check start, sidebar open, version-change detection) to a background thread. **`project/ACPShutdown`** (`@OnStop`) stops the process control, the image-paste I/O pool, and the H2 store (`UsageStatsStore.close()`) so an in-place upgrade can re-lock the database. **`project/ACPProjectManager`** caches the open-project list and updates it on open/close events.
-- **Process/session (`manager/`)**: `ServerProcessLifecycle` owns start/stop (with WSL support) and captures per-connection capabilities (`close`, `delete`); `SessionStateMachine` drives IDLE → LOADING → STREAMING → STOPPING → IDLE; `AcpReconnectManager` auto-reconnects (3 attempts, 3 s/6 s/9 s, reset after 5 idle minutes); `AcpRequestRouter` routes requests.
+- **Process/session (`manager/`)**: `ServerProcessLifecycle` owns start/stop (with WSL support) and captures
+  per-connection capabilities (`close`, `delete`). `SessionStateMachine` tracks readiness
+  (`IDLE → LOADING → STREAMING`); `TurnStateMachine` tracks prompt activity
+  (`IDLE ↔ RUNNING`, `RUNNING → STOPPING`, `STOPPING → RUNNING/IDLE`) and scopes Stop/cancel. `AcpReconnectManager`
+  auto-reconnects (3 attempts, 3 s/6 s/9 s, reset after 5 idle minutes); `AcpRequestRouter` routes requests.
 - **Request timeouts**: per-request *idle* timeouts tied to the connection's `lastDataTime`, not absolute deadlines (`future.orTimeout`), so in-flight requests survive active streaming. Exception: `initialize` during startup may use an absolute timeout.
 - **`session/close` before `session/load`**: sent only when the agent advertised `agentCapabilities.sessionCapabilities.close`, and only when the load target is the session already loaded by the current server process (`shouldCloseBeforeLoad()` compares `loadedSessionId` + `serverGeneration()`). A plain switch skips cancel+close and goes straight to `session/load`.
 - **Session rename/delete**: ACP has no rename; `Harness.supportsSessionRename()` (goose only) maps to `_goose/unstable/session/rename`. `session/delete` is gated on the per-connection `delete` capability; a failed or unsupported call keeps the row.
@@ -173,7 +177,11 @@ The plugin embeds a **Model Context Protocol (MCP) server** so the AI subprocess
 - **`manager/strategy/StrategyRegistry`**: dispatches `session/update` messages (implements `contract/UpdateDispatcher` via `@ServiceProvider`), with Caffeine caches for tool-call dedup, counted messages, and captured usage.
 
 ### Turn-end, queue and steer semantics
-- End of turn is signalled by `responding_finished` / `end_turn` or the RPC `stopReason`; `available_commands_update` is *not* a turn end.
+- UI turn end is `responding_finished`/`end_turn` or successful current-generation `session/prompt`
+  completion; `stopReason` is optional. `session/load` marks replay complete, not a live turn end.
+  `available_commands_update` is *not* a turn end.
+- `SessionState` tracks session readiness; `TurnState` tracks prompt activity. Stop is limited to the
+  current ready session's `RUNNING` turn; steering joins a turn and never starts or ends it.
 - `HarnessCatalog.forAgentVersion(harness, version)` derives **OpenCode v2** (`requiresMessageQueue=true`, no mid-turn steering) from the reported agent version while keeping the shared v1 id.
 - **goose** rejects a second `session/prompt` while a run is active. `HarnessCatalog.GOOSE` therefore queues by default, and `ProcessManager.steerMessage()` uses `_goose/unstable/session/steer` with an `expectedRunId` from `manager/ActiveRunTracker`; a stale id is retried once from `error.data.actualRunId`. `support/SteerEchoes` suppresses the duplicate user echo.
 - **Hermes** has no steering extension: mid-turn text is posted immediately as its `/steer <guidance>` slash command. Hermes answers that prompt within ~20 ms with `stopReason:"end_turn"` **as the steer prompt's JSON-RPC result** (wire-verified in the ACP logs; it sends no turn-end `session/update` while a run is active), so `MessageSender.trySlashSteer` neither bumps the send generation nor wires completion handlers — the ignored result is what keeps the original turn alive, and the original prompt's completion still ends the turn. Attachments and non-steer slash commands fall back to the normal queue.

@@ -68,9 +68,6 @@ public class SessionStateMachine {
         return state.canLoadSession();
     }
 
-    public boolean canStopMessage() {
-        return state.canStopMessage();
-    }
 
     private void notifyListeners(SessionState newState) {
         for (Consumer<SessionState> listener : listeners) {

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.when;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
@@ -68,11 +71,13 @@ class MessageSenderTurnRoutesTest {
     private final StringBuilder input = new StringBuilder();
     private final AtomicBoolean messageDone = new AtomicBoolean();
     private final AtomicBoolean turnEndedCallbackRan = new AtomicBoolean();
+    private final AtomicInteger userTurnStarts = new AtomicInteger();
     private ChatThreadPanel chatPanel;
     private PlaceholderTextArea inputArea;
     private StatusController statusController;
     private AttachmentManager attachments;
     private ProcessControl proc;
+    private SessionControl sessionControl;
     private MessageQueueManager queue;
     private MessageSender sender;
 
@@ -93,6 +98,7 @@ class MessageSenderTurnRoutesTest {
 
         sender = new MessageSender(inputArea, chatPanel, attachments, new MessageHistory(false),
                 statusController, () -> { }, () -> { });
+        sender.setOnNewMessageCallback(() -> userTurnStarts.incrementAndGet());
         sender.setOnMessageDoneCallback(() -> messageDone.set(true));
         sender.setOnTurnEndedCallback(() -> {
             turnEndedCallbackRan.set(true);
@@ -122,10 +128,11 @@ class MessageSenderTurnRoutesTest {
 
     /** A session whose turn is in flight ({@code idle == false}) or finished. */
     private void session(boolean idle) throws Exception {
-        SessionControl session = mock(SessionControl.class);
-        when(session.canSendMessage()).thenReturn(idle);
-        when(session.getCurrentSessionId()).thenReturn(SESSION);
-        inject("sessionService", (SessionService) () -> session);
+        sessionControl = mock(SessionControl.class);
+        when(sessionControl.canStopMessage()).thenReturn(!idle);
+        when(sessionControl.isTurnActive()).thenReturn(!idle);
+        when(sessionControl.getCurrentSessionId()).thenReturn(SESSION);
+        inject("sessionService", (SessionService) () -> sessionControl);
         sender.setTurnEndedCheck(() -> idle);
     }
 
@@ -394,10 +401,39 @@ class MessageSenderTurnRoutesTest {
         input.append("hello");
 
         sender.sendMessage();
+        assertEquals(0, userTurnStarts.get(), "Hermes /steer must not start a prompt turn");
 
         verify(proc).sendMessage(SESSION, "/steer hello", null, List.of());
         verify(proc, never()).steerMessage(anyString(), anyString(), any());
         verify(queue, never()).enqueue(anyString());
+    }
+
+    @Test
+    void stopRequestDoesNotEndTheTurnBeforeTheCancelStateArrives() throws Exception {
+        session(false);
+
+        sender.stopMessage();
+        drainEdt();
+
+        assertFalse(messageDone.get());
+        verify(sessionControl, timeout(2000)).stopCurrentMessage();
+    }
+
+    @Test
+    void aTurnGoneSteerOutcomeEndsTheTrackedTurnAndRestoresText() throws Exception {
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.PI);
+        when(proc.supportsSessionSteering()).thenReturn(true);
+        ObjectNode result = MapperSupplier.get().createObjectNode().put("outcome", "promptRequired");
+        when(proc.steerSession(anyString(), anyString(), any()))
+                .thenReturn(CompletableFuture.completedFuture(result));
+        input.append("follow up");
+
+        sender.sendMessage();
+        drainEdt();
+
+        verify(sessionControl).onTurnEnded(SESSION);
+        assertEquals("follow up", input.toString());
     }
 
     @Test

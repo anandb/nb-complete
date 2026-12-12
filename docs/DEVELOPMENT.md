@@ -89,8 +89,11 @@ For a guided walkthrough mapped to the plugin's execution flow, read files in th
 6. [`manager/AcpProtocolClient.java`](../src/main/java/github/anandb/netbeans/manager/AcpProtocolClient.java) — JSON-RPC over stdin/stdout, SSE read loop, pending request tracking
 
 ### Phase 3: Session Management
-7. [`manager/SessionManager.java`](../src/main/java/github/anandb/netbeans/manager/SessionManager.java) — Session CRUD, state machine, SSE routing
-8. [`manager/SessionStateMachine.java`](../src/main/java/github/anandb/netbeans/manager/SessionStateMachine.java) — Finite-state machine for session lifecycle
+7. [`manager/SessionManager.java`](../src/main/java/github/anandb/netbeans/manager/SessionManager.java) — Session CRUD,
+   separate session/turn state, and SSE routing
+8. [SessionStateMachine](../src/main/java/github/anandb/netbeans/manager/SessionStateMachine.java) —
+   session readiness; [TurnStateMachine](../src/main/java/github/anandb/netbeans/manager/TurnStateMachine.java) —
+   prompt activity and Stop
 9. [`model/Session.java`](../src/main/java/github/anandb/netbeans/model/Session.java) — Session data record
 10. [`model/SessionUpdate.java`](../src/main/java/github/anandb/netbeans/model/SessionUpdate.java) — SSE notification payload model
 11. [`model/Message.java`](../src/main/java/github/anandb/netbeans/model/Message.java) — Message model (prompts, tool calls, results)

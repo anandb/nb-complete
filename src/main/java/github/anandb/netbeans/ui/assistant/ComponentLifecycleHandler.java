@@ -23,6 +23,7 @@ import org.netbeans.api.project.Project;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.NbBundle;
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SlashCommandCallback;
 import github.anandb.netbeans.contract.ToolExecutor;
 import org.openide.util.RequestProcessor;
@@ -244,17 +245,23 @@ public class ComponentLifecycleHandler {
                 SwingUtilities.invokeLater(() -> {
                     statusController.setStatus("STATUS_Sending");
                     statusController.startThinking();
-                    statusController.updateButtonState(true);
+                    // An async slash prompt is not a tracked turn: showing Stop for it
+                    // would give the user a button that cancels nothing.
+                    statusController.updateButtonState(stopRequested());
                 });
             }
 
             @Override
             public void onAsyncSendCompleted() {
                 SwingUtilities.invokeLater(() -> {
-                    statusController.updateButtonState(false);
-                    statusController.stopThinking();
-                    sessionLifecycleHandler.onMessageDone();
-                    statusController.setStatus("STATUS_Ready");
+                    // This prompt never owned the turn: a completion must not end the
+                    // user's running prompt (e.g. /title issued mid-turn).
+                    boolean stopped = stopRequested();
+                    statusController.updateButtonState(stopped);
+                    if (!stopped) {
+                        statusController.stopThinking();
+                        statusController.setStatus("STATUS_Ready");
+                    }
                 });
             }
         });
@@ -282,6 +289,12 @@ public class ComponentLifecycleHandler {
             }
             deferStartupSessionLoad();
         });
+    }
+
+    /** True when the service would honor a Stop for the current session's running turn. */
+    private boolean stopRequested() {
+        SessionControl control = sessionService != null ? sessionService.get() : null;
+        return control != null && control.canStopMessage();
     }
 
     /**
@@ -337,8 +350,7 @@ public class ComponentLifecycleHandler {
         }
         // Cancel any active message before detaching the listener, so the server
         // stops processing and doesn't flood stale SSE content on reopen.
-        // We bypass stopCurrentMessage() and go directly to IDLE to avoid the
-        // STOPPING state — loadSession() on reopen needs IDLE→LOADING to work.
+        // Force cancellation affects only the prompt; the loaded session remains ready for reopen.
         sessionService.get().forceCancelCurrentMessage();
 
         if (pageKeyDispatcher != null) {

@@ -111,8 +111,8 @@ class SessionEventBusTest {
         bus.allProjectsClosed();
         bus.preambleStarted("s1");
         bus.preambleDone();
-        bus.internalMessageSent();
-        bus.internalMessageDone();
+        bus.internalMessageSent("s1");
+        bus.internalMessageDone("s1");
 
         assertEquals(List.of("loading:true", "list", "started:s1", "loaded:s1:true",
                 "progress:42", "error:boom", "failed:s1:unknown_execution", "update",

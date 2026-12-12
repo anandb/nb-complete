@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -80,6 +81,7 @@ import github.anandb.netbeans.model.ModelsInfo;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionState;
+import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
@@ -604,9 +606,7 @@ class SessionManagerTest {
 
     @Test
     void constructorRegistersPreRestartHandler() {
-        // Every manual server restart must reset sticky session state; otherwise
-        // a LOADING/STOPPING state machine blocks the post-restart loadSession()
-        // until the IDE itself is restarted.
+        // The restart hook resets session readiness and prompt activity before the next load.
         verify(processManager).setPreRestartHandler(any());
     }
 
@@ -849,6 +849,31 @@ class SessionManagerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void currentSessionUpdateStillArrivesWhenNoPromptIsRunning() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted("s1");
+        sessionManager.onTurnEnded("s1");
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
+
+        ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(sse.capture());
+        AtomicBoolean routed = new AtomicBoolean();
+        sessionManager.addSessionListener(new SessionListener() {
+            @Override public void onSessionListUpdated(List<Session> sessions) {}
+            @Override public void onSessionStarted(String sessionId) {}
+            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
+            @Override public void onSessionLoading(boolean loading) {}
+            @Override public void onSessionError(String message) {}
+            @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
+        });
+
+        sse.getValue().accept(update("s1", chunk(MessageType.agent_message_chunk, "idle update", "a1")));
+
+        assertTrue(routed.get());
+    }
+
+    @Test
     void testGetSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
@@ -1013,7 +1038,7 @@ class SessionManagerTest {
     }
 
     @Test
-    void aRestartOrSessionLoadClearsTheInFlightTurnMarker() throws Exception {
+    void aRestartOrSessionLoadClearsTurnTracking() throws Exception {
         seedCachedSession("s1", "/p");
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(new CompletableFuture<>());
@@ -1023,6 +1048,7 @@ class SessionManagerTest {
 
         sessionManager.resetForServerRestart();
         assertFalse(turnInFlight(), "a server restart must clear the in-flight turn");
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
 
         sessionManager.onTurnStarted();
         var load = SessionManager.class.getDeclaredMethod("loadSession",
@@ -1030,6 +1056,7 @@ class SessionManagerTest {
         load.setAccessible(true);
         load.invoke(sessionManager, "s1", false, false);
         assertFalse(turnInFlight(), "a display session load must clear the in-flight turn");
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
     }
 
     private boolean turnInFlight() throws Exception {
@@ -1570,13 +1597,6 @@ class SessionManagerTest {
         verify(processManager).ensureStartedIn(new File(projectPath));
     }
 
-    @Test
-    void loadSessionRefusesWhenStopping() throws Exception {
-        driveToStreaming("s1");
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.STOPPING));
-        assertFalse(sessionManager.loadSession("s1"));
-        verify(processManager, never()).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
-    }
 
     @Test
     void loadSessionStaleCompletionIgnoredAfterClose() throws Exception {
@@ -1639,14 +1659,6 @@ class SessionManagerTest {
         verify(processManager, never()).sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS));
     }
 
-    @Test
-    void createNewSessionRefusesWhenStopping() throws Exception {
-        driveToStreaming("s1");
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.STOPPING));
-        sessionManager.createNewSession("/p");
-        verify(processManager, never()).sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS));
-        assertEquals(SessionState.STOPPING, sessionManager.getCurrentState());
-    }
 
     @Test
     void createNewSessionRpcFailureReturnsIdleAndNotifiesError() throws Exception {
@@ -1714,22 +1726,37 @@ class SessionManagerTest {
     }
 
     @Test
-    void canStopMessageOnlyInStreaming() throws Exception {
+    void canStopMessageOnlyDuringActiveTurn() throws Exception {
         assertFalse(sessionManager.canStopMessage());
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.LOADING));
-        assertFalse(sessionManager.canStopMessage());
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.STREAMING));
+        driveToStreaming("s1");
+        assertFalse(sessionManager.canStopMessage(), "session readiness is not a running turn");
+
+        sessionManager.onTurnStarted();
         assertTrue(sessionManager.canStopMessage());
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.STOPPING));
+        sessionManager.onTurnEnded();
         assertFalse(sessionManager.canStopMessage());
     }
 
     @Test
-    void stopCurrentMessageFromStreamingCallsStop() throws Exception {
+    void stopCurrentMessageWithoutActiveTurnIsNoOpWhenSessionIsReady() throws Exception {
         driveToStreaming("s1");
+
         sessionManager.stopCurrentMessage();
-        assertEquals(SessionState.STOPPING, sessionManager.getCurrentState());
-        verify(processManager).stopMessage("s1");
+
+        verify(processManager, never()).stopMessage(any());
+        assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+    }
+
+    @Test
+    void stopCurrentMessageCancelsActivePromptWithoutChangingSessionReadiness() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+
+        sessionManager.stopCurrentMessage();
+
+        assertEquals(TurnState.STOPPING, sessionManager.getTurnState());
+        assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+        verify(processManager, timeout(2000)).stopMessage("s1");
     }
 
     @Test
@@ -1740,11 +1767,87 @@ class SessionManagerTest {
     }
 
     @Test
-    void forceCancelFromStreamingGoesIdleAndStops() throws Exception {
+    void aStaleStopRequestDoesNotCancelANewerTurn() throws Exception {
         driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+        SessionManager.StopRequest stop = sessionManager.markTurnStopping();
+        assertNotNull(stop);
+        sessionManager.onTurnEnded("s1");
+        sessionManager.onTurnStarted("s1");
+        assertEquals(TurnState.RUNNING, sessionManager.getTurnState());
+
+        sessionManager.dispatchStop(stop);
+
+        verify(processManager, never()).stopMessage(any());
+    }
+
+    @Test
+    void aStaleStopRecoveryDoesNotClearANewerStoppingTurn() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+        SessionManager.StopRequest first = sessionManager.markTurnStopping();
+        assertNotNull(first);
+        sessionManager.onTurnEnded("s1");
+        sessionManager.onTurnStarted("s1");
+        assertNotNull(sessionManager.markTurnStopping());
+        assertEquals(TurnState.STOPPING, sessionManager.getTurnState());
+
+        sessionManager.expireStop(first);
+
+        assertEquals(TurnState.STOPPING, sessionManager.getTurnState(),
+                "a timeout for an older turn must not clear the newer one");
+    }
+
+    @Test
+    void stopRecoveryClearsTheTurnButKeepsTheCaptureAdmissionMarker() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+        SessionManager.StopRequest stop = sessionManager.markTurnStopping();
+        assertNotNull(stop);
+
+        sessionManager.expireStop(stop);
+
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
+        assertTrue(turnInFlight(), "an unanswered prompt still blocks a transcript capture");
+    }
+
+    @Test
+    void stoppingTurnHidesStopButStaysActive() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+        assertNotNull(sessionManager.markTurnStopping());
+
+        assertFalse(sessionManager.canStopMessage());
+        assertTrue(sessionManager.isTurnActive());
+    }
+
+    @Test
+    void loadingWhileATurnIsStoppingIsAllowed() throws Exception {
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(mapper.createObjectNode());
+        sessionManager.addSessionListener(mockListener());
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted("s1");
+        assertNotNull(sessionManager.markTurnStopping());
+
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        assertEquals("s2", sessionManager.getCurrentSessionId());
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
+        assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+    }
+
+    @Test
+    void forceCancelFromStreamingStopsOnlyTheActiveTurn() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted();
+
         sessionManager.forceCancelCurrentMessage();
-        assertEquals(SessionState.IDLE, sessionManager.getCurrentState());
-        verify(processManager).stopMessage("s1");
+
+        assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+        assertEquals(TurnState.STOPPING, sessionManager.getTurnState());
+        verify(processManager, timeout(2000)).stopMessage("s1");
     }
 
     @Test
@@ -1754,34 +1857,71 @@ class SessionManagerTest {
     }
 
     @Test
-    void onTurnEndedFromStoppingGoesStreaming() throws Exception {
+    void onTurnEndedClearsTurnWithoutChangingSessionReadiness() throws Exception {
         driveToStreaming("s1");
-        assertTrue(sessionManager.getStateMachine().transitionTo(SessionState.STOPPING));
-        sessionManager.onTurnEnded();
+        sessionManager.onTurnStarted();
+        assertEquals(TurnState.RUNNING, sessionManager.getTurnState());
+
+        sessionManager.onTurnEnded("s1");
+
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
         assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
     }
 
     @Test
-    void onTurnEndedFromIdleAndStreamingUnchanged() throws Exception {
+    void turnEndForAnotherSessionDoesNotClearCurrentTurn() throws Exception {
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted("s1");
+
+        sessionManager.onTurnEnded("s2");
+
+        assertEquals(TurnState.RUNNING, sessionManager.getTurnState());
+        assertTrue(sessionManager.canStopMessage());
+    }
+
+    @Test
+    void switchingSessionsResetsOldTurnAndIgnoresItsLateEnd() throws Exception {
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(mapper.createObjectNode());
+        sessionManager.addSessionListener(mockListener());
+        driveToStreaming("s1");
+        sessionManager.onTurnStarted("s1");
+
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        assertEquals("s2", sessionManager.getCurrentSessionId());
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
+        assertFalse(sessionManager.canStopMessage());
+        sessionManager.onTurnStarted("s2");
+        sessionManager.onTurnEnded("s1");
+        assertEquals(TurnState.RUNNING, sessionManager.getTurnState());
+        assertTrue(sessionManager.canStopMessage());
+    }
+
+    @Test
+    void onTurnEndedFromIdleAndStreamingLeavesSessionLifecycleUnchanged() throws Exception {
         sessionManager.onTurnEnded();
         assertEquals(SessionState.IDLE, sessionManager.getCurrentState());
         driveToStreaming("s1");
+        sessionManager.onTurnStarted();
         sessionManager.onTurnEnded();
         assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+        assertEquals(TurnState.IDLE, sessionManager.getTurnState());
     }
 
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void stopSafetyTimeoutRecoversToStreaming() throws Exception {
+    void stopSafetyTimeoutClearsTurnButKeepsSessionReady() throws Exception {
         driveToStreaming("s1");
+        sessionManager.onTurnStarted();
         sessionManager.stopCurrentMessage();
-        assertEquals(SessionState.STOPPING, sessionManager.getCurrentState());
-        long deadline = System.currentTimeMillis() + 7000;
-        while (sessionManager.getCurrentState() != SessionState.STREAMING
-                && System.currentTimeMillis() < deadline) {
-            Thread.sleep(50);
-        }
+        assertEquals(TurnState.STOPPING, sessionManager.getTurnState());
+
+        await().atMost(8, TimeUnit.SECONDS)
+                .untilAsserted(() -> assertEquals(TurnState.IDLE, sessionManager.getTurnState()));
         assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+        assertTrue(turnInFlight(), "the recovery timeout must not release the capture admission marker");
     }
 
     @Test

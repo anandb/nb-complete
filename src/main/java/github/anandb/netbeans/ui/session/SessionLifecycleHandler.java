@@ -3,7 +3,6 @@ package github.anandb.netbeans.ui.session;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.time.Duration;
@@ -32,6 +31,7 @@ import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.TurnEndDecision;
+import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.support.Logger;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
@@ -97,6 +97,7 @@ public class SessionLifecycleHandler implements SessionListener {
      * must not re-enable the input: SSE for the live prompt is still streaming.
      */
     private volatile boolean userPromptInFlight = false;
+    private volatile String userPromptSessionId;
 
     /** True while waiting for the preamble response on a new session.
      *  Keeps the progress bar visible until the preamble turn ends. */
@@ -222,9 +223,11 @@ public class SessionLifecycleHandler implements SessionListener {
 
     /** Marks a user {@code session/prompt} as in flight (not preamble/reconnect). */
     public void onUserPromptSent() {
-        // onTurnStarted is also the race backstop: it aborts a transcript capture
-        // admitted after the send gate's check (SessionManager, under its lock).
-        PlatformBridge.sessionControl().onTurnStarted();
+        String sessionId = sessionService.get().getCurrentSessionId();
+        // Start through the same port instance the turn-end callbacks use: the bridge's
+        // static accessor can return a no-op dummy, leaving the turn untracked.
+        sessionService.get().onTurnStarted(sessionId);
+        userPromptSessionId = sessionId;
         userPromptInFlight = true;
         turnEnded = false;
     }
@@ -236,47 +239,75 @@ public class SessionLifecycleHandler implements SessionListener {
     @Override
     public void onInternalMessageSent() {
         onNewMessageSent();
-        SwingUtilities.invokeLater(() -> statusController.updateButtonState(true));
+        // Only show Stop when the service would honor it; an untracked internal prompt
+        // has no turn to cancel.
+        SwingUtilities.invokeLater(() -> statusController.updateButtonState(
+                sessionService.get().canStopMessage()));
+    }
+
+    @Override
+    public void onInternalMessageSent(String sessionId) {
+        if (sessionId != null && !sessionId.equals(sessionService.get().getCurrentSessionId())) {
+            return;
+        }
+        onInternalMessageSent();
     }
 
     @Override
     public void onInternalMessageDone() {
+        onInternalMessageDone(sessionService.get().getCurrentSessionId());
+    }
+
+    @Override
+    public void onInternalMessageDone(String sessionId) {
         if (userPromptInFlight) {
             LOG.info("Skipping internal prompt done; user turn still streaming");
             return;
         }
-        onMessageDone();
+        if (sessionId != null && !sessionId.equals(sessionService.get().getCurrentSessionId())) {
+            return;
+        }
+        onMessageDone(sessionId);
         SwingUtilities.invokeLater(() -> {
             statusController.updateButtonState(false);
             statusController.stopThinking();
         });
     }
 
-    /** True once an end-of-turn signal arrived (SSE responding_finished/end_turn,
-     *  RPC completion, or session load). Used by
-     *  {@code ChatThreadPanel.flushTimer} to gate idle-gap-based finalization
-     *  on the turn actually being over. */
+    /** True once an end-of-turn signal arrived, or a session load completed. */
     public boolean isTurnEnded() {
         return turnEnded;
     }
 
-    /** Signal that the RPC completed (turn ended). Prevents displayMessage
-     *  from overriding the button state with late SSE messages, and
-     *  recovers the state machine if it was stuck at STOPPING. */
+    /** Marks the owning prompt done and clears only that session's turn. */
     public void onMessageDone() {
-        LOG.info("onMessageDone called (turnEnded -> true, triggering onTurnEnded)");
-        userPromptInFlight = false;
-        turnEnded = true;
-        statusController.disarmRunWatchdog();
-        runTurnEndedOffEdt();
+        String sessionId = userPromptSessionId;
+        if (sessionId == null) {
+            sessionId = sessionService.get().getCurrentSessionId();
+        }
+        onMessageDone(sessionId);
     }
 
-    /** Runs the state-machine turn-end transition off the EDT: SessionControl
-     *  is a contract port that must stay free to do blocking work without
-     *  freezing the UI thread. */
-    private void runTurnEndedOffEdt() {
-        CompletableFuture.runAsync(() -> sessionService.get().onTurnEnded());
+    private void onMessageDone(String sessionId) {
+        if (userPromptInFlight && userPromptSessionId != null
+                && sessionId != null && !sessionId.equals(userPromptSessionId)) {
+            return;
+        }
+        LOG.info("onMessageDone called (turnEnded -> true, triggering onTurnEnded)");
+        userPromptInFlight = false;
+        userPromptSessionId = null;
+        turnEnded = true;
+        statusController.disarmRunWatchdog();
+        endTurn(sessionId);
     }
+
+    /** Turn transitions are local and non-blocking; no protocol I/O runs on the EDT. */
+    private void endTurn(String sessionId) {
+        if (sessionService != null && sessionService.get() != null) {
+            sessionService.get().onTurnEnded(sessionId);
+        }
+    }
+
 
     boolean isSwitchingSessionDropdown() {
         return isSwitchingSessionDropdown;
@@ -322,14 +353,6 @@ public class SessionLifecycleHandler implements SessionListener {
                     }
                     chatPanel.addMessage(msg);
                     MiniAssistantDialog.getInstance().onStreamUpdate(msg);
-                    // Capture turnEnded once to avoid TOCTOU: the volatile
-                    // field can be set to true by onMessageDone() or an SSE
-                    // turn-end signal between our read and the button update,
-                    // causing a brief flicker (button → responding → idle).
-                    boolean ended = turnEnded;
-                    if (!ended) {
-                        statusController.updateButtonState(true);
-                    }
                 });
             }
 
@@ -491,7 +514,7 @@ public class SessionLifecycleHandler implements SessionListener {
             // The SSE signal is authoritative for the session service too (the RPC
             // result may be lost or arrive late): clear the in-flight turn so a
             // transcript export is never left permanently refused.
-            runTurnEndedOffEdt();
+            endTurn(updSessionId);
             // Debounce finalization via the panel's shared flush timer (reset on
             // every processed message), so it fires 300ms after the last one drains.
             // Also re-enable send/toolbar here — the RPC result may be lost or
@@ -785,10 +808,8 @@ public class SessionLifecycleHandler implements SessionListener {
             if (pinStore != null) {
                 pinStore.loadSession(sessionId);
             }
-            // The session/load response with configOptions signals end of turn.
-            // Set turnEnded immediately so late SSE messages don't call
-            // updateButtonState(true), but defer stopStreaming via a flush timer
-            // to allow any in-flight SSE delta to arrive first.
+            // Loading is a replay boundary; mark the displayed history complete.
+            userPromptInFlight = false;
             turnEnded = true;
             // Debounce finalization via the panel's shared flush timer, so it
             // fires 300ms after the last reloaded message drains from the queue.
@@ -822,7 +843,7 @@ public class SessionLifecycleHandler implements SessionListener {
             // Set sessionActive BEFORE updateButtonState: updateButtonState now
             // derives the Go button state from sessionActive directly.
             sessionStateHandler.accept(true);
-            statusController.updateButtonState(false);
+            statusController.updateButtonState(sessionService.get().canStopMessage());
             statusController.setInputEnabled(true);
             hideBtn.setEnabled(true);
             // Fall back to models/modes from cached session if configOptions is null
@@ -892,6 +913,7 @@ public class SessionLifecycleHandler implements SessionListener {
             // clear the previous session's slideout here without a clear that would
             // race the replayed plan updates.
             if (isLoading) {
+                statusController.updateButtonState(false);
                 planPanel.clear();
                 // Until the new session reports its own config options, the combos and their
                 // ids still describe the previous harness; a selection made in that window
@@ -903,6 +925,18 @@ public class SessionLifecycleHandler implements SessionListener {
             }
             statusController.setInputEnabled(!isLoading);
         });
+    }
+    @Override
+    public void onTurnStateChanged(TurnState state) {
+        if (state == TurnState.IDLE) {
+            userPromptInFlight = false;
+            turnEnded = true;
+        } else if (state == TurnState.RUNNING) {
+            turnEnded = false;
+        } else {
+            turnEnded = true;
+        }
+        SwingUtilities.invokeLater(() -> statusController.updateButtonState(state == TurnState.RUNNING));
     }
 
     @Override
@@ -940,7 +974,7 @@ public class SessionLifecycleHandler implements SessionListener {
             statusController.updateButtonState(false);
             statusController.setInputEnabled(true);
             turnEnded = true;
-            runTurnEndedOffEdt();
+            endTurn(sessionService.get().getCurrentSessionId());
             chatPanel.setSessionLoading(false);
             chatPanel.stopStreaming();
             chatPanel.addMessage(ProcessedMessage.createError(

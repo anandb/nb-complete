@@ -7,10 +7,16 @@ Read this when: changing message rendering, streaming, steering, plans, scrollin
 ## Notifications & Streaming
 - OpenHands' `sendsSystemPromptAsThought` filters `System Prompt:` thoughts; suppress its stdout
   banner with `OPENHANDS_SUPPRESS_BANNER=1`. Route `session/update` through the full pipeline to UI.
-- End a turn on `responding_finished`, `end_turn`, RPC `stopReason`, or load config options; flush
-  pending text. Never treat `available_commands_update` as turn-end. Some agents permit interleaved
-  prompts: ignore stale completions by send generation. Call `onUserPromptSent` only when a prompt
-  is actually sent. Finalize via `stopStreaming()` → `finalizeStreaming()`.
+- End UI turns on `responding_finished`/`end_turn` or successful current-generation `session/prompt`
+  completion; `stopReason` is optional. Session-load completion marks replay ended, not a live turn.
+  Never treat `available_commands_update` as turn-end. Ignore stale RPC completions by send generation.
+  Call `onUserPromptSent` only when a prompt is actually sent. Steering never starts or ends the
+  original turn; Hermes `/steer`'s quick result stays unwired. Flush pending text and finalize via
+  `stopStreaming()` → `finalizeStreaming()`.
+- `SessionState` tracks session readiness; `TurnState` tracks prompt activity. Inbound updates are
+  not gated by either state machine; the current/descendant/null-session-notice routing filters stay.
+  A Stop request is honored only for the current session's `RUNNING` turn; the button follows turn
+  state and is not enabled for untracked internal prompts.
 - `stopReason=max_tokens` drives the truncation notice; do not also inspect goose per-chunk flags.
   Classify prompt failures by `RpcFailure` code/data (goose auth `-32000/turn_failed`, credits
   `-32603/credits_exhausted`), never by message text. Check `MessageType` before adding updates.

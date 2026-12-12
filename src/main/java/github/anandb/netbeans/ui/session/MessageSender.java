@@ -25,6 +25,7 @@ import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.contract.RpcFailure;
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.UsageStatsStore;
@@ -211,7 +212,7 @@ public class MessageSender {
         // `dev.dirac/whisper`; a queueing harness holds it until turn end; the rest
         // accept a second prompt.
         boolean turnEnded = turnEndedCheck != null ? turnEndedCheck.getAsBoolean() : true;
-        boolean midTurn = isMidTurn(turnEnded);
+        boolean midTurn = isMidTurn();
 
         if (midTurn && !slash.forwarded() && !isPermissionPending() && trySteer(text, proc)) {
             return;
@@ -554,7 +555,7 @@ public class MessageSender {
                 promptFailureText(ex, reason),
                 null, null
         ));
-        if (steeringSend && isMidTurn()) {
+        if (steeringSend && isTurnRunning()) {
             // The harness's first turn is still running: this send only added input to it,
             // so the failure must not end the turn UI. Restore the text, hand the turn-end
             // claim back to the original prompt and keep the watchdog ticking — without it
@@ -592,12 +593,13 @@ public class MessageSender {
      *  the turn UI alive while that turn is really running: the turn can end between the
      *  routing decision and the RPC failure. */
     private boolean isMidTurn() {
-        return isMidTurn(turnEndedCheck == null || turnEndedCheck.getAsBoolean());
+        SessionControl control = sessionService != null ? sessionService.get() : null;
+        return control != null && control.isTurnActive();
     }
 
-    /** The mid-turn test over an already-read turn state ({@code !canSend || !turnEnded}). */
-    private boolean isMidTurn(boolean turnEnded) {
-        return !turnEnded || !sessionService.get().canSendMessage();
+    private boolean isTurnRunning() {
+        SessionControl control = sessionService != null ? sessionService.get() : null;
+        return control != null && control.canStopMessage();
     }
 
 
@@ -688,7 +690,7 @@ public class MessageSender {
      * notification.
      */
     private boolean trySteer(String text, ProcessControl proc) {
-        if (proc == null) {
+        if (proc == null || !isTurnRunning()) {
             return false;
         }
         Harness caps = proc.getCapabilities();
@@ -790,10 +792,8 @@ public class MessageSender {
     }
 
     /**
-     * Steers through the cross-adapter {@code _session/steering} extension (claude-agent-acp and
-     * several pi ACP adapters). It answers with an {@code outcome} instead of a stop reason, so
-     * this route never touches the send generation or the turn-end handlers — the original
-     * prompt's completion still ends the turn.
+     * Injected guidance joins the original turn and never starts or ends it. A turn-gone
+     * outcome restores the draft and clears that session's stale turn state.
      */
     private boolean tryProtocolSteer(String text, ProcessControl proc) {
         String sessionId = sessionService.get().getCurrentSessionId();
@@ -821,6 +821,9 @@ public class MessageSender {
                     // (omp's `failed`) is a real delivery error and is surfaced as one.
                     boolean turnGone = SteeringRequest.isTurnGone(result);
                     String outcome = SteeringRequest.outcome(result);
+                    if (turnGone && sessionService != null && sessionService.get() != null) {
+                        sessionService.get().onTurnEnded(sessionId);
+                    }
                     SwingUtilities.invokeLater(() -> {
                         if (turnGone) {
                             statusController.setStatus("STATUS_SteerTurnEnded");
@@ -963,7 +966,7 @@ public class MessageSender {
      * branch of {@link #onPromptFailed}.
      */
     private void keepTurnAliveAfterFailedSteer() {
-        if (!isMidTurn()) {
+        if (!isTurnRunning()) {
             return;
         }
         statusController.setInputEnabled(true);
@@ -1011,18 +1014,11 @@ public class MessageSender {
                     statusController.setStatus("STATUS_Stopping");
                     statusController.startThinking();
                 });
-                // stopCurrentMessage may block on pipe I/O (writer.println).
-                // Run off EDT to avoid freezing the UI.
-                CompletableFuture.runAsync(() -> {
-                    try {
-                        sessionService.get().stopCurrentMessage();
-                    } catch (Exception ex) {
-                        LOG.info("Error stopping message: {0}", ExceptionUtils.getMessage(ex));
-                    }
-                });
+                // SessionManager marks STOPPING and dispatches the cancel notification off the EDT.
+                sessionService.get().stopCurrentMessage();
             }
         } catch (Exception ex) {
-            LOG.info("Error checking canStopMessage: {0}", ExceptionUtils.getMessage(ex));
+            LOG.info("Error requesting message cancellation: {0}", ExceptionUtils.getMessage(ex));
         } finally {
             // Show "Stopped" immediately — don't wait for cancel notification to be sent.
             SwingUtilities.invokeLater(() -> {
@@ -1040,8 +1036,11 @@ public class MessageSender {
                         statusController.updateButtonState(false);
                         statusController.setInputEnabled(true);
                     }
-                    // Set turnEnded so late SSE displayMessage() doesn't re-enable processing.
-                    if (onMessageDoneCallback != null) {
+                    // The turn-state callback marks STOPPING; ending the turn here could race
+                    // the background cancel request and make it a no-op.
+                    if (onMessageDoneCallback != null
+                            && (sessionService == null || sessionService.get() == null
+                            || !sessionService.get().isTurnActive())) {
                         try {
                             onMessageDoneCallback.run();
                         } catch (Exception ex) {
