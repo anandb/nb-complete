@@ -13,6 +13,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.components.UIUtils;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.stats.ContextUsageMeter;
 
@@ -172,12 +173,15 @@ public class StatusController {
 
     /** Sets the label text and remembers it as the base the animation composes
      *  from. Every write to {@code statusLabel} goes through here. The raw text is
-     *  kept so a later cap change can re-cut it without losing characters. */
+     *  kept so a later cap change can re-cut it without losing characters, and a
+     *  message the cap shortens keeps its full text in the tooltip. */
     private void show(String text) {
         statusRaw = text;
         statusBase = cap(text);
         statusLabel.setPreferredSize(null);
         statusLabel.setText(statusBase);
+        statusLabel.setToolTipText(statusBase == null || statusBase.equals(text)
+                ? null : UIUtils.wrapTooltip(text));
         if (animatedStatus) {
             normalizeStatusWidth();
         }

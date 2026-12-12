@@ -28,8 +28,10 @@
   the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
 
 ### Fixes
-- **Oh My Pi system reminders**: harness-injected `<system-reminder>` blocks replayed as user
-  messages are stripped from user bubbles instead of rendering as the user's own text.
+- **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks
+  folded into echoed user messages are stripped for every harness (no catalog flag). A
+  reminder-only turn is dropped; a notice is shown on the composer status line with its
+  full text in the label tooltip.
 - **Wire-log name**: `ACP_WIRE_LOG` now only locates the directory; the file is always
   `wire_<yyyyMMdd>-<harness>.log`, so a per-start file name in the variable no longer leaks
   into it.

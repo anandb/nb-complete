@@ -114,19 +114,14 @@ public final class ToolDataExtractor {
         return MetadataBlockPattern.stripFrom(HtmlCommentPattern.stripFrom(text));
     }
 
-    /** Strips harness-injected {@code <system-reminder>} blocks from echoed message text. */
-    public static String stripSystemReminders(String text) {
+    /** Strips harness-injected {@code <system-reminder>}/{@code <system-notice>} blocks. */
+    public static String stripSystemBlocks(String text) {
         return SystemReminderPattern.stripFrom(text);
     }
 
-    /**
-     * Strips the noise a harness folds into echoed message text. System reminders are
-     * only removed for a harness that declares {@code stripsSystemReminders}; metadata
-     * blocks are always removed.
-     */
-    public static String stripMessageNoise(String text, boolean stripSystemReminders) {
-        String stripped = stripMetadata(text);
-        return stripSystemReminders ? stripSystemReminders(stripped) : stripped;
+    /** Strips the noise a harness folds into echoed message text: metadata and system blocks. */
+    public static String stripMessageNoise(String text) {
+        return stripSystemBlocks(stripMetadata(text));
     }
 
     public static String extractToolTitle(String messageId, String rawText,

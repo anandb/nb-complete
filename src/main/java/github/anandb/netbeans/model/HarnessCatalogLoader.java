@@ -124,7 +124,6 @@ final class HarnessCatalogLoader {
             String docsUrl,
             List<String> windowsInstallSubDirs,
             String mcpAuth,
-            Boolean stripsSystemReminders,
             Boolean sendsSystemPromptAsThought,
             Boolean requiresModelInSettings,
             String bootstrapModelId,
@@ -159,7 +158,6 @@ final class HarnessCatalogLoader {
                     throw new IllegalArgumentException(id + ": " + e.getMessage(), e);
                 }
             }
-            if (stripsSystemReminders != null) builder.stripsSystemReminders(stripsSystemReminders);
             if (sendsSystemPromptAsThought != null) {
                 builder.sendsSystemPromptAsThought(sendsSystemPromptAsThought);
             }

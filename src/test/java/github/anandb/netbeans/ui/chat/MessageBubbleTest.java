@@ -94,28 +94,20 @@ class MessageBubbleTest {
     }
 
     @Test
-    void userBubbleStripsSystemRemindersWhenTheHarnessOptsIn() {
-        String raw = "fix the bug\n<system-reminder>\nbe nice\n</system-reminder>";
+    void userBubbleStripsSystemBlocksForEveryHarness() {
+        String raw = "fix the bug\n<system-reminder>\nbe nice\n</system-reminder>\n"
+                + "<system-notice id=\"x\">queue drained</system-notice>";
         MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk, raw,
-                null, null, MessageBubble.AvatarPosition.LEFT, false, null, true);
+                null, null, MessageBubble.AvatarPosition.LEFT, false, null);
 
         assertEquals("fix the bug", bubble.getRawText().strip());
-    }
-
-    @Test
-    void userBubbleKeepsSystemRemindersWhenTheHarnessDoesNotOptIn() {
-        String raw = "fix the bug\n<system-reminder>\nbe nice\n</system-reminder>";
-        MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk, raw,
-                null, null, MessageBubble.AvatarPosition.LEFT, false, null, false);
-
-        assertEquals(raw, bubble.getRawText());
     }
 
     @Test
     void userBubbleThatIsOnlyASystemReminderIsDropped() {
         MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk,
                 "<system-reminder>\ndate\n</system-reminder>", null, null,
-                MessageBubble.AvatarPosition.LEFT, true, null, true);
+                MessageBubble.AvatarPosition.LEFT, true, null);
         JPanel parent = new JPanel();
         parent.add(bubble);
 

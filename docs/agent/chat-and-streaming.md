@@ -272,13 +272,16 @@ divider and the input area (it must borrow space from the thread only).
 - User bubbles are a wrapping `JTextArea` (stream and finalize). Do not use
   `FitEditorPane` or HTML for user text.
 - `MessageBubble.finalizeStreaming` strips harness noise via
-  `ToolDataExtractor.stripMessageNoise` then refreshes the `JTextArea`. The one-arg
-  overload must delegate to the two-arg overload.
-- `<metadata>`/HTML-comment blocks are always stripped. `<system-reminder>` blocks are
-  stripped only for a harness whose catalog entry sets `stripsSystemReminders` (Kimi
-  Code and Oh My Pi), because those harnesses fold them into echoed user text. `MessageBubble` takes
-  the flag from `BubbleFactory`, which reads `ProcessControl.getCapabilities()`. A user
-  bubble left empty after stripping is dropped at add time in
+  `ToolDataExtractor.stripMessageNoise` then refreshes the `JTextArea`.
+- `<metadata>`/HTML-comment blocks and harness `<system-reminder>`/`<system-notice>`
+  blocks are always stripped from user text — no harness flag. `StrategyRegistry` splits
+  the echoed `user_message_chunk` first, so display and export agree and the blocks never
+  reach the bubble.
+- A turn that is nothing but harness blocks produces no bubble. A reminder is dropped; a
+  notice is shown on the composer status line through `UIHandler.showStatus`, which
+  `StatusController.show` caps to the row width and keeps the full message in the label
+  tooltip (`UIUtils.wrapTooltip`).
+- A user bubble left empty after stripping metadata is dropped at add time in
   `ChatThreadPanel.addSingleBubble` (user text renders immediately, so this needs no
   finalize); `finalizeStreaming` repeats the strip and removes a bubble left empty there,
   and copy uses the same stripping.

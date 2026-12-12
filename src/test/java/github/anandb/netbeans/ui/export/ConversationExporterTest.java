@@ -65,7 +65,7 @@ class ConversationExporterTest {
                 ProcessedMessage.createInfo("notice"),
                 pm(MessageType.agent_message_chunk, "  ", null));
 
-        String markdown = ConversationExporter.generateMarkdown(messages, "Session", false);
+        String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
         assertTrue(markdown.contains("# Session\n\n## Transcript\n\n### User\n\nquestion"));
         assertTrue(markdown.contains("### Assistant\n\nanswer"));
@@ -80,7 +80,7 @@ class ConversationExporterTest {
         List<ProcessedMessage> messages = List.of(
                 pm(MessageType.user_message_chunk, "<metadata>hidden</metadata>\nreal prompt", null));
 
-        String markdown = ConversationExporter.generateMarkdown(messages, "Session", false);
+        String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
         assertTrue(markdown.contains("real prompt"));
         assertFalse(markdown.contains("hidden"), "metadata blocks are stripped from user text");
@@ -88,7 +88,7 @@ class ConversationExporterTest {
 
     @Test
     void nullCapturedTranscriptStillWritesTheHeader() {
-        String markdown = ConversationExporter.generateMarkdown(null, "Session", false);
+        String markdown = ConversationExporter.generateMarkdown((List<ProcessedMessage>) null, "Session");
 
         assertTrue(markdown.contains("# Session\n\n## Transcript"));
     }
@@ -99,7 +99,7 @@ class ConversationExporterTest {
                 streamingPm(MessageType.agent_message_chunk, "hel", null),
                 streamingPm(MessageType.agent_message_chunk, "lo", null));
 
-        String markdown = ConversationExporter.generateMarkdown(messages, "Session", false);
+        String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
         assertTrue(markdown.contains("### Assistant\n\nhello"));
         assertFalse(markdown.contains("hel\n\nlo"));
@@ -118,7 +118,7 @@ class ConversationExporterTest {
                             PluginSettings.getCriticalRules().trim() + "\n\ncustom preamble text", null),
                     pm(MessageType.user_message_chunk, "real question", null));
 
-            String markdown = ConversationExporter.generateMarkdown(messages, "Session", false);
+            String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
             assertFalse(markdown.contains("custom preamble text"),
                     "the configured preamble prompt is plugin noise and must not export");
@@ -141,7 +141,7 @@ class ConversationExporterTest {
                     pm(MessageType.user_message_chunk, PluginSettings.getCriticalRules().trim(), null),
                     pm(MessageType.user_message_chunk, "real question", null));
 
-            String markdown = ConversationExporter.generateMarkdown(messages, "Session", false);
+            String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
             assertFalse(markdown.contains(PluginSettings.getCriticalRules().trim().substring(0, 40)),
                     "the preamble prompt is still the first non-blank user message");

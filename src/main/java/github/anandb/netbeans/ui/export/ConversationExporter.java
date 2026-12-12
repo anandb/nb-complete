@@ -103,13 +103,12 @@ public final class ConversationExporter {
      * full-session export; the messages are never rendered into the thread).
      * Content rules mirror the panel version.
      */
-    public static String generateMarkdown(List<ProcessedMessage> messages, String sessionTitle,
-            boolean stripsSystemReminders) {
+    public static String generateMarkdown(List<ProcessedMessage> messages, String sessionTitle) {
         StringBuilder sb = new StringBuilder();
         appendHeader(sb, sessionTitle);
 
         String[] lastRole = {null};
-        for (ExportEntry entry : toExportEntries(messages, stripsSystemReminders)) {
+        for (ExportEntry entry : toExportEntries(messages)) {
             appendMarkdownContent(sb, entry.role(), entry.text(), entry.toolTitle(), lastRole);
         }
         return sb.toString();
@@ -124,7 +123,7 @@ public final class ConversationExporter {
      * user text exactly like the displayed bubbles. Shared by the Markdown and
      * HTML exporters.
      */
-    static List<ExportEntry> toExportEntries(List<ProcessedMessage> messages, boolean stripsSystemReminders) {
+    static List<ExportEntry> toExportEntries(List<ProcessedMessage> messages) {
         List<ExportEntry> entries = new ArrayList<>();
         if (messages == null) {
             return entries;
@@ -149,7 +148,7 @@ public final class ConversationExporter {
             }
             String text = isBlank(pm.rawText()) ? pm.text() : pm.rawText();
             if ("user".equals(role)) {
-                text = ToolDataExtractor.stripMessageNoise(text, stripsSystemReminders);
+                text = ToolDataExtractor.stripMessageNoise(text);
                 String trimmed = text.trim();
                 if (preambleConfigured && !isBlank(trimmed)) {
                     // The preamble prompt is plugin noise, not conversation: the

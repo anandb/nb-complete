@@ -68,6 +68,40 @@ class StatusControllerTest {
     }
 
     @Test
+    void aStatusThatFitsGetsNoTooltip() {
+        JLabel label = label();
+        controller(label).setStatusText("Ready");
+        assertNull(label.getToolTipText(), "nothing was truncated, so there is nothing to explain");
+    }
+
+    @Test
+    void aTruncatedStatusKeepsItsFullTextInTheTooltip() {
+        JLabel label = label();
+        String text = "MCP server instructions changed.\nServer-controlled and may not be verified.";
+        controller(label).setStatusText(text);
+
+        String tooltip = label.getToolTipText();
+        assertTrue(tooltip.startsWith("<html><body style='width:"), tooltip);
+        assertTrue(tooltip.contains("MCP server instructions changed.<br>Server-controlled"),
+                tooltip);
+    }
+
+    @Test
+    void collapsingTheOptionsPanelMovesTheTooltipWithTheCap() throws Exception {
+        JLabel label = label();
+        StatusController c = controller(label);
+        String text = "a".repeat(MAX + 40);
+        SwingUtilities.invokeAndWait(() -> {
+            c.setOptionsPanelCollapsed(true);
+            c.setStatusText(text);
+        });
+        assertNull(label.getToolTipText(), "the collapsed cap fits the text, so no tooltip");
+
+        SwingUtilities.invokeAndWait(() -> c.setOptionsPanelCollapsed(false));
+        assertTrue(label.getToolTipText() != null, "the recut text is truncated again");
+    }
+
+    @Test
     void collapsedOptionsPanelShowsALongerStatus() throws Exception {
         JLabel label = label();
         StatusController c = controller(label);

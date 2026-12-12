@@ -18,7 +18,7 @@ vary by *version* of the same harness (OpenCode v1 vs v2).
 Capabilities live in `harness-catalog.yaml` (`src/main/resources/.../model/`),
 loaded into `HarnessCatalog`. A `Harness` entry carries flags such as
 `requiresMessageQueue`, `supportsSessionSteer`, `supportsSessionRename`,
-`supportsContextReport`, `stripsSystemReminders`, `acceptsMcpAuthToken`.
+`supportsContextReport`, `separateBubblesPerReplayChunk`, `acceptsMcpAuthToken`.
 
 Version-dependent capabilities are resolved by `HarnessCatalog.forAgentVersion()`
 and applied *after* resolution, so a version-specific entry overrides the base
@@ -35,9 +35,9 @@ after that.
   harness knowledge across the codebase; adding a harness touches many files;
   capabilities cannot vary by version.
 - **Capability discovery only (no catalog).** Rejected: some capabilities are
-  not discoverable at runtime (e.g. `stripsSystemReminders`, `acceptsMcpAuthToken`,
-  binary names for container launchers). A static catalog is the source of
-  truth for those.
+  not discoverable at runtime (e.g. `separateBubblesPerReplayChunk`,
+  `acceptsMcpAuthToken`, binary names for container launchers). A static catalog
+  is the source of truth for those.
 - **One catalog entry per version.** Rejected: duplicates shared fields
   (binaries, name, base id). Version overrides apply on top of the base instead.
 

@@ -69,9 +69,6 @@ public record Harness(
          *  query token, or {@code Authorization: Bearer}. The PI family and
          *  Jcode use none. */
         McpAuthMode mcpAuth,
-        /** True when the harness injects {@code <system-reminder>} blocks into echoed
-         *  user text, which must never be rendered (Kimi Code). */
-        boolean stripsSystemReminders,
         /** True when the harness sends its full system prompt as an agent thought chunk,
          *  which the UI hides instead of rendering as reasoning (OpenHands). */
         boolean sendsSystemPromptAsThought,
@@ -139,7 +136,7 @@ public record Harness(
                 separateBubblesPerReplayChunk, supportTier, limitationsKey,
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
-                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
+                windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
                 bootstrapModelName);
     }
@@ -188,7 +185,7 @@ public record Harness(
                 supportsModelSelection, value, supportsAgentList, separateBubblesPerReplayChunk,
                 supportTier, limitationsKey, unsupportedModelSelectionMessage,
                 unsupportedModelSelectionPlaceholder, installWindows, installMac, installLinux,
-                prerequisites, docsUrl, windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
+                prerequisites, docsUrl, windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
                 bootstrapModelName);
     }
@@ -207,7 +204,7 @@ public record Harness(
                 separateBubblesPerReplayChunk, supportTier, limitationsKey,
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
-                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
+                windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
                 bootstrapModelName);
     }

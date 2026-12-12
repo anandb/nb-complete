@@ -236,11 +236,9 @@ public final class HtmlConversationExporter {
      * export; the messages are never rendered into the thread). Content rules
      * mirror the panel version, via the shared entry extraction.
      */
-    public static String generateHtml(List<ProcessedMessage> messages,
-            String sessionTitle, boolean stripsSystemReminders) {
+    public static String generateHtml(List<ProcessedMessage> messages, String sessionTitle) {
         PageSetup setup = initPage(sessionTitle);
-        for (ConversationExporter.ExportEntry entry
-                : ConversationExporter.toExportEntries(messages, stripsSystemReminders)) {
+        for (ConversationExporter.ExportEntry entry : ConversationExporter.toExportEntries(messages)) {
             switch (entry.role()) {
                 case "user" -> setup.body().append(buildUserHtml(entry.text(), setup.dark()));
                 case "thought" -> setup.body().append(buildThoughtHtml(entry.text(), setup.theme()));

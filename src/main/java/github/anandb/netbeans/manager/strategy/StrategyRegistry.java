@@ -23,6 +23,7 @@ import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.UpdateDispatcher;
 import github.anandb.netbeans.contract.UsageStatsStore;
+import github.anandb.netbeans.pattern.SystemReminderPattern;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageType;
@@ -207,7 +208,19 @@ public class StrategyRegistry implements UpdateDispatcher {
                     LOG.fine("Skipping text-matched echoed steer for session {0}", userSessionId);
                     return;
                 }
-                handler.displayMessage(buildStreamingMessage(update, text));
+                // Harness system blocks never enter the transcript: a notice is shown
+                // on the status line (its tooltip keeps the full text); a reminder is
+                // dropped. Whatever the user typed still becomes their bubble.
+                String notices = SystemReminderPattern.extractNotices(text);
+                if (isNotBlank(notices)) {
+                    handler.showStatus(notices);
+                }
+                String body = SystemReminderPattern.stripFrom(text);
+                if (isBlank(body)) {
+                    LOG.fine("Ignoring user_message_chunk: only harness system blocks, update={0}", update);
+                    return;
+                }
+                handler.displayMessage(buildStreamingMessage(update, body));
             }
 
             case "agent_message_chunk" -> {

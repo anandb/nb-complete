@@ -57,7 +57,7 @@ public class MessageCopyMouseAdapter extends MouseAdapter {
             return;
         }
 
-        String textToCopy = ToolDataExtractor.stripMessageNoise(b.getRawText(), b.stripsSystemReminders());
+        String textToCopy = ToolDataExtractor.stripMessageNoise(b.getRawText());
 
         if (textToCopy.isEmpty()) {
             LOG.warn("No text to copy, msgId={0}, type={1}", new Object[]{messageId, type});

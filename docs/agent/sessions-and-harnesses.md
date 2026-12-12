@@ -119,10 +119,12 @@ are permanent" exclusion: it made a load that succeeds seconds later fail immedi
 extend the retry to other harnesses without re-measuring — so far only OMP has shown this
 transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are unchanged.
 
-OMP also folds harness-injected `<system-reminder>` blocks into the user turn and replays
-them as `user_message_chunk` on `session/load`. The catalog sets `stripsSystemReminders`,
-so a user bubble left empty after stripping is dropped instead of showing the reminder as
-the user's own text.
+OMP also folds harness-injected `<system-reminder>` and `<system-notice>` blocks
+(`<system-notice id="...">` for MCP-instruction updates) into the user turn and replays them
+as `user_message_chunk` on `session/load`. Those blocks are stripped from every harness's
+user text: a mixed echo keeps only the typed text, a reminder-only turn is dropped, and a
+notice is shown on the composer status line (full text in its tooltip), never as chat
+content.
 
 ## ACP Server Working Directory (Experimental)
 

@@ -40,7 +40,6 @@ public final class HarnessBuilder {
     private HarnessCatalog.SupportTier supportTier = HarnessCatalog.SupportTier.FULL;
     private String limitationsKey = "";
     private McpAuthMode mcpAuth = McpAuthMode.BEARER;
-    private boolean stripsSystemReminders;
     private boolean sendsSystemPromptAsThought;
     private boolean requiresModelInSettings;
     private String bootstrapModelId = "";
@@ -144,12 +143,6 @@ public final class HarnessBuilder {
         return this;
     }
 
-    /** Declares that the harness injects {@code <system-reminder>} blocks into echoed text. */
-    public HarnessBuilder stripsSystemReminders(boolean value) {
-        this.stripsSystemReminders = value;
-        return this;
-    }
-
     /** Declares that the harness sends its full system prompt as an agent thought chunk. */
     public HarnessBuilder sendsSystemPromptAsThought(boolean value) {
         this.sendsSystemPromptAsThought = value;
@@ -212,8 +205,8 @@ public final class HarnessBuilder {
                 separateBubblesPerReplayChunk, supportTier, limitationsKey,
                 unsupportedModelSelectionMessage, unsupportedModelSelectionPlaceholder,
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
-                windowsInstallSubDirs, mcpAuth, stripsSystemReminders,
-                sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
+                windowsInstallSubDirs, mcpAuth, sendsSystemPromptAsThought,
+                requiresModelInSettings, bootstrapModelId,
                 bootstrapModelName);
     }
 }

@@ -995,17 +995,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     /** Renders the captured transcript; called on the capture future's thread. */
     private static String renderCapturedTranscript(List<ProcessedMessage> messages, String format,
             String title) {
-        boolean strips = stripsSystemReminders();
         return "html".equals(format)
-                ? HtmlConversationExporter.generateHtml(messages, title, strips)
-                : ConversationExporter.generateMarkdown(messages, title, strips);
-    }
-
-    /** The active harness folds {@code <system-reminder>} blocks into echoed user text. */
-    private static boolean stripsSystemReminders() {
-        ProcessControl pc = PlatformBridge.processControl();
-        Harness caps = pc == null ? null : pc.getCapabilities();
-        return caps != null && caps.stripsSystemReminders();
+                ? HtmlConversationExporter.generateHtml(messages, title)
+                : ConversationExporter.generateMarkdown(messages, title);
     }
 
     /** Unwraps completion layers to the first message worth showing. */

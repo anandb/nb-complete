@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -30,8 +32,10 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JToolTip;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 
@@ -39,6 +43,7 @@ import github.anandb.netbeans.pattern.TableCellSplitPattern;
 import github.anandb.netbeans.pattern.TableSeparatorPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.XmlUtils;
 
 import org.openide.util.ImageUtilities;
 import org.openide.util.RequestProcessor;
@@ -86,6 +91,79 @@ public class UIUtils {
     private static volatile UserIconCache cachedUserIcon;
     /** Guards against concurrent background preloads of the same icon. */
     private static final AtomicBoolean userIconPreloading = new AtomicBoolean(false);
+
+    /** Target tooltip line length in characters; the pixel width is derived from the LAF font. */
+    private static final int TOOLTIP_CHARS = 85;
+    /** Never wrap narrower than this, even if the LAF reports a tiny tooltip font. */
+    private static final int MIN_TOOLTIP_WIDTH = 420;
+    /** Tokens longer than this get zero-width breaks after path/word separators. */
+    private static final int LONG_TOKEN_CHARS = 40;
+    /** Swing's HTML view has no word-break, so long paths are broken after these characters. */
+    private static final Pattern LONG_TOKEN = Pattern.compile("[^\\s<>]{" + LONG_TOKEN_CHARS + ",}");
+    private static final char ZERO_WIDTH_SPACE = '\u200B';
+    private static volatile Font cachedTooltipFont;
+    private static volatile int cachedTooltipWidth;
+
+    /**
+     * Wraps a tooltip into HTML at roughly {@link #TOOLTIP_CHARS} columns. Values that
+     * already start with {@code <html>} pass through untouched — nesting a second
+     * {@code <body>} would drop the width. Newlines become line breaks, and long
+     * unbroken tokens (paths, commands) get zero-width breaks because Swing's HTML
+     * view cannot break a word.
+     */
+    public static String wrapTooltip(String raw) {
+        if (raw == null || raw.isEmpty() || raw.startsWith("<html>")) {
+            return raw;
+        }
+        String escaped = XmlUtils.escapeHtml(raw).replace("\n", "<br>");
+        return "<html><body style='width:" + tooltipWidth() + "px'>"
+                + breakLongTokens(escaped) + "</body></html>";
+    }
+
+    /** Inserts zero-width breaks into over-long tokens so Swing can wrap them. */
+    private static String breakLongTokens(String text) {
+        Matcher matcher = LONG_TOKEN.matcher(text);
+        StringBuilder out = new StringBuilder(text.length() + 16);
+        while (matcher.find()) {
+            matcher.appendReplacement(out, Matcher.quoteReplacement(breakToken(matcher.group())));
+        }
+        matcher.appendTail(out);
+        return out.toString();
+    }
+
+    private static String breakToken(String token) {
+        if (token.indexOf('&') >= 0 || token.indexOf(';') >= 0) {
+            return token;
+        }
+        StringBuilder out = new StringBuilder(token.length() + 8);
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            out.append(c);
+            boolean separator = c == '/' || c == '-' || c == '@' || c == '.';
+            if (separator && i < token.length() - 1) {
+                out.append(ZERO_WIDTH_SPACE);
+            }
+        }
+        return out.toString();
+    }
+
+    /** Tooltip width in pixels, measured from the LAF tooltip font and cached per font. */
+    private static int tooltipWidth() {
+        Font font = UIManager.getFont("ToolTip.font");
+        if (font == null) {
+            font = UIManager.getFont("Label.font");
+        }
+        if (font != null && font.equals(cachedTooltipFont)) {
+            return cachedTooltipWidth;
+        }
+        int charWidth = 7;
+        if (font != null) {
+            charWidth = Math.max(1, new JLabel().getFontMetrics(font).stringWidth("x"));
+        }
+        cachedTooltipFont = font;
+        cachedTooltipWidth = Math.max(MIN_TOOLTIP_WIDTH, charWidth * TOOLTIP_CHARS);
+        return cachedTooltipWidth;
+    }
 
     /** CSS font-family stack that respects the override, then
      *  the NetBeans LAF font, then the generic fallback. */

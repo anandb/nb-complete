@@ -11,7 +11,6 @@ harnesses:
     docsUrl: "https://omp.sh/docs/acp"
     supportsMessageIds: true
     supportsSessionSetMode: true
-    stripsSystemReminders: true
     mcpAuth: none
     install:
       windows: "powershell -c \"irm https://omp.sh/install.ps1 | iex\""
@@ -302,7 +301,6 @@ harnesses:
     launchArgs: "acp"
     requiresMessageQueue: true
     supportsSessionSetMode: true
-    stripsSystemReminders: true
     prerequisites: "Requires the Kimi Code CLI (no Node.js needed). Run kimi login once, or /login inside the CLI, to connect Kimi Code OAuth or a Moonshot API key."
     docsUrl: "https://moonshotai.github.io/kimi-code/"
     install:

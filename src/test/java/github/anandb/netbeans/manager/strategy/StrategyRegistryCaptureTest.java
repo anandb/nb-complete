@@ -11,6 +11,7 @@ import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.UsageStatsStore.GroupBy;
 import github.anandb.netbeans.model.UsageRecords.GroupTotals;
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
@@ -29,6 +30,7 @@ import github.anandb.netbeans.support.SteerEchoes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.openide.util.Lookup;
 
@@ -375,6 +377,71 @@ class StrategyRegistryCaptureTest {
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
         registry().handle(thoughtChunk("System Prompt:\nnot from OpenHands"), handler);
         verify(handler).displayMessage(any());
+    }
+
+    @Test
+    void standaloneSystemReminderEchoNeverEntersTheChat() {
+        UIHandler handler = noopHandler();
+
+        registry().handle(userChunk("u1",
+                "<system-reminder>\nEval runtime state is stale\n</system-reminder>"), handler);
+
+        verify(handler, never()).displayMessage(any());
+        verify(handler, never()).showStatus(any());
+    }
+
+    @Test
+    void standaloneSystemNoticeEchoGoesToTheStatusLineOnly() {
+        UIHandler handler = noopHandler();
+
+        registry().handle(userChunk("u1",
+                "<system-notice id=\"mcp-instructions\">\nserver changed\n</system-notice>"), handler);
+
+        verify(handler, never()).displayMessage(any());
+        verify(handler).showStatus("server changed");
+    }
+
+    @Test
+    void everyNoticeBodyReachesTheStatusLine() {
+        UIHandler handler = noopHandler();
+
+        registry().handle(userChunk("u1",
+                "<system-notice>\nfirst\n</system-notice><system-notice>\nsecond\n</system-notice>"),
+                handler);
+
+        verify(handler).showStatus("first\n\nsecond");
+    }
+
+    @Test
+    void userTextAroundASystemBlockKeepsOnlyTheTypedText() {
+        UIHandler handler = noopHandler();
+
+        registry().handle(userChunk("u1", "this message <system-reminder>be nice</system-reminder>"),
+                handler);
+
+        ProcessedMessage pm = captureDisplayed(handler);
+        assertEquals(MessageType.user_message_chunk, pm.messageType());
+        assertTrue(pm.text().contains("this message"));
+        assertFalse(pm.text().contains("system-reminder"));
+    }
+
+    @Test
+    void aNoticeInMixedTextIsShownOnTheStatusLineAndStrippedFromTheBubble() {
+        UIHandler handler = noopHandler();
+
+        registry().handle(userChunk("u1",
+                "look at this <system-notice>queue drained</system-notice>"), handler);
+
+        verify(handler).showStatus("queue drained");
+        ProcessedMessage pm = captureDisplayed(handler);
+        assertTrue(pm.text().contains("look at this"));
+        assertFalse(pm.text().contains("system-notice"));
+    }
+
+    private static ProcessedMessage captureDisplayed(UIHandler handler) {
+        ArgumentCaptor<ProcessedMessage> captor = ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(handler).displayMessage(captor.capture());
+        return captor.getValue();
     }
 
     /** Builds an agent_thought_chunk with the given text. */

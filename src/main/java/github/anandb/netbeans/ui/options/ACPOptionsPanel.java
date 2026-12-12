@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.prefs.Preferences;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import java.util.logging.Level;
 import javax.swing.JFileChooser;
@@ -20,7 +18,6 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.support.XmlUtils;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.editor.settings.SimpleValueNames;
@@ -114,17 +111,6 @@ import github.anandb.netbeans.model.Harness;
 public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private static final Logger LOG = Logger.from(ACPOptionsPanel.class);
     private static final long serialVersionUID = 1L;
-    /** Target tooltip line length in characters; the pixel width is derived from the LAF font. */
-    private static final int TOOLTIP_CHARS = 85;
-    /** Never wrap narrower than this, even if the LAF reports a tiny tooltip font. */
-    private static final int MIN_TOOLTIP_WIDTH = 420;
-    /** Tokens longer than this get zero-width breaks after path/word separators. */
-    private static final int LONG_TOKEN_CHARS = 40;
-    /** Swing's HTML view has no word-break, so long paths are broken after these characters. */
-    private static final Pattern LONG_TOKEN = Pattern.compile("[^\\s<>]{" + LONG_TOKEN_CHARS + ",}");
-    private static final char ZERO_WIDTH_SPACE = '\u200B';
-    private static volatile Font cachedTooltipFont;
-    private static volatile int cachedTooltipWidth;
     /** WSL probes spawn a process each, so they run here rather than on the EDT. */
     private static final RequestProcessor DISCOVERY_RP =
             new RequestProcessor("ACP-Options-BinaryDiscovery", 1); // NOI18N
@@ -624,7 +610,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         projectSwitchRestartCheckbox.setText(
                 scopedLabel("LBL_ProjectSwitchRestart", PluginSettings.Effect.IDE_RESTART));
         // The hint is part of the tooltip: the checkbox no longer prints a paragraph under it.
-        projectSwitchRestartCheckbox.setToolTipText(wrapTooltip(
+        projectSwitchRestartCheckbox.setToolTipText(UIUtils.wrapTooltip(
                 NbBundle.getMessage(UIBundle.class, "TT_ProjectSwitchRestart")));
         projectSwitchRestartCheckbox.addActionListener(evt -> controller.changed());
         experimentalPanel.add(projectSwitchRestartCheckbox, UIUtils.createGbc(0, 0, 1.0, 0,
@@ -924,7 +910,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private ColorComboBox colorCombo(String tooltipKey, Color themeColor) {
         ColorComboBox combo = new ColorComboBox(new Color[]{themeColor},
                 new String[]{NbBundle.getMessage(UIBundle.class, "LBL_DefaultEntry")}, true);
-        combo.setToolTipText(wrapTooltip(NbBundle.getMessage(UIBundle.class, tooltipKey)
+        combo.setToolTipText(UIUtils.wrapTooltip(NbBundle.getMessage(UIBundle.class, tooltipKey)
                 + "\n" + NbBundle.getMessage(UIBundle.class, "TT_ColorCombo")));
         combo.addActionListener(evt -> controller.changed());
         combo.setPreferredSize(new Dimension(160, combo.getPreferredSize().height));
@@ -1897,7 +1883,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         String summary = NbBundle.getMessage(UIBundle.class, "TT_RunCommandPolicy")
                 + "\nAllowed: " + (runCommandAllowlist.isBlank() ? "(any)" : runCommandAllowlist)
                 + "\nDenied: " + (runCommandDenylist.isBlank() ? "(none)" : runCommandDenylist);
-        runCommandPolicyButton.setToolTipText(wrapTooltip(summary));
+        runCommandPolicyButton.setToolTipText(UIUtils.wrapTooltip(summary));
     }
 
     /** Short label for one file-access policy option. */
@@ -2088,68 +2074,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
 
     /** Bundle-backed tooltip, wrapped so long hints stay readable. */
     private static String tooltip(String key) {
-        return wrapTooltip(NbBundle.getMessage(UIBundle.class, key));
-    }
-
-    /**
-     * Wraps a tooltip into HTML at roughly {@link #TOOLTIP_CHARS} columns. Values that
-     * already start with {@code <html>} pass through untouched — nesting a second
-     * {@code <body>} would drop the width. Newlines become line breaks, and long
-     * unbroken tokens (paths, commands) get zero-width breaks because Swing's HTML
-     * view cannot break a word.
-     */
-    static String wrapTooltip(String raw) {
-        if (raw == null || raw.isEmpty() || raw.startsWith("<html>")) {
-            return raw;
-        }
-        String escaped = XmlUtils.escapeHtml(raw).replace("\n", "<br>");
-        return "<html><body style='width:" + tooltipWidth() + "px'>"
-                + breakLongTokens(escaped) + "</body></html>";
-    }
-
-    /** Inserts zero-width breaks into over-long tokens so Swing can wrap them. */
-    private static String breakLongTokens(String text) {
-        Matcher matcher = LONG_TOKEN.matcher(text);
-        StringBuilder out = new StringBuilder(text.length() + 16);
-        while (matcher.find()) {
-            matcher.appendReplacement(out, Matcher.quoteReplacement(breakToken(matcher.group())));
-        }
-        matcher.appendTail(out);
-        return out.toString();
-    }
-
-    private static String breakToken(String token) {
-        if (token.indexOf('&') >= 0 || token.indexOf(';') >= 0) {
-            return token;
-        }
-        StringBuilder out = new StringBuilder(token.length() + 8);
-        for (int i = 0; i < token.length(); i++) {
-            char c = token.charAt(i);
-            out.append(c);
-            boolean separator = c == '/' || c == '-' || c == '@' || c == '.';
-            if (separator && i < token.length() - 1) {
-                out.append(ZERO_WIDTH_SPACE);
-            }
-        }
-        return out.toString();
-    }
-
-    /** Tooltip width in pixels, measured from the LAF tooltip font and cached per font. */
-    private static int tooltipWidth() {
-        Font font = UIManager.getFont("ToolTip.font");
-        if (font == null) {
-            font = UIManager.getFont("Label.font");
-        }
-        if (font != null && font.equals(cachedTooltipFont)) {
-            return cachedTooltipWidth;
-        }
-        int charWidth = 7;
-        if (font != null) {
-            charWidth = Math.max(1, new JLabel().getFontMetrics(font).stringWidth("x"));
-        }
-        cachedTooltipFont = font;
-        cachedTooltipWidth = Math.max(MIN_TOOLTIP_WIDTH, charWidth * TOOLTIP_CHARS);
-        return cachedTooltipWidth;
+        return UIUtils.wrapTooltip(NbBundle.getMessage(UIBundle.class, key));
     }
 
     /**

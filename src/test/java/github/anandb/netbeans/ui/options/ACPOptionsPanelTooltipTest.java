@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
+import github.anandb.netbeans.ui.components.UIUtils;
 
 /**
  * Guards the tooltip wrapping contract: every options tooltip is HTML with a pixel width
@@ -26,7 +27,7 @@ class ACPOptionsPanelTooltipTest {
 
     @Test
     void plainTextIsWrappedAtTheMeasuredWidth() {
-        String wrapped = ACPOptionsPanel.wrapTooltip("Short hint.");
+        String wrapped = UIUtils.wrapTooltip("Short hint.");
 
         assertTrue(wrapped.startsWith("<html><body style='width:"), wrapped);
         assertTrue(wrapped.endsWith("</body></html>"), wrapped);
@@ -38,12 +39,12 @@ class ACPOptionsPanelTooltipTest {
 
     @Test
     void newlinesBecomeLineBreaks() {
-        assertTrue(ACPOptionsPanel.wrapTooltip("first\nsecond").contains("first<br>second"));
+        assertTrue(UIUtils.wrapTooltip("first\nsecond").contains("first<br>second"));
     }
 
     @Test
     void markupIsEscaped() {
-        String wrapped = ACPOptionsPanel.wrapTooltip("use <b> and & here");
+        String wrapped = UIUtils.wrapTooltip("use <b> and & here");
 
         assertTrue(wrapped.contains("&lt;b"), wrapped);
         assertTrue(wrapped.contains("&amp;"), wrapped);
@@ -54,19 +55,19 @@ class ACPOptionsPanelTooltipTest {
     void existingHtmlIsNotWrappedTwice() {
         String html = "<html><body>already wrapped</body></html>";
 
-        assertEquals(html, ACPOptionsPanel.wrapTooltip(html));
+        assertEquals(html, UIUtils.wrapTooltip(html));
     }
 
     @Test
     void longPathsGetZeroWidthBreaks() {
-        String wrapped = ACPOptionsPanel.wrapTooltip("/usr/local/bin/very-long-harness-binary-name/acp-server");
+        String wrapped = UIUtils.wrapTooltip("/usr/local/bin/very-long-harness-binary-name/acp-server");
 
         assertTrue(wrapped.indexOf('\u200B') > 0, wrapped);
     }
 
     @Test
     void shortWordsGetNoZeroWidthBreaks() {
-        String wrapped = ACPOptionsPanel.wrapTooltip("Default: acp");
+        String wrapped = UIUtils.wrapTooltip("Default: acp");
 
         assertEquals(-1, wrapped.indexOf('\u200B'), wrapped);
     }

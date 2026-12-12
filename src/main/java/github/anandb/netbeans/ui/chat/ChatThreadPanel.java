@@ -623,10 +623,11 @@ public class ChatThreadPanel extends JPanel {
         MessageBubble bubble = BubbleFactory.createRoleBubble(type, text, messageId, toolTitle, streaming, sid);
         bubble.setGeneratedMessageId(generatedId);
 
-        // A user message can be nothing but harness-injected noise (a bare
-        // <system-reminder> echo or a replayed block); never draw it. User text
+        // A user message can be nothing but harness-injected metadata (a bare
+        // <metadata> echo or a replayed preamble); never draw it. User text
         // renders immediately, so decide here rather than waiting for a finalize
-        // that may never come.
+        // that may never come. Standalone <system-reminder>/<system-notice> echoes
+        // arrive as tool messages already (StrategyRegistry reclassifies them).
         if (type.isUser() && bubble.getRawText().isBlank()) {
             return;
         }

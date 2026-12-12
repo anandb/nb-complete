@@ -80,23 +80,33 @@ class ToolDataExtractorTest {
     }
 
     @Test
-    void testStripSystemRemindersRemovesBlock() {
-        String result = ToolDataExtractor.stripSystemReminders(
+    void testStripSystemBlocksRemovesReminder() {
+        String result = ToolDataExtractor.stripSystemBlocks(
             "hello\n<system-reminder>\nbe nice\n</system-reminder>\nworld");
         assertEquals("hello\n\nworld", result);
     }
 
     @Test
-    void testStripSystemRemindersWithNullString() {
-        assertNull(ToolDataExtractor.stripSystemReminders(null));
+    void testStripSystemBlocksRemovesNoticeWithAttributes() {
+        String result = ToolDataExtractor.stripSystemBlocks(
+            "hello\n<system-notice id=\"mcp-instructions\">\nserver changed\n</system-notice>\nworld");
+        assertEquals("hello\n\nworld", result);
     }
 
     @Test
-    void testStripMessageNoiseStripsRemindersOnlyWhenEnabled() {
+    void testStripSystemBlocksWithNullString() {
+        assertNull(ToolDataExtractor.stripSystemBlocks(null));
+    }
+
+    @Test
+    void testStripMessageNoiseStripsMetadataAndReminders() {
         String text = "ask <metadata>meta</metadata>\n<system-reminder>reminder</system-reminder>";
-        assertEquals("ask \n", ToolDataExtractor.stripMessageNoise(text, true));
-        assertEquals("ask \n<system-reminder>reminder</system-reminder>",
-                ToolDataExtractor.stripMessageNoise(text, false));
+        assertEquals("ask \n", ToolDataExtractor.stripMessageNoise(text));
+    }
+
+    @Test
+    void testStripMessageNoiseStripsNotices() {
+        assertEquals("ask ", ToolDataExtractor.stripMessageNoise("ask <system-notice>notice</system-notice>"));
     }
 
     @Test
