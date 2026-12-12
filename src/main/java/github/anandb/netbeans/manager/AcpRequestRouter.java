@@ -6,8 +6,16 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import javax.swing.text.Document;
@@ -22,6 +30,7 @@ import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
@@ -38,7 +47,10 @@ import github.anandb.netbeans.support.FileAccessGuard;
 import github.anandb.netbeans.support.JsonFields;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.ProtectedPaths;
+import github.anandb.netbeans.support.SecretPaths;
 import github.anandb.netbeans.support.ToolDataExtractor;
 
 class AcpRequestRouter {
@@ -46,7 +58,22 @@ class AcpRequestRouter {
     private static final ObjectMapper MAPPER = MapperSupplier.get();
     /** Filesystem reads/writes for the fs/* tools; keeps them off the shared default pool. */
     private static final RequestProcessor FS_RP = new RequestProcessor("ACP-FsTools", 2);
+    private static final String[] PATH_ARG_KEYS = {
+        "filePath", "filepath", "file_path", "path", "dirPath", "dir_path",
+        "targetPath", "target_path", "fileName", "filename"
+    };
+    private static final Set<String> READ_TOOL_NAMES = Set.of(
+            "read", "read_file", "read_text_file", "readtextfile", "list_directory", "list_dir",
+            "ls", "view_file", "get_file", "open_file", "cat", "glob", "grep");
+    private static final Set<String> WRITE_TOOL_NAMES = Set.of(
+            "write", "write_file", "write_text_file", "writetextfile", "write_to_file", "edit",
+            "edit_file", "replace_lines", "insert_in_file", "delete_lines",
+            "delete_file", "apply_patch", "create_file", "multi_edit", "str_replace", "patch");
+    private static final Set<String> NON_FILE_TOOL_NAMES = Set.of(
+            "run_command", "bash", "shell", "execute", "terminal", "command", "exec");
     private volatile PermissionHandler permissionHandler;
+
+    private final FileAccessEscalationCache escalationCache;
 
     /** Resolves the project directory an ACP session is confined to. */
     private volatile Function<String, String> sessionDirectoryResolver = AcpRequestRouter::lookupSessionDirectory;
@@ -54,10 +81,28 @@ class AcpRequestRouter {
     /** The file-access policy; a supplier so tests can inject one. */
     private volatile Supplier<AcpFsPolicy> fsPolicySupplier = PluginSettings::getAcpFsPolicy;
 
+    /** Break-mode switch; a supplier so tests can inject one without mutating static state. */
+    private volatile BooleanSupplier breakModeSupplier = PermissionAutoAllow::isEnabled;
+
+    /** Resolves the active root session ID when a request omits {@code sessionId} or is a sub-agent. */
+    private volatile Supplier<String> currentSessionIdSupplier = AcpRequestRouter::lookupCurrentSessionId;
+
+    /** Reports whether {@code sessionId} is a descendant sub-agent of the active root session. */
+    private volatile Predicate<String> descendantSessionPredicate = AcpRequestRouter::lookupIsDescendantOfCurrent;
+
     /** Records each handled fs request as a tool call; resolved from Lookup on first use. */
     private volatile ToolCallRecorder toolCallRecorder;
 
     AcpRequestRouter() {
+        this(new FileAccessEscalationCache());
+    }
+
+    AcpRequestRouter(FileAccessEscalationCache escalationCache) {
+        this.escalationCache = escalationCache != null ? escalationCache : new FileAccessEscalationCache();
+    }
+
+    FileAccessEscalationCache escalationCache() {
+        return escalationCache;
     }
 
     void setPermissionHandler(PermissionHandler handler) {
@@ -76,12 +121,43 @@ class AcpRequestRouter {
         this.fsPolicySupplier = supplier != null ? supplier : PluginSettings::getAcpFsPolicy;
     }
 
+    void setBreakModeSupplier(BooleanSupplier supplier) {
+        this.breakModeSupplier = supplier != null ? supplier : PermissionAutoAllow::isEnabled;
+    }
+
+    void setCurrentSessionIdSupplier(Supplier<String> supplier) {
+        this.currentSessionIdSupplier = supplier != null ? supplier : AcpRequestRouter::lookupCurrentSessionId;
+    }
+
+    void setDescendantSessionPredicate(Predicate<String> predicate) {
+        this.descendantSessionPredicate = predicate != null
+                ? predicate : AcpRequestRouter::lookupIsDescendantOfCurrent;
+    }
+
     private static String lookupSessionDirectory(String sessionId) {
-        SessionQuery query = Lookup.getDefault().lookup(SessionQuery.class);
+        SessionControl control = Lookup.getDefault().lookup(SessionControl.class);
+        SessionQuery query = control != null ? control : Lookup.getDefault().lookup(SessionQuery.class);
         if (query == null) {
             return null;
         }
         return sessionId != null ? query.getSessionDirectory(sessionId) : query.getCurrentSessionDirectory();
+    }
+
+    private static String lookupCurrentSessionId() {
+        SessionControl control = Lookup.getDefault().lookup(SessionControl.class);
+        if (control != null) {
+            return control.getCurrentSessionId();
+        }
+        SessionQuery query = Lookup.getDefault().lookup(SessionQuery.class);
+        return query != null ? query.getCurrentSessionId() : null;
+    }
+
+    private static boolean lookupIsDescendantOfCurrent(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return false;
+        }
+        SessionControl control = Lookup.getDefault().lookup(SessionControl.class);
+        return control != null && control.isDescendantOfCurrent(sessionId);
     }
 
     /**
@@ -94,7 +170,8 @@ class AcpRequestRouter {
     private String checkFsAccess(JsonNode params, String filePath, boolean write) {
         String sessionId = JsonFields.firstText(params, "sessionId", "session_id");
         String root = sessionDirectoryResolver.apply(sessionId);
-        FileAccessGuard.Denial denial = FileAccessGuard.check(fsPolicySupplier.get(), filePath, write,
+        AcpFsPolicy policy = fsPolicySupplier.get();
+        FileAccessGuard.Denial denial = FileAccessGuard.check(policy, filePath, write,
                 path -> root != null && !root.isBlank() && FileAccessGuard.isInsideProject(root, path));
         switch (denial) {
             case ALLOWED:
@@ -110,15 +187,33 @@ class AcpRequestRouter {
                 if (root == null || root.isBlank()) {
                     return NbBundle.getMessage(ProcessManager.class, "ERR_FsNoProjectDirectory");
                 }
+                if (FileAccessGuard.isEscalatable(policy, denial, write, breakModeSupplier.getAsBoolean())) {
+                    String effectiveSessionId = (sessionId != null && !sessionId.isBlank())
+                            ? sessionId : currentSessionIdSupplier.get();
+                    if (escalationCache.consumeApproval(effectiveSessionId, filePath, write)) {
+                        LOG.fine("Allowed escalated {0} access to {1} for session {2}",
+                                write ? "write" : "read", filePath, effectiveSessionId);
+                        return null;
+                    }
+                    escalationCache.recordPending(effectiveSessionId, filePath, write);
+                    return NbBundle.getMessage(ProcessManager.class, "ERR_FsConfirmOutsideProject",
+                            filePath, root);
+                }
                 return NbBundle.getMessage(ProcessManager.class, "ERR_FsOutsideProject", filePath, root);
         }
     }
 
     CompletableFuture<JsonNode> handleRequestPermission(JsonNode params) {
-        String sessionId = JsonFields.firstText(params, "sessionId", "session_id");
-        String toolCallId = ToolDataExtractor.extractToolCallId(params);
+        String sessionId = params != null ? JsonFields.firstText(params, "sessionId", "session_id") : null;
+        String toolCallId = params != null ? ToolDataExtractor.extractToolCallId(params) : null;
 
         final String extractedId = toolCallId;
+        final FilePermissionTarget permissionTarget = extractFilePermissionTarget(params, sessionId);
+        // Capture any matching pending entry at arrival (on the reader thread, off EDT)
+        // so slow human deliberation does not expire the 30-second handshake window.
+        final List<FileAccessEscalationCache.PendingClaim> claimedPending =
+                claimPendingForPermission(sessionId, permissionTarget);
+
         CompletableFuture<String> response = new CompletableFuture<>();
 
         if (permissionHandler != null) {
@@ -161,6 +256,10 @@ class AcpRequestRouter {
                 mappedId = "reject";
             }
 
+            if (permissionTarget != null) {
+                recordEscalationOutcome(sessionId, params, permissionTarget, claimedPending, optionId, mappedId);
+            }
+
             // Match ACP outcome structure
             ObjectNode outcome = MAPPER.createObjectNode();
             outcome.put("outcome", "selected");
@@ -187,6 +286,324 @@ class AcpRequestRouter {
 
             return res;
         });
+    }
+
+    private List<FileAccessEscalationCache.PendingClaim> claimPendingForPermission(
+            String sessionId, FilePermissionTarget target) {
+        if (target == null || target.canonicalPaths().isEmpty() || breakModeSupplier.getAsBoolean()) {
+            return List.of();
+        }
+        List<FileAccessEscalationCache.PendingClaim> claims = new ArrayList<>(
+                escalationCache.claimPendingCanonical(sessionId, target.canonicalPaths(), target.writeHint()));
+        // Sub-agent permission requests carry the child sessionId while MCP file
+        // tools record pending entries under the active root sessionId.
+        if (sessionId != null && !sessionId.isBlank() && descendantSessionPredicate.test(sessionId)) {
+            String rootSessionId = currentSessionIdSupplier.get();
+            if (rootSessionId != null && !rootSessionId.isBlank() && !rootSessionId.equals(sessionId)) {
+                claims.addAll(escalationCache.claimPendingCanonical(
+                        rootSessionId, target.canonicalPaths(), target.writeHint()));
+            }
+        }
+        return claims;
+    }
+
+    /**
+     * Updates the escalation cache from the completed permission decision.
+     * Runs synchronously in {@code response.thenApply} (often on the Swing EDT),
+     * so every path here is pre-canonicalized and pre-filtered off-EDT in
+     * {@link #extractFilePermissionTarget} — zero filesystem I/O occurs here.
+     */
+    private void recordEscalationOutcome(String sessionId, JsonNode params, FilePermissionTarget target,
+            List<FileAccessEscalationCache.PendingClaim> claimedPending, String rawOptionId, String mappedId) {
+        boolean approved = isPermissionApproved(params, rawOptionId, mappedId);
+        if (approved && !breakModeSupplier.getAsBoolean()) {
+            Set<String> recordedKeys = new HashSet<>();
+            for (FileAccessEscalationCache.PendingClaim claim : claimedPending) {
+                escalationCache.recordApproval(claim);
+                recordedKeys.add(claim.sessionId() + "\0" + claim.canonicalPath() + "\0" + claim.write());
+            }
+            // Pre-approvals require an explicit read/write direction so unclassified
+            // non-file or read-only MCP tools can never grant write approvals.
+            Boolean explicitWrite = target.writeHint();
+            if (explicitWrite != null) {
+                String normSession = FileAccessEscalationCache.normalizeSessionId(sessionId);
+                for (String canonical : target.preApprovableCanonicalPaths()) {
+                    String key = normSession + "\0" + canonical + "\0" + explicitWrite;
+                    if (!recordedKeys.contains(key)) {
+                        escalationCache.recordApprovalCanonical(sessionId, canonical, explicitWrite);
+                    }
+                }
+            }
+        } else if (!approved) {
+            for (FileAccessEscalationCache.PendingClaim claim : claimedPending) {
+                escalationCache.clearCanonical(claim.sessionId(), claim.canonicalPath(), claim.write());
+            }
+            for (String canonical : target.canonicalPaths()) {
+                escalationCache.clearCanonical(sessionId, canonical, target.writeHint());
+            }
+        }
+    }
+
+    private enum ToolDirection {
+        READ, WRITE, UNKNOWN, NON_FILE
+    }
+
+    private record FilePermissionTarget(List<String> canonicalPaths,
+            List<String> preApprovableCanonicalPaths, Boolean writeHint) {}
+
+    private FilePermissionTarget extractFilePermissionTarget(JsonNode params, String sessionId) {
+        if (params == null || !params.isObject()) {
+            return null;
+        }
+        JsonNode toolCall = params.has("toolCall") && params.get("toolCall").isObject()
+                ? params.get("toolCall")
+                : params.has("tool_call") && params.get("tool_call").isObject()
+                        ? params.get("tool_call") : params;
+        ToolDirection direction = classifyPermissionTool(params, toolCall);
+        if (direction == ToolDirection.NON_FILE) {
+            return null;
+        }
+
+        LinkedHashSet<String> rawPaths = new LinkedHashSet<>();
+        collectCandidatePaths(toolCall, rawPaths);
+        if (toolCall != params) {
+            collectCandidatePaths(params, rawPaths);
+        }
+        if (rawPaths.isEmpty()) {
+            return null;
+        }
+
+        String root = sessionDirectoryResolver.apply(sessionId);
+        Boolean writeHint = switch (direction) {
+            case READ -> Boolean.FALSE;
+            case WRITE -> Boolean.TRUE;
+            default -> null;
+        };
+
+        // Pre-canonicalize and filter hard-denied / in-project paths off the EDT.
+        LinkedHashSet<String> canonicalPaths = new LinkedHashSet<>(rawPaths.size());
+        LinkedHashSet<String> preApprovable = new LinkedHashSet<>(rawPaths.size());
+        for (String candidate : rawPaths) {
+            File file = new File(candidate);
+            String resolvedPath = (!file.isAbsolute() && root != null && !root.isBlank())
+                    ? new File(root, candidate).getPath() : candidate;
+            String canonical = FileAccessEscalationCache.canonicalize(resolvedPath);
+            if (canonical == null || SecretPaths.isSecret(canonical)) {
+                continue;
+            }
+            boolean isProtected = ProtectedPaths.isProtected(canonical);
+            if (Boolean.TRUE.equals(writeHint) && isProtected) {
+                continue;
+            }
+            canonicalPaths.add(canonical);
+            if (writeHint != null && (!writeHint || !isProtected)) {
+                boolean insideProject = root != null && !root.isBlank()
+                        && FileAccessGuard.isInsideProject(root, canonical);
+                if (!insideProject) {
+                    preApprovable.add(canonical);
+                }
+            }
+        }
+        if (canonicalPaths.isEmpty()) {
+            return null;
+        }
+        return new FilePermissionTarget(List.copyOf(canonicalPaths), List.copyOf(preApprovable), writeHint);
+    }
+
+    private static ToolDirection classifyPermissionTool(JsonNode params, JsonNode toolCall) {
+        String kind = JsonFields.firstText(toolCall, "kind");
+        if (kind != null && !kind.isBlank()) {
+            String lower = kind.trim().toLowerCase(Locale.ROOT);
+            if ("read".equals(lower) || "search".equals(lower)) {
+                return ToolDirection.READ;
+            }
+            if ("edit".equals(lower) || "write".equals(lower) || "delete".equals(lower) || "move".equals(lower)) {
+                return ToolDirection.WRITE;
+            }
+            if ("execute".equals(lower) || "shell".equals(lower) || "fetch".equals(lower)
+                    || "think".equals(lower) || "switch_mode".equals(lower)) {
+                return ToolDirection.NON_FILE;
+            }
+        }
+
+        JsonNode rawInput = firstObject(toolCall, "rawInput", "args", "arguments");
+        String[] nameCandidates = {
+            JsonFields.firstText(toolCall, "name"),
+            rawInput != null ? JsonFields.firstText(rawInput, "tool", "toolName", "name") : null,
+            JsonFields.firstText(params, "toolName", "tool")
+        };
+        for (String candidate : nameCandidates) {
+            ToolDirection fromName = classifyToolName(candidate);
+            if (fromName != ToolDirection.UNKNOWN) {
+                return fromName;
+            }
+        }
+
+        String title = JsonFields.firstText(toolCall, "title");
+        if (title == null && toolCall != params) {
+            title = JsonFields.firstText(params, "title");
+        }
+        ToolDirection fromTitle = classifyTitlePrefix(title);
+        if (fromTitle != ToolDirection.UNKNOWN) {
+            return fromTitle;
+        }
+
+        JsonNode content = toolCall.get("content");
+        if (content != null && content.isArray()) {
+            for (JsonNode block : content) {
+                if ("diff".equalsIgnoreCase(block.path("type").asText())) {
+                    return ToolDirection.WRITE;
+                }
+            }
+        }
+        return ToolDirection.UNKNOWN;
+    }
+
+    private static ToolDirection classifyToolName(String name) {
+        if (name == null || name.isBlank()) {
+            return ToolDirection.UNKNOWN;
+        }
+        String normalized = name.trim().toLowerCase(Locale.ROOT);
+        int doubleUnderscore = normalized.lastIndexOf("__");
+        if (doubleUnderscore >= 0 && doubleUnderscore + 2 < normalized.length()) {
+            normalized = normalized.substring(doubleUnderscore + 2).trim();
+        }
+        boolean stripped = true;
+        while (stripped) {
+            stripped = false;
+            if (normalized.startsWith("mcp_")) {
+                normalized = normalized.substring(4).trim();
+                stripped = true;
+            } else if (normalized.startsWith("nb_") || normalized.startsWith("nb:")
+                    || normalized.startsWith("nb/") || normalized.startsWith("fs/")) {
+                normalized = normalized.substring(3).trim();
+                stripped = true;
+            }
+        }
+        if (READ_TOOL_NAMES.contains(normalized)) {
+            return ToolDirection.READ;
+        }
+        if (WRITE_TOOL_NAMES.contains(normalized)) {
+            return ToolDirection.WRITE;
+        }
+        if (NON_FILE_TOOL_NAMES.contains(normalized)) {
+            return ToolDirection.NON_FILE;
+        }
+        return ToolDirection.UNKNOWN;
+    }
+
+    private static ToolDirection classifyTitlePrefix(String title) {
+        if (title == null || title.isBlank()) {
+            return ToolDirection.UNKNOWN;
+        }
+        String trimmed = title.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("nb:")) {
+            trimmed = trimmed.substring(3).trim();
+        } else if (lower.startsWith("nb ")) {
+            trimmed = trimmed.substring(3).trim();
+        }
+        int end = trimmed.length();
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (Character.isWhitespace(c) || c == '\u00b7' || c == '(' || c == ':') {
+                end = i;
+                break;
+            }
+        }
+        return classifyToolName(trimmed.substring(0, end));
+    }
+
+    private static void collectCandidatePaths(JsonNode node, Set<String> out) {
+        if (node == null || !node.isObject()) {
+            return;
+        }
+        collectPathKeys(node, out);
+        for (String argsKey : new String[] {"args", "arguments", "rawInput"}) {
+            JsonNode args = node.get(argsKey);
+            if (args != null && args.isObject()) {
+                collectPathKeys(args, out);
+            }
+        }
+        collectArrayPaths(node.get("locations"), out);
+        collectArrayPaths(node.get("content"), out);
+        if (out.isEmpty()) {
+            JsonNode patterns = node.get("patterns");
+            if (patterns != null && patterns.isArray()) {
+                for (JsonNode entry : patterns) {
+                    if (entry.isTextual()) {
+                        String val = entry.asText().trim();
+                        if (!val.isEmpty()
+                                && (val.indexOf('/') >= 0 || val.indexOf(File.separatorChar) >= 0)
+                                && val.indexOf('*') < 0 && val.indexOf('?') < 0 && val.indexOf('[') < 0) {
+                            out.add(val);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void collectPathKeys(JsonNode obj, Set<String> out) {
+        for (String key : PATH_ARG_KEYS) {
+            JsonNode val = obj.get(key);
+            if (val != null && val.isTextual() && !val.asText().isBlank()) {
+                out.add(val.asText().trim());
+            }
+        }
+    }
+
+    private static void collectArrayPaths(JsonNode array, Set<String> out) {
+        if (array == null || !array.isArray()) {
+            return;
+        }
+        for (JsonNode item : array) {
+            if (item != null && item.isObject()) {
+                JsonNode path = item.get("path");
+                if (path != null && path.isTextual() && !path.asText().isBlank()) {
+                    out.add(path.asText().trim());
+                }
+            }
+        }
+    }
+
+    private static JsonNode firstObject(JsonNode parent, String... keys) {
+        for (String key : keys) {
+            JsonNode child = parent.get(key);
+            if (child != null && child.isObject()) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isPermissionApproved(JsonNode params, String rawOptionId, String mappedId) {
+        if (mappedId == null || "reject".equals(mappedId)) {
+            return false;
+        }
+        JsonNode options = params != null ? params.get("options") : null;
+        if (options != null && options.isArray()) {
+            for (JsonNode opt : options) {
+                String optId = JsonFields.firstText(opt, "optionId", "id");
+                if (optId != null && (optId.equals(rawOptionId) || optId.equals(mappedId))) {
+                    String kind = JsonFields.firstText(opt, "kind");
+                    if (kind != null && !kind.isBlank()) {
+                        String lowerKind = kind.toLowerCase(Locale.ROOT);
+                        return lowerKind.contains("allow")
+                                && !lowerKind.contains("reject")
+                                && !lowerKind.contains("deny");
+                    }
+                }
+            }
+        }
+        String lowerId = mappedId.toLowerCase(Locale.ROOT);
+        if (lowerId.contains("reject") || lowerId.contains("deny")
+                || lowerId.contains("cancel") || lowerId.contains("decline")
+                || lowerId.contains("abort")) {
+            return false;
+        }
+        return "once".equals(lowerId) || "always".equals(lowerId) || "yes".equals(lowerId)
+                || lowerId.contains("allow") || lowerId.contains("approve") || lowerId.contains("permit");
     }
 
     CompletableFuture<JsonNode> handleReadTextFile(JsonNode params) {

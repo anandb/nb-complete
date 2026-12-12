@@ -104,6 +104,7 @@ public class ProcessManager implements ProcessControl {
     // Extracted helpers (non-final: cross-referenced in constructor lambdas)
     private ServerProcessLifecycle serverLifecycle;
     private AcpReconnectManager reconnectManager;
+    private final FileAccessEscalationCache fileAccessEscalationCache = new FileAccessEscalationCache();
     private final AcpRequestRouter requestRouter;
 
     private volatile Consumer<String> statusListener;
@@ -134,7 +135,7 @@ public class ProcessManager implements ProcessControl {
         prefRestartTimer.setRepeats(false);
 
         // Wire helpers with callbacks
-        requestRouter = new AcpRequestRouter();
+        requestRouter = new AcpRequestRouter(fileAccessEscalationCache);
 
         serverLifecycle = new ServerProcessLifecycle(
             rpcClient, toolExecutor,
@@ -151,6 +152,7 @@ public class ProcessManager implements ProcessControl {
             requestRouter::handleWriteTextFile,
             requestRouter::handleRequestPermission
         );
+        serverLifecycle.setOnServerStop(fileAccessEscalationCache::clearAll);
 
         reconnectManager = new AcpReconnectManager(
             serverLifecycle::isClosing,
@@ -290,6 +292,7 @@ public class ProcessManager implements ProcessControl {
         prefRestartTimer.stop();
         Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
         prefs.removePreferenceChangeListener(preferenceChangeListener);
+        fileAccessEscalationCache.clearAll();
         serverLifecycle.stopServer();
     }
 
@@ -318,9 +321,9 @@ public class ProcessManager implements ProcessControl {
                 LOG.warn("Pre-restart handler failed", e);
             }
         }
-        // Run ids and pending steer echoes are cleared by stopServer() itself, so the
-        // paths that restart the lifecycle directly (a project-switch rebind) cannot
-        // leave a dead expectedRunId behind.
+        // Run ids, pending steer echoes and file-access escalation state are cleared
+        // by stopServer() itself, so paths that restart the lifecycle directly
+        // (such as a project-switch rebind) cannot leave stale state behind.
         serverLifecycle.restartServer();
         reconnectManager.resetThrottle();
     }
@@ -653,6 +656,16 @@ public class ProcessManager implements ProcessControl {
     @Override
     public boolean supportsEmbeddedContext() {
         return serverLifecycle.isEmbeddedContextSupported();
+    }
+
+    @Override
+    public boolean consumeFileAccessApproval(String sessionId, String path, boolean write) {
+        return fileAccessEscalationCache.consumeApproval(sessionId, path, write);
+    }
+
+    @Override
+    public void recordFileAccessPending(String sessionId, String path, boolean write) {
+        fileAccessEscalationCache.recordPending(sessionId, path, write);
     }
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */

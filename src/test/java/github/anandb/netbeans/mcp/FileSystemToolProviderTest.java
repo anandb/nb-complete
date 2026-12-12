@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -47,7 +48,9 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 
+import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.ProjectQuery;
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.PluginSettings;
@@ -861,5 +864,151 @@ class FileSystemToolProviderTest {
         assertEquals(rejected,
                 readFile().execute(new ReadFileInput(outside, null, null)).get("message"));
         verify(sessionQuery, never()).getCurrentSessionDirectory();
+    }
+
+    // ---- file-access escalation via ProcessControl --------------------------
+
+    @Test
+    void allowRegularEscalatesExternalReadAndListViaProcessControl() throws Exception {
+        openProjectAt(tempDir.toFile());
+        ProcessControl processControl = mock(ProcessControl.class);
+        SessionControl sessionControl = mock(SessionControl.class);
+        when(mockLookup.lookup(ProcessControl.class)).thenReturn(processControl);
+        when(mockLookup.lookup(SessionControl.class)).thenReturn(sessionControl);
+        when(sessionControl.getCurrentSessionId()).thenReturn("sess-mcp");
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.ALLOW);
+        provider.setBreakModeSupplier(() -> false);
+
+        Path outsideFile = outsidePath("mcp-fa1.txt");
+        Files.writeString(outsideFile, "from-outside\n", StandardCharsets.UTF_8);
+        String path = outsideFile.toString();
+
+        // First call: no approval yet -> records pending and asks for confirmation.
+        when(processControl.consumeFileAccessApproval("sess-mcp", path, false)).thenReturn(false);
+        Map<String, Object> denied = readFile().execute(new ReadFileInput(path, null, null));
+        assertEquals("error", denied.get("status"));
+        assertTrue(denied.get("message").toString().contains("session/request_permission"),
+                denied.get("message").toString());
+        verify(processControl).recordFileAccessPending("sess-mcp", path, false);
+
+        // Retry after approval -> succeeds.
+        when(processControl.consumeFileAccessApproval("sess-mcp", path, false)).thenReturn(true);
+        Map<String, Object> ok = readFile().execute(new ReadFileInput(path, null, null));
+        assertEquals("ok", ok.get("status"));
+        assertEquals("from-outside", ok.get("content"));
+
+        // list_directory on outside directory uses the same read escalation path.
+        String outsideDir = outsideFile.getParent().toString();
+        when(processControl.consumeFileAccessApproval("sess-mcp", outsideDir, false)).thenReturn(false);
+        Map<String, Object> listDenied = listDirectory().execute(new ListDirectoryInput(outsideDir, false));
+        assertTrue(listDenied.get("message").toString().contains("session/request_permission"));
+        verify(processControl).recordFileAccessPending("sess-mcp", outsideDir, false);
+        when(processControl.consumeFileAccessApproval("sess-mcp", outsideDir, false)).thenReturn(true);
+        Map<String, Object> listOk = listDirectory().execute(new ListDirectoryInput(outsideDir, false));
+        assertEquals("ok", listOk.get("status"));
+
+        // External write under ALLOW is never escalatable.
+        String writeTarget = outsidePath("mcp-fa2-write.txt").toString();
+        Map<String, Object> writeDenied = writeFileTool().execute(new WriteToFileInput(writeTarget, "x"));
+        assertEquals("Path is outside the open projects: " + writeTarget, writeDenied.get("message"));
+        verify(processControl, never()).consumeFileAccessApproval("sess-mcp", writeTarget, true);
+        verify(processControl, never()).recordFileAccessPending("sess-mcp", writeTarget, true);
+    }
+
+    @Test
+    void readOnlyRegularEscalatesExternalReadAndBlocksWrites() throws Exception {
+        openProjectAt(tempDir.toFile());
+        ProcessControl processControl = mock(ProcessControl.class);
+        provider.setProcessControlSupplier(() -> processControl);
+        provider.setSessionIdSupplier(() -> "sess-ro");
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.READ_ONLY);
+        provider.setBreakModeSupplier(() -> false);
+
+        Path outsideFile = outsidePath("mcp-fa3.txt");
+        Files.writeString(outsideFile, "ro-content\n", StandardCharsets.UTF_8);
+        String path = outsideFile.toString();
+
+        Map<String, Object> write = writeFileTool().execute(new WriteToFileInput(path, "x"));
+        assertTrue(write.get("message").toString().contains("read-only"));
+        verify(processControl, never()).recordFileAccessPending("sess-ro", path, true);
+
+        when(processControl.consumeFileAccessApproval("sess-ro", path, false)).thenReturn(false);
+        Map<String, Object> readFirst = readFile().execute(new ReadFileInput(path, null, null));
+        assertTrue(readFirst.get("message").toString().contains("session/request_permission"));
+        verify(processControl).recordFileAccessPending("sess-ro", path, false);
+
+        when(processControl.consumeFileAccessApproval("sess-ro", path, false)).thenReturn(true);
+        Map<String, Object> readRetry = readFile().execute(new ReadFileInput(path, null, null));
+        assertEquals("ok", readRetry.get("status"));
+        assertEquals("ro-content", readRetry.get("content"));
+    }
+
+    @Test
+    void readAnyWriteProjectRegularEscalatesExternalWrite() throws Exception {
+        openProjectAt(tempDir.toFile());
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(sessionQuery.getCurrentSessionId()).thenReturn("sess-query");
+        when(mockLookup.lookup(ProcessControl.class)).thenReturn(processControl);
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.READ_ANY_WRITE_PROJECT);
+        provider.setBreakModeSupplier(() -> false);
+
+        Path outsideTarget = outsidePath("mcp-fa4-write.txt");
+        Files.deleteIfExists(outsideTarget);
+        String path = outsideTarget.toString();
+        try {
+            when(processControl.consumeFileAccessApproval("sess-query", path, true)).thenReturn(false);
+            Map<String, Object> denied = writeFileTool().execute(new WriteToFileInput(path, "ok"));
+            assertTrue(denied.get("message").toString().contains("session/request_permission"));
+            verify(processControl).recordFileAccessPending("sess-query", path, true);
+            assertFalse(Files.exists(outsideTarget));
+
+            when(processControl.consumeFileAccessApproval("sess-query", path, true)).thenReturn(true);
+            Map<String, Object> ok = writeFileTool().execute(new WriteToFileInput(path, "ok"));
+            assertEquals("ok", ok.get("status"));
+            assertEquals("ok", Files.readString(outsideTarget, StandardCharsets.UTF_8));
+        } finally {
+            Files.deleteIfExists(outsideTarget);
+        }
+    }
+
+    @Test
+    void breakModeAndHardDenialsNeverEscalateInMcp() throws Exception {
+        openProjectAt(tempDir.toFile());
+        ProcessControl processControl = mock(ProcessControl.class);
+        provider.setProcessControlSupplier(() -> processControl);
+        provider.setSessionIdSupplier(() -> "sess-break");
+        provider.setBreakModeSupplier(() -> true);
+
+        Path outsideFile = outsidePath("mcp-fa6.txt");
+        Files.writeString(outsideFile, "hi\n", StandardCharsets.UTF_8);
+
+        // Break mode: zero escalation under ALLOW and READ_ANY_WRITE_PROJECT.
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.ALLOW);
+        Map<String, Object> breakRead = readFile().execute(new ReadFileInput(outsideFile.toString(), null, null));
+        assertEquals("Path is outside the open projects: " + outsideFile, breakRead.get("message"));
+
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.READ_ANY_WRITE_PROJECT);
+        String outsideWrite = outsidePath("mcp-fa6-write.txt").toString();
+        Map<String, Object> breakWrite = writeFileTool().execute(new WriteToFileInput(outsideWrite, "x"));
+        assertEquals("Path is outside the open projects: " + outsideWrite, breakWrite.get("message"));
+
+        // Hard denials in Regular mode never escalate.
+        provider.setBreakModeSupplier(() -> false);
+        String secret = outsidePath(".env").toString();
+        Map<String, Object> secretRes = readFile().execute(new ReadFileInput(secret, null, null));
+        assertTrue(secretRes.get("message").toString().contains("secrets file"));
+
+        String protectedPath = outsidePath(".git/hooks/pre-commit").toString();
+        Map<String, Object> protRes = writeFileTool().execute(new WriteToFileInput(protectedPath, "x"));
+        assertTrue(protRes.get("message").toString().contains("protected"));
+
+        // Blank/missing active session fails closed without calling ProcessControl.
+        provider.setFsPolicySupplier(() -> AcpFsPolicy.ALLOW);
+        provider.setSessionIdSupplier(() -> null);
+        Map<String, Object> noSess = readFile().execute(new ReadFileInput(outsideFile.toString(), null, null));
+        assertEquals("Path is outside the open projects: " + outsideFile, noSess.get("message"));
+
+        verify(processControl, never()).consumeFileAccessApproval(any(), any(), anyBoolean());
+        verify(processControl, never()).recordFileAccessPending(any(), any(), anyBoolean());
     }
 }

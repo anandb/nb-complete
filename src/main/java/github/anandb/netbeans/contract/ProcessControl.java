@@ -143,4 +143,22 @@ public interface ProcessControl {
      * after a restart until the new process answers.
      */
     boolean supportsEmbeddedContext();
+
+    /**
+     * Consumes a short-lived one-shot file-access approval granted via a recent
+     * {@code session/request_permission} confirmation for {@code sessionId}, {@code path},
+     * and operation direction ({@code write}).
+     *
+     * @return {@code true} when an unexpired matching approval existed and was consumed
+     */
+    default boolean consumeFileAccessApproval(String sessionId, String path, boolean write) {
+        return false;
+    }
+
+    /**
+     * Records a short-lived pending file-access escalation request so an incoming
+     * {@code session/request_permission} within the handshake window can correlate with it.
+     */
+    default void recordFileAccessPending(String sessionId, String path, boolean write) {
+    }
 }

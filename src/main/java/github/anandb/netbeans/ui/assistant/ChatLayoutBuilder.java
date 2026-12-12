@@ -43,6 +43,7 @@ import org.openide.util.ImageUtilities;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
+import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.BinaryResolver;
@@ -911,6 +912,23 @@ public final class ChatLayoutBuilder {
         }
     }
 
+    static String breakModeConfirmationMessage(AcpFsPolicy policy) {
+        AcpFsPolicy effective = policy != null ? policy : AcpFsPolicy.DEFAULT;
+        String labelKey = switch (effective) {
+            case ALLOW -> "LBL_FsAllowShort";
+            case READ_ANY_WRITE_PROJECT -> "LBL_FsReadExternalShort";
+            case READ_ONLY -> "LBL_FsReadOnlyShort";
+        };
+        String effectKey = switch (effective) {
+            case ALLOW -> "MSG_ConfirmBreakModeFsAllow";
+            case READ_ANY_WRITE_PROJECT -> "MSG_ConfirmBreakModeFsReadExternal";
+            case READ_ONLY -> "MSG_ConfirmBreakModeFsReadOnly";
+        };
+        String policyLabel = NbBundle.getMessage(UIBundle.class, labelKey);
+        String policyEffect = NbBundle.getMessage(UIBundle.class, effectKey);
+        return NbBundle.getMessage(UIBundle.class, "MSG_ConfirmBreakMode", policyLabel, policyEffect);
+    }
+
     private boolean confirmBreakMode() {
         // The dialog takes focus; after it closes, X11 focus ownership can stay with the
         // disposed dialog window, so key events are dropped until the user clicks again.
@@ -918,7 +936,7 @@ public final class ChatLayoutBuilder {
         KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         Component focusBefore = kfm.getFocusOwner();
         NotifyDescriptor.Confirmation confirm = new NotifyDescriptor.Confirmation(
-                NbBundle.getMessage(UIBundle.class, "MSG_ConfirmBreakMode"),
+                breakModeConfirmationMessage(PluginSettings.getAcpFsPolicy()),
                 NbBundle.getMessage(UIBundle.class, "TITLE_ConfirmBreakMode"),
                 NotifyDescriptor.YES_NO_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE);

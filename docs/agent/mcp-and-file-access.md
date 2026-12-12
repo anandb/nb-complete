@@ -18,6 +18,23 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 - The guard denies credentials on reads and writes and `.git`, `.hg`, `.mvn` writes. Extend
   `SecretPaths`/`ProtectedPaths` rather than bypassing checks. The harness permission prompt remains
   active; this is an additional IDE-side policy, not a sandbox.
+- One-step escalation in Regular mode (`!PermissionAutoAllow.isEnabled()`) is governed by
+  `FileAccessGuard.isEscalatable(policy, denial, write, breakMode)` and backed by
+  `manager/FileAccessEscalationCache` (exposed to MCP via `contract/ProcessControl`):
+  - `ALLOW`: project R/W allowed; external reads escalatable; external writes blocked.
+  - `READ_ONLY`: project reads allowed; all writes blocked (`WRITE_DENIED`); external reads escalatable.
+  - `READ_ANY_WRITE_PROJECT`: project R/W and external reads allowed; external writes escalatable.
+  - Break mode (`PermissionAutoAllow.isEnabled()`): zero escalation — every out-of-policy access is
+    denied immediately without consulting or populating the cache.
+  - `SECRET_FILE`, `PROTECTED_PATH`, `WRITE_DENIED`, and missing session project roots
+    (`ERR_FsNoProjectDirectory`) are never escalatable.
+  - Handshake flow: an escalatable denial records a 30-second `PENDING` entry and returns a
+    confirmation-required error asking the harness to send `session/request_permission` and retry.
+    Arriving `session/request_permission` requests claim matching pending entries immediately so slow
+    user deliberation does not expire the 30-second window; user approval records a 30-second one-shot
+    `APPROVED` grant (including pre-approved flows where the harness prompts before calling `fs/*`),
+    while rejection clears pending/approved entries. If no permission request arrives within 30 seconds,
+    the pending entry expires and the next call resends the confirmation-required error.
 - Agent-driven file access must not steal focus. Open/write in the background; use `FOCUS` only for
   an explicit user navigation request. `EditorCookie.openDocument()` is suitable for background
   writes; do not activate editors through `open()`, `requestActive()` or equivalent.

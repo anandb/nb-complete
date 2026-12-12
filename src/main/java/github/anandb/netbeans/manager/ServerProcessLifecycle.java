@@ -113,6 +113,8 @@ class ServerProcessLifecycle {
     private volatile boolean kiroSteerSupported;
     /** Listener fired once the harness is resolved after the initialize handshake. */
     private volatile Consumer<Harness> harnessListener;
+    /** Hook run whenever {@link #stopServer()} tears down the active server process. */
+    private volatile Runnable onServerStop;
     private RequestProcessor reconnectRP;
     private RequestProcessor.Task reconnectTask;
     /**
@@ -141,6 +143,11 @@ class ServerProcessLifecycle {
         this.onReadTextFile = onReadTextFile;
         this.onWriteTextFile = onWriteTextFile;
         this.onRequestPermission = onRequestPermission;
+    }
+
+    /** Registers a hook invoked every time {@link #stopServer()} runs. */
+    void setOnServerStop(Runnable onServerStop) {
+        this.onServerStop = onServerStop;
     }
 
     /** Returns the resolved harness with capability flags. */
@@ -806,6 +813,10 @@ class ServerProcessLifecycle {
         ActiveRunTracker.clear();
         SteerEchoes.clear();
         InterjectSupport.reset();
+        Runnable stopHook = this.onServerStop;
+        if (stopHook != null) {
+            stopHook.run();
+        }
 
         // Cancel any pending reconnect task
         if (reconnectTask != null) {

@@ -60,6 +60,34 @@ public final class FileAccessGuard {
         return inProject.test(path) ? Denial.ALLOWED : Denial.OUTSIDE_PROJECT;
     }
 
+    /**
+     * Whether a denial may be escalated via the harness permission handshake.
+     *
+     * <p>Escalation is disabled in Break mode ({@code breakMode == true}) and is
+     * never allowed for {@link Denial#SECRET_FILE}, {@link Denial#PROTECTED_PATH},
+     * {@link Denial#WRITE_DENIED}, or {@link Denial#ALLOWED}. In Regular mode,
+     * {@link AcpFsPolicy#ALLOW} and {@link AcpFsPolicy#READ_ONLY} allow escalating
+     * external reads ({@code !write}), while
+     * {@link AcpFsPolicy#READ_ANY_WRITE_PROJECT} allows escalating external writes
+     * ({@code write}).</p>
+     *
+     * @param policy effective policy; {@code null} means {@link AcpFsPolicy#DEFAULT}
+     * @param denial denial returned by {@link #check}
+     * @param write {@code true} for a write, {@code false} for a read
+     * @param breakMode {@code true} when Break mode is active
+     * @return {@code true} when this denial may be escalated via harness confirmation
+     */
+    public static boolean isEscalatable(AcpFsPolicy policy, Denial denial, boolean write, boolean breakMode) {
+        if (breakMode || denial != Denial.OUTSIDE_PROJECT) {
+            return false;
+        }
+        AcpFsPolicy effective = policy != null ? policy : AcpFsPolicy.DEFAULT;
+        return switch (effective) {
+            case ALLOW, READ_ONLY -> !write;
+            case READ_ANY_WRITE_PROJECT -> write;
+        };
+    }
+
     /** True when {@code path} is the project directory or a file below it, after
      *  resolving symlinks. An unresolvable path is treated as outside. */
     public static boolean isInsideProject(String projectDirectory, String path) {

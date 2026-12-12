@@ -40,6 +40,20 @@ class ServerProcessLifecycleStopTest {
         assertFalse(SteerEchoes.consume("s1", "steer_1"), "nor an echo the new process will never send");
     }
 
+    @Test
+    void stoppingTheServerInvokesOnServerStopToClearEscalationCache() {
+        FileAccessEscalationCache cache = new FileAccessEscalationCache();
+        cache.recordPending("s1", "/tmp/outside.txt", false);
+        cache.recordApproval("s1", "/tmp/outside.txt", false);
+        ServerProcessLifecycle lc = lifecycle();
+        lc.setOnServerStop(cache::clearAll);
+
+        lc.stopServer();
+
+        assertFalse(cache.hasPending("s1", "/tmp/outside.txt", false));
+        assertFalse(cache.consumeApproval("s1", "/tmp/outside.txt", false));
+    }
+
     private static ServerProcessLifecycle lifecycle() {
         return new ServerProcessLifecycle(new AtomicReference<>(), mock(ToolExecutor.class),
                 () -> { }, update -> { }, () -> { }, error -> { }, null, null, null);

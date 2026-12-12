@@ -26,6 +26,13 @@
 - **Session and prompt state**: Stop is limited to a running prompt in the current session; session
   updates and notifications keep their existing session-routing filters. Successful steering joins
   the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
+- **File-access escalation and Break-mode policy enforcement**: in Regular mode, BeanBot allows
+  one-step confirmation escalation via a 30-second `session/request_permission` handshake for
+  outside-project reads under **Allow (project only)** and **Read-only (project only)**, and for
+  outside-project writes under **Read external, write project** (both ACP `fs/*` and internal MCP
+  file tools). Approvals are short-lived and one-shot; secret files and `.git`/`.hg`/`.mvn` writes
+  remain hard-denied. Break mode enforces the active policy strictly with no escalation, and the
+  Break-mode confirmation dialog now names the active policy and its effect on outside files.
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks

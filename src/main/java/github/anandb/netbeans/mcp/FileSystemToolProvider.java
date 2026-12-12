@@ -11,8 +11,11 @@ import github.anandb.netbeans.mcp.input.WriteToFileInput;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.ProjectQuery;
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionQuery;
+import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.Logger;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
@@ -20,6 +23,7 @@ import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.pattern.GlobPattern;
 import github.anandb.netbeans.support.FileAccessGuard;
+import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.SecretPaths;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.RunCommandPolicy;
@@ -42,6 +46,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -72,13 +78,47 @@ public class FileSystemToolProvider {
     /** How long a drain may take to finish once the child is gone. */
     private static final int DRAIN_WAIT_MS = 2000;
 
+    private volatile Supplier<AcpFsPolicy> fsPolicySupplier = PluginSettings::getAcpFsPolicy;
+    private volatile BooleanSupplier breakModeSupplier = PermissionAutoAllow::isEnabled;
+    private volatile Supplier<ProcessControl> processControlSupplier = FileSystemToolProvider::lookupProcessControl;
+    private volatile Supplier<String> sessionIdSupplier = FileSystemToolProvider::lookupCurrentSessionId;
+
+    void setFsPolicySupplier(Supplier<AcpFsPolicy> supplier) {
+        this.fsPolicySupplier = supplier != null ? supplier : PluginSettings::getAcpFsPolicy;
+    }
+
+    void setBreakModeSupplier(BooleanSupplier supplier) {
+        this.breakModeSupplier = supplier != null ? supplier : PermissionAutoAllow::isEnabled;
+    }
+
+    void setProcessControlSupplier(Supplier<ProcessControl> supplier) {
+        this.processControlSupplier = supplier != null ? supplier : FileSystemToolProvider::lookupProcessControl;
+    }
+
+    void setSessionIdSupplier(Supplier<String> supplier) {
+        this.sessionIdSupplier = supplier != null ? supplier : FileSystemToolProvider::lookupCurrentSessionId;
+    }
+
+    private static ProcessControl lookupProcessControl() {
+        return Lookup.getDefault().lookup(ProcessControl.class);
+    }
+
+    private static String lookupCurrentSessionId() {
+        SessionControl sc = Lookup.getDefault().lookup(SessionControl.class);
+        if (sc != null) {
+            return sc.getCurrentSessionId();
+        }
+        SessionQuery sq = Lookup.getDefault().lookup(SessionQuery.class);
+        return sq != null ? sq.getCurrentSessionId() : null;
+    }
+
     /**
      * Validates a {@code filePath} argument for tools that operate on an
      * existing file: blank check, open-project containment, existence and
      * file-ness. Returns the error map to send back, or {@code null} when
      * the path is valid.
      */
-    private static Map<String, Object> validateExistingFile(String filePath) {
+    private Map<String, Object> validateExistingFile(String filePath) {
         return validateExistingFile(filePath, false);
     }
 
@@ -86,7 +126,7 @@ public class FileSystemToolProvider {
      * Validates a path for an existing-file tool, applying the shared
      * file-access policy for a read or a write.
      */
-    private static Map<String, Object> validateExistingFile(String filePath, boolean write) {
+    private Map<String, Object> validateExistingFile(String filePath, boolean write) {
         if (isBlank(filePath)) {
             return ToolResults.required("filePath");
         }
@@ -162,7 +202,7 @@ public class FileSystemToolProvider {
      *
      * @return the rejection response, or {@code null} when the write may proceed
      */
-    private static Map<String, Object> validateWritePath(String filePath) {
+    private Map<String, Object> validateWritePath(String filePath) {
         if (isBlank(filePath)) {
             return ToolResults.required("filePath");
         }
@@ -175,16 +215,45 @@ public class FileSystemToolProvider {
      *
      * @return the rejection response, or {@code null} when the access may proceed
      */
-    private static Map<String, Object> checkAccess(String path, boolean write) {
-        FileAccessGuard.Denial denial = FileAccessGuard.check(PluginSettings.getAcpFsPolicy(), path, write,
+    private Map<String, Object> checkAccess(String path, boolean write) {
+        AcpFsPolicy policy = fsPolicySupplier.get();
+        FileAccessGuard.Denial denial = FileAccessGuard.check(policy, path, write,
                 ProjectPathGuard::isInOpenProject);
         return switch (denial) {
             case ALLOWED -> null;
             case SECRET_FILE -> secretFileError(path);
             case PROTECTED_PATH -> protectedWriteError(path);
             case WRITE_DENIED -> writeDeniedError(path);
-            case OUTSIDE_PROJECT -> outsideProjectError(path);
+            case OUTSIDE_PROJECT -> handleOutsideProject(policy, denial, path, write);
         };
+    }
+
+    private Map<String, Object> handleOutsideProject(AcpFsPolicy policy, FileAccessGuard.Denial denial,
+            String path, boolean write) {
+        if (!FileAccessGuard.isEscalatable(policy, denial, write, breakModeSupplier.getAsBoolean())) {
+            return outsideProjectError(path);
+        }
+        if (ProjectPathGuard.firstOpenProjectRoot() == null) {
+            return outsideProjectError(path);
+        }
+        ProcessControl processControl = processControlSupplier.get();
+        if (processControl == null) {
+            return outsideProjectError(path);
+        }
+        String sessionId = sessionIdSupplier.get();
+        if (isBlank(sessionId)) {
+            return outsideProjectError(path);
+        }
+        if (processControl.consumeFileAccessApproval(sessionId, path, write)) {
+            return null;
+        }
+        processControl.recordFileAccessPending(sessionId, path, write);
+        return confirmOutsideProjectError(path);
+    }
+
+    private static Map<String, Object> confirmOutsideProjectError(String path) {
+        return ToolResults.error("Path is outside the open projects: " + path
+                + ". Ask the user for confirmation via session/request_permission and retry within 30 seconds.");
     }
 
     /** Rejects writes while the file-access policy is read-only. */

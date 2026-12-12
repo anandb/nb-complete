@@ -11,7 +11,9 @@
   ![Break button pressed: the coffee cup](../images/permission_requests-coffee.webp){style="max-width:100%;"}
 </div>
 
-The header button to the left of the mini-assistant icon latches two states. Released, it shows a padlock and permission requests behave as described above. Pressed, it shows a coffee cup: you are on a break, and the plugin answers every permission request with **Allow Once** on its own — no prompt, no diff preview, nothing moves focus — until you press the button again. Arming it asks for confirmation once, because from that point on tool calls proceed without review. Releasing it never asks.
+The header button to the left of the mini-assistant icon latches two states. Released, it shows a padlock and permission requests behave as described above. Pressed, it shows a coffee cup: you are on a break, and the plugin answers every permission request with **Allow Once** on its own — no prompt, no diff preview, nothing moves focus — until you press the button again. Arming it asks for confirmation once, naming the active **ACP file access** policy and stating what happens to files outside the project, because from that point on tool calls proceed without review. Releasing it never asks.
+
+While Break mode is active, BeanBot enforces the selected file-access policy strictly with no escalation: outside-project reads and writes stay denied under **Allow (project only)**, all writes and outside-project reads stay denied under **Read-only (project only)**, and outside-project writes stay denied under **Read external, write project**. Credential files and `.git`/`.hg`/`.mvn` writes remain blocked in every mode.
 
 Requests that were already waiting when you arm the mode are answered the same way in the same moment — the one on screen and every request queued behind it — so arming cannot leave a backlog of prompts to click through one after another.
 

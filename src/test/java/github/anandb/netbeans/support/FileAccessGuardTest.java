@@ -121,4 +121,57 @@ class FileAccessGuardTest {
         assertFalse(FileAccessGuard.isInsideProject(project.toString(),
                 project.resolve("../escape.txt").toString()));
     }
+
+    @Test
+    void isEscalatableEnforcesRegularModeMatrix() {
+        // ALLOW: external read escalatable, external write blocked
+        assertTrue(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.ALLOW, FileAccessGuard.Denial.OUTSIDE_PROJECT, false, false));
+        assertFalse(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.ALLOW, FileAccessGuard.Denial.OUTSIDE_PROJECT, true, false));
+
+        // READ_ONLY: external read escalatable, writes blocked
+        assertTrue(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.READ_ONLY, FileAccessGuard.Denial.OUTSIDE_PROJECT, false, false));
+        assertFalse(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.READ_ONLY, FileAccessGuard.Denial.WRITE_DENIED, true, false));
+        assertFalse(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.READ_ONLY, FileAccessGuard.Denial.OUTSIDE_PROJECT, true, false));
+
+        // READ_ANY_WRITE_PROJECT: external write escalatable
+        assertTrue(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.READ_ANY_WRITE_PROJECT, FileAccessGuard.Denial.OUTSIDE_PROJECT, true, false));
+        assertFalse(FileAccessGuard.isEscalatable(
+                AcpFsPolicy.READ_ANY_WRITE_PROJECT, FileAccessGuard.Denial.OUTSIDE_PROJECT, false, false));
+
+        // null policy defaults to ALLOW
+        assertTrue(FileAccessGuard.isEscalatable(
+                null, FileAccessGuard.Denial.OUTSIDE_PROJECT, false, false));
+        assertFalse(FileAccessGuard.isEscalatable(
+                null, FileAccessGuard.Denial.OUTSIDE_PROJECT, true, false));
+    }
+
+    @Test
+    void isEscalatableNeverAllowsBreakModeOrHardDenials() {
+        for (AcpFsPolicy policy : AcpFsPolicy.values()) {
+            for (FileAccessGuard.Denial denial : FileAccessGuard.Denial.values()) {
+                assertFalse(FileAccessGuard.isEscalatable(policy, denial, false, true),
+                        "Break mode must never escalate read for " + policy + "/" + denial);
+                assertFalse(FileAccessGuard.isEscalatable(policy, denial, true, true),
+                        "Break mode must never escalate write for " + policy + "/" + denial);
+            }
+            for (FileAccessGuard.Denial hard : new FileAccessGuard.Denial[] {
+                FileAccessGuard.Denial.ALLOWED,
+                FileAccessGuard.Denial.SECRET_FILE,
+                FileAccessGuard.Denial.PROTECTED_PATH,
+                FileAccessGuard.Denial.WRITE_DENIED,
+                null
+            }) {
+                assertFalse(FileAccessGuard.isEscalatable(policy, hard, false, false),
+                        "Must never escalate " + hard + " read under " + policy);
+                assertFalse(FileAccessGuard.isEscalatable(policy, hard, true, false),
+                        "Must never escalate " + hard + " write under " + policy);
+            }
+        }
+    }
 }
