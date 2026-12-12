@@ -479,6 +479,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             configPanelController, inputArea, sessionDropdown,
             restartServerBtn, AssistantTopComponent.this
         );
+        componentLifecycleHandler.setPageKeyBlocker(autocompleteManager::isPopupVisible);
         inputHandler = new InputHandler(inputArea, autocompleteManager, messageSender, messageHistory);
 
         permissionPanel = layoutBuilder.getPermissionPanel();

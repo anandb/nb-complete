@@ -102,11 +102,32 @@ public class AutocompleteManager {
     }
 
     public boolean handleKeyPressed(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.VK_ENTER && autocompletePopup.isVisible()) {
+        if (!autocompletePopup.isVisible()) {
+            return false;
+        }
+        int keyCode = e.getKeyCode();
+        if (keyCode == KeyEvent.VK_ENTER) {
             handleEnterWithAutocomplete(e);
             return true;
         }
+        if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN) {
+            e.consume();
+            pageList(keyCode == KeyEvent.VK_PAGE_UP ? -1 : 1);
+            return true;
+        }
         return false;
+    }
+
+    /** Moves the selection by one visible page, clamping at the first and last entry. */
+    void pageList(int direction) {
+        int size = commandList.getModel().getSize();
+        if (size == 0) {
+            return;
+        }
+        int page = Math.max(1, commandList.getLastVisibleIndex() - commandList.getFirstVisibleIndex());
+        int index = Math.max(0, Math.min(size - 1, commandList.getSelectedIndex() + direction * page));
+        commandList.setSelectedIndex(index);
+        commandList.ensureIndexIsVisible(index);
     }
 
     public void handleKeyReleased(KeyEvent e) {

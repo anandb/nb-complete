@@ -12,6 +12,7 @@ import java.beans.PropertyChangeListener;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -74,6 +75,8 @@ public class ComponentLifecycleHandler {
     private final JButton restartServerBtn;
     private final AssistantTopComponent topComponent;
     private final KeyEventDispatcher pageKeyDispatcher;
+    /** True while another component (e.g. the slash-command popup) owns Page Up/Down. */
+    private volatile BooleanSupplier pageKeyBlocker = () -> false;
     private KeyAdapter escKeyListener;
     /** Restores composer focus when a dismissed window kept keystroke delivery (X11). */
     private final PropertyChangeListener focusOwnerListener = this::onFocusOwnerChanged;
@@ -107,6 +110,11 @@ public class ComponentLifecycleHandler {
         this.projectContext = bridge != null ? bridge.projectContext() : null;
 
         this.pageKeyDispatcher = createPageKeyDispatcher();
+    }
+
+    /** Leaves Page Up/Down to the focused component while {@code blocker} returns true. */
+    public void setPageKeyBlocker(BooleanSupplier blocker) {
+        this.pageKeyBlocker = blocker != null ? blocker : () -> false;
     }
 
     // -- Lifecycle callbacks --
@@ -590,6 +598,9 @@ public class ComponentLifecycleHandler {
                             && !SwingUtilities.isDescendingFrom(src, chatPanel)) {
                         if (keyCode == KeyEvent.VK_PAGE_UP
                                 || keyCode == KeyEvent.VK_PAGE_DOWN) {
+                            if (pageKeyBlocker.getAsBoolean()) {
+                                return false;
+                            }
                             Component c = src;
                             while (c != null) {
                                 if (c instanceof JComboBox) {

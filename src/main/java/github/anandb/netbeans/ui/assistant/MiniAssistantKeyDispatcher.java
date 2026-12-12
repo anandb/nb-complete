@@ -44,6 +44,13 @@ final class MiniAssistantKeyDispatcher implements KeyEventDispatcher {
         boolean isNext = e.getKeyCode() == KeyEvent.VK_PAGE_DOWN ||
                          (isMac && e.getKeyCode() == KeyEvent.VK_RIGHT && e.isMetaDown());
 
+        boolean popupOpen = autocompleteManager != null && autocompleteManager.isPopupVisible();
+        boolean isPage = e.getKeyCode() == KeyEvent.VK_PAGE_UP || e.getKeyCode() == KeyEvent.VK_PAGE_DOWN;
+        if (isPage && popupOpen) {
+            // The open autocomplete list owns Page Up/Down.
+            autocompleteManager.handleKeyPressed(e);
+            return true;
+        }
         if (isPrev) {
             dialog.navigateAssistantBubble(-1);
             return true;

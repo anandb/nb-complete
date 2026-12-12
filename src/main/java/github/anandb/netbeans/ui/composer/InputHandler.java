@@ -65,6 +65,9 @@ public class InputHandler {
                         e.consume();
                         messageSender.sendMessage();
                     }
+                } else if (e.getKeyCode() == KeyEvent.VK_PAGE_UP || e.getKeyCode() == KeyEvent.VK_PAGE_DOWN) {
+                    // Pages the autocomplete list when open; otherwise the key keeps its default action.
+                    autocompleteManager.handleKeyPressed(e);
                 } else if (e.getKeyCode() == KeyEvent.VK_UP
                         && (e.getModifiersEx() & InputEvent.ALT_DOWN_MASK) != 0) {
                     if (autocompleteManager.isPopupVisible()) {
