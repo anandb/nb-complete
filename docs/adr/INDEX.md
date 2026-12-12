@@ -58,6 +58,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0045](0045-mcp-bearer-header.md) | MCP Bearer-header authentication | Proposed |
 | [0046](0046-grok-build-cursor-merge.md) | Merge Cursor into Grok Build as one harness | Accepted |
 | [0047](0047-session-turn-state.md) | Separate session readiness from prompt activity | Proposed |
+| [0048](0048-markdown-project-marker-file.md) | Keep .mdproject marker file for Markdown projects | Accepted |
 
 ## How to add one
 
