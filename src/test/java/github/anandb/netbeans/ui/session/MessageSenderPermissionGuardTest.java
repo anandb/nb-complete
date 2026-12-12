@@ -204,6 +204,8 @@ class MessageSenderPermissionGuardTest {
                 .thenReturn(new CompletableFuture<JsonNode>());
         SessionControl midTurn = mock(SessionControl.class);
         when(midTurn.canSendMessage()).thenReturn(false);
+        when(midTurn.isTurnActive()).thenReturn(true);
+        when(midTurn.canStopMessage()).thenReturn(true);
         when(midTurn.getCurrentSessionId()).thenReturn(SESSION);
         inject("sessionService", (SessionService) () -> midTurn);
         MessageQueueManager queue = mock(MessageQueueManager.class);
@@ -228,6 +230,8 @@ class MessageSenderPermissionGuardTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("steer failed")));
         SessionControl midTurn = mock(SessionControl.class);
         when(midTurn.canSendMessage()).thenReturn(false);
+        when(midTurn.isTurnActive()).thenReturn(true);
+        when(midTurn.canStopMessage()).thenReturn(true);
         when(midTurn.getCurrentSessionId()).thenReturn(SESSION);
         inject("sessionService", (SessionService) () -> midTurn);
         input.append("hello");
@@ -245,6 +249,8 @@ class MessageSenderPermissionGuardTest {
     void failedSteerKeepsTheTurnAliveWhileItIsStillRunning() throws Exception {
         SessionControl busy = mock(SessionControl.class);
         when(busy.canSendMessage()).thenReturn(false);
+        when(busy.isTurnActive()).thenReturn(true);
+        when(busy.canStopMessage()).thenReturn(true);
         when(busy.getCurrentSessionId()).thenReturn(SESSION);
         inject("sessionService", (SessionService) () -> busy);
         sender.setTurnEndedCheck(() -> false);
@@ -261,6 +267,8 @@ class MessageSenderPermissionGuardTest {
     void failedSteerAfterTheTurnEndedTearsTheTurnDown() throws Exception {
         SessionControl idle = mock(SessionControl.class);
         when(idle.canSendMessage()).thenReturn(true);
+        when(idle.isTurnActive()).thenReturn(false);
+        when(idle.canStopMessage()).thenReturn(false);
         when(idle.getCurrentSessionId()).thenReturn(SESSION);
         inject("sessionService", (SessionService) () -> idle);
         sender.setTurnEndedCheck(() -> true); // the turn ended between routing and failure
@@ -295,6 +303,8 @@ class MessageSenderPermissionGuardTest {
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
         SessionControl midTurn = mock(SessionControl.class);
         when(midTurn.canSendMessage()).thenReturn(false);
+        when(midTurn.isTurnActive()).thenReturn(true);
+        when(midTurn.canStopMessage()).thenReturn(true);
         when(midTurn.getCurrentSessionId()).thenReturn(SESSION);
         inject("sessionService", (SessionService) () -> midTurn);
         MessageQueueManager queue = mock(MessageQueueManager.class);
