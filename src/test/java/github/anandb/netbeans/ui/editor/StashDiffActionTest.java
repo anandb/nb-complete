@@ -3,7 +3,10 @@ package github.anandb.netbeans.ui.editor;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.prefs.PreferenceChangeEvent;
+import java.util.prefs.Preferences;
 import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +19,7 @@ import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -118,6 +122,7 @@ class StashDiffActionTest {
         Component presenter = action.getToolbarPresenter();
         JButton button = assertInstanceOf(JButton.class, presenter);
 
+        assertTrue(button.isVisible());
         assertTrue(button.isEnabled());
         assertTrue(action.isEnabled());
         assertEquals(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"),
@@ -128,16 +133,49 @@ class StashDiffActionTest {
     }
 
     @Test
-    void toolbarButtonDisabledWhenFeatureDisabled() {
+    void toolbarButtonHiddenWhenFeatureDisabled() {
         mockStashDiffEnabled(false);
         StashDiffAction action = new StashDiffAction(() -> null, () -> {});
 
         JButton button = assertInstanceOf(JButton.class, action.getToolbarPresenter());
 
+        assertFalse(button.isVisible());
         assertFalse(button.isEnabled());
         assertFalse(action.isEnabled());
         assertEquals(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DisabledTip"),
                 button.getToolTipText());
+    }
+
+    @Test
+    void toolbarButtonTogglesVisibilityOnPreferenceChange() throws Exception {
+        boolean original = PluginSettings.isStashDiffEnabled();
+        try {
+            PluginSettings.setStashDiffEnabled(true);
+            StashDiffAction action = new StashDiffAction(() -> null, () -> {});
+            StashDiffAction.ToolbarButton button = assertInstanceOf(
+                    StashDiffAction.ToolbarButton.class, action.getToolbarPresenter());
+            assertTrue(button.isVisible());
+            assertTrue(button.isEnabled());
+
+            PluginSettings.setStashDiffEnabled(false);
+            SwingUtilities.invokeAndWait(() -> button.preferenceChanged(
+                    new PreferenceChangeEvent(Preferences.userRoot(),
+                            PreferenceKeys.ACTIONS_STASH_DIFF, "false")));
+            SwingUtilities.invokeAndWait(() -> { });
+            assertFalse(button.isVisible());
+            assertFalse(button.isEnabled());
+
+            PluginSettings.setStashDiffEnabled(true);
+            SwingUtilities.invokeAndWait(() -> button.preferenceChanged(
+                    new PreferenceChangeEvent(Preferences.userRoot(),
+                            PreferenceKeys.ACTIONS_STASH_DIFF, "true")));
+            SwingUtilities.invokeAndWait(() -> { });
+            assertTrue(button.isVisible());
+            assertTrue(button.isEnabled());
+        } finally {
+            PluginSettings.setStashDiffEnabled(original);
+            SwingUtilities.invokeAndWait(() -> { });
+        }
     }
 
     @Test

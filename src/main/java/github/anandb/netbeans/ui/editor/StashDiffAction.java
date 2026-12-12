@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.regex.Matcher;
 
@@ -120,58 +121,75 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
 
     // --- Toolbar presenter ---
 
+    /** Toolbar button, hidden (not greyed) while stash diff is switched off. */
     @Override
     public Component getToolbarPresenter() {
-        class ToolbarButton extends JButton {
-            private static final long serialVersionUID = 1L;
-            private final PreferenceChangeListener prefListener = evt -> {
-                if (PreferenceKeys.ACTIONS_STASH_DIFF.equals(evt.getKey())) {
-                    SwingUtilities.invokeLater(this::updateState);
-                }
-            };
+        return new ToolbarButton(this);
+    }
 
-            ToolbarButton() {
-                Icon enabledIcon = ThemeManager.getIcon("stash.png", PluginSettings.getToolbarIconSize());
-                setIcon(enabledIcon);
-                if (enabledIcon != null) {
-                    setDisabledIcon(ImageUtilities.createDisabledIcon(enabledIcon));
-                }
-                UIUtils.styleToolbarButton(this);
-                UIUtils.useLafToolbarSize(this);
-                addActionListener(StashDiffAction.this);
-                updateState();
+    /** Main-toolbar button; package-visible so tests can drive preference refreshes headlessly. */
+    static final class ToolbarButton extends JButton {
+        private static final long serialVersionUID = 1L;
+        private final StashDiffAction action;
+        private final PreferenceChangeListener prefListener = this::preferenceChanged;
+
+        ToolbarButton(StashDiffAction action) {
+            this.action = action;
+            Icon enabledIcon = ThemeManager.getIcon("stash.png", PluginSettings.getToolbarIconSize());
+            setIcon(enabledIcon);
+            if (enabledIcon != null) {
+                setDisabledIcon(ImageUtilities.createDisabledIcon(enabledIcon));
             }
+            UIUtils.styleToolbarButton(this);
+            UIUtils.useLafToolbarSize(this);
+            addActionListener(action);
+            updateState();
+        }
 
-            @Override
-            public Point getToolTipLocation(MouseEvent event) {
-                return UIUtils.tooltipAboveButton(event, this);
-            }
+        @Override
+        public Point getToolTipLocation(MouseEvent event) {
+            return UIUtils.tooltipAboveButton(event, this);
+        }
 
-            @Override
-            public void addNotify() {
-                super.addNotify();
-                updateState();
-                PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
-            }
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            updateState();
+            PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
+        }
 
-            @Override
-            public void removeNotify() {
-                PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
-                super.removeNotify();
-            }
+        @Override
+        public void removeNotify() {
+            PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
+            super.removeNotify();
+        }
 
-            private void updateState() {
-                boolean enabled = PluginSettings.isStashDiffEnabled();
-                setEnabled(enabled);
-                StashDiffAction.this.setEnabled(enabled);
-                String tip = enabled ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip")
-                        : NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DisabledTip");
-                setToolTipText(tip);
-                getAccessibleContext().setAccessibleName(tip);
-                getAccessibleContext().setAccessibleDescription(tip);
+        /** One preference event, whatever thread delivered it. */
+        void preferenceChanged(PreferenceChangeEvent evt) {
+            if (PreferenceKeys.ACTIONS_STASH_DIFF.equals(evt.getKey())) {
+                SwingUtilities.invokeLater(this::updateState);
             }
         }
-        return new ToolbarButton();
+
+        private void updateState() {
+            boolean enabled = PluginSettings.isStashDiffEnabled();
+            boolean visibilityChanged = isVisible() != enabled;
+            setVisible(enabled);
+            setEnabled(enabled);
+            action.setEnabled(enabled);
+            String tip = enabled ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip")
+                    : NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DisabledTip");
+            setToolTipText(tip);
+            getAccessibleContext().setAccessibleName(tip);
+            getAccessibleContext().setAccessibleDescription(tip);
+            if (visibilityChanged) {
+                Container parent = getParent();
+                if (parent != null) {
+                    parent.revalidate();
+                    parent.repaint();
+                }
+            }
+        }
     }
 
     /** Opens and activates the NetBeans Git Repositories window. */

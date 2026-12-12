@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.mdproject;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
@@ -129,6 +130,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
             UIUtils.styleToolbarButton(this);
             UIUtils.useLafToolbarSize(this);
             addActionListener(action);
+            updateState();
         }
 
         @Override
@@ -159,8 +161,16 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
 
         private void updateState() {
             boolean available = PluginSettings.isMarkdownProjectEnabled();
+            boolean visibilityChanged = isVisible() != available;
             setVisible(available);
             setEnabled(available);
+            if (visibilityChanged) {
+                Container parent = getParent();
+                if (parent != null) {
+                    parent.revalidate();
+                    parent.repaint();
+                }
+            }
         }
     }
 

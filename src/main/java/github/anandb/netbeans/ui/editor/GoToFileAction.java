@@ -1,10 +1,16 @@
 package github.anandb.netbeans.ui.editor;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.KeyboardFocusManager;
+import java.awt.Point;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseEvent;
+import java.util.prefs.PreferenceChangeEvent;
+import java.util.prefs.PreferenceChangeListener;
 import javax.swing.AbstractAction;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
 
@@ -38,45 +44,92 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
     /** Menus draw 16 px icons whatever the source size. */
     private static final int MENU_ICON_SIZE = 16;
 
-    /** The created toolbar button, kept so an option change can disable it in place. */
-    private volatile JButton toolbarButton;
-
     public GoToFileAction() {
         putValue(NAME, NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction"));
         putValue(SHORT_DESCRIPTION, NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip"));
         putValue(SMALL_ICON, ThemeManager.getIcon(ICON_FILE, MENU_ICON_SIZE));
-        PlatformBridge.prefStoreSafe().addChangeListener(evt -> {
-            if (PreferenceKeys.ACTIONS_QUICK_JUMP.equals(evt.getKey())) {
-                // Defer so PluginSettings has refreshed its cached value first.
-                SwingUtilities.invokeLater(this::applyEnabledState);
-            }
-        });
     }
 
     @Override
     public boolean isEnabled() {
-        // The option gates the feature; a disabled menu row explains itself, a dead
-        // toolbar button does not.
+        // The option gates the feature; a disabled menu row explains itself, while the
+        // toolbar button hides altogether when disabled.
         return PluginSettings.isQuickJumpEnabled();
     }
 
-    private void applyEnabledState() {
-        boolean enabled = isEnabled();
-        JButton button = toolbarButton;
-        if (button != null && button.isEnabled() != enabled) {
-            button.setEnabled(enabled);
-            firePropertyChange("enabled", !enabled, enabled);
-        }
+    void fireEnabledChange(boolean oldValue, boolean newValue) {
+        firePropertyChange("enabled", oldValue, newValue);
     }
 
+    /** Toolbar button, hidden (not greyed) while Quick Jump is switched off. */
     @Override
     public Component getToolbarPresenter() {
-        JButton button = UIUtils.createToolbarButton(ICON_FILE,
-                NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip"), this);
-        UIUtils.useLafToolbarSize(button);
-        button.setEnabled(isEnabled());
-        toolbarButton = button;
-        return button;
+        return new ToolbarButton(this);
+    }
+
+    /** Main-toolbar button; package-visible so tests can drive preference refreshes headlessly. */
+    static final class ToolbarButton extends JButton {
+        private static final long serialVersionUID = 1L;
+        private final GoToFileAction action;
+        private final PreferenceChangeListener prefListener = this::preferenceChanged;
+
+        ToolbarButton(GoToFileAction action) {
+            this.action = action;
+            Icon enabledIcon = ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize());
+            setIcon(enabledIcon);
+            String tip = NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip");
+            setToolTipText(tip);
+            getAccessibleContext().setAccessibleName(action.getValue(NAME).toString());
+            getAccessibleContext().setAccessibleDescription(tip);
+            UIUtils.styleToolbarButton(this);
+            UIUtils.useLafToolbarSize(this);
+            addActionListener(action);
+            updateState();
+        }
+
+        @Override
+        public Point getToolTipLocation(MouseEvent event) {
+            return UIUtils.tooltipAboveButton(event, this);
+        }
+
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            updateState();
+            PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
+        }
+
+        @Override
+        public void removeNotify() {
+            PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
+            super.removeNotify();
+        }
+
+        /** One preference event, whatever thread delivered it. */
+        void preferenceChanged(PreferenceChangeEvent evt) {
+            if (PreferenceKeys.ACTIONS_QUICK_JUMP.equals(evt.getKey())) {
+                // Defer so PluginSettings has refreshed its cached value first.
+                SwingUtilities.invokeLater(this::updateState);
+            }
+        }
+
+        private void updateState() {
+            boolean enabled = PluginSettings.isQuickJumpEnabled();
+            boolean wasEnabled = isEnabled();
+            boolean visibilityChanged = isVisible() != enabled;
+            setVisible(enabled);
+            setEnabled(enabled);
+            if (wasEnabled != enabled) {
+                action.fireEnabledChange(wasEnabled, enabled);
+            }
+            if (visibilityChanged) {
+                Container parent = getParent();
+                if (parent != null) {
+                    parent.revalidate();
+                    parent.repaint();
+                }
+            }
+        }
     }
 
     @Override
