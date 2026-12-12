@@ -36,6 +36,7 @@ import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.UpdateDispatcher;
+import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.model.ProcessedMessage;
@@ -632,6 +633,21 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel).addMessage(bubble.capture());
         assertEquals(MessageType.notice, bubble.getValue().messageType(),
                 "the preamble marker must render in the notice card, not as bare info text");
+    }
+
+    @Test
+    void preambleStartedSkippedWhenMcpCardShownForSameSession() throws Exception {
+        setUpMocks(false);
+        stubCurrent("sess-1");
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onMcpServersStatus(new McpSessionStatus("sess-1", List.of(), false, false, false, 0));
+        handler.onPreambleStarted("sess-1");
+        flushEdt();
+
+        ArgumentCaptor<ProcessedMessage> bubble = ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(bubble.capture());
+        assertEquals(1, bubble.getAllValues().size(), "only the MCP card may be posted");
     }
 
     @Test

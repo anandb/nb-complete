@@ -103,6 +103,10 @@ public class SessionLifecycleHandler implements SessionListener {
      *  Keeps the progress bar visible until the preamble turn ends. */
     private volatile boolean pendingPreambleResponse = false;
 
+    /** Session whose MCP servers card was last posted. The card already marks the start of a new
+     *  session, so the "Posting preamble..." notice is redundant for the same session. */
+    private volatile String mcpCardSessionId;
+
     /** True while the WelcomeScreen (session-list view) is displayed instead of chat messages.
      *  Set when onSessionListUpdated shows the WelcomeScreen; cleared when a session is loaded.
      *  Used to restore the chat panel when archived sessions become visible via the toggle. */
@@ -766,12 +770,16 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onPreambleStarted(String sessionId) {
+        if (sessionId != null && sessionId.equals(mcpCardSessionId)) {
+            return;
+        }
         runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createNotice(
                 NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"))));
     }
 
     @Override
     public void onMcpServersStatus(McpSessionStatus status) {
+        mcpCardSessionId = status.sessionId();
         runForSession(status.sessionId(), () -> chatPanel.addMessage(
                 ProcessedMessage.createNotice(McpStatusText.render(status))));
     }
