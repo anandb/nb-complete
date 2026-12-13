@@ -1,4 +1,4 @@
-:: Junie CLI {"position":"3700,1400","size":"100,100"}
+:: Junie CLI {"position":"3300,1400","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
@@ -9,7 +9,7 @@
 #### Install
 
 - **macOS / Linux**: `curl -fsSL https://junie.jetbrains.com/install.sh | bash`
-- **Windows**: `powershell -NoProfile -Command "iex (irm 'https://junie.jetbrains.com/install.ps1')"`
+- **Windows**: `powershell -c "irm https://junie.jetbrains.com/install.ps1 | iex"`
 
 The installer puts <code>junie</code> on your <code>PATH</code>. The commands above pipe a remote script straight into a shell; if that bothers you, review the script or read the CLI docs before running it: <a href="https://junie.jetbrains.com/docs/junie-cli-acp.html" target="_blank" rel="noopener">junie.jetbrains.com/docs/junie-cli-acp.html</a>.
 
