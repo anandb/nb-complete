@@ -3,9 +3,12 @@ package github.anandb.netbeans.ui.chat;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -195,6 +198,37 @@ class BubbleActionBarTest {
                 bubble.setQueued(false);
             }
         });
+    }
+
+    @Test
+    void saveIconMatchesCopyIconVisualHeight() {
+        Icon save = ThemeManager.getIcon("save.svg", 24);
+        Icon copy = ThemeManager.getIcon("copy.svg", 24);
+        assertNotNull(save, "save.svg must load");
+        assertNotNull(copy, "copy.svg must load");
+
+        int saveHeight = inkedHeight(save);
+        int copyHeight = inkedHeight(copy);
+        assertTrue(Math.abs(saveHeight - copyHeight) <= 2,
+                "save.svg visual height (" + saveHeight + "px) should match copy.svg (" + copyHeight + "px)");
+    }
+
+    private static int inkedHeight(Icon icon) {
+        BufferedImage img = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        icon.paintIcon(null, g, 0, 0);
+        g.dispose();
+        int minY = img.getHeight();
+        int maxY = -1;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if ((img.getRGB(x, y) >>> 24) > 16) {
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        return maxY >= minY ? (maxY - minY + 1) : 0;
     }
 
     private static void assertInsideRow(MessageBubble bubble) {
