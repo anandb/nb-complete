@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PermissionRequestPanelElicitationTest {
@@ -78,6 +79,39 @@ class PermissionRequestPanelElicitationTest {
                 collectButtons(child, out);
             }
         }
+    }
+
+    private static ElicitationRequest urlRequest() {
+        return ElicitationRequest.url("sess", null, "12", "github-oauth-001",
+                "https://agent.example.com/connect?elicitationId=github-oauth-001",
+                "Please authorize access to your repositories.");
+    }
+
+    @Test
+    void urlModeShowsTheAddressWithoutASubmitButton() throws Exception {
+        PermissionRequestPanel panel = new PermissionRequestPanel();
+        AtomicReference<String> resultText = new AtomicReference<>();
+        panel.setOnResult((text, allowed, optionId) -> resultText.set(text));
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+
+        onEdt(() -> panel.showElicitation(urlRequest(), response));
+
+        JTextArea link = find(panel, JTextArea.class);
+        assertNotNull(link, "the address itself must be visible and selectable");
+        assertTrue(link.getText().contains("https://agent.example.com/connect"));
+        assertNull(buttonTitled(panel, "Submit"), "there is nothing to submit in url mode");
+        assertNotNull(buttonTitled(panel, "Open"));
+        assertNotNull(buttonTitled(panel, "Copy link"));
+
+        JButton open = buttonTitled(panel, "Open");
+        onEdt(open::doClick);
+
+        ElicitationOutcome outcome = response.get(5, TimeUnit.SECONDS);
+        assertEquals(Action.ACCEPT, outcome.action());
+        assertTrue(outcome.content().isEmpty());
+        assertTrue(resultText.get().startsWith("Answered: "),
+                "the thread records that the link was accepted");
+        onEdt(panel::removeNotify);
     }
 
     private static JButton buttonTitled(PermissionRequestPanel panel, String text) {

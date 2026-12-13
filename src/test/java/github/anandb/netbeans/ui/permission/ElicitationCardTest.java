@@ -113,6 +113,79 @@ class ElicitationCardTest {
         assertTrue(summary.endsWith("\u2026"));
     }
 
+    private static final class RecordingUrlActions implements ElicitationCard.UrlActions {
+
+        private final List<String> calls = new ArrayList<>();
+
+        @Override
+        public void open(String url) {
+            calls.add("open " + url);
+        }
+
+        @Override
+        public void copy(String url) {
+            calls.add("copy " + url);
+        }
+    }
+
+    private static ElicitationRequest urlRequest() {
+        return ElicitationRequest.url("sess", null, "12", "github-oauth-001",
+                "https://agent.example.com/connect?elicitationId=github-oauth-001",
+                "Please authorize access to your repositories.");
+    }
+
+    @Test
+    void urlModeOpensOnlyAfterAnExplicitClick() {
+        RecordingUrlActions actions = new RecordingUrlActions();
+        ElicitationCard card = new ElicitationCard(urlRequest(), actions);
+        List<ElicitationOutcome> outcomes = new ArrayList<>();
+        card.setOutcomeHandler(outcomes::add);
+
+        assertNotNull(card.form(), "url mode renders a body; it is not the one-click fast path");
+        assertFalse(card.isSingleChoiceFastPath());
+        assertEquals(3, card.buttons().size(), "Open, Copy link, Decline");
+        assertEquals(List.of(), actions.calls, "nothing opens before the user clicks");
+        assertEquals(List.of(), outcomes, "and nothing is answered either");
+
+        card.buttons().get(0).doClick();
+
+        assertEquals(List.of("open https://agent.example.com/connect?elicitationId=github-oauth-001"),
+                actions.calls);
+        assertEquals(1, outcomes.size());
+        assertEquals(Action.ACCEPT, outcomes.get(0).action());
+        assertTrue(outcomes.get(0).content().isEmpty(), "url accept carries no content");
+    }
+
+    @Test
+    void copyingTheLinkAnswersWithoutOpeningAnything() {
+        RecordingUrlActions actions = new RecordingUrlActions();
+        ElicitationCard card = new ElicitationCard(urlRequest(), actions);
+        List<ElicitationOutcome> outcomes = new ArrayList<>();
+        card.setOutcomeHandler(outcomes::add);
+
+        card.buttons().get(1).doClick();
+
+        assertEquals(List.of("copy https://agent.example.com/connect?elicitationId=github-oauth-001"),
+                actions.calls);
+        assertEquals(Action.ACCEPT, outcomes.get(0).action());
+    }
+
+    @Test
+    void urlModeDeclinesAndReadsAsAnAnsweredLink() {
+        ElicitationCard card = new ElicitationCard(urlRequest(), new RecordingUrlActions());
+        List<ElicitationOutcome> outcomes = new ArrayList<>();
+        card.setOutcomeHandler(outcomes::add);
+
+        card.buttons().get(2).doClick();
+
+        assertEquals(Action.DECLINE, outcomes.get(0).action());
+
+        String summary = ElicitationCard.summaryOf(urlRequest(),
+                ElicitationOutcome.accept(Map.of()));
+        assertFalse(summary.isBlank(), "the breadcrumb must say something");
+        assertFalse(summary.contains("null"));
+    }
+
     private static ElicitationRequest choiceRequest(boolean required, int optionCount) {
         List<EnumOption> options = new ArrayList<>();
         for (int i = 0; i < optionCount; i++) {

@@ -306,6 +306,24 @@ class PermissionDialogManagerTest {
                 new ElicitationSchema("Title", null, List.of("choice"), properties));
     }
 
+    private static ElicitationRequest urlElicitationRequest() {
+        return ElicitationRequest.url(TEST_SESSION, null, "12", "github-oauth-001",
+                "https://agent.example.com/connect", "Please authorize access");
+    }
+
+    @Test
+    void testBreakModeDoesNotAutoAnswerUrlElicitation() throws Exception {
+        PermissionAutoAllow.setEnabled(true);
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+
+        onEDT(() -> manager.handleElicitationRequest(
+                urlElicitationRequest(), response, () -> {}));
+
+        assertEquals(1, permissionPanel.elicitationCount(),
+                "opening a link is the user's decision; break mode must never take it");
+        assertFalse(response.isDone());
+    }
+
     @Test
     void testBreakModeDoesNotAutoAnswerElicitation() throws Exception {
         PermissionAutoAllow.setEnabled(true);

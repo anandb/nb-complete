@@ -1,12 +1,19 @@
 package github.anandb.netbeans.ui.permission;
 
+import java.awt.Dimension;
+import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextArea;
 
 import org.openide.util.NbBundle;
 
@@ -15,12 +22,13 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.support.BrowserUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * One {@code elicitation/create} form as a pair of parts: the field panel (null when the
- * request is a single-choice fast path) and the answer buttons.
+ * One {@code elicitation/create} request as a pair of parts: the field panel (null when the
+ * request is a single-choice fast path, and a URL block in URL mode) and the answer buttons.
  *
  * <p>Both surfaces that can show an interactive request — the sidebar
  * {@link PermissionRequestPanel} and the {@code MiniAssistantDialog} strip — place these
@@ -30,6 +38,29 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
  */
 public final class ElicitationCard {
 
+    /** How the host acts on a URL elicitation: open it in a browser, or copy the link. */
+    public interface UrlActions {
+
+        void open(String url);
+
+        void copy(String url);
+
+        /** The system browser and clipboard, with the browser falling back to the clipboard. */
+        static UrlActions system() {
+            return new UrlActions() {
+                @Override
+                public void open(String url) {
+                    BrowserUtils.openOrCopyUrl(url, null, null);
+                }
+
+                @Override
+                public void copy(String url) {
+                    BrowserUtils.copyToClipboard(url);
+                }
+            };
+        }
+    }
+
     private final ElicitationRequest request;
     private final ElicitationFormBuilder builder;
     private final JComponent form;
@@ -37,7 +68,20 @@ public final class ElicitationCard {
     private Consumer<ElicitationOutcome> outcomeHandler = outcome -> { };
 
     public ElicitationCard(ElicitationRequest request) {
+        this(request, UrlActions.system());
+    }
+
+    public ElicitationCard(ElicitationRequest request, UrlActions urlActions) {
         this.request = request;
+        if (request.isUrlMode()) {
+            this.builder = null;
+            this.form = urlBody(request.url());
+            ColorTheme urlTheme = ThemeManager.getCurrentTheme();
+            buttons.add(openButton(urlActions, request.url(), urlTheme));
+            buttons.add(copyButton(urlActions, request.url(), urlTheme));
+            buttons.add(declineButton(urlTheme));
+            return;
+        }
         this.builder = new ElicitationFormBuilder(request);
         boolean fastPath = builder.isSingleChoiceFastPath();
         this.form = fastPath ? null : builder.build();
@@ -97,6 +141,68 @@ public final class ElicitationCard {
         this.outcomeHandler = handler != null ? handler : outcome -> { };
     }
 
+    /**
+     * The URL-mode body: a caption and the address itself, selectable and wrapped so the
+     * user can read the host before deciding. There is nothing to fill in, so no field
+     * validation exists in this mode.
+     */
+    private JComponent urlBody(String url) {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+
+        JLabel caption = new JLabel(
+                NbBundle.getMessage(UIBundle.class, "MSG_ElicitationUrlCaption"));
+        caption.setForeground(theme.mutedForeground());
+        caption.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        body.add(caption);
+
+        JTextArea link = new JTextArea(url != null ? url : "");
+        link.setEditable(false);
+        link.setLineWrap(true);
+        link.setWrapStyleWord(false);
+        link.setRows(2);
+        link.setOpaque(false);
+        link.setCaretPosition(0);
+        link.setForeground(theme.permissionTitle());
+        link.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        Font base = link.getFont();
+        link.setFont(new Font(Font.MONOSPACED, Font.PLAIN, base != null ? base.getSize() : 12));
+        link.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        Dimension preferred = link.getPreferredSize();
+        link.setMaximumSize(new Dimension(Integer.MAX_VALUE, preferred.height));
+        body.add(link);
+        return body;
+    }
+
+    private JButton openButton(UrlActions actions, String url, ColorTheme theme) {
+        JButton open = PermissionRequestPanel.createButton(
+                NbBundle.getMessage(UIBundle.class, "BTN_Open"),
+                theme.permissionGrantFg(), theme.permissionGrantBg(),
+                theme.permissionGrantBorder());
+        open.setToolTipText(url);
+        open.addActionListener(event -> {
+            actions.open(url);
+            // Accept is consent to open the URL; the external flow itself is out of band.
+            answer(ElicitationOutcome.accept(Map.of()));
+        });
+        return open;
+    }
+
+    private JButton copyButton(UrlActions actions, String url, ColorTheme theme) {
+        JButton copy = PermissionRequestPanel.createButton(
+                NbBundle.getMessage(UIBundle.class, "BTN_CopyLink"),
+                theme.permissionAccent(), null, null);
+        copy.setToolTipText(url);
+        copy.addActionListener(event -> {
+            actions.copy(url);
+            answer(ElicitationOutcome.accept(Map.of()));
+        });
+        return copy;
+    }
+
     private JButton declineButton(ColorTheme theme) {
         JButton decline = PermissionRequestPanel.createButton(
                 NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
@@ -115,6 +221,10 @@ public final class ElicitationCard {
      * chat-line length. Shared so the sidebar and the mini strip word the result identically.
      */
     public static String summaryOf(ElicitationRequest request, ElicitationOutcome outcome) {
+        if (request != null && request.isUrlMode()) {
+            // URL accept carries no content: the answer is only consent to open the link.
+            return NbBundle.getMessage(UIBundle.class, "MSG_ElicitationUrlAccepted");
+        }
         List<String> parts = new ArrayList<>();
         Map<String, Object> content = outcome.content() != null ? outcome.content() : Map.of();
         for (Map.Entry<String, Object> entry : content.entrySet()) {

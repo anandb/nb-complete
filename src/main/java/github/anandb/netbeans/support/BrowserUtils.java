@@ -50,11 +50,27 @@ public final class BrowserUtils {
         }
         // Fallback: copy URL to clipboard
         try {
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(url), null);
+            copyOnWorker(url);
             if (onFallback != null) {
                 SwingUtilities.invokeLater(() -> onFallback.accept(url, statusKey));
             }
+        } catch (Exception ex) {
+            LOG.warn("Clipboard access failed: {0}", ExceptionUtils.getMessage(ex));
+        }
+    }
+
+    /**
+     * Copies {@code text} to the system clipboard off the EDT. Used directly by URL-mode
+     * elicitations, where copying the link is an answer in its own right.
+     */
+    public static void copyToClipboard(String text) {
+        BROWSER_IO.post(() -> copyOnWorker(text));
+    }
+
+    private static void copyOnWorker(String text) {
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard()
+                    .setContents(new StringSelection(text), null);
         } catch (Exception ex) {
             LOG.warn("Clipboard access failed: {0}", ExceptionUtils.getMessage(ex));
         }
