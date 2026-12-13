@@ -127,9 +127,9 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   provider retry; `_meta["opencode/retry"]: null` means it cleared and the turn is live again.
   `StrategyRegistry` forwards both to `UIHandler.showRetryStatus`; a retry object without a
   positive `attempt` is malformed and ignored, never treated as cleared.
-- `_meta["opencode/compaction"]` (`status` = started/completed/failed) drives
-  `UIHandler.showCompactionStatus`: started/failed post transient notices, completed restores
-  the live status (notices do not auto-reset mid-turn).
+- `_meta["opencode/compaction"]` (`status` = started/completed/failed) feeds the in-thread
+  compaction entry through the same renderer as the standard updates; see Compaction
+  Reporting below.
 - Failable prompts answer `-32603` with `data.errorName` (`provider.*` with a limit-like word),
   `data.status` (numeric or numeric string) and `data.retryAfterMs`; classify those, never the
   message text.
@@ -287,6 +287,25 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   `content`, because accept means consent to open the URL and the flow itself is out of band.
   Only an absolute `http`/`https` address with a host and no user info is accepted; every other
   scheme, a relative target or credentials in the authority cancels the request. See ADR 0051.
+
+## Compaction Reporting (`compaction_update`)
+
+- Advertise `clientCapabilities.sessionCapabilities.compaction = {}`; without it a compliant
+  agent never reports compaction. Reporting only: the agent compacts, the plugin renders.
+- Two sources, one entry: the standard `compaction_update` (keyed by `compactionId`) and
+  opencode's id-less `_meta["opencode/compaction"]` (a per-session counter mints
+  `compaction:opencode:<n>`). Both synthesize a tool-role `ProcessedMessage` with
+  `messageId = "compaction:" + id`, so a run is one bubble; `ChatThreadPanel` intercepts
+  compaction messages before the streaming path and replaces the bubble's title/body in place
+  (`MessageBubble.replaceCompaction`), because this entry is state, not a delta stream.
+- `ToolThoughtCombiner` must skip compaction bubbles (message id prefix `compaction:`), and
+  `StrategyRegistry.invalidateSession` clears the per-session summary and opencode id caches.
+  Usage stats skip these updates (`captureMessage` is not called) and nothing is persisted —
+  a reload rebuilds the entry from replay updates. Transcript export replays the same updates
+  through the dispatcher, so the entry, including the retained summary, appears in exports.
+- Status: missing means `in_progress`; a `summary` array replaces accumulated chunks, `null`
+  clears them, and a failed update carries its `error` text. `usage_update` remains the only
+  source of meter numbers — compaction carries no token counts and must not move the meter.
 
 ## goose Custom Notifications (`_goose/unstable/session/update`)
 

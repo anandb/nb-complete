@@ -50,13 +50,6 @@ public interface UIHandler {
     }
 
     /**
-     * Shows harness compaction progress (opencode {@code _meta["opencode/compaction"]}):
-     * {@code started}, {@code completed} or {@code failed}; {@code detail} is the failure text.
-     */
-    default void showCompactionStatus(String status, String detail) {
-    }
-
-    /**
      * Shows a harness system notice as a persistent bubble in the thread. Kiro sends
      * {@code _kiro/system/notify} for account-level events such as a rate-limit pause; dropping
      * it leaves the user staring at a stalled turn with no explanation. {@code level} is the

@@ -45,6 +45,13 @@
   fixing multiline banner-label parsing), and settles to **Session ready**.
 
 ### Changed
+- **Compaction progress in the chat thread**: a compaction run now renders as one
+  **Compacting context** entry in the conversation, replacing the status-bar notices. It shows
+  the retained summary when the run completes and the failure reason when it fails, updating in
+  place throughout the run; both the standard ACP `compaction_update`/`compaction_summary_chunk`
+  updates and opencode's id-less `_meta["opencode/compaction"]` shape feed the same entry.
+  Compaction entries follow the tool-block visibility filter and never move the context usage
+  meter.
 - **Clearer harness names**: the onboarding chooser, README and user guide now use the products'
   names — OpenAI Codex CLI, Gemini CLI, Claude Code, GitHub Copilot CLI, Grok CLI, Kiro CLI,
   Devin CLI, OpenHands CLI, Antigravity CLI, Muse Code, Junie CLI and Hermes Agent — and their

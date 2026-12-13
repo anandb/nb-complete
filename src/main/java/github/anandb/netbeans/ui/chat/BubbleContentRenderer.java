@@ -138,6 +138,28 @@ class BubbleContentRenderer {
         pane.setExpanded(expanded);
     }
 
+    /**
+     * Re-renders a tool/thought body as a whole-value replacement (compaction entries):
+     * the pane's text is replaced even when the new value grows or starts with the old one.
+     */
+    void replaceToolContent(ColorTheme theme, boolean expanded, String toolTitle) {
+        if (composite) {
+            return;
+        }
+        String displayContent = text.toString();
+        String title = toolTitle != null ? toolTitle
+                : NbBundle.getMessage(UIBundle.class, "LBL_ExecutionStepsPlain");
+        if (segments.getComponentCount() > 0
+                && segments.getComponent(0) instanceof BaseCollapsiblePane pane) {
+            pane.setTitle(title);
+            pane.setContent(displayContent);
+            streamer.setLastDisplayedLength(displayContent.length());
+            pane.setExpanded(expanded);
+            return;
+        }
+        handleToolThoughtContent(theme, expanded, toolTitle);
+    }
+
     void updateContent(ColorTheme theme, boolean expanded, String toolTitle) {
         long start = System.nanoTime();
         updateContentInternal(theme, expanded, toolTitle);

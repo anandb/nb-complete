@@ -29,6 +29,12 @@ public final class ToolThoughtCombiner {
     private ToolThoughtCombiner() {
     }
 
+    /** True for the standalone compaction entries, which must not be folded into a group. */
+    private static boolean isCompactionBubble(MessageBubble bubble) {
+        String messageId = bubble.getMessageId();
+        return messageId != null && messageId.startsWith("compaction:");
+    }
+
     /**
      * Walks the container backwards and returns true if any individual (non-combined)
      * tool/thought bubble exists after the last user/assistant/combined bubble.
@@ -48,6 +54,11 @@ public final class ToolThoughtCombiner {
                 }
                 // Already-combined bubble also acts as a boundary
                 if (Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))) {
+                    return false;
+                }
+                // A compaction entry is a turn event marker: tool activity on its far side
+                // belongs to a different segment of the conversation.
+                if (isCompactionBubble(mb)) {
                     return false;
                 }
                 if ("tool".equals(role) || "thought".equals(role)) {
@@ -91,14 +102,16 @@ public final class ToolThoughtCombiner {
 
         Component[] comps = messagesContainer.getComponents();
 
-        // Find scan start: after the last user, assistant, or combined bubble
+        // Find scan start: after the last user, assistant, combined, or compaction bubble.
+        // A compaction entry separates the activity before it from the activity after it.
         int scanStart = 0;
         for (int i = comps.length - 1; i >= 0; i--) {
             Component c = comps[i];
             if (c instanceof MessageBubble mb) {
                 String role = mb.getRole();
                 if ("user".equals(role) || "assistant".equals(role)
-                        || Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))) {
+                        || Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))
+                        || isCompactionBubble(mb)) {
                     scanStart = i + 1;
                     break;
                 }
@@ -110,6 +123,10 @@ public final class ToolThoughtCombiner {
         while (it.hasNext()) {
             Component c = it.next();
             if (c instanceof MessageBubble mb) {
+                if (isCompactionBubble(mb)) {
+                    // Boundary: never merge tool segments across a compaction entry.
+                    break;
+                }
                 String role = mb.getRole();
                 // Safety guard: stop if we cross a user/assistant boundary
                 if ("user".equals(role) || "assistant".equals(role)) {

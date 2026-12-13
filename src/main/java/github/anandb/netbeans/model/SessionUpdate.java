@@ -92,7 +92,14 @@ public record SessionUpdate(
         // The update's _meta block (goose inference attribution, output-limit flag, ...).
         @JsonProperty("_meta") JsonNode meta,
         // The tool name on tool_call updates (opencode, codex); absent on most updates.
-        String name
+        String name,
+        // Run identity on compaction_update and compaction_summary_chunk; null elsewhere.
+        String compactionId,
+        // Retained summary blocks on compaction_update: null clears the accumulation,
+        // absent leaves it untouched.
+        JsonNode summary,
+        // Failure text on a failed compaction_update.
+        JsonNode error
     ) {
 
         /**
@@ -107,7 +114,7 @@ public record SessionUpdate(
                           JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, null, null);
+                    entries, locations, cost, usage, null, null, null, null, null);
         }
 
         /** An update with {@code _meta} but no tool name. */
@@ -120,7 +127,7 @@ public record SessionUpdate(
                           JsonNode meta) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, meta, null);
+                    entries, locations, cost, usage, meta, null, null, null, null);
         }
 
         /**
@@ -152,6 +159,9 @@ public record SessionUpdate(
             private JsonNode usage;
             private JsonNode meta;
             private String name;
+            private String compactionId;
+            private JsonNode summary;
+            private JsonNode error;
 
             public Builder type(MessageType type) {
                 this.type = type;
@@ -268,10 +278,26 @@ public record SessionUpdate(
                 return this;
             }
 
+            public Builder compactionId(String compactionId) {
+                this.compactionId = compactionId;
+                return this;
+            }
+
+            public Builder summary(JsonNode summary) {
+                this.summary = summary;
+                return this;
+            }
+
+            public Builder error(JsonNode error) {
+                this.error = error;
+                return this;
+            }
+
             public UpdateData build() {
                 return new UpdateData(type, title, rawInput, messageId, content, message, agents,
                         sessions, isThinking, status, kind, toolCallId, rawOutput, availableCommands,
-                        configOptions, used, size, entries, locations, cost, usage, meta, name);
+                        configOptions, used, size, entries, locations, cost, usage, meta, name,
+                        compactionId, summary, error);
             }
         }
 

@@ -73,6 +73,17 @@ class TurnTokenCounterTest {
     }
 
     @Test
+    void compactionEntriesDoNotCount() {
+        TurnTokenCounter counter = new TurnTokenCounter();
+        counter.add(message(MessageType.compaction_update, "Retained: the plan.", "compaction:c1",
+                "Context compacted", "completed"));
+        counter.add(message(MessageType.compaction_summary_chunk, "Retained: the plan.", "compaction:c1",
+                "Compacting context", "in_progress"));
+        assertEquals(0, counter.count(),
+                "compaction bodies are reporting state and must not move the token meter");
+    }
+
+    @Test
     void resetClearsEveryMessageCounter() {
         TurnTokenCounter counter = new TurnTokenCounter();
         counter.add(message(MessageType.agent_message_chunk, "one two", "first", null, null));

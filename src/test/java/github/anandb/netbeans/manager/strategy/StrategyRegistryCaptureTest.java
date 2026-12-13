@@ -167,6 +167,20 @@ class StrategyRegistryCaptureTest {
         return new StrategyRegistry();
     }
 
+    /** Builds a standard compaction_update for the capture session. */
+    private static SessionUpdate compactionUpdate() {
+        ObjectNode root = MAPPER.createObjectNode();
+        root.put("jsonrpc", "2.0");
+        root.put("method", "session/update");
+        ObjectNode update = root.putObject("params").put("sessionId", "ses_capture")
+                .putObject("update");
+        update.put("sessionUpdate", "compaction_update");
+        update.put("compactionId", "c1");
+        update.put("status", "completed");
+        update.putArray("summary").addObject().put("type", "text").put("text", "retained");
+        return MAPPER.convertValue(root, SessionUpdate.class);
+    }
+
     /** Builds a goose custom message_usage update. */
     private static SessionUpdate messageUsage(String messageId, long input, long output, long total,
                                               long cacheRead, double cost, long elapsedMs) {
@@ -227,6 +241,15 @@ class StrategyRegistryCaptureTest {
         assertEquals(0.0, store.usage.get(0).costAmount(), 1e-9);
         assertEquals(55674L, store.usage.get(0).used());
         assertEquals("USD", store.usage.get(0).costCurrency());
+    }
+
+    @Test
+    void compactionReportingIsNotCapturedAsTranscriptContent() {
+        registry().handle(compactionUpdate(), noopHandler());
+
+        assertTrue(store.messages.isEmpty(),
+                "compaction is reporting state and must not be captured as transcript content");
+        assertTrue(store.messageUsage.isEmpty());
     }
 
     @Test

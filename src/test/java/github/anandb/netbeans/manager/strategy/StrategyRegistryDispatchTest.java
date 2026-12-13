@@ -125,7 +125,11 @@ class StrategyRegistryDispatchTest {
 
         registry.handle(update("s1", data), handler);
 
-        verify(handler).showCompactionStatus("started", "");
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals(MessageType.compaction_update, pm.messageType());
+        assertEquals("Compacting context", pm.toolTitle());
+        assertEquals("in_progress", pm.status());
+        assertTrue(pm.messageId().startsWith("compaction:opencode:"), pm.messageId());
     }
 
     @Test
@@ -140,7 +144,10 @@ class StrategyRegistryDispatchTest {
 
         registry.handle(update("s1", data), handler);
 
-        verify(handler).showCompactionStatus("failed", "summary model unavailable");
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals(MessageType.compaction_update, pm.messageType());
+        assertEquals("Compaction failed", pm.toolTitle());
+        assertEquals("summary model unavailable", pm.text());
     }
 
     @Test
@@ -167,7 +174,10 @@ class StrategyRegistryDispatchTest {
 
         registry.handle(update("s1", data), handler);
 
-        verify(handler).showCompactionStatus("completed", "");
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals(MessageType.compaction_update, pm.messageType());
+        assertEquals("Context compacted", pm.toolTitle());
+        assertEquals("completed", pm.status());
     }
 
     @Test
@@ -440,6 +450,25 @@ class StrategyRegistryDispatchTest {
 
     // ---- helpers ------------------------------------------------------------
 
+    @Test
+    void aCancelledOpencodeCompactionClosesTheRun() {
+        registry.handle(update("s1", opencodeCompaction("started")), handler);
+        registry.handle(update("s1", opencodeCompaction("cancelled")), handler);
+        registry.handle(update("s1", opencodeCompaction("completed")), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals("compaction:opencode:2", pm.messageId(),
+                "a cancelled run must be closed so the next run keeps its own entry");
+    }
+
+    private static SessionUpdate.UpdateData opencodeCompaction(String status) {
+        ObjectNode meta = MAPPER.createObjectNode();
+        meta.putObject("opencode/compaction").put("status", status);
+        return new SessionUpdate.UpdateData(
+                MessageType.session_info_update, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+    }
+
     private ProcessedMessage captureDisplayed() {
         ArgumentCaptor<ProcessedMessage> captor = ArgumentCaptor.forClass(ProcessedMessage.class);
         verify(handler, atLeastOnce()).displayMessage(captor.capture());
@@ -493,8 +522,16 @@ class StrategyRegistryDispatchTest {
         part.put("type", "text");
         part.put("text", "output of " + command);
         var content = MAPPER.createArrayNode().add(part);
-        return new SessionUpdate.UpdateData(MessageType.tool_call, command, rawInput, messageId, content,
-                null, null, null, null, text(status), "execute", toolCallId, null, null, null, null, null,
-                null, null, null, null, meta, null);
+        return new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call)
+                .title(command)
+                .rawInput(rawInput)
+                .messageId(messageId)
+                .content(content)
+                .status(text(status))
+                .kind("execute")
+                .toolCallId(toolCallId)
+                .meta(meta)
+                .build();
     }
 }

@@ -75,6 +75,35 @@ class ToolThoughtCombinerTest {
     }
 
     @Test
+    void aCompactionEntrySeparatesToolActivityIntoTurns() {
+        JPanel container = new JPanel();
+        MessageBubble before = toolBubble("first output", "Search");
+        MessageBubble compaction = new MessageBubble(MessageType.compaction_update, "retained",
+                "compaction:c1", "Context compacted", MessageBubble.AvatarPosition.NONE);
+        MessageBubble after = toolBubble("second output", "Run tests");
+        container.add(before);
+        container.add(Box.createVerticalStrut(4));
+        container.add(compaction);
+        container.add(Box.createVerticalStrut(4));
+        container.add(after);
+
+        ToolThoughtCombiner.combine(container, true, null);
+
+        java.util.List<MessageBubble> bubbles = new java.util.ArrayList<>();
+        for (Component c : container.getComponents()) {
+            if (c instanceof MessageBubble mb) {
+                bubbles.add(mb);
+            }
+        }
+        assertEquals(3, bubbles.size(), "tool activity must not merge across a compaction entry");
+        assertSame(before, bubbles.get(0));
+        assertSame(compaction, bubbles.get(1));
+        assertEquals(Boolean.TRUE, bubbles.get(2).getClientProperty("nb-complete.combined"));
+        assertEquals(1, bubbles.get(2).childPanes().size(),
+                "only the post-compaction tool activity belongs in the group");
+    }
+
+    @Test
     void noToolThoughtLeavesContainerAlone() {
         JPanel container = new JPanel();
         MessageBubble user = new MessageBubble(MessageType.user_message_chunk, "hi", null,

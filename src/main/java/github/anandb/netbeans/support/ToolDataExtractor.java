@@ -189,6 +189,15 @@ public final class ToolDataExtractor {
         return isBlank(extractFirstLocationPath(ud));
     }
 
+    /**
+     * Concatenates the text of a compaction summary (an array of content blocks or a
+     * single block), or an empty string when there is no text.
+     */
+    public static String summaryText(JsonNode summary) {
+        String text = contentText(summary);
+        return text == null ? "" : text.strip();
+    }
+
     /** Concatenates the display text of a tool-call content structure. */
     public static String contentText(JsonNode content) {
         if (content == null) return null;

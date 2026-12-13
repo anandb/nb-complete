@@ -21,6 +21,11 @@ public record ProcessedMessage(
     );
 
     public boolean isIgnorable() {
+        // Compaction entries are state entries, not status chatter: a summary that
+        // happens to read like a task status ("done") must still render.
+        if (messageType != null && messageType.isCompaction()) {
+            return false;
+        }
         boolean isTool = messageType == MessageType.tool_call || messageType == MessageType.tool_call_update;
         if (isTool) {
             boolean pendingStatus = isNotBlank(status) && (status.startsWith("pending") || status.startsWith("in_progress"));

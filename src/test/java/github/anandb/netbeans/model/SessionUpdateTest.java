@@ -1,12 +1,34 @@
 package github.anandb.netbeans.model;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import github.anandb.netbeans.support.MapperSupplier;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SessionUpdateTest {
+
+    @Test
+    void compactionUpdateMapsItsWireFields() throws Exception {
+        ObjectMapper mapper = MapperSupplier.get();
+        JsonNode root = mapper.readTree("""
+                {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{
+                  "sessionUpdate":"compaction_update","compactionId":"c-1","status":"completed",
+                  "summary":[{"type":"text","text":"retained"}],"error":null}}}
+                """);
+
+        SessionUpdate update = mapper.convertValue(root, SessionUpdate.class);
+
+        assertEquals(MessageType.compaction_update, update.update().type());
+        assertEquals("c-1", update.update().compactionId());
+        assertEquals("completed", update.update().statusText());
+        assertEquals("retained", update.update().summary().get(0).get("text").asText());
+        assertTrue(update.update().error() == null || update.update().error().isNull());
+    }
 
     @Test
     void testSessionUpdateStructure() {

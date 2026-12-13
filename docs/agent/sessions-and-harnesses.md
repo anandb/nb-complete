@@ -19,6 +19,12 @@ Do not re-add catalog overrides for them: gemini and openhands lose `session/lis
 `session/set_config_option` because their responses carry neither, openclaw and jcode
 report no mode rows, and a model-backed Muse run reports a real `model` option.
 
+The initialize `clientCapabilities` also declare what the plugin can render: `fs`,
+`terminal: false`, `elicitation` (form+url), `sessionCapabilities.compaction = {}` and
+`_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
+the matching updates, so never advertise one the dispatcher cannot render
+(compaction rendering rules live in `chat-and-streaming.md`).
+
 Deliberately still static, because the wire cannot express the difference:
 `supportsSessionSetMode` (kilo/grok use `session/set_mode` with no legacy `modes` field,
 goose has the field but must switch through its `mode` config option),

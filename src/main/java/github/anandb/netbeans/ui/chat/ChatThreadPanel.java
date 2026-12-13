@@ -445,6 +445,12 @@ public class ChatThreadPanel extends JPanel {
             return;
         }
 
+        if (pm.messageType().isCompaction()) {
+            renderCompactionEntry(pm);
+            trimMessages();
+            return;
+        }
+
         if (pm.streaming()) {
             // Unbuffered loading (no trimming cap) drains replay chunks through this
             // path too; the flag captured at enqueue marks them as history, not live output.
@@ -726,6 +732,47 @@ public class ChatThreadPanel extends JPanel {
                 bubble.checkHover();
             }
         }
+    }
+
+    /**
+     * One bubble per compaction run: the first update creates a tool-style bubble, later
+     * updates replace its title and body in place. Never processed as streaming deltas.
+     */
+    private void renderCompactionEntry(ProcessedMessage pm) {
+        String text = pm.text() == null ? "" : pm.text();
+        MessageBubble existing = findCompactionBubble(pm.messageId());
+        if (existing != null) {
+            existing.replaceCompaction(pm.toolTitle(), text);
+            scrollIfPinnedToBottom();
+            return;
+        }
+        // Compaction entries are tool bubbles: they follow the tool filter like the rest.
+        boolean visible = !MessageFilterManager.isTypeHidden(MessageType.compaction_update.roleName());
+        MessageBubble bubble = BubbleFactory.createToolThoughtBubble(
+                MessageType.compaction_update, text, pm.messageId(), pm.toolTitle(), true);
+        addBubbleWithGap(bubble, visible);
+        scrollIfPinnedToBottom();
+        startStreamingWithCooldown(bubble);
+    }
+
+    /** Keeps the thread pinned to the bottom when the user was already there. */
+    private void scrollIfPinnedToBottom() {
+        if (!isBatchMode && scrollController.isAtBottom()) {
+            scrollController.scrollToBottom(true);
+        }
+    }
+
+    /** The compaction bubble for a message id, if it is still a direct container child. */
+    private MessageBubble findCompactionBubble(String messageId) {
+        if (messageId == null) {
+            return null;
+        }
+        for (Component c : messagesContainer.getComponents()) {
+            if (c instanceof MessageBubble bubble && messageId.equals(bubble.getMessageId())) {
+                return bubble;
+            }
+        }
+        return null;
     }
 
     private void startStreamingWithCooldown(MessageBubble bubble) {
@@ -1519,7 +1566,9 @@ public class ChatThreadPanel extends JPanel {
                 // chunk chain — an uncaught throw here would leave
                 // loadRenderInProgress/isBatchMode stuck and freeze the drain.
                 try {
-                    if (pm.streaming()) {
+                    if (pm.messageType().isCompaction()) {
+                        renderCompactionEntry(pm);
+                    } else if (pm.streaming()) {
                         processMessageSections(pm, text, pm.messageType().roleName(), false, true);
                     } else {
                         addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, false);
@@ -1764,6 +1813,11 @@ public class ChatThreadPanel extends JPanel {
      *  id-ignoring (true) or id-strict (false) merge path. */
     void setIgnoresMessageIdForStreamingForTest(Boolean ignores) {
         this.ignoresMessageIdForStreamingForTest = ignores;
+    }
+
+    /** Test seam: pins the session id so the buffered session-load path can run headless. */
+    void setCurrentSessionForTest(String sessionId) {
+        this.currentSessionId = sessionId;
     }
 
     /** True when a loaded history must draw every {@code agent_message_chunk} in its

@@ -9,6 +9,10 @@ public enum MessageType {
     plan,
     tool_call,
     tool_call_update,
+    // Standard ACP compaction reporting: an entry per compactionId, rendered as a
+    // tool-style bubble, never as transcript content.
+    compaction_update,
+    compaction_summary_chunk,
     usage_update,
     user_message_chunk,
     // Wire name is the ACP-standard singular form; the plural/older spellings are
@@ -36,7 +40,12 @@ public enum MessageType {
     }
 
     public boolean isTool() {
-        return name().contains("tool");
+        return name().contains("tool") || isCompaction();
+    }
+
+    /** True for the ACP compaction updates, which render through the tool bubble path. */
+    public boolean isCompaction() {
+        return name().startsWith("compaction");
     }
 
     public boolean isUser() {

@@ -40,6 +40,11 @@ public final class TurnTokenCounter {
         if (type == null || type.isUser()) {
             return;
         }
+        // Compaction entries are reporting state, not turn output: their bodies must
+        // never move the meter (a replaced shorter summary would leave it inflated).
+        if (type.isCompaction()) {
+            return;
+        }
         if (type.isTool()) {
             addTool(message);
             return;

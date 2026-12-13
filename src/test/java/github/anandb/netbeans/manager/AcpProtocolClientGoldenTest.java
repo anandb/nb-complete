@@ -227,6 +227,36 @@ class AcpProtocolClientGoldenTest {
     }
 
     @Test
+    void compactionReplayDecodesBothUpdateShapes() throws Exception {
+        List<JsonNode> rawParams = new CopyOnWriteArrayList<>();
+        client.onNotification("session/update", rawParams::add);
+
+        server.sendToClient(fixture("compaction.jsonl"));
+        awaitCount(rawParams::size, 5);
+
+        SessionUpdate started = SessionUpdateDecoder.decode(rawParams.get(0));
+        SessionUpdate chunk = SessionUpdateDecoder.decode(rawParams.get(1));
+        SessionUpdate completed = SessionUpdateDecoder.decode(rawParams.get(3));
+        SessionUpdate opencodeMeta = SessionUpdateDecoder.decode(rawParams.get(4));
+
+        assertNotNull(started);
+        assertNotNull(chunk);
+        assertNotNull(completed);
+        assertEquals(MessageType.compaction_update, started.update().type());
+        assertEquals("c-1", started.update().compactionId());
+        assertEquals(MessageType.compaction_summary_chunk, chunk.update().type());
+        assertEquals("Retained: ", chunk.update().content().get("text").asText());
+        assertEquals("completed", completed.update().statusText());
+        assertTrue(completed.update().summary().isArray());
+        assertEquals("Retained: the plan.",
+                completed.update().summary().get(0).get("text").asText());
+        assertNotNull(opencodeMeta);
+        assertEquals("started", opencodeMeta.update().meta()
+                .path("opencode/compaction").path("status").asText(),
+                "the id-less opencode meta shape must decode from the wire");
+    }
+
+    @Test
     void malformedNeighborDoesNotKillStream() throws Exception {
         // Known gap: RAW non-JSON bytes thrown at readLoop's nextToken() still escape the inner catch and
         // kill the reader thread. This fixture pins only the recoverable case (junk JSON object between

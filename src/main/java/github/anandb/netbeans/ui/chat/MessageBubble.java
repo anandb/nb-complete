@@ -351,6 +351,22 @@ public class MessageBubble extends JPanel implements Scrollable {
         streamer.appendText(newText);
     }
 
+    /**
+     * Replaces a compaction entry's body and title in place: the entry is state, not a
+     * text stream, so every update is a whole-value replacement (unlike deltas).
+     */
+    void replaceCompaction(String toolTitle, String text) {
+        this.toolTitle = toolTitle == null ? "" : toolTitle;
+        this.text.setLength(0);
+        if (text != null) {
+            this.text.append(text);
+        }
+        // The entry is state, not a delta stream: the pane text is replaced as a whole,
+        // so a shorter or cleared body re-renders instead of going stale (the streaming
+        // flush only appends, and contentRenderer appends when the value grows).
+        contentRenderer.replaceToolContent(ThemeManager.getCurrentTheme(), true, this.toolTitle);
+    }
+
     public boolean flushUpdate() {
         return streamer.flushUpdate(false);
     }

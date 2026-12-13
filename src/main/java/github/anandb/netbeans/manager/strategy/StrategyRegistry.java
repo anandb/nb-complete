@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import github.anandb.netbeans.contract.ProcessControl;
@@ -80,6 +81,27 @@ public class StrategyRegistry implements UpdateDispatcher {
             .maximumSize(20_000)
             .build();
 
+    /** Per-run compaction state (summary text and last status) by session and compaction id. */
+    private static final Cache<String, Map<String, CompactionBuffer>> COMPACTION_SUMMARIES =
+        Caffeine.newBuilder()
+            .expireAfterAccess(60, TimeUnit.MINUTES)
+            .maximumSize(1024)
+            .build();
+
+    /** Active opencode compaction id per session; the meta event carries no id of its own. */
+    private static final Cache<String, String> OPENCODE_COMPACTION_IDS =
+        Caffeine.newBuilder()
+            .expireAfterAccess(60, TimeUnit.MINUTES)
+            .maximumSize(1024)
+            .build();
+
+    /** Per-session sequence behind the synthetic opencode compaction ids. */
+    private static final Cache<String, AtomicInteger> OPENCODE_COMPACTION_SEQ =
+        Caffeine.newBuilder()
+            .expireAfterAccess(60, TimeUnit.MINUTES)
+            .maximumSize(1024)
+            .build();
+
     public StrategyRegistry() {
     }
 
@@ -92,9 +114,12 @@ public class StrategyRegistry implements UpdateDispatcher {
                 "StrategyRegistry not found in Lookup — @ServiceProvider registration is broken");
     }
 
-    /** Invalidates the tool-call deduplication cache for a given session. */
+    /** Invalidates the per-session deduplication and compaction caches. */
     public static void invalidateSession(String sessionId) {
         TOOL_CALL_CACHE.invalidate(sessionId);
+        COMPACTION_SUMMARIES.invalidate(sessionId);
+        OPENCODE_COMPACTION_IDS.invalidate(sessionId);
+        OPENCODE_COMPACTION_SEQ.invalidate(sessionId);
     }
 
     /** Dispatches a SessionUpdate to the appropriate extraction logic via a type switch. */
@@ -130,6 +155,8 @@ public class StrategyRegistry implements UpdateDispatcher {
             }
 
             case "message_usage" -> captureMessageUsage(update);
+
+            case "compaction_update", "compaction_summary_chunk" -> renderCompaction(update, handler, type);
 
             case "status_message" -> {
                 JsonNode notice = update.statusMessage();
@@ -405,9 +432,11 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (update.update() == null) {
             return type;
         }
-        // Synthetic harness notices are account-wide, not tool output: the DCP and other
-        // text heuristics below must not reclassify them into tool bubbles.
-        if (update.update().type() == MessageType.system_notice) {
+        // Synthetic harness notices are account-wide, and compaction updates are state, not
+        // tool output: the DCP and other text heuristics below must not reclassify either.
+        MessageType messageType = update.update().type();
+        if (messageType != null
+                && (messageType == MessageType.system_notice || messageType.isCompaction())) {
             return type;
         }
         try {
@@ -863,8 +892,159 @@ public class StrategyRegistry implements UpdateDispatcher {
         }
         JsonNode compaction = meta.get("opencode/compaction");
         if (compaction != null && compaction.isObject()) {
-            handler.showCompactionStatus(compaction.path("status").asText(""),
-                    compaction.path("error").path("message").asText(""));
+            emitOpencodeCompaction(update, handler, compaction);
+        }
+    }
+
+    /**
+     * Renders the standard ACP compaction updates as one tool-style entry per
+     * compaction id. Summary chunks accumulate; a {@code summary} array replaces the
+     * accumulation and {@code summary: null} clears it. Missing status means in
+     * progress. Nothing is captured as transcript content.
+     */
+    private static void renderCompaction(SessionUpdate update, UIHandler handler, String type) {
+        SessionUpdate.UpdateData data = update.update();
+        if (data == null) {
+            return;
+        }
+        String compactionId = data.compactionId();
+        if (isBlank(compactionId)) {
+            LOG.fine("Ignoring {0} without a compactionId, update={1}", type, update);
+            return;
+        }
+        String sessionKey = update.params() != null && isNotBlank(update.params().sessionId())
+                ? update.params().sessionId() : "";
+        if (isBlank(sessionKey)) {
+            // Without a session the buffers and ids would be shared by every session.
+            LOG.fine("Ignoring {0} without a session id, update={1}", type, update);
+            return;
+        }
+        String status = defaultIfBlank(data.statusText(), "in_progress");
+        String error = compactionError(data.error());
+        Map<String, CompactionBuffer> buffers =
+                COMPACTION_SUMMARIES.get(sessionKey, k -> new ConcurrentHashMap<>());
+        CompactionBuffer entry = buffers.computeIfAbsent(compactionId, k -> new CompactionBuffer());
+        String body;
+        synchronized (entry) {
+            // A finished run is final: a late chunk or patch must not regress the bubble.
+            if (isTerminalStatus(entry.lastStatus)) {
+                LOG.fine("Ignoring late {0} for the finished compaction {1}", type, compactionId);
+                return;
+            }
+            if ("compaction_summary_chunk".equals(type)) {
+                String chunk = ToolDataExtractor.contentText(data.content());
+                if (isNotBlank(chunk)) {
+                    entry.text.append(chunk);
+                }
+            } else if (data.summary() != null) {
+                entry.text.setLength(0);
+                if (!data.summary().isNull()) {
+                    entry.text.append(ToolDataExtractor.summaryText(data.summary()));
+                }
+            }
+            entry.lastStatus = status;
+            body = compactionBody(entry.text, status, error);
+        }
+        emitCompaction(handler, "compaction:" + compactionId, status, body);
+    }
+
+    /** Per-run compaction state: the accumulated summary and the last status seen. */
+    private static final class CompactionBuffer {
+        final StringBuilder text = new StringBuilder();
+        String lastStatus = "";
+    }
+
+    /** True for the wire statuses that end a compaction run. */
+    private static boolean isTerminalStatus(String status) {
+        return "completed".equals(status) || "failed".equals(status)
+                || "cancelled".equals(status) || "canceled".equals(status);
+    }
+
+    /**
+     * Failure text from a compaction update: plain text per the ACP schema, but some
+     * harnesses send the opencode-shaped {@code {"message": ...}} object instead.
+     */
+    private static String compactionError(JsonNode error) {
+        if (error == null || error.isNull()) {
+            return "";
+        }
+        return error.isTextual() ? error.asText("") : error.path("message").asText("");
+    }
+
+    /** Body text for a compaction entry: the failure reason, else the accumulated summary. */
+    private static String compactionBody(StringBuilder buffer, String status, String error) {
+        String summary;
+        synchronized (buffer) {
+            summary = buffer.toString().strip();
+        }
+        if ("failed".equals(status) && isNotBlank(error)) {
+            return error;
+        }
+        return summary;
+    }
+
+    /** Title shown on the tool-style compaction entry for a wire status. */
+    private static String compactionTitle(String status) {
+        return switch (status) {
+            case "in_progress", "started" -> "Compacting context";
+            case "completed" -> "Context compacted";
+            case "failed" -> "Compaction failed";
+            case "cancelled", "canceled" -> "Compaction cancelled";
+            default -> "Context compaction (" + status + ")";
+        };
+    }
+
+    /**
+     * Emits one streaming tool-style message. The stable message id keeps every update
+     * of a run in a single bubble; {@code ChatThreadPanel} merges compaction ids by
+     * exact equality only, so two runs never share a bubble.
+     */
+    private static void emitCompaction(UIHandler handler, String messageId, String status, String body) {
+        String text = defaultString(body);
+        handler.displayMessage(new ProcessedMessage.Builder()
+                .messageType(MessageType.compaction_update)
+                .text(text)
+                .messageId(messageId)
+                .toolTitle(compactionTitle(status))
+                .rawText(text)
+                .streaming(true)
+                .status(status)
+                .build());
+    }
+
+    /**
+     * Folds opencode's id-less {@code _meta["opencode/compaction"]} into the same entry
+     * style as the standard updates: a per-session sequence mints an id on the first
+     * event of a run, later events update it, and a terminal event closes the run.
+     */
+    private static void emitOpencodeCompaction(SessionUpdate update, UIHandler handler,
+                                               JsonNode compaction) {
+        String status = compaction.path("status").asText("");
+        if (isBlank(status)) {
+            LOG.fine("Ignoring opencode/compaction without a status: {0}", compaction);
+            return;
+        }
+        String sessionKey = update.params() != null && isNotBlank(update.params().sessionId())
+                ? update.params().sessionId() : "";
+        if (isBlank(sessionKey)) {
+            LOG.fine("Ignoring opencode/compaction without a session id: {0}", compaction);
+            return;
+        }
+        String active = OPENCODE_COMPACTION_IDS.getIfPresent(sessionKey);
+        if ("started".equals(status) || active == null) {
+            int seq = OPENCODE_COMPACTION_SEQ.get(sessionKey, k -> new AtomicInteger())
+                    .incrementAndGet();
+            active = "opencode:" + seq;
+            OPENCODE_COMPACTION_IDS.put(sessionKey, active);
+        }
+        String wireStatus = "started".equals(status) ? "in_progress" : status;
+        String error = compaction.path("error").path("message").asText("");
+        emitCompaction(handler, "compaction:" + active, wireStatus,
+                "failed".equals(wireStatus) ? error : "");
+        // Any status other than started/in_progress ends the run: a cancelled compaction
+        // must not leave the id open for a later event to resurrect the bubble.
+        if (!"started".equals(status) && !"in_progress".equals(status)) {
+            OPENCODE_COMPACTION_IDS.invalidate(sessionKey);
         }
     }
 

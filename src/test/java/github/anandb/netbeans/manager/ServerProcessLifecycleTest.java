@@ -230,6 +230,16 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
+    void initializeAdvertisesCompactionReporting() {
+        Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+
+        Object sessionCaps = caps.get("sessionCapabilities");
+        assertTrue(sessionCaps instanceof Map, "client capabilities carry a sessionCapabilities block");
+        assertTrue(((Map<?, ?>) sessionCaps).get("compaction") instanceof Map,
+                "compaction must be advertised or compliant agents never report it");
+    }
+
+    @Test
     void initializeAdvertisesBothElicitationModes() {
         Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 

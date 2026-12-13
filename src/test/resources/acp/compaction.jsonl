@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"cmp-1","update":{"sessionUpdate":"compaction_update","compactionId":"c-1","status":"in_progress"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"cmp-1","update":{"sessionUpdate":"compaction_summary_chunk","compactionId":"c-1","content":{"type":"text","text":"Retained: "}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"cmp-1","update":{"sessionUpdate":"compaction_summary_chunk","compactionId":"c-1","content":{"type":"text","text":"the plan."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"cmp-1","update":{"sessionUpdate":"compaction_update","compactionId":"c-1","status":"completed","summary":[{"type":"text","text":"Retained: the plan."}]}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"cmp-1","update":{"sessionUpdate":"session_info_update","_meta":{"opencode/compaction":{"status":"started"}}}}}

@@ -442,24 +442,6 @@ public class SessionLifecycleHandler implements SessionListener {
                         () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
             }
 
-            @Override
-            public void showCompactionStatus(String status, String detail) {
-                String sessionId = update.params() != null ? update.params().sessionId() : null;
-                if ("started".equals(status)) {
-                    runForSession(sessionId, () -> statusController.showStatusNotice(
-                            NbBundle.getMessage(UIBundle.class, "STATUS_Compacting"), STATUS_NOTICE_MS));
-                } else if ("completed".equals(status)) {
-                    // The transient "Compacting..." notice persists while the turn runs
-                    // (notices do not auto-reset mid-turn), so restore the live label.
-                    runForSession(sessionId, () -> statusController.setStatus("STATUS_Responding"));
-                } else if ("failed".equals(status)) {
-                    String message = detail == null || detail.isBlank()
-                            ? NbBundle.getMessage(UIBundle.class, "STATUS_CompactionFailedUnknown")
-                            : NbBundle.getMessage(UIBundle.class, "STATUS_CompactionFailed", detail);
-                    runForSession(sessionId,
-                            () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
-                }
-            }
         });
 
         // Status updates
