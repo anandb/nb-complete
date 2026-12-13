@@ -97,7 +97,6 @@ import github.anandb.netbeans.ui.export.HtmlConversationExporter;
 import github.anandb.netbeans.ui.export.ConversationExporter;
 import github.anandb.netbeans.ui.stats.TokenUsageDialog;
 import github.anandb.netbeans.ui.components.UIUtils;
-import github.anandb.netbeans.ui.components.HolidaySupportButton;
 import github.anandb.netbeans.ui.platform.PrefStore;
 import github.anandb.netbeans.model.Harness;
 
@@ -150,7 +149,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final JButton tokenUsageBtn;
     private final JButton refreshBtn;
     private final JButton exportBtn;
-    private HolidaySupportButton supportBtn;
     private final MessageQueueManager queueManager;
     private final JLabel statusLabel;
     private final JLabel versionLabel;
@@ -302,20 +300,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         });
         layoutBuilder.getRightStatusPanel().add(tokenUsageBtn, 2);
 
-        // Funding link: the toolbar is where users actually look, so the support mark takes the
-        // slot left of the attachment button rather than hiding behind Help.
-        supportBtn = new HolidaySupportButton("sprout-support.svg", iconSize,
-                NbBundle.getMessage(UIBundle.class, "TT_SupportProject"),
-                e -> SupportLink.confirmAndOpen((url, key) -> setStatus(key, url)));
-        JPanel rightPanel = layoutBuilder.getRightStatusPanel();
-        int attachmentIndex = rightPanel.getComponentZOrder(attachmentUiHandler.getButton());
-        // -1 means the attachment button is not a child; append rather than hand the sentinel
-        // to add(), whose -1 is documented as "append" but reads like an illegal index.
-        if (attachmentIndex >= 0) {
-            rightPanel.add(supportBtn, attachmentIndex);
-        } else {
-            rightPanel.add(supportBtn);
-        }
         if (pc != null) {
             pc.setHarnessListener(caps -> SwingUtilities.invokeLater(
                     () -> applyHarnessCapabilities(caps)));
@@ -681,13 +665,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     public void createNewSession() {
         startNewSession(newSessionBtn);
-    }
-
-    /** Testing hook for the {@code beanbot.holiday.test} Help menu entry. */
-    void forceHolidaySupport() {
-        if (supportBtn != null) {
-            supportBtn.forceCelebration();
-        }
     }
 
     /**
@@ -1094,9 +1071,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     @Override
     public void componentActivated() {
-        if (supportBtn != null) {
-            supportBtn.refreshNow();
-        }
         componentLifecycleHandler.componentActivated();
     }
 

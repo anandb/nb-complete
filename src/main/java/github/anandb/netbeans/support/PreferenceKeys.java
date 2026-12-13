@@ -36,9 +36,6 @@ public final class PreferenceKeys {
 
     public static final String AUTO_BACKUP_CHANGES = "behavior.autoBackupChanges";
 
-    /** Holiday doodles on the support button (Experimental). */
-    public static final String HOLIDAY_SUPPORT_ENABLED = "behavior.holidaySupportEnabled";
-
     /** Folder the assistant-bubble Save button writes to; empty disables the button. */
     public static final String MESSAGE_SAVE_DIRECTORY = "behavior.messageSaveDirectory";
 
@@ -82,9 +79,6 @@ public final class PreferenceKeys {
      * bundled guide cannot be opened; unset means no remote fallback.
      */
     public static final String USER_GUIDE_URL_PROP = "beanbot.user.guide.url";
-
-    /** System property ({@code -D}) adding Help ▸ Force Holiday Button for testing. */
-    public static final String HOLIDAY_TEST_PROP = "beanbot.holiday.test";
 
     /** Set to "true" on first install, cleared when the user clicks the help button or on upgrade. */
     public static final String HELP_FLASH_PENDING = "helpFlashPending";

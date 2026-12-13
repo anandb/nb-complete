@@ -11,10 +11,9 @@ import org.junit.jupiter.api.Test;
 class IconResourcesTest {
 
     @Test
-    void toolbarAndSupportMarksExistInBothThemes() {
+    void toolbarMarksExistInBothThemes() {
         for (String name : new String[]{
-                "jump-to-file.svg", "jump-to-file_dark.svg",
-                "sprout-support.svg", "sprout-support_dark.svg"}) {
+                "jump-to-file.svg", "jump-to-file_dark.svg"}) {
             assertNotNull(IconResourcesTest.class.getResource(
                     "/github/anandb/netbeans/ui/icons/" + name), name);
         }
