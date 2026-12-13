@@ -3,6 +3,8 @@ package github.anandb.netbeans.contract;
 import github.anandb.netbeans.stereotype.HexagonalPort;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import java.util.concurrent.CompletableFuture;
 
 /** Handles session/request_permission from the ACP server. */
@@ -21,5 +23,15 @@ public interface PermissionHandler {
      */
     default long currentPermissionEpoch() {
         return 0L;
+    }
+
+    /**
+     * Handles one {@code elicitation/create} request. Harnesses that send a form elicitation
+     * block on the answer, so a client that does not render it must cancel immediately rather
+     * than leave the agent waiting.
+     */
+    default void handleElicitationRequest(
+            ElicitationRequest request, CompletableFuture<ElicitationOutcome> response) {
+        response.complete(ElicitationOutcome.cancel());
     }
 }

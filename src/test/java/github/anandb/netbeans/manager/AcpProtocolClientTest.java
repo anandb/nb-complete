@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.awaitility.Awaitility.await;
 
 class AcpProtocolClientTest {
 
@@ -269,6 +270,26 @@ class AcpProtocolClientTest {
         assertTrue(lastDataTime() > afterOpen,
                 "Answering a permission must restart the idle clock, otherwise the user's "
                         + "deliberation time is charged against the in-flight request");
+    }
+
+    @Test
+    void elicitationPendingSuppressesIdleAndClearsOnAnswer() throws Exception {
+        CompletableFuture<JsonNode> answer = new CompletableFuture<>();
+        client.onRequest("elicitation/create", params -> answer);
+
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"elicitation/create\","
+                + "\"params\":{\"mode\":\"form\"}}\n");
+
+        await().atMost(5, TimeUnit.SECONDS)
+                .untilAsserted(() -> assertEquals(1, pendingPermissions(),
+                        "an elicitation form blocks on a human answer, so the idle watchdog "
+                                + "must be suppressed while it is open"));
+
+        answer.complete(mapper.createObjectNode().put("action", "cancel"));
+
+        await().atMost(5, TimeUnit.SECONDS)
+                .untilAsserted(() -> assertEquals(0, pendingPermissions(),
+                        "the counter must clear once the elicitation is answered"));
     }
 
     @Test

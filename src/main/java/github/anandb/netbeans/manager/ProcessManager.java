@@ -150,7 +150,8 @@ public class ProcessManager implements ProcessControl {
             reason -> reconnectManager.setLastDisconnectReason(reason),
             requestRouter::handleReadTextFile,
             requestRouter::handleWriteTextFile,
-            requestRouter::handleRequestPermission
+            requestRouter::handleRequestPermission,
+            requestRouter::handleCreateElicitation
         );
         serverLifecycle.setOnServerStop(fileAccessEscalationCache::clearAll);
 

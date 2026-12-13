@@ -3,6 +3,13 @@ package github.anandb.netbeans.ui.permission;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.SessionControl;
+import github.anandb.netbeans.model.ElicitationRecords.Action;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationSchema;
+import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
+import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,7 +23,9 @@ import javax.swing.SwingUtilities;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -44,13 +53,21 @@ class PermissionDialogManagerTest {
     /** Test double that records showRequest calls instead of rendering UI. */
     private static final class PermissionPanelSpy {
         final List<ShowRequestCall> calls = new ArrayList<>();
+        final List<ElicitationRequest> elicitations = new ArrayList<>();
 
         void showRequest(String prompt, JsonNode options,
                 CompletableFuture<String> response, JsonNode toolCall) {
             calls.add(new ShowRequestCall(prompt, options, response, toolCall));
         }
 
+        void showElicitation(ElicitationRequest request,
+                CompletableFuture<ElicitationOutcome> response) {
+            elicitations.add(request);
+        }
+
         int showRequestCount() { return calls.size(); }
+
+        int elicitationCount() { return elicitations.size(); }
 
         record ShowRequestCall(String prompt, JsonNode options,
                 CompletableFuture<String> response, JsonNode toolCall) {}
@@ -260,8 +277,91 @@ class PermissionDialogManagerTest {
                     inv.getArgument(2), inv.getArgument(3));
             return null;
         }).when(panel).showRequest(anyString(), any(), any(), any());
+        doAnswer(inv -> {
+            permissionPanel.showElicitation(inv.getArgument(0), inv.getArgument(1));
+            return null;
+        }).when(panel).showElicitation(any(), any());
         permissionPanelMock = panel;
         return panel;
+    }
+
+    // ===================================================================
+    // Elicitation
+    // ===================================================================
+
+    private static ElicitationRequest elicitationRequest(String sessionId) {
+        ElicitationProperty choice = new ElicitationProperty("choice",
+                PropertyType.SINGLE_SELECT, "Choice", null, true, null,
+                List.of(new EnumOption("v0", "Option 0", null)),
+                null, null, null, null, null, null, null, null);
+        Map<String, ElicitationProperty> properties = new LinkedHashMap<>();
+        properties.put("choice", choice);
+        return new ElicitationRequest("form", sessionId, null, null, "Pick one",
+                new ElicitationSchema("Title", null, List.of("choice"), properties));
+    }
+
+    @Test
+    void testBreakModeDoesNotAutoAnswerElicitation() throws Exception {
+        PermissionAutoAllow.setEnabled(true);
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+
+        onEDT(() -> manager.handleElicitationRequest(
+                elicitationRequest(TEST_SESSION), response, () -> {}));
+
+        assertEquals(1, permissionPanel.elicitationCount(),
+                "a form asks for information; break mode must never answer it");
+        assertFalse(response.isDone());
+    }
+
+    @Test
+    void testElicitationForUnrelatedSessionIsCancelled() {
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+
+        manager.handleElicitationRequest(elicitationRequest("other-session"), response, () -> {});
+
+        assertTrue(response.isDone());
+        assertEquals(Action.CANCEL, response.join().action());
+        assertEquals(0, permissionPanel.elicitationCount());
+    }
+
+    @Test
+    void testElicitationWaitsBehindAnActivePermission() throws Exception {
+        CompletableFuture<String> permission = new CompletableFuture<>();
+        requestQueue.offer(buildShowTask("r1", permission, allowOnceOptions(), () -> {}));
+        processNextOnEDT();
+        assertEquals(1, permissionPanel.showRequestCount());
+        assertTrue(isRequestShowing(), "the permission should be on screen");
+        assertFalse(PermissionAutoAllow.isEnabled(), "break mode must be off here");
+
+        CompletableFuture<ElicitationOutcome> elicitation = new CompletableFuture<>();
+        onEDT(() -> manager.handleElicitationRequest(
+                elicitationRequest(TEST_SESSION), elicitation, () -> {}));
+
+        assertTrue(isRequestShowing(), "the permission should still be on screen");
+        assertEquals(1, requestQueue.size(), "the elicitation should be queued");
+        assertEquals(0, permissionPanel.elicitationCount(),
+                "only one interactive request may be on screen at a time");
+        assertEquals(1, requestQueue.size());
+
+        onEDT(() -> permission.complete("allow"));
+        onEDT(() -> { });
+
+        assertEquals(1, permissionPanel.elicitationCount());
+        assertTrue(isRequestShowing());
+    }
+
+    @Test
+    void testAnsweredElicitationClearsPendingState() throws Exception {
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+        onEDT(() -> manager.handleElicitationRequest(
+                elicitationRequest(TEST_SESSION), response, () -> {}));
+        assertTrue(isRequestShowing());
+
+        onEDT(() -> response.complete(ElicitationOutcome.accept(Map.of("choice", "v0"))));
+        onEDT(() -> { });
+
+        assertFalse(isRequestShowing());
+        assertTrue(requestQueue.isEmpty());
     }
 
     private boolean isRequestShowing() throws Exception {

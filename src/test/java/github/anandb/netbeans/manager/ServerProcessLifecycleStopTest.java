@@ -56,7 +56,7 @@ class ServerProcessLifecycleStopTest {
 
     private static ServerProcessLifecycle lifecycle() {
         return new ServerProcessLifecycle(new AtomicReference<>(), mock(ToolExecutor.class),
-                () -> { }, update -> { }, () -> { }, error -> { }, null, null, null);
+                () -> { }, update -> { }, () -> { }, error -> { }, null, null, null, null);
     }
 
     /** The raw {@code session_info_update} node goose publishes the run id on. */

@@ -42,6 +42,11 @@ import javax.swing.Timer;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.contract.SessionQuery;
+import github.anandb.netbeans.model.ElicitationRecords.Action;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
+import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
@@ -83,6 +88,8 @@ public final class PermissionRequestPanel extends JPanel {
     private final JScrollPane contentScroll;
     private final JPanel content;
     private CompletableFuture<String> pendingResponse;
+    private CompletableFuture<ElicitationOutcome> pendingElicitation;
+    private ElicitationRequest elicitationRequest;
     private List<FileChange> currentFileChanges;
     private CompletableFuture<List<FileChange>> fileChangesFuture;
     private Runnable allowAction;
@@ -323,6 +330,8 @@ public final class PermissionRequestPanel extends JPanel {
 
     void showRequest(String prompt, JsonNode options, CompletableFuture<String> responseFuture, JsonNode toolCall) {
         this.pendingResponse = responseFuture;
+        this.pendingElicitation = null;
+        this.elicitationRequest = null;
         this.requestActive = true;
 
         JPanel promptWrapper = (JPanel) promptLabel.getParent();
@@ -397,6 +406,135 @@ public final class PermissionRequestPanel extends JPanel {
     }
 
     /**
+     * Shows an {@code elicitation/create} form in the same slide-in panel used for tool
+     * permissions. A one-property required single choice is rendered as primary option
+     * buttons (the 1-click fast path); everything else renders a validated form with an
+     * explicit Submit.
+     */
+    void showElicitation(ElicitationRequest request, CompletableFuture<ElicitationOutcome> responseFuture) {
+        this.pendingResponse = null;
+        this.pendingElicitation = responseFuture;
+        this.elicitationRequest = request;
+        this.allowAction = null;
+        this.requestActive = true;
+
+        String prompt = request.message();
+        if (prompt == null || prompt.isBlank()) {
+            prompt = request.schema() != null && request.schema().title() != null
+                    ? request.schema().title() : NbBundle.getMessage(UIBundle.class, "MSG_ElicitationRequested");
+        }
+        setPrompt(prompt);
+
+        contentBlocks.removeAll();
+        currentFileChanges = null;
+        fileChangesFuture = null;
+
+        ElicitationFormBuilder builder = new ElicitationFormBuilder(request);
+        boolean fastPath = builder.isSingleChoiceFastPath();
+        if (!fastPath) {
+            contentBlocks.add(builder.build());
+        }
+
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        buttonPanel.removeAll();
+        if (fastPath) {
+            ElicitationProperty only = builder.singleProperty();
+            for (EnumOption option : builder.fastPathOptions()) {
+                String label = option.title() != null && !option.title().isBlank()
+                        ? option.title() : option.value();
+                JButton button = createButton(label, theme.permissionGrantFg(),
+                        theme.permissionGrantBg(), theme.permissionGrantBorder());
+                if (option.description() != null) {
+                    button.setToolTipText(option.description());
+                }
+                button.addActionListener(event -> completeElicitation(
+                        ElicitationOutcome.accept(Map.of(only.key(), option.value()))));
+                buttonPanel.add(button);
+            }
+            JButton decline = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
+                    theme.permissionDenyFg(), theme.permissionDenyBg(), theme.permissionDenyBorder());
+            decline.addActionListener(event -> completeElicitation(ElicitationOutcome.decline()));
+            buttonPanel.add(decline);
+        } else {
+            JButton decline = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
+                    theme.permissionDenyFg(), theme.permissionDenyBg(), theme.permissionDenyBorder());
+            decline.addActionListener(event -> completeElicitation(ElicitationOutcome.decline()));
+
+            JButton submit = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Submit"),
+                    theme.permissionGrantFg(), theme.permissionGrantBg(), theme.permissionGrantBorder());
+            submit.addActionListener(event -> {
+                Map<String, Object> values = builder.validatedValues();
+                if (values != null) {
+                    completeElicitation(ElicitationOutcome.accept(values));
+                }
+            });
+            submit.setEnabled(builder.isValid());
+            builder.addValidationListener(() -> submit.setEnabled(builder.isValid()));
+            builder.setSubmitAction(submit::doClick);
+
+            buttonPanel.add(decline);
+            buttonPanel.add(submit);
+        }
+
+        buttonPanel.revalidate();
+        buttonPanel.repaint();
+        contentScroll.revalidate();
+        contentScroll.repaint();
+
+        slideOpen();
+        wobbleAnimator.scheduleStart();
+    }
+
+    /**
+     * Completes the active elicitation, closes the panel and records a compact result in the
+     * thread. A cancel (Stop, dismissal, session switch) closes silently.
+     */
+    private void completeElicitation(ElicitationOutcome outcome) {
+        CompletableFuture<ElicitationOutcome> future = pendingElicitation;
+        if (!requestActive || future == null) {
+            return;
+        }
+        String summary = elicitationSummary(outcome);
+        pendingElicitation = null;
+        requestActive = false;
+        slideClose();
+        if (!future.isDone()) {
+            future.complete(outcome);
+        }
+        if (outcome.action() == Action.ACCEPT) {
+            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_ElicitationAnswered", summary),
+                    true, null);
+        } else if (outcome.action() == Action.DECLINE) {
+            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_ElicitationDeclined"), false, null);
+        }
+        elicitationRequest = null;
+    }
+
+    /** Human-readable form of the accepted content, preferring option titles. */
+    private String elicitationSummary(ElicitationOutcome outcome) {
+        List<String> parts = new ArrayList<>();
+        ElicitationRequest request = elicitationRequest;
+        Map<String, Object> content = outcome.content() != null ? outcome.content() : Map.of();
+        for (Map.Entry<String, Object> entry : content.entrySet()) {
+            ElicitationProperty property = request != null && request.schema() != null
+                    ? request.schema().properties().get(entry.getKey()) : null;
+            String display = String.valueOf(entry.getValue());
+            if (property != null) {
+                for (EnumOption option : property.options()) {
+                    if (option.value().equals(display)) {
+                        display = option.title() != null && !option.title().isBlank()
+                                ? option.title() : option.value();
+                        break;
+                    }
+                }
+            }
+            parts.add(display);
+        }
+        String joined = String.join(", ", parts);
+        return joined.length() > 80 ? joined.substring(0, 77) + "\u2026" : joined;
+    }
+
+    /**
      * Loads file-change content blocks on a background thread (file I/O),
      * then populates the UI on EDT. This prevents blocking the EDT when the
      * permission request involves many or large file diffs.
@@ -407,7 +545,11 @@ public final class PermissionRequestPanel extends JPanel {
             CompletableFuture.supplyAsync(() -> prepareFileChanges(toolCall), DIFF_RP);
         fileChangesFuture = prepareFuture;
         prepareFuture.thenAcceptAsync(expanded -> {
-                if (!requestActive) return; // panel was dismissed while loading
+                // Still this request, and still a permission: the load runs on DIFF_RP, so the
+                // next queued item (a permission or an elicitation form) may own the panel by the
+                // time this callback lands. Rebuilding buttons for the old request would replace
+                // the new request's controls with ones wired to an already-completed future.
+                if (!requestActive || pendingResponse != responseFuture) return;
                 currentFileChanges = expanded;
                 if (!expanded.isEmpty()) {
                     populateFileListUI(expanded);
@@ -424,7 +566,7 @@ public final class PermissionRequestPanel extends JPanel {
             .exceptionally(ex -> {
                 LOG.warn("Failed to load content blocks for diff viewer", ex);
                 SwingUtilities.invokeLater(() -> {
-                    if (!requestActive) return;
+                    if (!requestActive || pendingResponse != responseFuture) return;
                     showUnparseableDiffMessage();
                     contentScroll.revalidate();
                 });
@@ -437,6 +579,10 @@ public final class PermissionRequestPanel extends JPanel {
      * Called externally (e.g. from Stop button) to dismiss a stuck permission request.
      */
     void rejectRequest() {
+        if (requestActive && pendingElicitation != null && !pendingElicitation.isDone()) {
+            completeElicitation(ElicitationOutcome.cancel());
+            return;
+        }
         if (requestActive && pendingResponse != null && !pendingResponse.isDone()) {
             pendingResponse.complete("reject");
             slideClose();
@@ -466,9 +612,14 @@ public final class PermissionRequestPanel extends JPanel {
      * input text area is never left disabled with a stuck modal panel.
      */
     public void dismissActiveRequest() {
+        if (pendingElicitation != null && !pendingElicitation.isDone()) {
+            pendingElicitation.complete(ElicitationOutcome.cancel());
+        }
         if (requestActive && pendingResponse != null && !pendingResponse.isDone()) {
             pendingResponse.complete("reject");
         }
+        pendingElicitation = null;
+        elicitationRequest = null;
         requestActive = false;
         stopWobble();
         slideClose();
@@ -933,6 +1084,8 @@ public final class PermissionRequestPanel extends JPanel {
      */
     public void showConfigConfirm(String prompt, CompletableFuture<String> onContinue) {
         this.pendingResponse = onContinue;
+        this.pendingElicitation = null;
+        this.elicitationRequest = null;
         this.requestActive = true;
 
         setPrompt(prompt);
@@ -987,7 +1140,7 @@ public final class PermissionRequestPanel extends JPanel {
 
     /** Triggers the "reject" action, e.g. from Escape key. */
     void triggerReject() {
-        if (requestActive && isVisible()) {
+        if (requestActive && isVisible() && pendingResponse != null) {
             LOG.info("Permission rejected via Escape key binding");
             pendingResponse.complete("reject");
             slideClose();

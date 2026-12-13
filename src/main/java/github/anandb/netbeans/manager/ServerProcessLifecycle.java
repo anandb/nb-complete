@@ -59,6 +59,7 @@ class ServerProcessLifecycle {
     private final RequestHandler onReadTextFile;
     private final RequestHandler onWriteTextFile;
     private final RequestHandler onRequestPermission;
+    private final RequestHandler onCreateElicitation;
 
     private volatile Process serverProcess;
     /**
@@ -135,7 +136,8 @@ class ServerProcessLifecycle {
                             Consumer<String> onConnectionError,
                             RequestHandler onReadTextFile,
                             RequestHandler onWriteTextFile,
-                            RequestHandler onRequestPermission) {
+                            RequestHandler onRequestPermission,
+                            RequestHandler onCreateElicitation) {
         this.rpcClient = rpcClient;
         this.toolExecutor = toolExecutor;
         this.onReady = onReady;
@@ -145,6 +147,7 @@ class ServerProcessLifecycle {
         this.onReadTextFile = onReadTextFile;
         this.onWriteTextFile = onWriteTextFile;
         this.onRequestPermission = onRequestPermission;
+        this.onCreateElicitation = onCreateElicitation;
     }
 
     /** Registers a hook invoked every time {@link #stopServer()} runs. */
@@ -421,6 +424,7 @@ class ServerProcessLifecycle {
             client.onRequest("fs/writeTextFile", onWriteTextFile);
             client.onRequest("fs/write_text_file", onWriteTextFile);
             client.onRequest("session/request_permission", onRequestPermission);
+            client.onRequest("elicitation/create", onCreateElicitation);
 
             // Listen for session updates
             client.onNotification("session/update", params -> {
@@ -571,6 +575,9 @@ class ServerProcessLifecycle {
         Map<String, Object> caps = new HashMap<>();
         caps.put("fs", fsCapabilities(policy));
         caps.put("terminal", false);
+        // Advertise form elicitation so ACP agents (and MCP servers forwarding through
+        // them) know this client renders elicitation/create forms. URL mode stays off.
+        caps.put("elicitation", Map.of("form", Map.of()));
         caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         return caps;
     }

@@ -15,6 +15,8 @@ import org.openide.util.NbBundle;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.contract.SessionControl;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
@@ -40,15 +42,37 @@ public final class PermissionDialogManager {
     private final PermissionRequestPanel permissionPanel;
 
     record PendingRequest(Runnable task, CompletableFuture<String> response,
-            JsonNode options, String sessionId) {}
+            JsonNode options, String sessionId,
+            CompletableFuture<ElicitationOutcome> elicitation) {
+
+        /** Tool-permission entry. */
+        PendingRequest(Runnable task, CompletableFuture<String> response,
+                JsonNode options, String sessionId) {
+            this(task, response, options, sessionId, null);
+        }
+
+        boolean isElicitation() {
+            return elicitation != null;
+        }
+
+        boolean isDone() {
+            return isElicitation() ? elicitation.isDone() : response.isDone();
+        }
+
+        void cancel() {
+            if (isElicitation()) {
+                elicitation.complete(ElicitationOutcome.cancel());
+            } else if (!response.isDone()) {
+                response.complete("reject");
+            }
+        }
+    }
     private final Queue<PendingRequest> requestQueue = new LinkedList<>();
     private boolean isRequestShowing = false;
 
     /** The request currently on screen, kept so arming break mode can answer it instead of
      *  leaving the prompt up (its options are not otherwise reachable from the queue). */
-    private record ActiveRequest(String sessionId, JsonNode options,
-            CompletableFuture<String> response) {}
-    private ActiveRequest activeRequest;
+    private PendingRequest activeRequest;
 
     /** Advances whenever a new user message is sent; used to reject stale permission
      *  requests that belong to a turn already superseded by a newer message. */
@@ -70,8 +94,8 @@ public final class PermissionDialogManager {
         permissionEpoch.incrementAndGet();
     }
 
-    /** True while a permission request is awaiting a user decision. While pending, the
-     *  input send is blocked so a new message cannot supersede the outstanding request. */
+    /** True while a permission or elicitation request is awaiting a user decision. While
+     *  pending, the input send is blocked so a new message cannot supersede the request. */
     public boolean isPermissionPending() {
         return isRequestShowing;
     }
@@ -252,6 +276,74 @@ public final class PermissionDialogManager {
     }
 
     /**
+     * Shows an {@code elicitation/create} form. Elicitations are never auto-answered by
+     * break mode: they ask the user for information, and no default answer exists. They
+     * share the permission queue so only one interactive request is on screen at a time.
+     */
+    public void handleElicitationRequest(ElicitationRequest request,
+            CompletableFuture<ElicitationOutcome> response, Runnable activateCallback) {
+        if (request == null || response == null) {
+            if (response != null) {
+                response.complete(ElicitationOutcome.cancel());
+            }
+            return;
+        }
+
+        SessionControl sessionControl = sessionService.get();
+        String currentId = sessionControl != null ? sessionControl.getCurrentSessionId() : null;
+        String requestSessionId = request.sessionId();
+        if (requestSessionId != null && !requestSessionId.isBlank()) {
+            boolean isCurrent = currentId != null && currentId.equals(requestSessionId);
+            boolean isDescendant = !isCurrent && sessionControl != null
+                    && sessionControl.isDescendantOfCurrent(requestSessionId);
+            if (!isCurrent && !isDescendant) {
+                LOG.info("Received elicitation for unrelated session {0}, cancelling (current is {1})",
+                        new Object[] { requestSessionId, currentId });
+                response.complete(ElicitationOutcome.cancel());
+                return;
+            }
+        }
+
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(
+                    () -> handleElicitationRequest(request, response, activateCallback));
+            return;
+        }
+
+        Runnable showTask = () -> {
+            try {
+                permissionPanel.showElicitation(request, response);
+                if (activateCallback != null) {
+                    activateCallback.run();
+                }
+                response.whenComplete((res, err) -> SwingUtilities.invokeLater(() -> {
+                    if (activeRequest != null && activeRequest.elicitation() == response) {
+                        activeRequest = null;
+                    }
+                    permissionPanel.slideClose();
+                    processNextRequest();
+                }));
+            } catch (RuntimeException ex) {
+                LOG.severe("Failed to show elicitation request", ex);
+                if (activeRequest != null && activeRequest.elicitation() == response) {
+                    activeRequest = null;
+                }
+                if (!response.isDone()) {
+                    response.complete(ElicitationOutcome.cancel());
+                }
+                processNextRequest();
+            }
+        };
+
+        PendingRequest pending = new PendingRequest(
+                showTask, null, null, requestSessionId, response);
+        requestQueue.offer(pending);
+        if (!isRequestShowing) {
+            processNextRequest();
+        }
+    }
+
+    /**
      * Prefers a human title ("Write /path") over a bare kind ("edit").
      * Uses kind only when the title is a raw file path with no spaces.
      */
@@ -290,8 +382,9 @@ public final class PermissionDialogManager {
         }
         PendingRequest next = pollPending();
         // Break mode can be armed after these requests were queued: answer the backlog in
-        // place instead of surfacing it one prompt after another.
-        while (next != null && PermissionAutoAllow.isEnabled()) {
+        // place instead of surfacing it one prompt after another. Elicitations are exempt:
+        // they need information from the user and have no safe default answer.
+        while (next != null && PermissionAutoAllow.isEnabled() && !next.isElicitation()) {
             if (!next.response().isDone()) {
                 next.response().complete(
                         answerInBreakMode(next.options(), next.sessionId()));
@@ -300,7 +393,7 @@ public final class PermissionDialogManager {
         }
         if (next != null) {
             isRequestShowing = true;
-            activeRequest = new ActiveRequest(next.sessionId(), next.options(), next.response());
+            activeRequest = next;
             next.task().run();
         } else {
             isRequestShowing = false;
@@ -314,7 +407,7 @@ public final class PermissionDialogManager {
      */
     private PendingRequest pollPending() {
         PendingRequest next = requestQueue.poll();
-        while (next != null && next.response().isDone()) {
+        while (next != null && next.isDone()) {
             next = requestQueue.poll();
         }
         return next;
@@ -335,8 +428,8 @@ public final class PermissionDialogManager {
             SwingUtilities.invokeLater(this::autoAllowPendingRequests);
             return;
         }
-        ActiveRequest active = activeRequest;
-        if (active != null && !active.response().isDone()) {
+        PendingRequest active = activeRequest;
+        if (active != null && !active.isElicitation() && !active.response().isDone()) {
             String optionId = answerInBreakMode(active.options(), active.sessionId());
             permissionPanel.answerActive(optionId);
             if (!active.response().isDone()) {
@@ -393,8 +486,8 @@ public final class PermissionDialogManager {
         SwingUtilities.invokeLater(() -> {
             PendingRequest req;
             while ((req = requestQueue.poll()) != null) {
-                if (!req.response().isDone()) {
-                    req.response().complete("reject");
+                if (!req.isDone()) {
+                    req.cancel();
                 }
             }
         });

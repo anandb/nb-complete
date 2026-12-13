@@ -98,6 +98,8 @@ import github.anandb.netbeans.ui.export.ConversationExporter;
 import github.anandb.netbeans.ui.stats.TokenUsageDialog;
 import github.anandb.netbeans.ui.components.UIUtils;
 import github.anandb.netbeans.ui.platform.PrefStore;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.Harness;
 
 
@@ -1474,6 +1476,16 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     @Override
     public void handlePermissionRequest(String sessionId, JsonNode params, CompletableFuture<String> response) {
         permissionDialogManager.handlePermissionRequest(sessionId, params, response,
+            () -> {
+                requestActive();
+                toFront();
+            });
+    }
+
+    @Override
+    public void handleElicitationRequest(ElicitationRequest request,
+            CompletableFuture<ElicitationOutcome> response) {
+        permissionDialogManager.handleElicitationRequest(request, response,
             () -> {
                 requestActive();
                 toFront();

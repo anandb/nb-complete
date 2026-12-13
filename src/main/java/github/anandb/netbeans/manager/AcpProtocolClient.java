@@ -429,10 +429,15 @@ public class AcpProtocolClient implements Closeable {
         lastDataTime = System.nanoTime();
     }
 
+    /**
+     * Marks one interactive client request (permission or elicitation) as pending or answered.
+     * The watchdog is suppressed while any is pending; {@code pendingPermissions} is the
+     * counter both kinds share.
+     */
     public void setPermissionRequestPending(boolean pending) {
         if (pending) {
             pendingPermissions.incrementAndGet();
-            touch(); // reset idle timer when permission dialog opens
+            touch(); // reset idle timer when the prompt opens
         } else {
             pendingPermissions.decrementAndGet();
             // Restart the idle clock on ANSWER, not just on open. The watchdog is
@@ -441,8 +446,8 @@ public class AcpProtocolClient implements Closeable {
             // accumulated idle time is applied retroactively to the still-in-flight
             // session/prompt and the watchdog fails it with a TimeoutException — killing
             // the turn the user just approved, within one watchdog tick. Reading a
-            // permission dialog carefully is not evidence of a dead server, so the
-            // deliberation window must not count against the connection.
+            // permission or filling in a form carefully is not evidence of a dead server,
+            // so the deliberation window must not count against the connection.
             touch();
         }
     }
@@ -532,14 +537,17 @@ public class AcpProtocolClient implements Closeable {
             return;
         }
 
-        boolean isPermission = "session/request_permission".equals(method);
-        if (isPermission) setPermissionRequestPending(true);
+        // An elicitation form also blocks on a human answer: the idle watchdog must not
+        // mistake a user filling it in for a dead server.
+        boolean suspendsIdle = "session/request_permission".equals(method)
+                || "elicitation/create".equals(method);
+        if (suspendsIdle) setPermissionRequestPending(true);
 
         CompletableFuture<JsonNode> future;
         try {
             future = handler.handle(params);
         } catch (Exception ex) {
-            if (isPermission) setPermissionRequestPending(false);
+            if (suspendsIdle) setPermissionRequestPending(false);
             sendHandlerFailure(idNode, method, ex);
             return;
         }
@@ -560,7 +568,7 @@ public class AcpProtocolClient implements Closeable {
             if (ex != null) {
                 handledFailure.set(true);
             }
-            if (isPermission) setPermissionRequestPending(false);
+            if (suspendsIdle) setPermissionRequestPending(false);
             if (findCause(ex, InboundRequestCancelled.class) != null) {
                 // The peer withdrew the request ($/cancel_request): answer JSON-RPC's
                 // request-cancelled code, which it ignores, instead of a decision.

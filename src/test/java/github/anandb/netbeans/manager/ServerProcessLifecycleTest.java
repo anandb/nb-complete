@@ -78,6 +78,7 @@ class ServerProcessLifecycleTest {
                 reason -> {},
                 params -> CompletableFuture.completedFuture(null),
                 params -> CompletableFuture.completedFuture(null),
+                params -> CompletableFuture.completedFuture(null),
                 params -> CompletableFuture.completedFuture(null)
         );
     }
@@ -226,6 +227,19 @@ class ServerProcessLifecycleTest {
         assertTrue(goose instanceof Map, "_meta carries the goose section");
         assertEquals(Boolean.TRUE, ((Map<?, ?>) goose).get("customNotifications"),
                 "goose only sends _goose/unstable/session/update when this flag is set");
+    }
+
+    @Test
+    void initializeAdvertisesFormElicitation() {
+        Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+
+        Object elicitation = caps.get("elicitation");
+        assertTrue(elicitation instanceof Map, "client capabilities carry an elicitation block");
+        Object form = ((Map<?, ?>) elicitation).get("form");
+        assertTrue(form instanceof Map,
+                "form mode must be advertised so agents know elicitation/create is rendered");
+        assertFalse(((Map<?, ?>) elicitation).containsKey("url"),
+                "URL mode stays off: the client does not render URL elicitations");
     }
 
     @Test

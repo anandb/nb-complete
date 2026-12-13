@@ -8,9 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
@@ -33,6 +36,13 @@ import org.openide.util.RequestProcessor;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ToolCallRecorder;
+import github.anandb.netbeans.model.ElicitationRecords.Action;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationSchema;
+import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
+import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -286,6 +296,361 @@ class AcpRequestRouter {
 
             return res;
         });
+    }
+
+    /**
+     * Handles one {@code elicitation/create} request: parses the form schema, displays it on
+     * the EDT, and serializes the user's answer as an ACP {@code CreateElicitationResponse}.
+     * Unknown modes, malformed schemas, a superseded turn and every failure path cancel,
+     * because an unanswered elicitation blocks the agent indefinitely.
+     */
+    CompletableFuture<JsonNode> handleCreateElicitation(JsonNode params) {
+        ElicitationRequest request = parseElicitationRequest(params);
+        PermissionHandler handler = permissionHandler;
+        if (request == null || handler == null) {
+            LOG.fine("Cancelling elicitation request that cannot be rendered");
+            return CompletableFuture.completedFuture(elicitationResponse(ElicitationOutcome.cancel()));
+        }
+
+        // Capture the message epoch at receipt, exactly like session/request_permission:
+        // a form that belongs to a turn superseded by a newer message must not block it.
+        final long epochAtReceipt = handler.currentPermissionEpoch();
+        CompletableFuture<ElicitationOutcome> decision = new CompletableFuture<>();
+        SwingUtilities.invokeLater(() -> {
+            if (handler.currentPermissionEpoch() != epochAtReceipt) {
+                LOG.info("Cancelling stale elicitation request: superseded by a newer user message");
+                decision.complete(ElicitationOutcome.cancel());
+                return;
+            }
+            try {
+                handler.handleElicitationRequest(request, decision);
+            } catch (RuntimeException ex) {
+                LOG.log(Level.WARNING, "Elicitation handler failed", ex);
+                decision.complete(ElicitationOutcome.cancel());
+            }
+        });
+        CompletableFuture<JsonNode> response = decision.thenApply(AcpRequestRouter::elicitationResponse);
+        // The protocol layer completes only this derived future when the agent withdraws the
+        // request ($/cancel_request): a CompletableFuture does not propagate upstream, so
+        // without this the form stays on screen forever, the composer stays blocked, and a
+        // withdrawn form still waiting in the queue is surfaced later.
+        response.whenComplete((result, error) -> {
+            if (error != null) {
+                decision.complete(ElicitationOutcome.cancel());
+            }
+        });
+        return response;
+    }
+
+    private static ElicitationRequest parseElicitationRequest(JsonNode params) {
+        if (params == null || !params.isObject()) {
+            return null;
+        }
+        if (!"form".equals(JsonFields.firstText(params, "mode"))) {
+            return null;
+        }
+        JsonNode schemaNode = params.has("requestedSchema")
+                ? params.get("requestedSchema") : params.get("schema");
+        if (schemaNode == null || !schemaNode.isObject()) {
+            return null;
+        }
+        JsonNode propertiesNode = schemaNode.get("properties");
+        if (propertiesNode == null || !propertiesNode.isObject()) {
+            return null;
+        }
+
+        List<String> required = new ArrayList<>();
+        JsonNode requiredNode = schemaNode.get("required");
+        if (requiredNode != null && !requiredNode.isNull()) {
+            if (!requiredNode.isArray()) {
+                // A required list in an unusable shape cannot be honoured; answering accept with
+                // every field optional would claim conformance the schema never granted.
+                return null;
+            }
+            for (JsonNode entry : requiredNode) {
+                if (entry != null && entry.isTextual()) {
+                    required.add(entry.asText());
+                }
+            }
+        }
+
+        Map<String, ElicitationProperty> properties = new LinkedHashMap<>();
+        Iterator<Map.Entry<String, JsonNode>> fields = propertiesNode.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> field = fields.next();
+            ElicitationProperty property = parseElicitationProperty(field.getKey(), field.getValue(),
+                    required.contains(field.getKey()));
+            if (property == null) {
+                // One property we cannot render makes the whole form a lie: the field would be
+                // missing from the answer while the request still resolves as accepted.
+                return null;
+            }
+            properties.put(field.getKey(), property);
+        }
+        if (!properties.keySet().containsAll(required)) {
+            return null;
+        }
+
+        ElicitationSchema schema = new ElicitationSchema(
+                JsonFields.firstText(schemaNode, "title"),
+                JsonFields.firstText(schemaNode, "description"),
+                required,
+                properties);
+        return new ElicitationRequest(
+                "form",
+                JsonFields.firstText(params, "sessionId", "session_id"),
+                JsonFields.firstText(params, "toolCallId", "tool_call_id"),
+                JsonFields.firstText(params, "requestId", "request_id"),
+                JsonFields.firstText(params, "message"),
+                schema);
+    }
+
+    private static ElicitationProperty parseElicitationProperty(String key, JsonNode node,
+            boolean required) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        String type = JsonFields.firstText(node, "type");
+        if (type == null) {
+            return null;
+        }
+
+        List<EnumOption> options = parseOptionArray(node.get("oneOf"));
+        if (options.isEmpty()) {
+            options = parseStringEnum(node.get("enum"));
+        }
+        PropertyType propertyType;
+        switch (type) {
+            case "string":
+                propertyType = options.isEmpty() ? PropertyType.STRING : PropertyType.SINGLE_SELECT;
+                break;
+            case "boolean":
+                propertyType = PropertyType.BOOLEAN;
+                break;
+            case "integer":
+                propertyType = PropertyType.INTEGER;
+                break;
+            case "number":
+                propertyType = PropertyType.NUMBER;
+                break;
+            case "array":
+                options = parseArrayItemOptions(node.get("items"));
+                if (options.isEmpty()) {
+                    return null;
+                }
+                propertyType = PropertyType.MULTI_SELECT;
+                break;
+            default:
+                return null;
+        }
+        if (propertyType == PropertyType.SINGLE_SELECT && options.isEmpty()) {
+            return null;
+        }
+        if (propertyType == PropertyType.STRING && choicesDeclared(node)) {
+            // The schema offered choices but none was usable (an empty list, or every `const` a
+            // container): free text is not the answer that was asked for.
+            return null;
+        }
+        if ((propertyType == PropertyType.BOOLEAN || propertyType == PropertyType.INTEGER
+                || propertyType == PropertyType.NUMBER) && !options.isEmpty()) {
+            // A choice list on a scalar has no control in this form (ADR 0049): a free numeric or
+            // boolean field would silently answer a value the schema forbids.
+            return null;
+        }
+
+        Integer minLength = integerValue(node.get("minLength"));
+        Integer maxLength = integerValue(node.get("maxLength"));
+        Integer minItems = integerValue(node.get("minItems"));
+        Integer maxItems = integerValue(node.get("maxItems"));
+        Number minimum = numericValue(node.get("minimum"));
+        Number maximum = numericValue(node.get("maximum"));
+        boolean impossible = !satisfiable(minLength, maxLength) || !satisfiable(minimum, maximum)
+                || !satisfiable(minItems, maxItems)
+                || (minItems != null && minItems > options.size());
+        if (impossible) {
+            // A constraint set nothing can satisfy renders a form whose Submit never enables and
+            // never says why; cancelling reports the real problem to the agent instead.
+            return null;
+        }
+
+        return new ElicitationProperty(
+                key,
+                propertyType,
+                JsonFields.firstText(node, "title"),
+                JsonFields.firstText(node, "description"),
+                required,
+                parseDefaultValue(node.get("default"), propertyType),
+                options,
+                integerValue(node.get("minLength")),
+                integerValue(node.get("maxLength")),
+                // pattern is parsed as wire data and deliberately never matched here (ADR 0049).
+                JsonFields.firstText(node, "pattern"),
+                JsonFields.firstText(node, "format"),
+                minimum,
+                maximum,
+                minItems,
+                maxItems);
+    }
+
+    /**
+     * True when the property declares a {@code oneOf}/{@code enum} at all. Declaring one and
+     * having nothing usable in it (absent {@code const}, a container {@code const}, an empty
+     * list) is not the same as asking for free text.
+     */
+    private static boolean choicesDeclared(JsonNode node) {
+        return node.has("oneOf") || node.has("enum");
+    }
+
+    /** False when both bounds are present and no value can satisfy them. */
+    private static boolean satisfiable(Number minimum, Number maximum) {
+        return minimum == null || maximum == null
+                || minimum.doubleValue() <= maximum.doubleValue();
+    }
+
+    /** Parses {@code oneOf}/{@code anyOf} entries shaped {@code {const, title, description}}. */
+    private static List<EnumOption> parseOptionArray(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return List.of();
+        }
+        List<EnumOption> options = new ArrayList<>();
+        for (JsonNode entry : array) {
+            if (entry == null || !entry.isObject() || !entry.hasNonNull("const")) {
+                continue;
+            }
+            JsonNode value = entry.get("const");
+            if (!value.isValueNode() || value.isNull() || value.isBinary()) {
+                // A container const has no scalar value to answer with; asText() on one is "".
+                continue;
+            }
+            options.add(new EnumOption(
+                    value.asText(),
+                    JsonFields.firstText(entry, "title"),
+                    JsonFields.firstText(entry, "description")));
+        }
+        return options;
+    }
+
+    /** Parses a plain {@code enum: ["a", "b"]} choice list. */
+    private static List<EnumOption> parseStringEnum(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return List.of();
+        }
+        List<EnumOption> options = new ArrayList<>();
+        for (JsonNode entry : array) {
+            if (entry == null || entry.isNull() || !entry.isValueNode() || entry.isBinary()) {
+                continue;
+            }
+            options.add(new EnumOption(entry.asText(), null, null));
+        }
+        return options;
+    }
+
+    /** Parses the choices of an array property's {@code items} schema. */
+    private static List<EnumOption> parseArrayItemOptions(JsonNode items) {
+        if (items == null || !items.isObject()) {
+            return List.of();
+        }
+        List<EnumOption> options = parseOptionArray(items.get("anyOf"));
+        if (options.isEmpty()) {
+            options = parseOptionArray(items.get("oneOf"));
+        }
+        if (options.isEmpty()) {
+            options = parseStringEnum(items.get("enum"));
+        }
+        return options;
+    }
+
+    private static Object parseDefaultValue(JsonNode node, PropertyType type) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        switch (type) {
+            case STRING:
+            case SINGLE_SELECT:
+                return node.asText();
+            case BOOLEAN:
+                return node.asBoolean();
+            case INTEGER:
+                return node.isNumber() ? (Object) node.asLong() : null;
+            case NUMBER:
+                return node.isNumber() ? (Object) node.asDouble() : null;
+            case MULTI_SELECT:
+                if (!node.isArray()) {
+                    return null;
+                }
+                List<String> values = new ArrayList<>();
+                for (JsonNode entry : node) {
+                    if (entry != null && !entry.isNull()) {
+                        values.add(entry.asText());
+                    }
+                }
+                return values;
+            default:
+                return null;
+        }
+    }
+
+    private static Integer integerValue(JsonNode node) {
+        return node != null && node.isNumber() ? node.asInt() : null;
+    }
+
+    private static Number numericValue(JsonNode node) {
+        if (node == null || !node.isNumber()) {
+            return null;
+        }
+        return node.isIntegralNumber() ? (Number) node.asLong() : (Number) node.asDouble();
+    }
+
+    private static JsonNode elicitationResponse(ElicitationOutcome outcome) {
+        ObjectNode response = MAPPER.createObjectNode();
+        Action action = outcome != null ? outcome.action() : null;
+        if (action == Action.ACCEPT) {
+            response.put("action", "accept");
+            ObjectNode content = MAPPER.createObjectNode();
+            Map<String, Object> values = outcome.content() != null ? outcome.content() : Map.of();
+            for (Map.Entry<String, Object> entry : values.entrySet()) {
+                putElicitationValue(content, entry.getKey(), entry.getValue());
+            }
+            response.set("content", content);
+        } else if (action == Action.DECLINE) {
+            response.put("action", "decline");
+        } else {
+            response.put("action", "cancel");
+        }
+        return response;
+    }
+
+    private static void putElicitationValue(ObjectNode content, String key, Object value) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof Boolean bool) {
+            content.put(key, bool);
+        } else if (value instanceof Integer || value instanceof Long
+                || value instanceof Short || value instanceof Byte) {
+            content.put(key, ((Number) value).longValue());
+        } else if (value instanceof Number number) {
+            double asDouble = number.doubleValue();
+            if (!Double.isFinite(asDouble)) {
+                // NaN/Infinity have no JSON representation: Jackson quotes them, which hands the
+                // agent a string where the schema declared a number.
+                return;
+            }
+            content.put(key, asDouble);
+        } else if (value instanceof List<?> list) {
+            var array = content.putArray(key);
+            for (Object item : list) {
+                if (item instanceof Number number) {
+                    array.add(number.doubleValue());
+                } else if (item instanceof Boolean bool) {
+                    array.add(bool);
+                } else if (item != null) {
+                    array.add(String.valueOf(item));
+                }
+            }
+        } else {
+            content.put(key, String.valueOf(value));
+        }
     }
 
     private List<FileAccessEscalationCache.PendingClaim> claimPendingForPermission(
