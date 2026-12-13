@@ -175,6 +175,46 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
+    void diracSteeringStatusQueuedAndSentBecomeSessionStatusMessages() {
+        ObjectNode queued = MapperSupplier.get().createObjectNode()
+                .put("sessionId", "dirac-s1")
+                .put("steeringMessageId", "m1")
+                .put("status", "queued");
+        SessionUpdate queuedUpdate = ServerProcessLifecycle.decodeDiracSteeringStatus(queued);
+
+        assertNotNull(queuedUpdate);
+        assertEquals("dirac-s1", queuedUpdate.params().sessionId());
+        assertEquals(MessageType.status_message, queuedUpdate.update().type());
+        assertEquals("Guidance queued for current turn",
+                queuedUpdate.statusMessage().path("message").asText());
+
+        ObjectNode sent = MapperSupplier.get().createObjectNode()
+                .put("sessionId", "dirac-s1")
+                .put("steeringMessageId", "m1")
+                .put("status", "sent");
+        SessionUpdate sentUpdate = ServerProcessLifecycle.decodeDiracSteeringStatus(sent);
+
+        assertNotNull(sentUpdate);
+        assertEquals("dirac-s1", sentUpdate.params().sessionId());
+        assertEquals(MessageType.status_message, sentUpdate.update().type());
+        assertEquals("Guidance delivered",
+                sentUpdate.statusMessage().path("message").asText());
+    }
+
+    @Test
+    void diracSteeringStatusWithUnknownStatusOrMissingSessionIsDropped() {
+        ObjectNode unknownStatus = MapperSupplier.get().createObjectNode()
+                .put("sessionId", "dirac-s1")
+                .put("status", "dropped");
+        ObjectNode missingSession = MapperSupplier.get().createObjectNode()
+                .put("status", "queued");
+
+        assertNull(ServerProcessLifecycle.decodeDiracSteeringStatus(unknownStatus));
+        assertNull(ServerProcessLifecycle.decodeDiracSteeringStatus(missingSession));
+        assertNull(ServerProcessLifecycle.decodeDiracSteeringStatus(null));
+    }
+
+    @Test
     void initializeAdvertisesGooseCustomNotifications() {
         Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 

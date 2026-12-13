@@ -3,6 +3,8 @@ package github.anandb.netbeans.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import github.anandb.netbeans.model.ModelRecords.Agent;
 
@@ -44,6 +46,21 @@ public record SessionUpdate(
                 .kind(level)
                 .build();
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(null, data));
+    }
+
+    /**
+     * Builds a plugin-synthesized {@code status_message} update for a session-scoped harness
+     * status notification (such as Dirac's {@code dev.dirac/steering_status}). Routed through the
+     * existing {@code status_message} strategy to {@code UIHandler.showStatus}.
+     */
+    public static SessionUpdate syntheticStatusMessage(String sessionId, String message) {
+        ObjectNode status = JsonNodeFactory.instance.objectNode();
+        status.put("message", message == null ? "" : message);
+        UpdateData data = new UpdateData.Builder()
+                .type(MessageType.status_message)
+                .status(status)
+                .build();
+        return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(sessionId, data));
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

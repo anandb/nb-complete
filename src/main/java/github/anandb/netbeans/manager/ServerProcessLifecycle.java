@@ -5,6 +5,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletableFuture;
@@ -14,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 
 import org.apache.commons.exec.CommandLine;
+import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 
@@ -440,11 +442,16 @@ class ServerProcessLifecycle {
             // in _x.ai/session_notification turn_completed frames (and the prompt result _meta).
             client.onNotification("_x.ai/session_notification", GrokUsageCapture::onNotification);
 
-            // Dirac confirms an accepted whisper here (queued, then sent). Logging the
-            // status is the only acknowledgement the notification route gets.
-            client.onNotification(WhisperRequest.STATUS_METHOD, params -> LOG.fine(
-                    "Dirac steering status {0} for session {1}",
-                    new Object[]{params.path("status").asText(""), params.path("sessionId").asText("")}));
+            // Dirac confirms an accepted whisper here (queued, then sent). Log at FINE and
+            // surface a session-scoped status notice so the user sees that guidance landed.
+            client.onNotification(WhisperRequest.STATUS_METHOD, params -> {
+                LOG.fine("Dirac steering status {0} for session {1}",
+                        new Object[]{params.path("status").asText(""), params.path("sessionId").asText("")});
+                SessionUpdate statusUpdate = decodeDiracSteeringStatus(params);
+                if (statusUpdate != null) {
+                    onNotify.accept(statusUpdate);
+                }
+            });
 
             // Kiro reports account-level pauses here (rate limits, quota warnings). The prompt
             // stays open while Kiro waits, so the notice must reach the thread instead of being
@@ -517,6 +524,32 @@ class ServerProcessLifecycle {
             return null;
         }
         return SessionUpdate.syntheticSystemNotice(params.path("level").asText(""), message);
+    }
+
+    /**
+     * Decodes Dirac's {@code dev.dirac/steering_status} notification ({@code queued} or
+     * {@code sent}) into a session-scoped {@code status_message} update for the composer status
+     * bar. Returns {@code null} when the session id is missing or the status is unrecognized.
+     */
+    static SessionUpdate decodeDiracSteeringStatus(JsonNode params) {
+        if (params == null) {
+            return null;
+        }
+        String sessionId = params.path("sessionId").asText("");
+        String status = params.path("status").asText("").trim().toLowerCase(Locale.ROOT);
+        if (sessionId.isBlank() || status.isEmpty()) {
+            return null;
+        }
+        String bundleKey = switch (status) {
+            case "queued" -> "STATUS_DiracWhisperQueued";
+            case "sent" -> "STATUS_DiracWhisperSent";
+            default -> null;
+        };
+        if (bundleKey == null) {
+            return null;
+        }
+        return SessionUpdate.syntheticStatusMessage(sessionId,
+                NbBundle.getMessage(ProcessManager.class, bundleKey));
     }
 
     /** Identifies this plugin to the agent during the {@code initialize} handshake. */

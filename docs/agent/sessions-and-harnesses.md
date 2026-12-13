@@ -199,7 +199,9 @@ content.
   `requiresMessageQueue` stays true. The running build advertises `dev.dirac/whisper` at
   `agentCapabilities._meta`; `WhisperRequest.advertised` gates the notification and
   `MessageSender.tryWhisperSteer` sends it. Whisper is text-only and has no reply; Dirac confirms
-  acceptance on `dev.dirac/steering_status` (`queued`, then `sent`). Because nothing answers the
+  acceptance on `dev.dirac/steering_status` (`queued`, then `sent`), which
+  `ServerProcessLifecycle.decodeDiracSteeringStatus` turns into a session-scoped `status_message`
+  shown on the composer status bar. Because nothing answers the
   notification itself, a turn that ends in the gap loses the guidance and BeanBot cannot restore
   the draft — the local echo is the only record. Attachments, and builds without the flag, keep
   the queue route.
