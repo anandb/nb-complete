@@ -15,7 +15,7 @@ The header button to the left of the mini-assistant icon latches two states. Rel
 
 While Break mode is active, BeanBot enforces the selected file-access policy strictly with no escalation: outside-project reads and writes stay denied under **Allow (project only)**, all writes and outside-project reads stay denied under **Read-only (project only)**, and outside-project writes stay denied under **Read external, write project**. Credential files and `.git`/`.hg`/`.mvn` writes remain blocked in every mode.
 
-Requests that were already waiting when you arm the mode are answered the same way in the same moment — the one on screen and every request queued behind it — so arming cannot leave a backlog of prompts to click through one after another.
+Requests that were already waiting when you arm the mode are answered the same way in the same moment — the one on screen and every request queued behind it — so arming cannot leave a backlog of prompts to click through one after another. Forms are the one exception: a question has no safe default answer, so arming the mode neither answers nor dismisses one.
 
 Arming also gives the coffee icon one short two-beat pulse (about a second) so the change of state is caught even in peripheral vision; after that the icon stays still. The latched button, its tooltip and the auto-allowed result lines in the chat carry the state — there is no repeating blink.
 
