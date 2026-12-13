@@ -251,11 +251,12 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   generation or wire turn-end handlers, or the original prompt's completion would be lost.
 - `/steering` (the pi-adapter slash command) is unrelated: it only sets pi's queue-drain mode.
 
-## Form Elicitation (`elicitation/create`)
+## Elicitation (`elicitation/create`)
 
-- Advertise `clientCapabilities.elicitation.form = {}`. Never advertise `url`: the client renders
-  forms only. The router parses the requested JSON Schema into `model/ElicitationRecords` and
-  cancels an unknown mode or malformed schema instead of leaving the agent blocked forever.
+- Advertise both modes: `clientCapabilities.elicitation = { "form": {}, "url": {} }`. A present
+  `{}` is what advertises a mode; omission would mean the mode is unsupported. The router
+  parses the requested JSON Schema into `model/ElicitationRecords` and cancels an unknown mode
+  or malformed schema instead of leaving the agent blocked forever.
 - `PermissionHandler.handleElicitationRequest` defaults to cancel; `AssistantTopComponent`
   overrides it. `PermissionDialogManager` shares the permission FIFO, and break mode never
   auto-answers a form: it asks for information, so there is no safe default. A required single
@@ -280,6 +281,12 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   cannot render — an unsupported type, an array without a choice list, a scalar carrying
   `enum`/`oneOf`, contradictory bounds, a non-scalar `const` — cancels the whole request rather
   than answering `accept` with a field missing. See ADR 0049.
+- **URL mode** (`mode: "url"`, `url` + `elicitationId`, no schema) is rendered by the same card
+  and both surfaces: the address in a selectable monospace block, then `Open` / `Copy link` /
+  `Decline`. Nothing opens on its own; `Open` and `Copy link` both answer `accept` without
+  `content`, because accept means consent to open the URL and the flow itself is out of band.
+  Only an absolute `http`/`https` address with a host and no user info is accepted; every other
+  scheme, a relative target or credentials in the authority cancels the request. See ADR 0051.
 
 ## goose Custom Notifications (`_goose/unstable/session/update`)
 

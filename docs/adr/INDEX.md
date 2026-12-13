@@ -60,6 +60,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0047](0047-session-turn-state.md) | Separate session readiness from prompt activity | Proposed |
 | [0048](0048-markdown-project-marker-file.md) | Keep .mdproject marker file for Markdown projects | Accepted |
 | [0049](0049-elicitation-form-validation-limits.md) | Elicitation form validation limits | Accepted |
+| [0051](0051-elicitation-url-consent.md) | URL-mode elicitation is consent-gated browsing | Accepted |
 
 ## How to add one
 

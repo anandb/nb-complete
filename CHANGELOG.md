@@ -3,6 +3,11 @@
 ## v1.36.0-SNAPSHOT (Unreleased)
 
 ### Features
+- **ACP URL elicitation**: agents can ask you to open a link (sign-in, authorization) with
+  `elicitation/create` in `url` mode. The address is shown in full with **Open**, **Copy link**
+  and **Decline** and is never opened automatically; `Open`/`Copy link` answer `accept` with no
+  content, because that is consent to open, not completion. Only absolute `http`/`https`
+  addresses are offered — anything else cancels the request.
 - **ACP form elicitation**: initialize now advertises `clientCapabilities.elicitation.form`, and
   `elicitation/create` requests render in the permission panel. A required single choice of at
   most six options is a one-click answer; other schemas render a validated form (required fields,
