@@ -66,6 +66,6 @@ schema-violating answer the agent must reject anyway.
   plain text. It never receives a partial or schema-violating `accept`.
 - `ElicitationProperty.pattern()` stays in the model as wire data with no client-side consumer,
   so a future non-EDT validator can adopt it without another protocol change.
-- Implementing this decision removes the only callers of `ElicitationFormBuilder.compilePattern`
-  and its length cap, so the `MSG_ElicitationPattern` and `MSG_ElicitationTooLong` bundle strings
-  retire with them.
+- `ElicitationFormBuilder` holds no compiled schema pattern and no input-length cap: `pattern` is
+  parsed into the model as wire data only, and `MSG_ElicitationPattern` / `MSG_ElicitationTooLong`
+  do not exist in the bundle.
