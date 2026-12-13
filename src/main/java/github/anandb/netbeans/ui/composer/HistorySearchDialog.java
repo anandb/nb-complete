@@ -19,10 +19,12 @@ import org.openide.util.NbBundle;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -33,6 +35,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.components.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -47,14 +50,17 @@ final class HistorySearchDialog extends JDialog {
     private static HistorySearchDialog currentInstance;
 
     private final PlaceholderTextArea inputArea;
+    private final MessageHistory messageHistory;
     private final JTextField searchField;
     private final JList<String> resultList;
     private final DefaultListModel<String> listModel;
     private final ArrayList<String> allEntries;
+    private JButton clearButton;
 
     private HistorySearchDialog(Frame owner, PlaceholderTextArea inputArea, MessageHistory messageHistory) {
         super(owner, NbBundle.getMessage(UIBundle.class, "LBL_HistorySearch"), false);
         this.inputArea = inputArea;
+        this.messageHistory = messageHistory;
         this.allEntries = messageHistory.getEntries(); // newest first
         this.listModel = new DefaultListModel<>();
         this.resultList = new JList<>(listModel);
@@ -136,14 +142,9 @@ final class HistorySearchDialog extends JDialog {
         contentPanel.add(searchField, BorderLayout.NORTH);
         contentPanel.add(listScroll, BorderLayout.CENTER);
 
-        // Footer hint
-        JLabel hint = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_HistorySearchHint"));
-        hint.setFont(hint.getFont().deriveFont(Font.ITALIC,
-                hint.getFont().getSize() - 1f));
-        hint.setForeground(hint.getForeground().brighter());
-        hint.setHorizontalAlignment(JLabel.CENTER);
-        hint.setBorder(new EmptyBorder(4, 0, 0, 0));
-        contentPanel.add(hint, BorderLayout.SOUTH);
+        // Footer row: keyboard-shortcut hints on the line with a clear-all trash button on the right
+        clearButton = createClearButton(!allEntries.isEmpty(), this::onClearRequested);
+        contentPanel.add(createFooter(clearButton), BorderLayout.SOUTH);
 
         setContentPane(contentPanel);
 
@@ -229,6 +230,50 @@ final class HistorySearchDialog extends JDialog {
         }
         dispose();
         inputArea.requestFocusInWindow();
+    }
+
+    static JButton createClearButton(boolean enabled, Runnable onClear) {
+        String tip = NbBundle.getMessage(UIBundle.class, "HINT_ClearInputHistory");
+        JButton button = UIUtils.createToolbarButton("stash_drop.svg", 16, tip, e -> onClear.run());
+        button.setBorder(new EmptyBorder(2, 4, 2, 2));
+        button.setEnabled(enabled);
+        button.getAccessibleContext().setAccessibleName(tip);
+        return button;
+    }
+
+    static JPanel createFooter(JButton clearButton) {
+        JPanel footer = new JPanel(new BorderLayout(8, 0));
+        footer.setOpaque(false);
+        footer.setBorder(new EmptyBorder(4, 0, 0, 0));
+
+        JLabel hint = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_HistorySearchHint"));
+        hint.setFont(hint.getFont().deriveFont(Font.ITALIC,
+                hint.getFont().getSize() - 1f));
+        hint.setForeground(hint.getForeground().brighter());
+        hint.setHorizontalAlignment(JLabel.CENTER);
+        footer.add(hint, BorderLayout.CENTER);
+        footer.add(clearButton, BorderLayout.EAST);
+        return footer;
+    }
+
+    private void onClearRequested() {
+        if (allEntries.isEmpty()) {
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                NbBundle.getMessage(UIBundle.class, "MSG_ConfirmClearInputHistory"),
+                NbBundle.getMessage(UIBundle.class, "TITLE_ClearInputHistory"),
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (choice == JOptionPane.YES_OPTION) {
+            messageHistory.clear();
+            allEntries.clear();
+            listModel.clear();
+            searchField.setText("");
+            clearButton.setEnabled(false);
+            searchField.requestFocusInWindow();
+        }
     }
 
     /** Renderer that truncates long entries and highlights the search term. */

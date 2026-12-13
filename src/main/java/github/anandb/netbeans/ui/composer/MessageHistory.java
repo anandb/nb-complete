@@ -89,6 +89,16 @@ public class MessageHistory {
         draft = "";
     }
 
+    /** Clears all saved input history and resets the navigation cursor. */
+    public void clear() {
+        if (store != null) {
+            store.clearInputHistory();
+        } else {
+            local.clear();
+        }
+        resetNavigation();
+    }
+
     public boolean isNavigating() {
         return index != -1;
     }

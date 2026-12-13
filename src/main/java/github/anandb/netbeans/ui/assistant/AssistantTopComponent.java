@@ -690,6 +690,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
     }
 
+    public void showInputHistory() {
+        if (inputHandler != null) {
+            inputHandler.showHistory();
+        }
+    }
+
     /**
      * Sends the composer text plus externally-held attachments (Mini Assistant).
      * The given files are merged into the composer attachment list, honoring its
@@ -1071,6 +1077,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     @Override
     public void componentActivated() {
+        inputArea.setPlaceholder(ChatLayoutBuilder.inputPlaceholderText());
         componentLifecycleHandler.componentActivated();
     }
 

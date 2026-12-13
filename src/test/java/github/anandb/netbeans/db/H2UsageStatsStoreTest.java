@@ -1069,6 +1069,23 @@ class H2UsageStatsStoreTest {
     }
 
     @Test
+    void clearInputHistoryRemovesAllStoredEntries() throws SQLException {
+        store.appendInputHistory("first");
+        store.appendInputHistory("second");
+        barrier();
+        assertEquals(2, scalarLong("SELECT COUNT(*) FROM input_history"));
+
+        store.clearInputHistory();
+
+        assertTrue(store.inputHistory().isEmpty(), "in-memory snapshot clears immediately");
+        barrier();
+        assertEquals(0, scalarLong("SELECT COUNT(*) FROM input_history"),
+                "all rows are deleted from input_history");
+        store.load();
+        assertTrue(store.inputHistory().isEmpty(), "reloading after clear stays empty");
+    }
+
+    @Test
     void aHistoryWrittenByAnEarlierBuildIsTrimmedOnLoad() throws SQLException {
         int cap = SessionStore.INPUT_HISTORY_CAP;
         store.query(1, null, NOW);

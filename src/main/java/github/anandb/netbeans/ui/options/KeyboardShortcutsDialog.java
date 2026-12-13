@@ -456,11 +456,11 @@ public final class KeyboardShortcutsDialog extends JDialog {
                 {"Tab", "Switch Agent / Open Options"},
                 {"Alt + Up", "Previous in History"},
                 {"Alt + Down", "Next in History"},
+                {getFallbackShortcut("github.anandb.netbeans.ui.ShowHistoryAction", "Ctrl + R"), "Show History"},
             }),
             new ShortcutSection("Editing", new String[][]{
                 {getFallbackShortcut("org.openide.actions.UndoAction", mod + " + Z"), "Undo"},
                 {getFallbackShortcut("org.openide.actions.RedoAction", mod + " + Y"), "Redo"},
-                {mod + " + R", "Search History"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.ToggleBlocksAction"), "Toggle Expand/Collapse All"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.SortLinesAction"), "Sort Lines Ascending"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.SortLinesDescAction"), "Sort Lines Descending"},

@@ -266,6 +266,11 @@ public class H2UsageStatsStore
     }
 
     @Override
+    public void clearInputHistory() {
+        sessions.clearInputHistory(sessionDb);
+    }
+
+    @Override
     public Map<String, SessionMetadata> sessionMetadata(String harnessId) {
         return sessions.sessionMetadata(harnessId);
     }

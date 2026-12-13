@@ -70,6 +70,9 @@ SELECT seq FROM input_history ORDER BY seq DESC LIMIT 1 OFFSET ?
 -- name: delete_input_history_before
 DELETE FROM input_history WHERE seq < ?
 
+-- name: delete_all_input_history
+DELETE FROM input_history
+
 -- name: select_input_history
 SELECT text FROM input_history ORDER BY seq
 

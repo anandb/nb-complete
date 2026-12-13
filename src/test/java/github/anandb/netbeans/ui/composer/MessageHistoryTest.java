@@ -133,4 +133,33 @@ class MessageHistoryTest {
         mh.add("");
         assertTrue(mh.isEmpty());
     }
+
+    @Test
+    void clearWipesStoreAndResetsNavigation() {
+        SessionStore store = mock(SessionStore.class);
+        when(store.inputHistory()).thenReturn(List.of("first", "second"));
+
+        MessageHistory mh = new MessageHistory(store);
+        mh.navigateUp("draft");
+        assertTrue(mh.isNavigating());
+
+        mh.clear();
+
+        verify(store).clearInputHistory();
+        assertFalse(mh.isNavigating());
+    }
+
+    @Test
+    void clearWipesInMemoryHistoryAndResetsNavigation() {
+        MessageHistory mh = new MessageHistory(false);
+        mh.add("first");
+        mh.add("second");
+        mh.navigateUp("draft");
+        assertTrue(mh.isNavigating());
+
+        mh.clear();
+
+        assertTrue(mh.isEmpty());
+        assertFalse(mh.isNavigating());
+    }
 }

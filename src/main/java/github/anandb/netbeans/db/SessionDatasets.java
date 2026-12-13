@@ -92,6 +92,17 @@ final class SessionDatasets {
         });
     }
 
+    void clearInputHistory(Db db) {
+        history = List.of();
+        db.runDb(() -> {
+            try (PreparedStatement ps = db.connection().prepareStatement(Sql.get("delete_all_input_history"))) {
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                log.log(Level.WARNING, "Failed to clear input history", e);
+            }
+        });
+    }
+
     Map<String, SessionMetadata> sessionMetadata(String harnessId) {
         Map<String, SessionMetadata> bucket = metadata.get(SessionStore.bucketName(harnessId));
         return bucket != null ? bucket : Map.of();

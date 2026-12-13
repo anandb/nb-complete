@@ -333,6 +333,11 @@ class SessionManagerTest {
         }
 
         @Override
+        public void clearInputHistory() {
+            history.clear();
+        }
+
+        @Override
         public Map<String, SessionMetadata> sessionMetadata(String harnessId) {
             Map<String, SessionMetadata> bucket = metadata.get(SessionStore.bucketName(harnessId));
             return bucket != null ? bucket : Map.of();

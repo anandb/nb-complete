@@ -50,6 +50,7 @@ import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.support.UserGuideOpener;
 
 import github.anandb.netbeans.contract.UpdateCheckerControl;
@@ -62,6 +63,7 @@ import javax.swing.Timer;
 import github.anandb.netbeans.ui.chat.MessageFilterManager;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
+import github.anandb.netbeans.ui.composer.ShowHistoryAction;
 import github.anandb.netbeans.ui.session.ConfigPanelController;
 import github.anandb.netbeans.ui.session.SessionArchive;
 import github.anandb.netbeans.ui.permission.PermissionRequestPanel;
@@ -564,7 +566,7 @@ public final class ChatLayoutBuilder {
         bottomNorth.add(statusPanel);
         bottomPanel.add(bottomNorth, BorderLayout.NORTH);
 
-        inputArea = new PlaceholderTextArea(NbBundle.getMessage(UIBundle.class, "LBL_TypeMessage"));
+        inputArea = new PlaceholderTextArea(inputPlaceholderText());
         inputArea.setLineWrap(true);
         inputArea.setWrapStyleWord(true);
         inputArea.setBorder(new EmptyBorder(12, 12, 12, 12));
@@ -763,6 +765,15 @@ public final class ChatLayoutBuilder {
     JLabel getCwdLabel() { return cwdLabel; }
 
     PlaceholderTextArea getInputArea() { return inputArea; }
+
+    /** Builds the composer placeholder using the configured Show History shortcut (default Ctrl+R). */
+    public static String inputPlaceholderText() {
+        String shortcut = ShortcutUtils.resolveShortcut(ShowHistoryAction.ACTION_ID);
+        if (shortcut == null || shortcut.isEmpty()) {
+            shortcut = "Ctrl+R";
+        }
+        return NbBundle.getMessage(UIBundle.class, "LBL_TypeMessage", shortcut);
+    }
 
     JScrollPane getInputScrollPane() { return inputScrollPane; }
 

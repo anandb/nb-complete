@@ -67,6 +67,9 @@ public interface SessionStore {
      */
     void appendInputHistory(String text);
 
+    /** Removes all stored input history entries from memory and the database. */
+    void clearInputHistory();
+
     /**
      * Metadata for one harness, keyed by session id, newest session first.
      * Memory only, never blocks.

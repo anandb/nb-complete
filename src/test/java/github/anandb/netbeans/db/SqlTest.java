@@ -20,7 +20,7 @@ class SqlTest {
             "insert_usage_update", "insert_prompt_usage", "insert_message_event",
             "insert_tool_call_usage", "merge_session_meta", "merge_pinned_message",
             "insert_harness_model", "select_session_cost", "insert_input_history",
-            "prune_history_seq", "delete_input_history_before", "select_input_history",
+            "prune_history_seq", "delete_input_history_before", "delete_all_input_history", "select_input_history",
             "count_input_history", "select_session_meta_row", "select_all_session_meta",
             "select_session_ordinals", "select_session_ordinal", "select_next_ordinal",
             "select_pins", "delete_pin", "delete_session_pins", "select_models",

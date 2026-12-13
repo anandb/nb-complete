@@ -5,6 +5,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.contract.SlashCommandCallback;
+import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.ui.session.MessageSender;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.ProcessService;
@@ -82,9 +83,10 @@ public class InputHandler {
                     } else if (messageHistory.isNavigating()) {
                         inputArea.setText(messageHistory.navigateDown(inputArea.getText()));
                     }
-                } else if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0 && e.getKeyCode() == KeyEvent.VK_R) {
+                } else if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0 && e.getKeyCode() == KeyEvent.VK_R
+                        && ShortcutUtils.resolveShortcut(ShowHistoryAction.ACTION_ID).isEmpty()) {
                     e.consume();
-                    HistorySearchDialog.show(inputArea, messageHistory);
+                    showHistory();
                 }
             }
 
@@ -94,5 +96,10 @@ public class InputHandler {
                 processService.get().touchConnection();
             }
         });
+    }
+
+    /** Opens or toggles the input history search dialog for the chat composer. */
+    public void showHistory() {
+        HistorySearchDialog.show(inputArea, messageHistory);
     }
 }
