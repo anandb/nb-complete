@@ -323,6 +323,13 @@ class AcpRequestRouter {
             LOG.fine("Cancelling elicitation request that cannot be rendered");
             return CompletableFuture.completedFuture(elicitationResponse(ElicitationOutcome.cancel()));
         }
+        // Scope ids are the only way to tie a form to the turn or tool call that asked for it;
+        // real agents may send either, both or neither (omp sends sessionId alone). The prompt
+        // text stays out of the log — FINE is the ceiling for anything the user typed into.
+        if (request.requestId() != null || request.toolCallId() != null) {
+            LOG.fine("Elicitation for session {0} (request {1}, tool call {2})",
+                    request.sessionId(), request.requestId(), request.toolCallId());
+        }
 
         // Capture the message epoch at receipt, exactly like session/request_permission:
         // a form that belongs to a turn superseded by a newer message must not block it.
