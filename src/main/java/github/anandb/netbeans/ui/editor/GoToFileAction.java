@@ -1,18 +1,11 @@
 package github.anandb.netbeans.ui.editor;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.KeyboardFocusManager;
-import java.awt.Point;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.MouseEvent;
-import java.util.prefs.PreferenceChangeEvent;
-import java.util.prefs.PreferenceChangeListener;
 import javax.swing.AbstractAction;
 import javax.swing.Icon;
-import javax.swing.JButton;
-import javax.swing.SwingUtilities;
 
 import org.openide.awt.ActionID;
 import org.openide.util.NbBundle;
@@ -21,8 +14,7 @@ import org.openide.util.actions.Presenter;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
-import github.anandb.netbeans.ui.components.UIUtils;
-import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.components.FeatureToolbarButton;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -68,12 +60,12 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
     }
 
     /** Main-toolbar button; package-visible so tests can drive preference refreshes headlessly. */
-    static final class ToolbarButton extends JButton {
+    static final class ToolbarButton extends FeatureToolbarButton {
         private static final long serialVersionUID = 1L;
         private final GoToFileAction action;
-        private final PreferenceChangeListener prefListener = this::preferenceChanged;
 
         ToolbarButton(GoToFileAction action) {
+            super(action, PreferenceKeys.ACTIONS_QUICK_JUMP);
             this.action = action;
             Icon enabledIcon = ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize());
             setIcon(enabledIcon);
@@ -81,53 +73,18 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
             setToolTipText(tip);
             getAccessibleContext().setAccessibleName(action.getValue(NAME).toString());
             getAccessibleContext().setAccessibleDescription(tip);
-            UIUtils.styleToolbarButton(this);
-            UIUtils.useLafToolbarSize(this);
-            addActionListener(action);
-            updateState();
+            refreshState();
         }
 
         @Override
-        public Point getToolTipLocation(MouseEvent event) {
-            return UIUtils.tooltipAboveButton(event, this);
+        protected boolean isFeatureEnabled() {
+            return PluginSettings.isQuickJumpEnabled();
         }
 
         @Override
-        public void addNotify() {
-            super.addNotify();
-            updateState();
-            PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
-        }
-
-        @Override
-        public void removeNotify() {
-            PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
-            super.removeNotify();
-        }
-
-        /** One preference event, whatever thread delivered it. */
-        void preferenceChanged(PreferenceChangeEvent evt) {
-            if (PreferenceKeys.ACTIONS_QUICK_JUMP.equals(evt.getKey())) {
-                // Defer so PluginSettings has refreshed its cached value first.
-                SwingUtilities.invokeLater(this::updateState);
-            }
-        }
-
-        private void updateState() {
-            boolean enabled = PluginSettings.isQuickJumpEnabled();
-            boolean wasEnabled = isEnabled();
-            boolean visibilityChanged = isVisible() != enabled;
-            setVisible(enabled);
-            setEnabled(enabled);
+        protected void featureStateChanged(boolean wasEnabled, boolean enabled) {
             if (wasEnabled != enabled) {
                 action.fireEnabledChange(wasEnabled, enabled);
-            }
-            if (visibilityChanged) {
-                Container parent = getParent();
-                if (parent != null) {
-                    parent.revalidate();
-                    parent.repaint();
-                }
             }
         }
     }

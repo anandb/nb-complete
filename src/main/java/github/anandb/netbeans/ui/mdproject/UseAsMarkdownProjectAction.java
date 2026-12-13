@@ -1,21 +1,15 @@
 package github.anandb.netbeans.ui.mdproject;
 
 import java.awt.Component;
-import java.awt.Container;
-import java.awt.Point;
 import java.awt.event.ActionEvent;
-import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
-import java.util.prefs.PreferenceChangeEvent;
-import java.util.prefs.PreferenceChangeListener;
 
 import javax.swing.AbstractAction;
 import javax.swing.Icon;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JMenuItem;
@@ -39,8 +33,7 @@ import github.anandb.netbeans.project.mdproject.MdProjectMarker;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.components.UIUtils;
-import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.components.FeatureToolbarButton;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -115,62 +108,23 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
      * The main-toolbar button. Package-visible so the preference-refresh contract can be driven
      * headlessly by tests; registered into the layer like the stash-diff button.
      */
-    static final class ToolbarButton extends JButton {
+    static final class ToolbarButton extends FeatureToolbarButton {
         private static final long serialVersionUID = 1L;
 
-        private final PreferenceChangeListener prefListener = this::preferenceChanged;
-
         ToolbarButton(UseAsMarkdownProjectAction action) {
+            super(action, PreferenceKeys.ACTIONS_MARKDOWN_PROJECT);
             Icon enabledIcon = ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize());
             setIcon(enabledIcon);
             setToolTipText(action.getValue(SHORT_DESCRIPTION).toString());
             getAccessibleContext().setAccessibleName(action.getValue(NAME).toString());
             getAccessibleContext().setAccessibleDescription(
                     action.getValue(SHORT_DESCRIPTION).toString());
-            UIUtils.styleToolbarButton(this);
-            UIUtils.useLafToolbarSize(this);
-            addActionListener(action);
-            updateState();
+            refreshState();
         }
 
         @Override
-        public Point getToolTipLocation(MouseEvent event) {
-            return UIUtils.tooltipAboveButton(event, this);
-        }
-
-        @Override
-        public void addNotify() {
-            super.addNotify();
-            updateState();
-            PlatformBridge.prefStoreSafe().addChangeListener(prefListener);
-        }
-
-        @Override
-        public void removeNotify() {
-            PlatformBridge.prefStoreSafe().removeChangeListener(prefListener);
-            super.removeNotify();
-        }
-
-        /** One preference event, whatever thread delivered it. */
-        void preferenceChanged(PreferenceChangeEvent evt) {
-            if (PreferenceKeys.ACTIONS_MARKDOWN_PROJECT.equals(evt.getKey())) {
-                // Preference events arrive on the JDK preference dispatcher, not on the EDT.
-                SwingUtilities.invokeLater(this::updateState);
-            }
-        }
-
-        private void updateState() {
-            boolean available = PluginSettings.isMarkdownProjectEnabled();
-            boolean visibilityChanged = isVisible() != available;
-            setVisible(available);
-            setEnabled(available);
-            if (visibilityChanged) {
-                Container parent = getParent();
-                if (parent != null) {
-                    parent.revalidate();
-                    parent.repaint();
-                }
-            }
+        protected boolean isFeatureEnabled() {
+            return PluginSettings.isMarkdownProjectEnabled();
         }
     }
 
