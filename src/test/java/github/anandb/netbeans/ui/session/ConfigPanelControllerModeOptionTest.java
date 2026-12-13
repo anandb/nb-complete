@@ -166,6 +166,83 @@ class ConfigPanelControllerModeOptionTest {
         });
     }
 
+    /**
+     * Dirac sends both {@code reasoning_effort} and {@code thinking_budget} in the
+     * {@code thought_level} category. The panel must bind the thinking combo to the primary
+     * option only and never send its value to the secondary option (Dirac rejects a numeric
+     * thinking budget sent to {@code reasoning_effort}).
+     */
+    @Test
+    void bindsThinkingComboToPrimaryThoughtLevelOptionOnly() throws Exception {
+        List<SessionConfigOption> options = diracThoughtLevelOptions();
+        SwingUtilities.invokeAndWait(() -> {
+            ConfigPanelController panel = newPanel();
+            controller.set(panel);
+            panel.updateConfigControls(options);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JComboBox<ConfigItem> thinking = controller.get().getThinkingCombo();
+                assertTrue(indexOfValue(thinking, "medium") >= 0, "Reasoning effort must populate thinking combo");
+                assertTrue(indexOfValue(thinking, "high") >= 0, "High reasoning effort must be listed");
+                assertEquals(-1, indexOfValue(thinking, "4096"),
+                        "Secondary thinking_budget must not overwrite thinking combo");
+
+                controller.get().sendCurrentSelections("s1", options);
+                verify(sessionRef.get()).setSessionConfigOption("s1", "reasoning_effort", "medium");
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("thinking_budget"), anyString());
+
+                selectThroughPopup(thinking, indexOfValue(thinking, "high"));
+                verify(sessionRef.get()).setSessionConfigOption("s1", "reasoning_effort", "high");
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("thinking_budget"), anyString());
+            } finally {
+                closeStaticMocks();
+            }
+        });
+    }
+
+    @Test
+    void preSelectionSkipsSecondaryThoughtLevelOptions() throws Exception {
+        List<SessionConfigOption> options = diracThoughtLevelOptions();
+        SwingUtilities.invokeAndWait(() -> {
+            ConfigPanelController panel = newPanel();
+            controller.set(panel);
+            panel.updateConfigControls(options);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                ConfigPanelController panel = controller.get();
+                JComboBox<ConfigItem> thinking = panel.getThinkingCombo();
+                thinking.setSelectedIndex(indexOfValue(thinking, "high"));
+                panel.applyPreSelectedConfigValues("s1", options);
+
+                verify(sessionRef.get()).setSessionConfigOption("s1", "reasoning_effort", "high");
+                verify(sessionRef.get(), never())
+                        .setSessionConfigOption(eq("s1"), eq("thinking_budget"), anyString());
+            } finally {
+                closeStaticMocks();
+            }
+        });
+    }
+
+    /** Dirac's sessionConfig.ts shape: reasoning_effort and thinking_budget share thought_level. */
+    private static List<SessionConfigOption> diracThoughtLevelOptions() {
+        return List.of(
+                new SessionConfigOption("reasoning_effort", "Reasoning Effort", null, "thought_level",
+                        "select", "medium",
+                        List.of(new SessionConfigSelectOption("low", "Low", null),
+                                new SessionConfigSelectOption("medium", "Medium", null),
+                                new SessionConfigSelectOption("high", "High", null))),
+                new SessionConfigOption("thinking_budget", "Thinking Budget", null, "thought_level",
+                        "select", "0",
+                        List.of(new SessionConfigSelectOption("0", "Off", null),
+                                new SessionConfigSelectOption("4096", "4,096 tokens", null))));
+    }
+
     /** The installed 0.6.0 shape: booleans converted to select rows in the mode category. */
     private static List<SessionConfigOption> diracOptions() {
         return List.of(

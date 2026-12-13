@@ -210,7 +210,12 @@ content.
   sent with the mode value or the mode value as `true`/`false`. Resolve it from the list, not
   from `modeConfigId`: pre-selection runs before the queued populate sets that field.
 - Modes are Plan/Act through `session/set_mode`; provider, model, reasoning effort and thinking
-  budget arrive as config options. `session/list` respects `cwd`.
+  budget arrive as config options. Both `reasoning_effort` and `thinking_budget` share
+  `category: "thought_level"`, so `ConfigPanelController` binds to the primary option
+  (`primaryThinkingOption`) and skips secondary `thought_level` options in `updateConfigControls`,
+  `applyPreSelectedConfigValues`, `sendCurrentSelections` and `refreshThinkingComboForOptions` —
+  sending a numeric thinking budget to `reasoning_effort` is rejected by Dirac. `session/list`
+  respects `cwd`.
 
 ## Kiro ACP Quirks
 

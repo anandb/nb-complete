@@ -466,12 +466,16 @@ public class ConfigPanelController {
 
     public void applyPreSelectedConfigValues(String sessionId, List<SessionConfigOption> configOptions) {
         if (configOptions == null) return;
-        // Resolve the mode control from the list, not from modeConfigId: this runs before the
-        // queued updateConfigControls pass reports a session's options, so the field is still
-        // null (or the previous session's) at this point.
+        // Resolve the mode and thinking controls from the list, not from cached ids: this runs
+        // before the queued updateConfigControls pass reports a session's options, so the fields
+        // are still null (or the previous session's) at this point.
         SessionConfigOption primaryMode = primaryModeOption(configOptions);
+        SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
-            if (isSecondaryModeOption(opt, primaryMode)) continue;
+            if (isSecondaryModeOption(opt, primaryMode)
+                    || isSecondaryThinkingOption(opt, primaryThinking)) {
+                continue;
+            }
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
 
             if (combo != null && combo.getSelectedItem() instanceof ConfigItem selectedItem) {
@@ -493,8 +497,12 @@ public class ConfigPanelController {
      */
     public void sendCurrentSelections(String sessionId, List<SessionConfigOption> configOptions) {
         SessionConfigOption primaryMode = primaryModeOption(configOptions);
+        SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
-            if (isSecondaryModeOption(opt, primaryMode)) continue;
+            if (isSecondaryModeOption(opt, primaryMode)
+                    || isSecondaryThinkingOption(opt, primaryThinking)) {
+                continue;
+            }
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
             if (combo == null) continue;
             ConfigItem selected = (ConfigItem) combo.getSelectedItem();
@@ -572,16 +580,17 @@ public class ConfigPanelController {
                 // the server accepts it as an effort level.
                 SessionConfigOption modelOption = null;
                 SessionConfigOption modeOpt = primaryModeOption(options);
-                boolean thinkingDeclared = false;
+                SessionConfigOption thinkingOpt = primaryThinkingOption(options);
+                boolean thinkingDeclared = thinkingOpt != null;
                 for (SessionConfigOption opt : options) {
                     if ("model".equals(opt.category())) {
                         modelOption = opt;
                         modelConfigId = nonBlank(opt.id());
-                    } else if (isThinkingCategory(opt.category())) {
-                        thinkingDeclared = true;
-                        thinkingConfigOption = opt;
-                        thinkingConfigId = nonBlank(opt.id());
                     }
+                }
+                if (thinkingOpt != null) {
+                    thinkingConfigOption = thinkingOpt;
+                    thinkingConfigId = nonBlank(thinkingOpt.id());
                 }
                 if (modeOpt != null) {
                     modeConfigId = nonBlank(modeOpt.id());
@@ -601,7 +610,8 @@ public class ConfigPanelController {
 
                 // Second pass: populate all combos with variants already resolved.
                 for (SessionConfigOption opt : options) {
-                    if (isSecondaryModeOption(opt, modeOpt)) {
+                    if (isSecondaryModeOption(opt, modeOpt)
+                            || isSecondaryThinkingOption(opt, thinkingOpt)) {
                         continue;
                     }
                     JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
@@ -702,13 +712,7 @@ public class ConfigPanelController {
      * refreshed selection back to the server.
      */
     private void refreshThinkingComboForOptions(List<SessionConfigOption> options) {
-        SessionConfigOption thinkingOpt = null;
-        for (SessionConfigOption opt : options) {
-            if (isThinkingCategory(opt.category())) {
-                thinkingOpt = opt;
-                break;
-            }
-        }
+        SessionConfigOption thinkingOpt = primaryThinkingOption(options);
         thinkingConfigOption = thinkingOpt;
         // Clear the id with the option: a harness whose model declares no effort level must
         // not leave the previous harness's id behind for the next send.
@@ -848,6 +852,34 @@ public class ConfigPanelController {
         }
         String primaryId = nonBlank(primaryMode.id());
         return primaryId != null ? !primaryId.equals(nonBlank(opt.id())) : opt != primaryMode;
+    }
+
+    /**
+     * The option that owns the thinking/effort control when a harness reports several options in
+     * a thinking category. Dirac reports both {@code reasoning_effort} and {@code thinking_budget}
+     * under {@code thought_level}; keeping the first option binds the combo consistently across
+     * full populates and confirm-time refreshes and avoids sending a numeric budget to
+     * {@code reasoning_effort}.
+     */
+    private static SessionConfigOption primaryThinkingOption(List<SessionConfigOption> options) {
+        if (options == null) {
+            return null;
+        }
+        for (SessionConfigOption opt : options) {
+            if (isThinkingCategory(opt.category())) {
+                return opt;
+            }
+        }
+        return null;
+    }
+
+    /** True for a thinking-category option that is not the primary thinking control. */
+    private static boolean isSecondaryThinkingOption(SessionConfigOption opt, SessionConfigOption primaryThinking) {
+        if (!isThinkingCategory(opt.category()) || primaryThinking == null) {
+            return false;
+        }
+        String primaryId = nonBlank(primaryThinking.id());
+        return primaryId != null ? !primaryId.equals(nonBlank(opt.id())) : opt != primaryThinking;
     }
 
     /** Lowercase values the server accepts for the thinking/effort option, or an empty set when it declares none. */
