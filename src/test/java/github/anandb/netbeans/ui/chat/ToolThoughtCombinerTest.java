@@ -2,12 +2,19 @@ package github.anandb.netbeans.ui.chat;
 
 import github.anandb.netbeans.model.MessageType;
 import java.awt.Component;
+import java.awt.Container;
 import java.util.List;
 import javax.swing.Box;
+import javax.swing.Icon;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -98,5 +105,61 @@ class ToolThoughtCombinerTest {
 
         combined.setExpanded(true);
         assertTrue(combined.childPanes().stream().allMatch(Component::isVisible));
+    }
+
+    @Test
+    void compositeHeaderUsesChevronIconAndFullWidthWithoutTofuGlyph() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel container = new JPanel();
+            for (int i = 0; i < 4; i++) {
+                container.add(toolBubble("output " + i, "Search " + i));
+                container.add(Box.createVerticalStrut(4));
+            }
+
+            ToolThoughtCombiner.combine(container, false, null);
+
+            MessageBubble combined = (MessageBubble) container.getComponent(0);
+            combined.setSize(400, 60);
+            layoutTree(combined);
+
+            JLabel headerLabel = findLabelContaining(combined, "Execution Steps (4)");
+            assertNotNull(headerLabel, "composite header label must show Execution Steps (4)");
+            assertFalse(headerLabel.getText().contains("\u25B8") || headerLabel.getText().contains("\u25BE"),
+                    "header must not use font-dependent Unicode triangles that render as tofu");
+            Icon collapsedIcon = headerLabel.getIcon();
+            assertNotNull(collapsedIcon, "collapsed header must use SVG chevron icon");
+            assertTrue(headerLabel.getWidth() > headerLabel.getPreferredSize().width,
+                    "header label must span the row instead of clamping to preferred width and clipping ')'");
+
+            combined.setExpanded(true);
+            Icon expandedIcon = headerLabel.getIcon();
+            assertNotNull(expandedIcon, "expanded header must use SVG chevron icon");
+            assertNotEquals(collapsedIcon, expandedIcon, "chevron icon must switch on expand");
+            assertFalse(headerLabel.getText().contains("\u25B8") || headerLabel.getText().contains("\u25BE"));
+        });
+    }
+
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for (Component c : root.getComponents()) {
+            if (c instanceof Container child) {
+                layoutTree(child);
+            }
+        }
+    }
+
+    private static JLabel findLabelContaining(Container root, String needle) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JLabel label && label.getText() != null && label.getText().contains(needle)) {
+                return label;
+            }
+            if (c instanceof Container child) {
+                JLabel found = findLabelContaining(child, needle);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 }

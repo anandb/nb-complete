@@ -17,12 +17,27 @@
   `authenticate` is not implemented. A second prompt into a running turn is unverified, so
   mid-turn input queues when steering is unavailable. Verified against Junie 26.12.1 (4289.3)
   with `scripts/probe_acp.py`.
+- **Generic ACP in the harness selector**: the Options **Harness** dropdown now includes
+  **Generic ACP** (`unknown`) for a binary the catalog cannot identify. It is an explicit
+  choice: it survives path edits and is kept even when the binary name matches a catalog
+  harness, instead of falling back to detection.
+- **Unified session startup card**: every new chat now opens with one `StartupInfoBubble` card
+  replacing the separate MCP servers markdown notice and `Posting preamble...` notice. The card
+  starts with **Starting session** and a progress indicator, fills in the confirmed Agent, Model
+  and effort Level, shows Beanbot's embedded server (`nb`) with a filled dot and accepted extra
+  MCP servers as wrapping chips beside a hollow dot (fixing clipped server lists), marks
+  **Startup prompt sent**, folds in any agent startup banner (context files and extensions, also
+  fixing multiline banner-label parsing), and settles to **Session ready**.
 
 ### Changed
 - **Clearer harness names**: the onboarding chooser, README and user guide now use the products'
   names — OpenAI Codex CLI, Gemini CLI, Claude Code, GitHub Copilot CLI, Grok CLI, Kiro CLI,
   Devin CLI, OpenHands CLI, Antigravity CLI, Muse Code, Junie CLI and Hermes Agent — and their
   guide pages are titled the same way.
+- **Wire-derived harness capabilities**: `supportsSessionList`, `supportsSessionSetConfigOption`,
+  `supportsModelSelection`, `supportsAgentList`, whisper and Kiro steer are now derived per
+  connection from the ACP `initialize` handshake and session response instead of static catalog
+  flags.
 - **Session and prompt state**: Stop is limited to a running prompt in the current session; session
   updates and notifications keep their existing session-routing filters. Successful steering joins
   the running turn; turn-gone outcomes restore the draft and clear the tracked turn.
@@ -36,17 +51,28 @@
 - **Help button behavior**: the toolbar help button now flashes only on first installs rather than
   on every upgrade, with its blink duration doubled (`HELP_FLASH_TICKS` 48 -> 96), and opens the
   help menu on both left and right click.
-- **Open as Markdown Project icon**: replaced the document icon (`markdown_project.svg` and
-  `markdown_project_dark.svg`) with a theme-aware open folder carrying `MD`.
-- **Image Fit Width toggle**: right-clicking an inline chat image and selecting **Fit Width** now
-  toggles between stretched fit-width display and the image's original dimensions (with a check
-  mark showing the active state).
+- **Open as Markdown Project and toolbar icons**: replaced the Markdown project document icon
+  (`markdown_project.svg` and `markdown_project_dark.svg`) with a theme-aware open folder
+  carrying `MD`, and scaled up the Markdown project and Jump to File light/dark SVGs inside their
+  24×24 viewBoxes to match the visual height and weight of the other BeanBot toolbar icons.
+- **Toolbar button visibility**: disabled feature buttons (Quick Jump, Stash Diff, Open as
+  Markdown Project) now hide on the BeanBot toolbar instead of staying greyed out, and the
+  support button hides when the holiday doodles option is disabled.
+- **SVG intrinsic sizing and Image Fit Width toggle**: inline SVGs now size from their intrinsic
+  `width`/`height` (or `viewBox`), enlarging vectors under 256 px on both sides until the shorter
+  side reaches 256 px and shrinking larger vectors to the bubble width, rasterizing at the exact
+  display size. Right-clicking an inline chat image and selecting **Fit Width** toggles between
+  scaling the longer side to the bubble width (re-rasterizing SVGs and following later resizes)
+  and the image's original dimensions, with a check mark showing the active state.
 - **Optional renderer discovery & visual guidance**: `ExternalRasterizer` and `EmbeddedImagePane`
   now distinguish missing optional tools from conversion failures — showing actionable install
   hints (for Graphviz, gnuplot, SVG, and WebP) and keeping right-click **Open in Browser** enabled
   on SVG/WebP fallbacks. `PreambleSender` injects a one-line summary of detected IDE-host inline
   renderers at session start (`ExternalToolAvailability`), and the default `preamble.md` now
   encourages diagrams, charts, wireframes, and visual diffs with optional-tool fallback guidance.
+- **Dirac steering status feedback**: `dev.dirac/steering_status` notifications (`queued` and
+  `sent`) now surface on the composer status bar (*Guidance queued for current turn* /
+  *Guidance delivered*) instead of logging only at `FINE`.
 
 ### Fixes
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks
@@ -65,6 +91,16 @@
   fallback, zone-less ISO-8601, and numeric epoch timestamps, plus stamping newly created sessions
   that omit `updatedAt`). The last viewed session per harness is persisted in the H2 database
   (`harness_state`) and restored automatically when reopening the IDE.
+- **Slash-command popup paging**: pressing `Page Up` or `Page Down` while the slash-command
+  autocomplete popup is open now pages through the command list instead of scrolling the editor.
+- **Duplicate `thought_level` config options (Dirac)**: `ConfigPanelController` now binds the
+  thinking dropdown to the primary `thought_level` option (`reasoning_effort`) and skips
+  secondary options (`thinking_budget`), stopping confirmation sends from posting a numeric
+  thinking budget to `reasoning_effort`.
+- **Collapsed activity header chevron and clipping**: the combined **Execution Steps** header now
+  uses SVG chevron icons (`plan-chevron-right.svg` / `plan-chevron-down.svg`) instead of
+  font-dependent Unicode triangles that could render as tofu, and spans the full header row so
+  the trailing `)` is no longer clipped.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
@@ -103,9 +139,7 @@
   crawls through the pane at the typewriter drip rate. Corrupt or oversized payloads keep the
   placeholder instead of an empty gap, and a data URL written inside inline or fenced code
   renders literally as an example. SVG images rasterize through `rsvg-convert` or `inkscape`
-  when either is on PATH, at the size the bubble shows: a vector under 256 px on both sides is
-  enlarged until its shorter side reaches 256, and a longer side shrinks to the bubble width,
-  with the aspect ratio preserved. WebP decodes
+  when either is on PATH, at the bubble width with the aspect ratio preserved. WebP decodes
   through `dwebp` at its native size, gnuplot scripts render at 1024×768, and the bubble scales
   the result down for display; opening in the browser shows the full-size image. ImageMagick
   (`magick`/`convert`) is a fallback for both, tried last. Graphviz DOT
@@ -113,10 +147,8 @@
   engines supported) and gnuplot scripts (`text/x-gnuplot`) are
   accepted too, so an agent can send a graph or plot as source instead of a bitmap. An agent can
   also reference a local file, `![plot](file:///tmp/plot.png)`, so large images stay out of the
-  conversation text; the IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to 10 MB. Right-click
-  an image and choose **Fit Width** to scale its longer side to the bubble width with the
-  aspect ratio kept (a small image grows), or **Open in Browser** for a larger view;
-  browser-renderable formats open from
+  conversation text; the IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to 10 MB. Right-click an
+  image and choose **Open in Browser** for a larger view; browser-renderable formats open from
   the original payload (SVG stays vector), a file reference opens that exact file, and source
   formats open the converted PNG. Without a working converter, the placeholder stays.
 

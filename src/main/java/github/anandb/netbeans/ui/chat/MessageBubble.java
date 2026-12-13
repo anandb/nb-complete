@@ -13,6 +13,7 @@ import java.util.List;
 
 import javax.swing.BoxLayout;
 import javax.swing.Box;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
@@ -88,6 +89,7 @@ public class MessageBubble extends JPanel implements Scrollable {
     private static final int BUBBLE_RADIUS = 22;
     /** Bubble padding; the text panes add their own inset on top of this. */
     private static final int BUBBLE_PAD = 6;
+    private static final int COMPOSITE_CHEVRON_SIZE = 12;
     /**
      * User messages are right-aligned at 96% of the thread width, capped at 1024 px. The avatar
      * shares this width. The assistant bubble has no cap — long answers need the full thread width.
@@ -566,8 +568,9 @@ public class MessageBubble extends JPanel implements Scrollable {
         contentRenderer.setComposite();
         segments.removeAll();
         compositeHeaderLabel = new JLabel();
-        compositeHeaderLabel.setFont(compositeHeaderLabel.getFont().deriveFont(Font.BOLD));
+        compositeHeaderLabel.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
         compositeHeaderLabel.setForeground(ThemeManager.getCurrentTheme().secondary2());
+        compositeHeaderLabel.setIconTextGap(6);
         compositeHeader = new JPanel(new BorderLayout());
         compositeHeader.setOpaque(false);
         compositeHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -575,7 +578,9 @@ public class MessageBubble extends JPanel implements Scrollable {
         compositeHeader.setCursor(new Cursor(Cursor.HAND_CURSOR));
         compositeHeader.setToolTipText(
                 NbBundle.getMessage(UIBundle.class, "HINT_ShowHideExecutionSteps"));
-        compositeHeader.add(compositeHeaderLabel, BorderLayout.WEST);
+        // CENTER rather than WEST so the label spans the row instead of clamping tightly to
+        // preferredSize.width and clipping the trailing ')' under bold metrics.
+        compositeHeader.add(compositeHeaderLabel, BorderLayout.CENTER);
         compositeHeader.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -631,8 +636,16 @@ public class MessageBubble extends JPanel implements Scrollable {
     /** Refreshes the count caption; count follows the type filter, not the group toggle. */
     private void refreshCompositeHeader(int shown) {
         if (compositeHeaderLabel != null) {
-            String arrow = compositeExpanded ? "\u25BE " : "\u25B8 ";
-            compositeHeaderLabel.setText(arrow + executionStepsTitle(shown));
+            String iconName = compositeExpanded ? "plan-chevron-down.svg" : "plan-chevron-right.svg";
+            Icon chevron = ThemeManager.getIcon(iconName, COMPOSITE_CHEVRON_SIZE);
+            String title = executionStepsTitle(shown);
+            if (chevron != null) {
+                compositeHeaderLabel.setIcon(chevron);
+                compositeHeaderLabel.setText(title);
+            } else {
+                compositeHeaderLabel.setIcon(null);
+                compositeHeaderLabel.setText((compositeExpanded ? "v " : "> ") + title);
+            }
         }
     }
 
