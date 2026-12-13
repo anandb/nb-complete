@@ -251,6 +251,27 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   generation or wire turn-end handlers, or the original prompt's completion would be lost.
 - `/steering` (the pi-adapter slash command) is unrelated: it only sets pi's queue-drain mode.
 
+## Form Elicitation (`elicitation/create`)
+
+- Advertise `clientCapabilities.elicitation.form = {}`. Never advertise `url`: the client renders
+  forms only. The router parses the requested JSON Schema into `model/ElicitationRecords` and
+  cancels an unknown mode or malformed schema instead of leaving the agent blocked forever.
+- `PermissionHandler.handleElicitationRequest` defaults to cancel; `AssistantTopComponent`
+  overrides it. `PermissionDialogManager` shares the permission FIFO, and break mode never
+  auto-answers a form: it asks for information, so there is no safe default. A required single
+  select of at most six options renders as 1-click buttons; every other schema renders a
+  validated form with Submit disabled until it passes.
+- `AcpProtocolClient` suspends the idle watchdog for `elicitation/create` exactly as for
+  `session/request_permission`: a user filling in a form is not a dead connection. It completes
+  only the derived request future, so `AcpRequestRouter` propagates that back into the UI's
+  decision future — without it a withdrawn elicitation keeps its form on screen and the composer
+  blocked. The same gap exists for permissions and is deliberately left alone (deferred).
+- The client enforces `required`, `minLength`/`maxLength` and `format` only. It never compiles or
+  matches the schema's `pattern` (agent-supplied regex on the EDT is a freeze), and a property it
+  cannot render — an unsupported type, an array without a choice list, a scalar carrying
+  `enum`/`oneOf`, contradictory bounds, a non-scalar `const` — cancels the whole request rather
+  than answering `accept` with a field missing. See ADR 0049.
+
 ## goose Custom Notifications (`_goose/unstable/session/update`)
 
 - Enable this channel through `clientCapabilities._meta.goose.customNotifications=true`.

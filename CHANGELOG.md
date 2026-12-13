@@ -3,6 +3,15 @@
 ## v1.36.0-SNAPSHOT (Unreleased)
 
 ### Features
+- **ACP form elicitation**: initialize now advertises `clientCapabilities.elicitation.form`, and
+  `elicitation/create` requests render in the permission panel. A required single choice of at
+  most six options is a one-click answer; other schemas render a validated form (required fields,
+  length, format, numeric range and item-count checks) with typed ACP `accept` content. The agent's
+  `pattern` is never matched in the IDE, and a schema that cannot be rendered in full — an
+  unsupported property type, a scalar carrying a choice list, contradictory bounds — answers
+  `cancel` instead of a partial `accept` (ADR 0049). Elicitations share the permission queue but
+  are never auto-answered by break mode, they suspend the idle watchdog while open, and a
+  `$/cancel_request` from the agent closes the form.
 - **Junie harness**: Junie joins the catalog with its `junie --acp=true` entry point. Initialize
   advertises session list/load/resume/fork/close/delete, image and embedded context, MCP servers
   over HTTP/SSE, `_meta.steering` and stable message ids. Steering is verified: a steer into a
