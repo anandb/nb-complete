@@ -1,6 +1,6 @@
 # ADR 0049: Elicitation form validation limits
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Deciders:** Anand Balasubramanian
 - **Related:** `ui/permission/ElicitationFormBuilder`, `manager/AcpRequestRouter#handleCreateElicitation`, `model/ElicitationRecords`, ACP `elicitation/create`
