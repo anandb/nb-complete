@@ -25,10 +25,12 @@ between applications.
 - **Token and cost tracking** for the traffic your harness reports.
 - **Integrated task management** with plain todo.txt repositories.
 
-| | | |
-| :---: | :---: | :---: |
-| <img src="screenshots/chat-with-tool-activity.png" alt="Chat with tool activity, execution steps and a code block" height="430"> | <img src="screenshots/table-rendering.png" alt="Markdown table rendered in a response" height="430"> | <img src="screenshots/harness-selection.png" alt="Coding harness selection listing installed and installable agents" height="430"> |
-| Chat and tool activity | Table rendering | Harness selection |
+| | |
+| :---: | :---: |
+| <img src="screenshots/chat-with-tool-activity.png" alt="Chat with tool activity, execution steps and a code block" height="430"> | <img src="screenshots/inline-math-and-plot.png" alt="Inline LaTeX math and 3D gnuplot surface rendered in a chat response" height="430"> |
+| Chat and tool activity | Inline math and gnuplot plots |
+| <img src="screenshots/table-rendering.png" alt="Markdown table rendered in a response" height="430"> | <img src="screenshots/harness-selection.png" alt="Coding harness selection listing installed and installable agents" height="430"> |
+| Table rendering | Harness selection |
 
 ---
 
@@ -52,7 +54,7 @@ between applications.
 - Attach project files as references the agent reads itself, or embed external files from the paperclip, a paste or an editor action.
 - Save any response, thought or tool pane to a folder as Markdown.
 - Manage sessions, rename, archive, reload and export conversations.
-- Rich rendering for Markdown, tables and code blocks.
+- Rich rendering for Markdown, tables, code blocks, inline LaTeX math, images, Graphviz diagrams and gnuplot plots.
 
 ### IDE integration
 
