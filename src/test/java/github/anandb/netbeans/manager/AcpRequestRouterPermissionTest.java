@@ -104,6 +104,23 @@ class AcpRequestRouterPermissionTest {
     }
 
     @Test
+    void withdrawnPermissionClosesTheOpenDialog() throws Exception {
+        AtomicReference<CompletableFuture<String>> onScreen = new AtomicReference<>();
+        AcpRequestRouter router = new AcpRequestRouter();
+        router.setPermissionHandler((sessionId, params, response) -> onScreen.set(response));
+        CompletableFuture<JsonNode> outer = router.handleRequestPermission(request());
+        SwingUtilities.invokeAndWait(() -> { });
+        assertFalse(onScreen.get().isDone(), "the dialog is still waiting on the user");
+
+        // $/cancel_request completes the request's future, not the one the UI holds. Without the
+        // propagation the dialog stays open, blocks every send, and never drains the queue.
+        outer.completeExceptionally(new RuntimeException("withdrawn"));
+
+        assertEquals("reject", onScreen.get().get(5, TimeUnit.SECONDS),
+                "a withdrawn permission must close the dialog instead of wedging the UI");
+    }
+
+    @Test
     void snakeCaseSessionIdReachesPermissionHandler() throws Exception {
         AtomicReference<String> receivedSession = new AtomicReference<>();
         AcpRequestRouter router = new AcpRequestRouter();

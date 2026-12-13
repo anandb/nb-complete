@@ -262,10 +262,13 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   select of at most six options renders as 1-click buttons; every other schema renders a
   validated form with Submit disabled until it passes.
 - `AcpProtocolClient` suspends the idle watchdog for `elicitation/create` exactly as for
-  `session/request_permission`: a user filling in a form is not a dead connection. It completes
-  only the derived request future, so `AcpRequestRouter` propagates that back into the UI's
-  decision future — without it a withdrawn elicitation keeps its form on screen and the composer
-  blocked. The same gap exists for permissions and is deliberately left alone (deferred).
+  `session/request_permission`: a user filling in a form is not a dead connection.
+- `$/cancel_request` completes the **derived** future the router returned (`response.thenApply(...)`),
+  never the decision future the UI holds. Both `handleRequestPermission` and
+  `handleCreateElicitation` therefore watch their own derived future and push the withdrawal back
+  into the decision (`"reject"` / `ElicitationOutcome.cancel()`): without that the dialog or form
+  stays on screen, `isPermissionPending()` blocks every send, and a withdrawn request still queued
+  behind it gets surfaced. Do not rely on upstream propagation — `CompletableFuture` has none.
 - The client enforces `required`, `minLength`/`maxLength` and `format` only. It never compiles or
   matches the schema's `pattern` (agent-supplied regex on the EDT is a freeze), and a property it
   cannot render — an unsupported type, an array without a choice list, a scalar carrying

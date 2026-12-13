@@ -245,7 +245,7 @@ class AcpRequestRouter {
             response.complete("reject");
         }
 
-        return response.thenApply(optionId -> {
+        CompletableFuture<JsonNode> result = response.thenApply(optionId -> {
             ObjectNode res = MAPPER.createObjectNode();
 
             // Map common internal IDs to standard ACP ones if needed
@@ -296,6 +296,18 @@ class AcpRequestRouter {
 
             return res;
         });
+        // The protocol layer completes only this derived future when the agent withdraws the
+        // request ($/cancel_request): a CompletableFuture does not propagate upstream, so the
+        // dialog the user is looking at stays open, blocks every send through
+        // isPermissionPending(), and a withdrawn request still queued behind it gets surfaced.
+        // Pushing the withdrawal back into the decision future is what closes the panel and
+        // lets the queue drain.
+        result.whenComplete((node, error) -> {
+            if (error != null) {
+                response.complete("reject");
+            }
+        });
+        return result;
     }
 
     /**
