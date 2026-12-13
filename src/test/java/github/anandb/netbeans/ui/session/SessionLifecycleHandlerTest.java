@@ -48,6 +48,8 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.assistant.MiniAssistantDialog;
+import github.anandb.netbeans.ui.assistant.McpCardView;
+import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.chat.PlanPanel;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
@@ -620,45 +622,50 @@ class SessionLifecycleHandlerTest {
     }
 
     @Test
-    void preambleStartedPostsNoticeCardForCurrentSession() throws Exception {
+    void preambleStartedMarksStartupCardForCurrentSession() throws Exception {
         setUpMocks(false);
         stubCurrent("sess-1");
+        StartupInfoBubble card = mock(StartupInfoBubble.class);
+        when(chatPanel.startupCard()).thenReturn(card);
         SessionLifecycleHandler handler = newHandler();
 
         handler.onPreambleStarted("sess-1");
         flushEdt();
 
-        ArgumentCaptor<ProcessedMessage> bubble =
-                ArgumentCaptor.forClass(ProcessedMessage.class);
-        verify(chatPanel).addMessage(bubble.capture());
-        assertEquals(MessageType.notice, bubble.getValue().messageType(),
-                "the preamble marker must render in the notice card, not as bare info text");
+        verify(card).markPromptSent();
+        verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
     }
 
     @Test
-    void preambleStartedSkippedWhenMcpCardShownForSameSession() throws Exception {
+    void mcpStatusAndPreambleShareStartupCardAndSettleOnDone() throws Exception {
         setUpMocks(false);
         stubCurrent("sess-1");
+        StartupInfoBubble card = mock(StartupInfoBubble.class);
+        when(chatPanel.startupCard()).thenReturn(card);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onMcpServersStatus(new McpSessionStatus("sess-1", List.of(), false, false, false, 0));
+        handler.onPreambleStarted("sess-1");
+        handler.onPreambleDone();
+        flushEdt();
+
+        verify(card).setMcp(any(McpCardView.class));
+        verify(card).markPromptSent();
+        verify(chatPanel).settleStartupCard();
+        verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
+    }
+
+    @Test
+    void preambleAndMcpStatusDroppedWhenUserSwitchedSessions() throws Exception {
+        setUpMocks(false);
+        stubCurrent("sess-2");
         SessionLifecycleHandler handler = newHandler();
 
         handler.onMcpServersStatus(new McpSessionStatus("sess-1", List.of(), false, false, false, 0));
         handler.onPreambleStarted("sess-1");
         flushEdt();
 
-        ArgumentCaptor<ProcessedMessage> bubble = ArgumentCaptor.forClass(ProcessedMessage.class);
-        verify(chatPanel).addMessage(bubble.capture());
-        assertEquals(1, bubble.getAllValues().size(), "only the MCP card may be posted");
-    }
-
-    @Test
-    void preambleStartedDroppedWhenUserSwitchedSessions() throws Exception {
-        setUpMocks(false);
-        stubCurrent("sess-2");
-        SessionLifecycleHandler handler = newHandler();
-
-        handler.onPreambleStarted("sess-1");
-        flushEdt();
-
+        verify(chatPanel, never()).startupCard();
         verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
     }
 

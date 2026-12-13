@@ -385,6 +385,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                                 configFuture.completeExceptionally(ex);
                                 return;
                             }
+                            if (sessionId.equals(sessionService.get().getCurrentSessionId())) {
+                                chatPanel.startupCard().setSelection(new StartupInfoBubble.Selection(
+                                        configPanelController.selectedModeName(),
+                                        configPanelController.selectedModelName(),
+                                        configPanelController.selectedThinkingName()));
+                            }
                             // setSessionConfigOption performs pipe I/O — keep it
                             // off the EDT. Complete the gate only after the sends
                             // finish so the preamble starts with config applied.

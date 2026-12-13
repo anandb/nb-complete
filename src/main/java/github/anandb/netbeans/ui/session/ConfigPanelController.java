@@ -345,6 +345,29 @@ public class ConfigPanelController {
 
     public JComboBox<ConfigItem> getThinkingCombo() { return thinkingCombo; }
 
+    /** Display name selected in the mode/agent combo, or {@code null} when unset or a placeholder. */
+    public String selectedModeName() {
+        return selectedDisplayName(modeCombo);
+    }
+
+    /** Display name selected in the model combo, or {@code null} when unset or a placeholder. */
+    public String selectedModelName() {
+        return selectedDisplayName(modelCombo);
+    }
+
+    /** Display name selected in the thinking/effort combo, or {@code null} when unset or a placeholder. */
+    public String selectedThinkingName() {
+        return selectedDisplayName(thinkingCombo);
+    }
+
+    private static String selectedDisplayName(JComboBox<ConfigItem> combo) {
+        if (combo.getSelectedItem() instanceof ConfigItem item
+                && item.value() != null && !item.value().isBlank()) {
+            return item.name();
+        }
+        return null;
+    }
+
     /** Prevents SSE/RPC-triggered combo repopulation while user picks model/level. */
     public void setConfigConfirmActive(boolean active) { this.configConfirmActive = active; }
 

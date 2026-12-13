@@ -86,6 +86,8 @@ public class ChatThreadPanel extends JPanel {
 
     // --- UI components ---
     private final JPanel messagesContainer;
+    /** The startup card of the session on screen; EDT only, see {@link #startupCard()}. */
+    private StartupInfoBubble sessionStartCard;
     private final JScrollPane scrollPane;
     private final JLayeredPane layeredPane;
     private final JProgressBar sessionProgressBar;
@@ -457,18 +459,60 @@ public class ChatThreadPanel extends JPanel {
         trimMessages();
     }
 
-    /** Adds a compact startup info bubble instead of a regular message bubble. */
+    /**
+     * Shows the agent's own startup banner on the session's startup card. The banner folds into the
+     * card the session already has; a replayed session has none yet, so it gets a banner-only card.
+     */
     private void addStartupInfoBubble(String text, boolean wasAtBottom) {
-        SwingUtilities.invokeLater(() -> {
-            StartupInfoBubble bubble = new StartupInfoBubble(text);
-            bubble.setVisible(!MessageFilterManager.isTypeHidden("assistant"));
-            messagesContainer.add(bubble);
-            messagesContainer.add(Box.createVerticalStrut(4));
-            messagesContainer.revalidate();
-            if (wasAtBottom) {
-                scrollController.scrollToBottom(true);
-            }
-        });
+        StartupInfoBubble existing = currentStartupCard();
+        if (existing != null) {
+            existing.setBanner(text);
+            return;
+        }
+        StartupInfoBubble bubble = new StartupInfoBubble(text);
+        bubble.setVisible(!MessageFilterManager.isTypeHidden("assistant"));
+        placeStartupCard(bubble, wasAtBottom);
+    }
+
+    /**
+     * The startup card of the session on screen, created on first use. Call on the EDT. A
+     * card already holding only the agent's banner is turned into the session's card, so the
+     * session and the agent share one card whichever of them speaks first.
+     */
+    public StartupInfoBubble startupCard() {
+        StartupInfoBubble card = currentStartupCard();
+        if (card == null) {
+            card = new StartupInfoBubble();
+            placeStartupCard(card, scrollController.isAtBottom());
+        } else {
+            card.beginSession();
+            card.setVisible(true);
+        }
+        return card;
+    }
+
+    /** Settles the startup card if one is on screen; never creates one. Call on the EDT. */
+    public void settleStartupCard() {
+        StartupInfoBubble card = currentStartupCard();
+        if (card != null) {
+            card.markReady();
+        }
+    }
+
+    /** The startup card still on screen, or {@code null} once the thread was cleared or rebuilt. */
+    private StartupInfoBubble currentStartupCard() {
+        StartupInfoBubble card = sessionStartCard;
+        return card != null && card.getParent() == messagesContainer ? card : null;
+    }
+
+    private void placeStartupCard(StartupInfoBubble card, boolean wasAtBottom) {
+        sessionStartCard = card;
+        messagesContainer.add(card);
+        messagesContainer.add(Box.createVerticalStrut(4));
+        messagesContainer.revalidate();
+        if (wasAtBottom) {
+            scrollController.scrollToBottom(true);
+        }
     }
 
     /** Process message sections on EDT (shared by addMessage and setMessages). */
@@ -1351,6 +1395,7 @@ public class ChatThreadPanel extends JPanel {
             seenMessageIdsBySession.clear();
             stopStreaming();
             messagesContainer.removeAll();
+            sessionStartCard = null;
             // Chat content may be taller than the viewport; only the welcome screen tracks its height.
             messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
             scrollController.unfixAllMouseWheel();
@@ -1451,14 +1496,24 @@ public class ChatThreadPanel extends JPanel {
                 if (pm.isIgnorable()) continue;
                 String text = pm.text();
                 if (text == null) text = "";
-                // Replace first user message if it matches critical rules verbatim.
+                // Replace first user message if it matches critical rules verbatim, or drop it
+                // when a live startup card already marks the startup prompt for this session.
                 if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
+                    seenFirstUserMsg[0] = true;
+                    StartupInfoBubble activeCard = currentStartupCard();
+                    if (activeCard != null && activeCard.phase() != StartupInfoBubble.Phase.NONE) {
+                        continue;
+                    }
                     pm = ProcessedMessage.createInfo(
                             NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"));
                     text = pm.text();
-                    seenFirstUserMsg[0] = true;
                 } else if (pm.messageType().isUser()) {
                     seenFirstUserMsg[0] = true;
+                }
+                // Fold buffered agent startup banners into the startup card rather than raw markdown.
+                if (pm.messageType().isAssistant() && StartupInfoBubble.isStartupMessage(text)) {
+                    addStartupInfoBubble(text, false);
+                    continue;
                 }
                 // Per-message guard: one malformed bubble must not abort the
                 // chunk chain — an uncaught throw here would leave

@@ -6,13 +6,18 @@ import java.util.List;
 import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.assistant.McpCardView;
+import github.anandb.netbeans.ui.assistant.McpCardView.Kind;
+import github.anandb.netbeans.ui.assistant.McpCardView.Row;
 
 import org.openide.util.NbBundle;
 
 /**
- * Renders the MCP receipt as the plain text of one info bubble: a title line, the embedded
- * server and any problem rows, one grouped row for accepted extras, and — only when something
- * was actually posted — the footer that says so.
+ * Turns the MCP receipt into {@link McpCardView} — the rows the startup card draws — and into the
+ * plain markdown of one info bubble for places that cannot draw the card.
+ *
+ * <p>The view holds a title, the embedded server and any problem rows, one grouped row for
+ * accepted extras, and — only when something was actually posted — the footnote that says so.</p>
  *
  * <p>Pure and headless-testable. Every fixed word comes from the bundle, and no field of the
  * status can carry a token: {@code McpServerStatus.detail} is built with its query string
@@ -27,26 +32,61 @@ final class McpStatusText {
     private McpStatusText() {
     }
 
+    /** The receipt as plain markdown. */
     static String render(McpSessionStatus status) {
+        return markdown(view(status));
+    }
+
+    /** The receipt as the rows the startup card draws. */
+    static McpCardView view(McpSessionStatus status) {
         List<McpServerStatus> servers = status.servers();
         if (!status.harnessAcceptsMcp()) {
-            return message("INFO_McpHarnessUnsupported");
+            return McpCardView.note(message("INFO_McpHarnessUnsupported"));
         }
         if (status.rejected()) {
             String title = servers.isEmpty()
                     ? null : message("INFO_McpTitleSome", 0, servers.size());
-            return joinLines(title, rejectedRows(servers), message("INFO_McpFooterRejected"));
+            List<Row> rows = new ArrayList<>();
+            for (McpServerStatus server : servers) {
+                rows.add(problemRow(server));
+            }
+            return new McpCardView(title, rows, message("INFO_McpFooterRejected"));
         }
         if (servers.isEmpty()) {
-            return status.disabledForProcess()
+            return McpCardView.note(status.disabledForProcess()
                     ? message("INFO_McpDisabledForProcess")
-                    : message("INFO_McpNoneAttached");
+                    : message("INFO_McpNoneAttached"));
         }
         String title = allAttached(servers)
                 ? message("INFO_McpTitleAll", servers.size())
                 : message("INFO_McpTitleSome", attachedCount(servers), servers.size());
         String footer = status.postedCount() > 0 ? message("INFO_McpFooterPosted") : null;
-        return joinLines(title, acceptedRows(servers), footer);
+        return new McpCardView(title, acceptedRows(servers), footer);
+    }
+
+    private static String markdown(McpCardView view) {
+        StringBuilder bullets = new StringBuilder();
+        List<String> notes = new ArrayList<>();
+        for (Row row : view.rows()) {
+            switch (row.kind()) {
+                case NOTE -> notes.add(row.text());
+                case ATTENTION -> appendBullet(bullets, ATTENTION + " " + row.text());
+                case ACCEPTED -> appendBullet(bullets, String.join(", ", row.chips()));
+                case READY -> appendBullet(bullets, row.text());
+            }
+        }
+        String title = view.title() == null ? null : "**" + view.title() + "**";
+        List<String> parts = new ArrayList<>();
+        parts.add(title);
+        parts.add(bullets.toString());
+        parts.addAll(notes);
+        parts.add(view.footer());
+        return joinLines(parts.toArray(new String[0]));
+    }
+
+    private static void appendBullet(StringBuilder text, String line) {
+        startLine(text);
+        text.append(BULLET).append(line);
     }
 
     private static boolean allAttached(List<McpServerStatus> servers) {
@@ -61,30 +101,21 @@ final class McpStatusText {
         return state == McpServerStatus.State.READY || state == McpServerStatus.State.ATTACHED;
     }
 
-    /** Every configured server on its own row: the rejected receipt must name what was dropped. */
-    private static String rejectedRows(List<McpServerStatus> servers) {
-        StringBuilder text = new StringBuilder();
-        for (McpServerStatus server : servers) {
-            appendProblem(text, server);
-        }
-        return text.toString();
-    }
-
     /**
      * Problem rows first, then the embedded server, then one grouped row for accepted
      * extras: the header already states their state, and the model carries no per-extra
      * detail to show.
      */
-    private static String acceptedRows(List<McpServerStatus> servers) {
-        StringBuilder text = new StringBuilder();
+    private static List<Row> acceptedRows(List<McpServerStatus> servers) {
+        List<Row> rows = new ArrayList<>();
         for (McpServerStatus server : servers) {
             if (!isGreen(server.state())) {
-                appendProblem(text, server);
+                rows.add(problemRow(server));
             }
         }
         for (McpServerStatus server : servers) {
             if (isGreen(server.state()) && isEmbedded(server)) {
-                appendOnline(text, server);
+                rows.add(Row.of(Kind.READY, stateLine(server)));
             }
         }
         List<String> grouped = new ArrayList<>();
@@ -94,34 +125,22 @@ final class McpStatusText {
             }
         }
         if (!grouped.isEmpty()) {
-            startLine(text);
-            text.append(BULLET).append(String.join(", ", grouped));
+            rows.add(Row.chips(grouped));
         }
-        return text.toString();
+        return rows;
     }
 
     private static boolean isEmbedded(McpServerStatus server) {
         return "nb".equals(server.name());
     }
 
-    private static void appendProblem(StringBuilder text, McpServerStatus server) {
-        startLine(text);
-        text.append(BULLET)
-                .append(ATTENTION)
-                .append(' ')
-                .append(displayName(server))
-                .append(" · ")
-                .append(stateWord(server.state()));
-        String detail = detail(server);
-        if (!detail.isEmpty()) {
-            text.append(" · ").append(detail);
-        }
+    private static Row problemRow(McpServerStatus server) {
+        return Row.of(Kind.ATTENTION, stateLine(server));
     }
 
-    /** The embedded server's own row: no check mark, the state word carries it. */
-    private static void appendOnline(StringBuilder text, McpServerStatus server) {
-        startLine(text);
-        text.append(BULLET)
+    /** {@code name · state}, plus {@code · detail} when the server has one. */
+    private static String stateLine(McpServerStatus server) {
+        StringBuilder text = new StringBuilder()
                 .append(displayName(server))
                 .append(" · ")
                 .append(stateWord(server.state()));
@@ -129,6 +148,7 @@ final class McpStatusText {
         if (!detail.isEmpty()) {
             text.append(" · ").append(detail);
         }
+        return text.toString();
     }
 
     private static void startLine(StringBuilder text) {

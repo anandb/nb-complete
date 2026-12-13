@@ -12,6 +12,8 @@ import org.openide.util.NbBundle;
 import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.model.McpSessionStatus;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.assistant.McpCardView;
+import github.anandb.netbeans.ui.assistant.McpCardView.Kind;
 
 class McpStatusTextTest {
 
@@ -23,7 +25,7 @@ class McpStatusTextTest {
                 attached("playwright", "stdio"),
                 attached("context7", "http")), true, false, false, 4));
 
-        String expected = msg("INFO_McpTitleAll", 4)
+        String expected = "**" + msg("INFO_McpTitleAll", 4) + "**"
                 + "\n\n- " + msg("INFO_McpServerNb") + " · " + msg("INFO_McpStateReady")
                 + " · http://127.0.0.1:51234/mcp"
                 + "\n- laravel-boost, playwright, context7"
@@ -39,7 +41,7 @@ class McpStatusTextTest {
                 failed("playwright", "stdio", "ENOENT: npx not found")), true, false, false, 3));
 
         String[] lines = text.split("\n");
-        assertEquals(msg("INFO_McpTitleSome", 2, 3), lines[0]);
+        assertEquals("**" + msg("INFO_McpTitleSome", 2, 3) + "**", lines[0]);
         assertEquals("", lines[1]);
         assertTrue(lines[2].startsWith("- ! playwright"), "the problem row is first");
         assertTrue(lines[2].contains("ENOENT"), "the failure reason is one line in the row");
@@ -64,7 +66,7 @@ class McpStatusTextTest {
         String text = McpStatusText.render(new McpSessionStatus("s1", List.of(
                 notAttached("nb", "http"), notAttached("laravel-boost", "stdio")), true, true, false, 0));
 
-        assertEquals(msg("INFO_McpTitleSome", 0, 2)
+        assertEquals("**" + msg("INFO_McpTitleSome", 0, 2) + "**"
                 + "\n\n- ! " + msg("INFO_McpServerNb") + " · " + msg("INFO_McpStateNotAttached")
                 + "\n- ! laravel-boost · " + msg("INFO_McpStateNotAttached")
                 + "\n\n" + msg("INFO_McpFooterRejected"), text);
@@ -86,6 +88,33 @@ class McpStatusTextTest {
     void aLatchFromAnEarlierRejectionSaysSo() {
         assertEquals(msg("INFO_McpDisabledForProcess"),
                 McpStatusText.render(new McpSessionStatus("s1", List.of(), true, false, true, 0)));
+    }
+
+    @Test
+    void viewExposesPlainTitleVerifiedRowAndChipNames() {
+        McpCardView view = McpStatusText.view(new McpSessionStatus("s1", List.of(
+                ready("nb", "http", "http://127.0.0.1:15090/mcp"),
+                attached("dukeoff", "stdio"),
+                attached("svgrepo", "stdio")), true, false, false, 3));
+
+        assertEquals(msg("INFO_McpTitleAll", 3), view.title());
+        assertEquals(2, view.rows().size());
+        assertEquals(Kind.READY, view.rows().get(0).kind());
+        assertTrue(view.rows().get(0).text().contains("127.0.0.1:15090/mcp"));
+        assertEquals(Kind.ACCEPTED, view.rows().get(1).kind());
+        assertEquals(List.of("dukeoff", "svgrepo"), view.rows().get(1).chips());
+        assertEquals(msg("INFO_McpFooterPosted"), view.footer());
+    }
+
+    @Test
+    void viewTurnsUnsupportedHarnessIntoSingleNote() {
+        McpCardView view = McpStatusText.view(new McpSessionStatus("s1", List.of(), false, false, false, 0));
+
+        assertEquals(null, view.title());
+        assertEquals(null, view.footer());
+        assertEquals(1, view.rows().size());
+        assertEquals(Kind.NOTE, view.rows().get(0).kind());
+        assertEquals(msg("INFO_McpHarnessUnsupported"), view.rows().get(0).text());
     }
 
     private static String msg(String key, Object... args) {

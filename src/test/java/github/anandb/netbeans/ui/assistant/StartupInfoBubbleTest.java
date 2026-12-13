@@ -1,0 +1,167 @@
+package github.anandb.netbeans.ui.assistant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
+
+import org.junit.jupiter.api.Test;
+import org.openide.util.NbBundle;
+
+import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.assistant.McpCardView.Kind;
+import github.anandb.netbeans.ui.assistant.McpCardView.Row;
+import github.anandb.netbeans.ui.assistant.StartupInfoBubble.Phase;
+import github.anandb.netbeans.ui.assistant.StartupInfoBubble.Selection;
+import github.anandb.netbeans.ui.components.WrapLayout;
+
+class StartupInfoBubbleTest {
+
+    @Test
+    void newSessionStartsWithSpinnerAndSettlesToReady() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+
+            assertEquals(Phase.STARTING, card.phase());
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Starting")));
+            assertEquals(1, findOfType(card, JProgressBar.class).size());
+
+            card.markReady();
+
+            assertEquals(Phase.READY, card.phase());
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Ready")));
+            assertFalse(labelTexts(card).contains(msg("StartupInfoBubble.Starting")));
+            assertTrue(findOfType(card, JProgressBar.class).isEmpty(), "spinner must stop and disappear when ready");
+        });
+    }
+
+    @Test
+    void rendersSelectionMcpChipsPromptAndBannerOnOneCard() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setSelection(new Selection("Build", "gpt-5", "High"));
+            card.setMcp(new McpCardView(
+                    "MCP servers · 6 accepted",
+                    List.of(
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukeoff", "svgrepo", "context7", "graymatter", "springinitializr"))),
+                    "Accepted at session/new; whether each server connected is not reported."));
+            card.markPromptSent();
+            card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
+
+            List<String> texts = labelTexts(card);
+            assertTrue(card.hasBanner());
+            assertTrue(texts.contains("pi v0.84.4"));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Agent")));
+            assertTrue(texts.contains("Build"));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Model")));
+            assertTrue(texts.contains("gpt-5"));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Level")));
+            assertTrue(texts.contains("High"));
+            assertTrue(texts.contains("MCP servers · 6 accepted"));
+            assertTrue(texts.contains("dukeoff"));
+            assertTrue(texts.contains("springinitializr"));
+            assertTrue(texts.contains(msg("StartupInfoBubble.PromptSent")));
+            assertTrue(texts.stream().anyMatch(t -> t.contains("AGENTS.md")));
+            assertTrue(texts.stream().anyMatch(t -> t.contains("mcp-adapter")));
+        });
+    }
+
+    @Test
+    void omitsBlankSelectionFields() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setSelection(new Selection(null, "claude-sonnet", " "));
+
+            List<String> texts = labelTexts(card);
+            assertFalse(texts.contains(msg("StartupInfoBubble.Agent")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Model")));
+            assertTrue(texts.contains("claude-sonnet"));
+            assertFalse(texts.contains(msg("StartupInfoBubble.Level")));
+        });
+    }
+
+    @Test
+    void bannerOnlyCardUpgradesToSessionCardWhenSessionBegins() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble(
+                    "pi v0.84.4\n## Context\n- AGENTS.md\n## Extensions\n- ext1\n");
+
+            assertEquals(Phase.NONE, card.phase());
+            assertTrue(findOfType(card, JProgressBar.class).isEmpty());
+            assertTrue(labelTexts(card).contains("pi v0.84.4"));
+
+            card.beginSession();
+
+            assertEquals(Phase.STARTING, card.phase());
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Starting")));
+            assertTrue(labelTexts(card).contains("pi v0.84.4"));
+            assertEquals(1, findOfType(card, JProgressBar.class).size());
+        });
+    }
+
+    @Test
+    void wrapLayoutWrapsChipsAcrossRowsWhenWidthIsNarrow() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel panel = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
+            List<String> names = List.of("dukeoff", "svgrepo", "context7", "graymatter", "springinitializr");
+            for (String name : names) {
+                JLabel chip = new JLabel(name);
+                chip.setPreferredSize(new Dimension(110, 20));
+                panel.add(chip);
+            }
+
+            panel.setSize(new Dimension(800, 100));
+            int wideHeight = panel.getPreferredSize().height;
+
+            panel.setSize(new Dimension(260, 100));
+            int narrowHeight = panel.getPreferredSize().height;
+
+            assertTrue(narrowHeight > wideHeight * 2,
+                    "5 x 110px chips in 260px must wrap onto 3 rows instead of clipping (wide="
+                            + wideHeight + ", narrow=" + narrowHeight + ")");
+        });
+    }
+
+    private static List<String> labelTexts(Container root) {
+        List<String> texts = new ArrayList<>();
+        for (JLabel label : findOfType(root, JLabel.class)) {
+            if (label.getText() != null) {
+                texts.add(label.getText());
+            }
+        }
+        return texts;
+    }
+
+    private static <T extends Component> List<T> findOfType(Container root, Class<T> type) {
+        List<T> found = new ArrayList<>();
+        collect(root, type, found);
+        return found;
+    }
+
+    private static <T extends Component> void collect(Container root, Class<T> type, List<T> out) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)) {
+                out.add(type.cast(c));
+            }
+            if (c instanceof Container child) {
+                collect(child, type, out);
+            }
+        }
+    }
+
+    private static String msg(String key) {
+        return NbBundle.getMessage(UIBundle.class, key);
+    }
+}

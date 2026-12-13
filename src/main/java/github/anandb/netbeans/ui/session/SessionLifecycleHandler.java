@@ -103,10 +103,6 @@ public class SessionLifecycleHandler implements SessionListener {
      *  Keeps the progress bar visible until the preamble turn ends. */
     private volatile boolean pendingPreambleResponse = false;
 
-    /** Session whose MCP servers card was last posted. The card already marks the start of a new
-     *  session, so the "Posting preamble..." notice is redundant for the same session. */
-    private volatile String mcpCardSessionId;
-
     /** True while the WelcomeScreen (session-list view) is displayed instead of chat messages.
      *  Set when onSessionListUpdated shows the WelcomeScreen; cleared when a session is loaded.
      *  Used to restore the chat panel when archived sessions become visible via the toggle. */
@@ -511,6 +507,7 @@ public class SessionLifecycleHandler implements SessionListener {
             SwingUtilities.invokeLater(() -> {
                 chatPanel.setSessionLoading(false);
                 chatPanel.flushSessionBuffer();
+                chatPanel.settleStartupCard();
             });
         }
 
@@ -765,23 +762,18 @@ public class SessionLifecycleHandler implements SessionListener {
             // fires) would otherwise keep the preamble response buffered until
             // the session is reloaded.
             chatPanel.flushSessionBuffer();
+            chatPanel.settleStartupCard();
         });
     }
 
     @Override
     public void onPreambleStarted(String sessionId) {
-        if (sessionId != null && sessionId.equals(mcpCardSessionId)) {
-            return;
-        }
-        runForSession(sessionId, () -> chatPanel.addMessage(ProcessedMessage.createNotice(
-                NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"))));
+        runForSession(sessionId, () -> chatPanel.startupCard().markPromptSent());
     }
 
     @Override
     public void onMcpServersStatus(McpSessionStatus status) {
-        mcpCardSessionId = status.sessionId();
-        runForSession(status.sessionId(), () -> chatPanel.addMessage(
-                ProcessedMessage.createNotice(McpStatusText.render(status))));
+        runForSession(status.sessionId(), () -> chatPanel.startupCard().setMcp(McpStatusText.view(status)));
     }
 
     @Override
@@ -999,6 +991,7 @@ public class SessionLifecycleHandler implements SessionListener {
             endTurn(sessionService.get().getCurrentSessionId());
             chatPanel.setSessionLoading(false);
             chatPanel.stopStreaming();
+            chatPanel.settleStartupCard();
             chatPanel.addMessage(ProcessedMessage.createError(
                 MessageType.error_response,
                 NbBundle.getMessage(UIBundle.class, "STATUS_Error", message),
