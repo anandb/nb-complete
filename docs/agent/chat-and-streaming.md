@@ -261,6 +261,12 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   auto-answers a form: it asks for information, so there is no safe default. A required single
   select of at most six options renders as 1-click buttons; every other schema renders a
   validated form with Submit disabled until it passes.
+- Both surfaces render the form from the one `ui/permission/ElicitationCard`: the sidebar puts
+  the fields and buttons in its own hosts, the mini assistant puts them in the same strip its
+  permission requests use (fields scroll under a height cap). The manager reaches the mini
+  window through `getInstanceIfCreated()`, never `getInstance()`, so a closed window is not
+  constructed just to be updated; when it is showing, the manager skips the focus activation
+  the permission path already skips.
 - `AcpProtocolClient` suspends the idle watchdog for `elicitation/create` exactly as for
   `session/request_permission`: a user filling in a form is not a dead connection.
 - `$/cancel_request` completes the **derived** future the router returned (`response.thenApply(...)`),

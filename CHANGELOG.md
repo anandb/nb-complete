@@ -11,7 +11,8 @@
   unsupported property type, a scalar carrying a choice list, contradictory bounds — answers
   `cancel` instead of a partial `accept` (ADR 0049). Elicitations share the permission queue but
   are never auto-answered by break mode, they suspend the idle watchdog while open, and a
-  `$/cancel_request` from the agent closes the form.
+  `$/cancel_request` from the agent closes the form. The mini assistant shows the same form in
+  its own strip, so an open mini window does not have to be closed to answer one.
 - **Junie harness**: Junie joins the catalog with its `junie --acp=true` entry point. Initialize
   advertises session list/load/resume/fork/close/delete, image and embedded context, MCP servers
   over HTTP/SSE, `_meta.steering` and stable message ids. Steering is verified: a steer into a

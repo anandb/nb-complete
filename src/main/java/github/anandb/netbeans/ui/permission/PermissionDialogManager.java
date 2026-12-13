@@ -313,16 +313,24 @@ public final class PermissionDialogManager {
         Runnable showTask = () -> {
             try {
                 permissionPanel.showElicitation(request, response);
-                if (activateCallback != null) {
-                    activateCallback.run();
+                MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstanceIfCreated();
+                if (miniDialog != null) {
+                    miniDialog.showElicitation(request, response);
                 }
                 response.whenComplete((res, err) -> SwingUtilities.invokeLater(() -> {
                     if (activeRequest != null && activeRequest.elicitation() == response) {
                         activeRequest = null;
                     }
                     permissionPanel.slideClose();
+                    if (miniDialog != null) {
+                        miniDialog.hideElicitation();
+                    }
                     processNextRequest();
                 }));
+                boolean miniDialogShowing = miniDialog != null && miniDialog.isShowing();
+                if (!miniDialogShowing && activateCallback != null) {
+                    activateCallback.run();
+                }
             } catch (RuntimeException ex) {
                 LOG.severe("Failed to show elicitation request", ex);
                 if (activeRequest != null && activeRequest.elicitation() == response) {
@@ -482,6 +490,10 @@ public final class PermissionDialogManager {
         MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstance();
         if (miniDialog != null) {
             miniDialog.hidePermissionRequest();
+        }
+        MiniAssistantDialog elicitationDialog = MiniAssistantDialog.getInstanceIfCreated();
+        if (elicitationDialog != null) {
+            elicitationDialog.hideElicitation();
         }
         SwingUtilities.invokeLater(() -> {
             PendingRequest req;

@@ -44,9 +44,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
-import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
-import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
@@ -429,51 +427,15 @@ public final class PermissionRequestPanel extends JPanel {
         currentFileChanges = null;
         fileChangesFuture = null;
 
-        ElicitationFormBuilder builder = new ElicitationFormBuilder(request);
-        boolean fastPath = builder.isSingleChoiceFastPath();
-        if (!fastPath) {
-            contentBlocks.add(builder.build());
+        ElicitationCard card = new ElicitationCard(request);
+        card.setOutcomeHandler(this::completeElicitation);
+        if (card.form() != null) {
+            contentBlocks.add(card.form());
         }
 
-        ColorTheme theme = ThemeManager.getCurrentTheme();
         buttonPanel.removeAll();
-        if (fastPath) {
-            ElicitationProperty only = builder.singleProperty();
-            for (EnumOption option : builder.fastPathOptions()) {
-                String label = option.title() != null && !option.title().isBlank()
-                        ? option.title() : option.value();
-                JButton button = createButton(label, theme.permissionGrantFg(),
-                        theme.permissionGrantBg(), theme.permissionGrantBorder());
-                if (option.description() != null) {
-                    button.setToolTipText(option.description());
-                }
-                button.addActionListener(event -> completeElicitation(
-                        ElicitationOutcome.accept(Map.of(only.key(), option.value()))));
-                buttonPanel.add(button);
-            }
-            JButton decline = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
-                    theme.permissionDenyFg(), theme.permissionDenyBg(), theme.permissionDenyBorder());
-            decline.addActionListener(event -> completeElicitation(ElicitationOutcome.decline()));
-            buttonPanel.add(decline);
-        } else {
-            JButton decline = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
-                    theme.permissionDenyFg(), theme.permissionDenyBg(), theme.permissionDenyBorder());
-            decline.addActionListener(event -> completeElicitation(ElicitationOutcome.decline()));
-
-            JButton submit = createButton(NbBundle.getMessage(UIBundle.class, "BTN_Submit"),
-                    theme.permissionGrantFg(), theme.permissionGrantBg(), theme.permissionGrantBorder());
-            submit.addActionListener(event -> {
-                Map<String, Object> values = builder.validatedValues();
-                if (values != null) {
-                    completeElicitation(ElicitationOutcome.accept(values));
-                }
-            });
-            submit.setEnabled(builder.isValid());
-            builder.addValidationListener(() -> submit.setEnabled(builder.isValid()));
-            builder.setSubmitAction(submit::doClick);
-
-            buttonPanel.add(decline);
-            buttonPanel.add(submit);
+        for (JButton button : card.buttons()) {
+            buttonPanel.add(button);
         }
 
         buttonPanel.revalidate();
@@ -494,7 +456,7 @@ public final class PermissionRequestPanel extends JPanel {
         if (!requestActive || future == null) {
             return;
         }
-        String summary = elicitationSummary(outcome);
+        String summary = ElicitationCard.summaryOf(elicitationRequest, outcome);
         pendingElicitation = null;
         requestActive = false;
         slideClose();
@@ -508,30 +470,6 @@ public final class PermissionRequestPanel extends JPanel {
             fireResult(NbBundle.getMessage(UIBundle.class, "MSG_ElicitationDeclined"), false, null);
         }
         elicitationRequest = null;
-    }
-
-    /** Human-readable form of the accepted content, preferring option titles. */
-    private String elicitationSummary(ElicitationOutcome outcome) {
-        List<String> parts = new ArrayList<>();
-        ElicitationRequest request = elicitationRequest;
-        Map<String, Object> content = outcome.content() != null ? outcome.content() : Map.of();
-        for (Map.Entry<String, Object> entry : content.entrySet()) {
-            ElicitationProperty property = request != null && request.schema() != null
-                    ? request.schema().properties().get(entry.getKey()) : null;
-            String display = String.valueOf(entry.getValue());
-            if (property != null) {
-                for (EnumOption option : property.options()) {
-                    if (option.value().equals(display)) {
-                        display = option.title() != null && !option.title().isBlank()
-                                ? option.title() : option.value();
-                        break;
-                    }
-                }
-            }
-            parts.add(display);
-        }
-        String joined = String.join(", ", parts);
-        return joined.length() > 80 ? joined.substring(0, 77) + "\u2026" : joined;
     }
 
     /**
@@ -716,7 +654,7 @@ public final class PermissionRequestPanel extends JPanel {
     }
 
     /** Creates a styled button. Pass null for any color to use defaults. */
-    private static JButton createButton(String text, Color fg, Color bg, Color border) {
+    static JButton createButton(String text, Color fg, Color bg, Color border) {
         JButton btn = new JButton(text);
         btn.setFocusPainted(false);
         if (fg != null) btn.setForeground(fg);

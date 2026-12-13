@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
@@ -69,6 +70,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.openide.windows.Mode;
 import org.openide.windows.WindowManager;
 
+import github.anandb.netbeans.model.ElicitationRecords.Action;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
+import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.PluginSettings;
@@ -84,6 +88,7 @@ import github.anandb.netbeans.ui.composer.AttachmentManager;
 import github.anandb.netbeans.ui.composer.AutocompleteManager;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.composer.PasteCallback;
+import github.anandb.netbeans.ui.permission.ElicitationCard;
 import github.anandb.netbeans.ui.permission.PermissionOption;
 import github.anandb.netbeans.ui.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -149,6 +154,11 @@ public class MiniAssistantDialog extends JDialog {
     private String miniPermissionBaseContext;
     private boolean miniPermissionParseFailed;
 
+    /** Elicitation form fields, shown in the same strip between the prompt and the buttons. */
+    private final JPanel miniElicitationBody;
+    private CompletableFuture<ElicitationOutcome> activeElicitationFuture;
+    private ElicitationRequest activeElicitationRequest;
+
     // Navigation state
     private int currentBubbleIndex = -1;
     private boolean isAutoTrackingLatest = true;
@@ -179,6 +189,15 @@ public class MiniAssistantDialog extends JDialog {
         if (instance == null) {
             instance = new MiniAssistantDialog();
         }
+        return instance;
+    }
+
+    /**
+     * The open mini assistant, or {@code null} when the user never opened it. Callers that
+     * only want to update an existing window use this instead of {@link #getInstance()},
+     * which constructs a dialog (and fails in headless test runs).
+     */
+    public static synchronized MiniAssistantDialog getInstanceIfCreated() {
         return instance;
     }
 
@@ -409,8 +428,14 @@ public class MiniAssistantDialog extends JDialog {
         miniPermissionButtons = new JPanel(new ButtonRowLayout(8, 4));
         miniPermissionButtons.setOpaque(false);
 
+        miniElicitationBody = new JPanel();
+        miniElicitationBody.setLayout(new BoxLayout(miniElicitationBody, BoxLayout.Y_AXIS));
+        miniElicitationBody.setOpaque(false);
+        miniElicitationBody.setVisible(false);
+
         miniPermissionPanel.add(labelRow);
         miniPermissionPanel.add(miniContextLabel);
+        miniPermissionPanel.add(miniElicitationBody);
         miniPermissionPanel.add(miniPermissionButtons);
 
         add(splitPane, BorderLayout.CENTER);
@@ -1341,6 +1366,112 @@ public class MiniAssistantDialog extends JDialog {
             revalidate();
             repaint();
         });
+    }
+
+    /**
+     * Shows an {@code elicitation/create} form in the strip that permissions use: the same
+     * {@link ElicitationCard} the sidebar renders, so both surfaces ask and validate
+     * identically. The fields scroll inside a height cap; the dialog itself does not grow.
+     */
+    public void showElicitation(ElicitationRequest request,
+            CompletableFuture<ElicitationOutcome> responseFuture) {
+        SwingUtilities.invokeLater(() -> {
+            if (request == null || responseFuture == null) {
+                return;
+            }
+            activeElicitationRequest = request;
+            activeElicitationFuture = responseFuture;
+
+            ElicitationCard card = new ElicitationCard(request);
+            card.setOutcomeHandler(this::settleElicitation);
+
+            miniPermissionLabel.setText(
+                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationRequested"));
+            miniPermissionLabel.setIcon(ThemeManager.getIcon("help.svg", 16));
+
+            String prompt = request.message();
+            if (prompt == null || prompt.isBlank()) {
+                prompt = request.schema() != null && request.schema().title() != null
+                        ? request.schema().title() : "";
+            }
+            if (prompt.isBlank()) {
+                miniContextLabel.setVisible(false);
+            } else {
+                miniContextLabel.setText(prompt);
+                miniContextLabel.setVisible(true);
+            }
+
+            miniElicitationBody.removeAll();
+            JComponent form = card.form();
+            if (form != null) {
+                JScrollPane formScroll = new JScrollPane(form);
+                formScroll.setBorder(null);
+                formScroll.setOpaque(false);
+                formScroll.getViewport().setOpaque(false);
+                formScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+                int cap = Math.max(120, (int) (getHeight() * 0.45));
+                int height = Math.min(form.getPreferredSize().height + 8, cap);
+                formScroll.setPreferredSize(new Dimension(0, height));
+                formScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+                formScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+                miniElicitationBody.add(formScroll);
+            }
+            miniElicitationBody.setVisible(form != null);
+
+            miniPermissionButtons.removeAll();
+            for (JButton button : card.buttons()) {
+                miniPermissionButtons.add(button);
+            }
+
+            miniPermissionPanel.setVisible(true);
+            miniPermissionPanel.scheduleWobble();
+            revalidate();
+            repaint();
+
+            responseFuture.whenComplete(
+                    (outcome, error) -> SwingUtilities.invokeLater(this::hideElicitation));
+        });
+    }
+
+    /** Hides the elicitation parts; the strip itself is shared with permission requests. */
+    public void hideElicitation() {
+        SwingUtilities.invokeLater(() -> {
+            activeElicitationFuture = null;
+            activeElicitationRequest = null;
+            miniElicitationBody.removeAll();
+            miniElicitationBody.setVisible(false);
+            miniPermissionButtons.removeAll();
+            miniPermissionPanel.stopWobble();
+            miniPermissionPanel.setVisible(false);
+            revalidate();
+            repaint();
+        });
+    }
+
+    /**
+     * Completes the open elicitation and records the same result line the sidebar posts, so
+     * answering in either surface leaves one identical trace in the thread.
+     */
+    private void settleElicitation(ElicitationOutcome outcome) {
+        CompletableFuture<ElicitationOutcome> future = activeElicitationFuture;
+        if (future == null || future.isDone()) {
+            return;
+        }
+        ElicitationRequest request = activeElicitationRequest;
+        future.complete(outcome);
+        AssistantTopComponent tc = AssistantTopComponent.findInstance();
+        if (tc == null) {
+            return;
+        }
+        if (outcome.action() == Action.ACCEPT) {
+            tc.getChatThreadPanel().addPermissionResult(
+                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationAnswered",
+                            ElicitationCard.summaryOf(request, outcome)),
+                    true, null);
+        } else if (outcome.action() == Action.DECLINE) {
+            tc.getChatThreadPanel().addPermissionResult(
+                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationDeclined"), false, null);
+        }
     }
 
     /**
