@@ -4,6 +4,8 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -348,7 +350,8 @@ class AcpRequestRouter {
                 decision.complete(ElicitationOutcome.cancel());
             }
         });
-        CompletableFuture<JsonNode> response = decision.thenApply(AcpRequestRouter::elicitationResponse);
+        CompletableFuture<JsonNode> response = decision.thenApply(
+                outcome -> elicitationResponse(outcome, request.isUrlMode()));
         // The protocol layer completes only this derived future when the agent withdraws the
         // request ($/cancel_request): a CompletableFuture does not propagate upstream, so
         // without this the form stays on screen forever, the composer stays blocked, and a
@@ -365,7 +368,11 @@ class AcpRequestRouter {
         if (params == null || !params.isObject()) {
             return null;
         }
-        if (!"form".equals(JsonFields.firstText(params, "mode"))) {
+        String mode = JsonFields.firstText(params, "mode");
+        if ("url".equals(mode)) {
+            return parseUrlElicitation(params);
+        }
+        if (!"form".equals(mode)) {
             return null;
         }
         JsonNode schemaNode = params.has("requestedSchema")
@@ -422,6 +429,48 @@ class AcpRequestRouter {
                 JsonFields.firstText(params, "requestId", "request_id"),
                 JsonFields.firstText(params, "message"),
                 schema);
+    }
+
+    /**
+     * Parses a URL-mode request. Accept only an absolute http(s) address with a host and no
+     * credentials, because {@code Open} hands the address to the system browser: a
+     * {@code javascript:}, {@code file:} or {@code data:} target, or one with user info in the
+     * authority, cancels the request instead of being shown as openable.
+     */
+    private static ElicitationRequest parseUrlElicitation(JsonNode params) {
+        String url = JsonFields.firstText(params, "url");
+        if (!isOpenableHttpUrl(url)) {
+            return null;
+        }
+        String message = JsonFields.firstText(params, "message");
+        if (message == null) {
+            return null;
+        }
+        return ElicitationRequest.url(
+                JsonFields.firstText(params, "sessionId", "session_id"),
+                JsonFields.firstText(params, "toolCallId", "tool_call_id"),
+                JsonFields.firstText(params, "requestId", "request_id"),
+                JsonFields.firstText(params, "elicitationId", "elicitation_id"),
+                url,
+                message);
+    }
+
+    /** True for an absolute {@code http}/{@code https} URL with a host and no user info. */
+    static boolean isOpenableHttpUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = new URI(url);
+            if (!uri.isAbsolute() || uri.isOpaque() || uri.getHost() == null
+                    || uri.getHost().isBlank() || uri.getRawUserInfo() != null) {
+                return false;
+            }
+            String scheme = uri.getScheme();
+            return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+        } catch (URISyntaxException ex) {
+            return false;
+        }
     }
 
     private static ElicitationProperty parseElicitationProperty(String key, JsonNode node,
@@ -621,16 +670,27 @@ class AcpRequestRouter {
     }
 
     private static JsonNode elicitationResponse(ElicitationOutcome outcome) {
+        return elicitationResponse(outcome, false);
+    }
+
+    /**
+     * Serializes an answer. {@code urlMode} accepts omit {@code content}: the ACP contract
+     * makes accept there consent to open the URL, and the interaction happens out of band.
+     */
+    private static JsonNode elicitationResponse(ElicitationOutcome outcome, boolean urlMode) {
         ObjectNode response = MAPPER.createObjectNode();
         Action action = outcome != null ? outcome.action() : null;
         if (action == Action.ACCEPT) {
             response.put("action", "accept");
-            ObjectNode content = MAPPER.createObjectNode();
-            Map<String, Object> values = outcome.content() != null ? outcome.content() : Map.of();
-            for (Map.Entry<String, Object> entry : values.entrySet()) {
-                putElicitationValue(content, entry.getKey(), entry.getValue());
+            if (!urlMode) {
+                ObjectNode content = MAPPER.createObjectNode();
+                Map<String, Object> values =
+                        outcome.content() != null ? outcome.content() : Map.of();
+                for (Map.Entry<String, Object> entry : values.entrySet()) {
+                    putElicitationValue(content, entry.getKey(), entry.getValue());
+                }
+                response.set("content", content);
             }
-            response.set("content", content);
         } else if (action == Action.DECLINE) {
             response.put("action", "decline");
         } else {

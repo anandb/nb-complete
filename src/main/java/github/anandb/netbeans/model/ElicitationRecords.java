@@ -27,14 +27,37 @@ public final class ElicitationRecords {
         ACCEPT, DECLINE, CANCEL
     }
 
-    /** One inbound {@code elicitation/create} request. */
+    /**
+     * One inbound {@code elicitation/create} request. {@code form} mode carries a
+     * {@link ElicitationSchema}; {@code url} mode carries a {@code url} and an
+     * {@code elicitationId} instead, because the user interacts with it out of band.
+     */
     public record ElicitationRequest(
             String mode,
             String sessionId,
             String toolCallId,
             String requestId,
             String message,
-            ElicitationSchema schema) {
+            ElicitationSchema schema,
+            String url,
+            String elicitationId) {
+
+        /** A form-mode request. */
+        public ElicitationRequest(String mode, String sessionId, String toolCallId,
+                String requestId, String message, ElicitationSchema schema) {
+            this(mode, sessionId, toolCallId, requestId, message, schema, null, null);
+        }
+
+        /** A URL-mode request: the user opens {@code url} and the answer carries no content. */
+        public static ElicitationRequest url(String sessionId, String toolCallId,
+                String requestId, String elicitationId, String url, String message) {
+            return new ElicitationRequest("url", sessionId, toolCallId, requestId, message,
+                    null, url, elicitationId);
+        }
+
+        public boolean isUrlMode() {
+            return "url".equals(mode);
+        }
     }
 
     /** The requested JSON-Schema object, with properties in declaration order. */

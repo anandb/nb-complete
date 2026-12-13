@@ -366,6 +366,67 @@ class AcpRequestRouterElicitationTest {
                 "a withdrawn elicitation must close the form instead of blocking the composer");
     }
 
+    private static ObjectNode urlRequest() {
+        ObjectNode root = MAPPER.createObjectNode();
+        root.put("mode", "url");
+        root.put("requestId", 12);
+        root.put("elicitationId", "github-oauth-001");
+        root.put("url", "https://agent.example.com/connect?elicitationId=github-oauth-001");
+        root.put("message", "Please authorize access to your repositories.");
+        return root;
+    }
+
+    @Test
+    void urlRequestParsesAndAcceptsWithoutContent() throws Exception {
+        AtomicReference<ElicitationRequest> captured = new AtomicReference<>();
+        JsonNode result = elicit(
+                handlerCapturing(ElicitationOutcome.accept(Map.of()), captured), urlRequest());
+
+        ElicitationRequest request = captured.get();
+        assertTrue(request.isUrlMode());
+        assertEquals("12", request.requestId(), "a numeric requestId is read as text");
+        assertEquals("github-oauth-001", request.elicitationId());
+        assertEquals("https://agent.example.com/connect?elicitationId=github-oauth-001",
+                request.url());
+        assertNull(request.schema(), "url mode carries no schema");
+        assertEquals("accept", result.path("action").asText());
+        assertFalse(result.has("content"),
+                "url accept means consent to open; the external flow is out of band");
+    }
+
+    @Test
+    void urlModeRefusesAddressesThatCannotBeOpenedSafely() throws Exception {
+        for (String url : List.of("javascript:alert(1)", "file:///etc/passwd",
+                "data:text/html,<b>x</b>", "/relative/path", "https://user:pw@example.com/x",
+                "tel:+123")) {
+            ObjectNode params = urlRequest();
+            params.put("url", url);
+            assertCancelsWithoutRendering("only absolute http(s) with a host and no credentials "
+                    + "may be handed to the browser", params);
+        }
+        ObjectNode missing = urlRequest();
+        missing.remove("url");
+        assertCancelsWithoutRendering("url mode without an address", missing);
+
+        ObjectNode unprompted = urlRequest();
+        unprompted.remove("message");
+        assertCancelsWithoutRendering("url mode without a prompt", unprompted);
+    }
+
+    @Test
+    void urlModeAcceptsPlainHttpAndDeclinesLikeFormMode() throws Exception {
+        ObjectNode local = urlRequest();
+        local.put("url", "http://localhost:8080/oauth/callback");
+
+        assertEquals("accept", elicit(
+                handlerCapturing(ElicitationOutcome.accept(Map.of()), null), local)
+                .path("action").asText(), "http is allowed, not just https");
+        assertEquals("decline", elicit(handlerCapturing(ElicitationOutcome.decline(), null),
+                urlRequest()).path("action").asText());
+        assertEquals("cancel", elicit(handlerCapturing(ElicitationOutcome.cancel(), null),
+                urlRequest()).path("action").asText());
+    }
+
     @Test
     void declineAndCancelHaveNoContent() throws Exception {
         JsonNode declined = elicit(

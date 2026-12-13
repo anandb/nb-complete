@@ -575,9 +575,9 @@ class ServerProcessLifecycle {
         Map<String, Object> caps = new HashMap<>();
         caps.put("fs", fsCapabilities(policy));
         caps.put("terminal", false);
-        // Advertise form elicitation so ACP agents (and MCP servers forwarding through
-        // them) know this client renders elicitation/create forms. URL mode stays off.
-        caps.put("elicitation", Map.of("form", Map.of()));
+        // Advertise both elicitation modes: form mode renders the requested schema, url mode
+        // shows the address and opens it only after the user clicks (see ADR 0051).
+        caps.put("elicitation", Map.of("form", Map.of(), "url", Map.of()));
         caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         return caps;
     }

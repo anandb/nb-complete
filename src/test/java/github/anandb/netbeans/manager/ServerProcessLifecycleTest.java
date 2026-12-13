@@ -230,16 +230,16 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
-    void initializeAdvertisesFormElicitation() {
+    void initializeAdvertisesBothElicitationModes() {
         Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 
         Object elicitation = caps.get("elicitation");
         assertTrue(elicitation instanceof Map, "client capabilities carry an elicitation block");
-        Object form = ((Map<?, ?>) elicitation).get("form");
-        assertTrue(form instanceof Map,
+        Map<?, ?> modes = (Map<?, ?>) elicitation;
+        assertTrue(modes.get("form") instanceof Map,
                 "form mode must be advertised so agents know elicitation/create is rendered");
-        assertFalse(((Map<?, ?>) elicitation).containsKey("url"),
-                "URL mode stays off: the client does not render URL elicitations");
+        assertTrue(modes.get("url") instanceof Map,
+                "url mode must be advertised so agents offer out-of-band links");
     }
 
     @Test
