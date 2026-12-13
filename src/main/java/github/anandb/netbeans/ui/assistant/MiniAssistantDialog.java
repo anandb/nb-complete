@@ -102,6 +102,8 @@ public class MiniAssistantDialog extends JDialog {
     /** Attachment file reads; keeps the common pool free. */
     private static final RequestProcessor ATTACH_RP = new RequestProcessor("ACP-MiniAttach", 2);
     private PlaceholderTextArea inputArea;
+    /** Scroll pane plus the attachment row; its preferred height sizes the input area. */
+    private JPanel inputWrapper;
     private JPanel responsePane;
     private JScrollPane responseScrollPane;
     private JSplitPane splitPane;
@@ -256,7 +258,7 @@ public class MiniAssistantDialog extends JDialog {
         JPanel clipRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         clipRow.setOpaque(false);
         clipRow.add(attachmentButton.getButton());
-        JPanel inputWrapper = new JPanel(new BorderLayout());
+        inputWrapper = new JPanel(new BorderLayout());
         inputWrapper.setOpaque(false);
         inputWrapper.add(inputScrollPane, BorderLayout.CENTER);
         inputWrapper.add(clipRow, BorderLayout.SOUTH);
@@ -1033,12 +1035,32 @@ public class MiniAssistantDialog extends JDialog {
     }
 
     private void restoreDividerLocation() {
-        PrefStore prefs = PlatformBridge.prefStoreSafe();
-        int savedInputHeight = prefs.getInt(PreferenceKeys.MINI_ASSISTANT_INPUT_HEIGHT, -1);
-        if (savedInputHeight > 0 && splitPane != null && splitPane.getHeight() > 50) {
-            int targetDiv = Math.max(30, splitPane.getHeight() - savedInputHeight - splitPane.getDividerSize());
-            splitPane.setDividerLocation(targetDiv);
+        if (splitPane == null || splitPane.getHeight() <= 50) {
+            return;
         }
+        int savedInputHeight = PlatformBridge.prefStoreSafe()
+                .getInt(PreferenceKeys.MINI_ASSISTANT_INPUT_HEIGHT, -1);
+        int inputHeight = inputHeightFor(savedInputHeight, inputPreferredHeight());
+        int targetDiv = splitPane.getHeight() - inputHeight - splitPane.getDividerSize();
+        splitPane.setDividerLocation(Math.max(30, targetDiv));
+    }
+
+    /**
+     * The input keeps at least the height that shows its overlay hint. Without the floor a
+     * tiny persisted value (saved while the dialog was laid out small) reopened the dialog
+     * with an input strip a few pixels tall, and a missing value left the divider wherever
+     * the first layout put it.
+     */
+    static int inputHeightFor(int savedInputHeight, int preferredInputHeight) {
+        int minimum = Math.max(30, preferredInputHeight);
+        return savedInputHeight > 0 ? Math.max(savedInputHeight, minimum) : minimum;
+    }
+
+    private int inputPreferredHeight() {
+        if (inputWrapper != null) {
+            return inputWrapper.getPreferredSize().height;
+        }
+        return inputArea != null ? inputArea.getPreferredSize().height : 0;
     }
 
     private void saveBounds() {

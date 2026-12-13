@@ -84,6 +84,9 @@
   *Guidance delivered*) instead of logging only at `FINE`.
 
 ### Fixes
+- **Mini assistant input height**: the composer reopened a few pixels tall whenever the saved
+  input height was tiny or absent; the divider now keeps at least the height its overlay hint
+  needs, so the placeholder line is visible on open.
 - **Harness system blocks in user turns**: `<system-reminder>` and `<system-notice>` blocks
   folded into echoed user messages are stripped for every harness (no catalog flag). A
   reminder-only turn is dropped; a notice is shown on the composer status line with its
