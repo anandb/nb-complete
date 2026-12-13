@@ -7,6 +7,7 @@ import java.awt.Rectangle;
 import java.nio.file.Path;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
@@ -170,6 +171,30 @@ class BubbleActionBarTest {
         } finally {
             PluginSettings.setMessageSaveDirectory(previous);
         }
+    }
+
+    @Test
+    void queuedIndicatorUsesSvgIconWithoutEmojiGlyphs() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk, "queued prompt",
+                    "m-queued", null, MessageBubble.AvatarPosition.NONE);
+            bubble.setQueued(true);
+            try {
+                JLabel queuedLabel = null;
+                for (Component c : bubble.getComponents()) {
+                    if (c instanceof JLabel label) {
+                        queuedLabel = label;
+                    }
+                }
+                assertNotNull(queuedLabel, "queued bubble must add a queued indicator label");
+                assertNotNull(queuedLabel.getIcon(), "queued indicator must render an SVG icon");
+                String text = queuedLabel.getText();
+                assertTrue(text == null || text.isEmpty(),
+                        "queued indicator must not display emoji text when SVG icon loads: " + text);
+            } finally {
+                bubble.setQueued(false);
+            }
+        });
     }
 
     private static void assertInsideRow(MessageBubble bubble) {

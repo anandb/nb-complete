@@ -17,6 +17,7 @@ import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JDialog;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -327,9 +328,13 @@ public final class KeyboardShortcutsDialog extends JDialog {
                 ? NbBundle.getMessage(UIBundle.class, "LBL_Action")
                 : NbBundle.getMessage(UIBundle.class, "LBL_Actions");
         String count = unassigned.size() + actionWord;
-        JLabel summary = new JLabel("  "
+        String baseSummary = "  "
                 + NbBundle.getMessage(UIBundle.class, "LBL_Unassigned")
-                + " \u00a0\u00a0\u00a0 " + count + "  \u25BC");
+                + " \u00a0\u00a0\u00a0 " + count;
+        JLabel summary = new JLabel();
+        summary.setHorizontalTextPosition(SwingConstants.LEADING);
+        summary.setIconTextGap(6);
+        applySummaryChevron(summary, baseSummary, false);
         summary.setFont(summary.getFont().deriveFont(Font.BOLD, summary.getFont().getSize() + 1f));
         summary.setForeground(unassignedFg);
         summary.setBorder(BorderFactory.createCompoundBorder(
@@ -351,9 +356,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
             public void mouseClicked(MouseEvent e) {
                 boolean show = !detailWrapper.isVisible();
                 detailWrapper.setVisible(show);
-                // Update arrow: ▼ collapsed → ▲ expanded
-                String text = summary.getText();
-                summary.setText(text.substring(0, text.length() - 1) + (show ? "\u25B2" : "\u25BC"));
+                applySummaryChevron(summary, baseSummary, show);
                 summary.revalidate();
                 summary.repaint();
                 // Adjust preferred size so scroll pane updates
@@ -364,6 +367,18 @@ public final class KeyboardShortcutsDialog extends JDialog {
         wrapper.add(summary, BorderLayout.NORTH);
         wrapper.add(detailWrapper, BorderLayout.CENTER);
         return wrapper;
+    }
+
+    private static void applySummaryChevron(JLabel summary, String baseText, boolean expanded) {
+        String iconName = expanded ? "plan-chevron-down.svg" : "plan-chevron-right.svg";
+        Icon chevron = ThemeManager.getIcon(iconName, 12);
+        if (chevron != null) {
+            summary.setIcon(chevron);
+            summary.setText(baseText);
+        } else {
+            summary.setIcon(null);
+            summary.setText(baseText + (expanded ? "  v" : "  >"));
+        }
     }
 
     /** Format a key string as an HTML kbd badge span. */

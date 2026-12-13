@@ -1,9 +1,12 @@
 package github.anandb.netbeans.ui.chat;
 
+import java.awt.AlphaComposite;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.IllegalComponentStateException;
 import java.awt.Insets;
@@ -52,7 +55,8 @@ class BubbleActionBar {
 
     private static final Logger LOG = Logger.from(BubbleActionBar.class);
 
-    private static final String[] QUEUED_FRAMES = {"\u23F3", "\u23F4", "\u23F5", "\u23F6"};
+    private static final float[] QUEUED_ALPHAS = {1.0f, 0.72f, 0.42f, 0.72f};
+    private static final int QUEUED_ICON_SIZE = 14;
     private static final int ACTION_ICON_SIZE = 24;
     /** Auto-hide: the icons stay up this long after they appear, then hide (user: 3-4s). */
     private static final int AUTO_HIDE_DELAY_MS = 3500;
@@ -99,6 +103,7 @@ class BubbleActionBar {
     // Queued indicator
     private boolean queued;
     private JLabel queuedLabel;
+    private PulsingIcon queuedIcon;
     private int queuedFrameIndex;
     private Timer queuedAnimationTimer;
 
@@ -685,9 +690,19 @@ class BubbleActionBar {
         applyQueuedAccent(queued);
         if (queued) {
             if (queuedLabel == null) {
-                queuedLabel = new JLabel("\u23F3"); // hourglass emoji
+                queuedLabel = new JLabel();
                 queuedLabel.setFont(ThemeManager.getFont().deriveFont(12f));
                 queuedLabel.setForeground(ThemeManager.getCurrentTheme().foreground());
+            }
+            Icon base = ThemeManager.getIcon("hourglass.svg", QUEUED_ICON_SIZE);
+            if (base != null) {
+                queuedIcon = new PulsingIcon(base);
+                queuedLabel.setIcon(queuedIcon);
+                queuedLabel.setText(null);
+            } else {
+                queuedIcon = null;
+                queuedLabel.setIcon(null);
+                queuedLabel.setText("...");
             }
             GridBagConstraints gbc = UIUtils.createGbc(0, 1, 1.0, 0,
                     GridBagConstraints.NONE, GridBagConstraints.SOUTHEAST,
@@ -708,9 +723,10 @@ class BubbleActionBar {
         }
         queuedFrameIndex = 0;
         queuedAnimationTimer = new Timer(400, e -> {
-            if (queuedLabel != null && queued) {
-                queuedFrameIndex = (queuedFrameIndex + 1) % QUEUED_FRAMES.length;
-                queuedLabel.setText(QUEUED_FRAMES[queuedFrameIndex]);
+            if (queuedLabel != null && queued && queuedIcon != null) {
+                queuedFrameIndex = (queuedFrameIndex + 1) % QUEUED_ALPHAS.length;
+                queuedIcon.setAlpha(QUEUED_ALPHAS[queuedFrameIndex]);
+                queuedLabel.repaint();
             }
         });
         queuedAnimationTimer.setRepeats(true);
@@ -723,6 +739,44 @@ class BubbleActionBar {
             queuedAnimationTimer = null;
         }
         queuedFrameIndex = 0;
+        if (queuedIcon != null) {
+            queuedIcon.setAlpha(QUEUED_ALPHAS[0]);
+        }
+    }
+
+    /** Wraps an SVG icon so the queued indicator can pulse its opacity cleanly. */
+    private static final class PulsingIcon implements Icon {
+        private final Icon delegate;
+        private float alpha = 1.0f;
+
+        PulsingIcon(Icon delegate) {
+            this.delegate = delegate;
+        }
+
+        void setAlpha(float alpha) {
+            this.alpha = alpha;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return delegate.getIconWidth();
+        }
+
+        @Override
+        public int getIconHeight() {
+            return delegate.getIconHeight();
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+                delegate.paintIcon(c, g2, x, y);
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 
     private void applyQueuedAccent(boolean apply) {

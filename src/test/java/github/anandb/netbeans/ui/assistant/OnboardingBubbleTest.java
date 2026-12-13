@@ -4,21 +4,26 @@ import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.BinaryResolver;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /** Headless construction tests for the multi-harness onboarding bubble. */
 class OnboardingBubbleTest {
@@ -104,6 +109,55 @@ class OnboardingBubbleTest {
         assertTrue(header.getText().startsWith("v "), "section must start expanded: " + header.getText());
         header.doClick();
         assertTrue(header.getText().startsWith("> "), "section must collapse on click: " + header.getText());
+    }
+
+    @Test
+    void usesSvgIconsInsteadOfUnicodeSymbols() {
+        OnboardingBubble bubble;
+        try (MockedStatic<BinaryResolver> resolver = Mockito.mockStatic(BinaryResolver.class)) {
+            resolver.when(BinaryResolver::findExecutablePathOrNull).thenReturn("/usr/bin/custom-agent");
+            bubble = new OnboardingBubble(
+                    List.of(new BinaryResolver.FoundBinary("goose", "Goose", "/usr/bin/goose")),
+                    (id, path) -> { });
+        }
+
+        List<String> texts = new ArrayList<>();
+        collectAllTexts(bubble, texts);
+        for (String text : texts) {
+            assertFalse(text.contains("\u2713") || text.contains("\u24D8") || text.contains("\u26A0"),
+                    "onboarding UI must use SVG icons instead of Unicode symbols: " + text);
+            assertTrue(text.codePoints().noneMatch(Character::isSupplementaryCodePoint),
+                    "onboarding UI must not contain emoji codepoints: " + text);
+        }
+
+        String activeLabel = NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active");
+        JButton activeBtn = findButtonContaining(bubble, activeLabel);
+        assertNotNull(activeBtn, "Active badge button must appear for active harness");
+        assertNotNull(activeBtn.getIcon(), "Active badge must carry check.svg icon");
+
+        String noteTitle = NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note.Title");
+        JButton noteBtn = findButtonContaining(bubble, noteTitle);
+        assertNotNull(noteBtn, "Post-activation note must appear");
+        assertNotNull(noteBtn.getIcon(), "Post-activation note must carry warning.svg icon");
+
+        assertNotNull(ThemeManager.getIcon("info.svg", 13), "info.svg must load");
+        assertNotNull(ThemeManager.getIcon("warning.svg", 14), "warning.svg must load");
+        assertNotNull(ThemeManager.getIcon("hourglass.svg", 14), "hourglass.svg must load");
+    }
+
+    private static void collectAllTexts(Container container, List<String> out) {
+        for (Component comp : container.getComponents()) {
+            if (comp instanceof JLabel label && label.getText() != null) {
+                out.add(label.getText());
+            } else if (comp instanceof AbstractButton btn && btn.getText() != null) {
+                out.add(btn.getText());
+            } else if (comp instanceof JTextArea area) {
+                out.add(area.getText());
+            }
+            if (comp instanceof Container child) {
+                collectAllTexts(child, out);
+            }
+        }
     }
 
     private static JButton findButtonContaining(Container container, String text) {

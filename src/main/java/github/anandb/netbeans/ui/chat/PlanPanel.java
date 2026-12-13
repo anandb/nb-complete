@@ -242,7 +242,7 @@ public class PlanPanel extends JPanel {
         int total = this.entries.size();
         String count = " (" + done + "/" + total + ")";
         if (expanded) {
-            setChevron("plan-chevron-down.svg", "\u2304"); // ⌄ down chevron fallback
+            setChevron("plan-chevron-down.svg", "v");
             badgeIcon.setIcon(null);
             headerLabel.setFullText(NbBundle.getMessage(UIBundle.class, "LBL_Plan") + count);
             rowsScroll.setVisible(true);
@@ -257,7 +257,7 @@ public class PlanPanel extends JPanel {
             // too so a stretched slideout still shows at most 8 rows.
             rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, listHeight));
         } else {
-            setChevron("plan-chevron-right.svg", "\u203A"); // › right chevron fallback
+            setChevron("plan-chevron-right.svg", ">");
             if (activeIndex >= 0) {
                 PlanEntry active = this.entries.get(activeIndex);
                 badgeIcon.setIcon(statusIcon(active));

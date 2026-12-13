@@ -8,9 +8,12 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
@@ -132,6 +135,56 @@ class StartupInfoBubbleTest {
                     "5 x 110px chips in 260px must wrap onto 3 rows instead of clipping (wide="
                             + wideHeight + ", narrow=" + narrowHeight + ")");
         });
+    }
+
+    @Test
+    void usesPaintedIconsInsteadOfUnicodeMarkerGlyphs() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcp(new McpCardView(
+                    "MCP servers · 2 of 3 accepted",
+                    List.of(
+                            Row.of(Kind.ATTENTION, "broken · failed"),
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukeoff", "svgrepo"))),
+                    null));
+            card.markPromptSent();
+            card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
+            card.markReady();
+
+            for (String text : labelTexts(card)) {
+                assertFalse(text.contains("\u25CF") || text.contains("\u25CB"),
+                        "geometric circle glyphs render as tofu on fonts without them: " + text);
+                assertTrue(text.codePoints().noneMatch(Character::isSupplementaryCodePoint),
+                        "emoji codepoints render as tofu in Swing: " + text);
+            }
+
+            List<Icon> icons = findOfType(card, JLabel.class).stream()
+                    .map(JLabel::getIcon)
+                    .filter(icon -> icon != null)
+                    .toList();
+            assertEquals(7, icons.size(),
+                    "ready header, 3 MCP rows, prompt sent, context and extensions must each carry a painted icon");
+            for (Icon icon : icons) {
+                assertTrue(ink(icon) > 4, "every marker icon must paint visible ink");
+            }
+        });
+    }
+
+    private static int ink(Icon icon) {
+        BufferedImage img = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        icon.paintIcon(null, g, 0, 0);
+        g.dispose();
+        int n = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if ((img.getRGB(x, y) >>> 24) != 0) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     private static List<String> labelTexts(Container root) {

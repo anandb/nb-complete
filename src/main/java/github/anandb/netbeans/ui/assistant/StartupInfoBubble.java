@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.assistant;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -7,9 +8,15 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.LayoutManager;
+import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -17,6 +24,7 @@ import java.util.regex.Matcher;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -64,9 +72,8 @@ public class StartupInfoBubble extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private static final int CARD_RADIUS = 22;
-    private static final String DOT_FILLED = "\u25CF";
-    private static final String DOT_HOLLOW = "\u25CB";
-    private static final String ATTENTION = "!";
+    private static final int MARKER_SIZE = 9;
+    private static final int SECTION_ICON_SIZE = 12;
 
     /** Where the session is in its startup; drives the title and the spinner. */
     public enum Phase {
@@ -205,7 +212,7 @@ public class StartupInfoBubble extends JPanel {
         addExtensions(theme);
         if (promptSent) {
             gap(8);
-            card.add(statusRow(DOT_FILLED, grant(theme),
+            card.add(statusRow(filledDot(grant(theme)),
                     NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.PromptSent"), theme));
         }
         card.revalidate();
@@ -229,16 +236,10 @@ public class StartupInfoBubble extends JPanel {
 
         JPanel header = new RowPanel(new BorderLayout(8, 0));
         if (phase == Phase.READY) {
-            JPanel titleGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            titleGroup.setOpaque(false);
-            JLabel dot = label(DOT_FILLED, font(), grant(theme));
-            dot.setBorder(new EmptyBorder(0, 0, 0, 6));
-            titleGroup.add(dot);
-            titleGroup.add(titleLabel);
-            header.add(titleGroup, BorderLayout.WEST);
-        } else {
-            header.add(titleLabel, BorderLayout.WEST);
+            titleLabel.setIcon(filledDot(grant(theme)));
+            titleLabel.setIconTextGap(6);
         }
+        header.add(titleLabel, BorderLayout.WEST);
         if (phase == Phase.STARTING) {
             JProgressBar spinner = new JProgressBar();
             spinner.setIndeterminate(true);
@@ -295,8 +296,8 @@ public class StartupInfoBubble extends JPanel {
         }
         for (McpCardView.Row row : mcp.rows()) {
             card.add(switch (row.kind()) {
-                case READY -> statusRow(DOT_FILLED, grant(theme), row.text(), theme);
-                case ATTENTION -> statusRow(ATTENTION, deny(theme), row.text(), theme);
+                case READY -> statusRow(filledDot(grant(theme)), row.text(), theme);
+                case ATTENTION -> statusRow(attentionMarker(deny(theme)), row.text(), theme);
                 case ACCEPTED -> chipRow(row.chips(), theme);
                 case NOTE -> label(row.text(), font(), theme.foreground());
             });
@@ -312,8 +313,11 @@ public class StartupInfoBubble extends JPanel {
             return;
         }
         gap(8);
-        card.add(label("\uD83D\uDCC4 " + NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Context"),
-                small(), theme.secondary2()));
+        JLabel heading = label(NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Context"),
+                small(), theme.secondary2());
+        heading.setIcon(contextIcon(orElse(theme.secondary2(), muted(theme))));
+        heading.setIconTextGap(5);
+        card.add(heading);
         for (String file : contextFiles) {
             card.add(label("  \u2022 " + shortenPath(file), small(), theme.foreground()));
         }
@@ -324,8 +328,11 @@ public class StartupInfoBubble extends JPanel {
             return;
         }
         gap(8);
-        card.add(label("\uD83D\uDCE6 " + NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Extensions"),
-                small(), theme.secondary2()));
+        JLabel heading = label(NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Extensions"),
+                small(), theme.secondary2());
+        heading.setIcon(extensionsIcon(orElse(theme.secondary2(), muted(theme))));
+        heading.setIconTextGap(5);
+        card.add(heading);
         for (String[] ext : extensions) {
             String text = "  \u2022 " + ext[0];
             if (ext.length > 1 && ext[1] != null && !ext[1].isEmpty()) {
@@ -337,9 +344,9 @@ public class StartupInfoBubble extends JPanel {
 
     // --- pieces ---
 
-    private JComponent statusRow(String glyph, Color glyphColor, String text, ColorTheme theme) {
+    private JComponent statusRow(Icon marker, String text, ColorTheme theme) {
         JPanel row = new RowPanel(new BorderLayout(6, 0));
-        row.add(label(glyph, font(), glyphColor), BorderLayout.WEST);
+        row.add(new JLabel(marker), BorderLayout.WEST);
         JLabel content = label(text, font(), theme.foreground());
         content.setToolTipText(text);
         row.add(content, BorderLayout.CENTER);
@@ -357,13 +364,119 @@ public class StartupInfoBubble extends JPanel {
             chips.add(chip);
         }
         JPanel row = new RowPanel(new BorderLayout(6, 0));
-        JLabel dot = label(DOT_HOLLOW, font(), muted(theme));
+        JLabel dot = new JLabel(hollowDot(muted(theme)));
+        int firstRowHeight = chips.getComponentCount() > 0
+                ? chips.getComponent(0).getPreferredSize().height
+                : card.getFontMetrics(small()).getHeight();
+        dot.setBorder(new EmptyBorder(2, 0, 0, 0));
+        dot.setPreferredSize(new Dimension(MARKER_SIZE, firstRowHeight + 2));
         JPanel dotSlot = new JPanel(new BorderLayout());
         dotSlot.setOpaque(false);
         dotSlot.add(dot, BorderLayout.NORTH);
         row.add(dotSlot, BorderLayout.WEST);
         row.add(chips, BorderLayout.CENTER);
         return row;
+    }
+
+    // --- vector markers (painted so missing font glyphs never show as tofu) ---
+
+    private static Icon filledDot(Color color) {
+        return paintedIcon(color, MARKER_SIZE, (g2, s) ->
+                g2.fill(new Ellipse2D.Double(1.0, 1.0, s - 2.0, s - 2.0)));
+    }
+
+    private static Icon hollowDot(Color color) {
+        return paintedIcon(color, MARKER_SIZE, (g2, s) -> {
+            float stroke = 1.4f;
+            double inset = 1.0 + stroke / 2.0;
+            g2.setStroke(new BasicStroke(stroke));
+            g2.draw(new Ellipse2D.Double(inset, inset, s - 2.0 * inset, s - 2.0 * inset));
+        });
+    }
+
+    private static Icon attentionMarker(Color color) {
+        return paintedIcon(color, MARKER_SIZE, (g2, s) -> {
+            double cx = s / 2.0;
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new Line2D.Double(cx, 1.2, cx, s * 0.56));
+            g2.fill(new Ellipse2D.Double(cx - 0.95, s - 2.4, 1.9, 1.9));
+        });
+    }
+
+    private static Icon contextIcon(Color color) {
+        return paintedIcon(color, SECTION_ICON_SIZE, (g2, s) -> {
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Path2D page = new Path2D.Double();
+            page.moveTo(s * 0.18, s * 0.10);
+            page.lineTo(s * 0.60, s * 0.10);
+            page.lineTo(s * 0.82, s * 0.32);
+            page.lineTo(s * 0.82, s * 0.90);
+            page.lineTo(s * 0.18, s * 0.90);
+            page.closePath();
+            g2.draw(page);
+            Path2D fold = new Path2D.Double();
+            fold.moveTo(s * 0.60, s * 0.10);
+            fold.lineTo(s * 0.60, s * 0.32);
+            fold.lineTo(s * 0.82, s * 0.32);
+            g2.draw(fold);
+            g2.draw(new Line2D.Double(s * 0.33, s * 0.53, s * 0.67, s * 0.53));
+            g2.draw(new Line2D.Double(s * 0.33, s * 0.72, s * 0.60, s * 0.72));
+        });
+    }
+
+    private static Icon extensionsIcon(Color color) {
+        return paintedIcon(color, SECTION_ICON_SIZE, (g2, s) -> {
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Path2D top = new Path2D.Double();
+            top.moveTo(s * 0.50, s * 0.10);
+            top.lineTo(s * 0.88, s * 0.30);
+            top.lineTo(s * 0.50, s * 0.50);
+            top.lineTo(s * 0.12, s * 0.30);
+            top.closePath();
+            g2.draw(top);
+            Path2D sides = new Path2D.Double();
+            sides.moveTo(s * 0.12, s * 0.30);
+            sides.lineTo(s * 0.12, s * 0.70);
+            sides.lineTo(s * 0.50, s * 0.90);
+            sides.lineTo(s * 0.88, s * 0.70);
+            sides.lineTo(s * 0.88, s * 0.30);
+            g2.draw(sides);
+            g2.draw(new Line2D.Double(s * 0.50, s * 0.50, s * 0.50, s * 0.90));
+        });
+    }
+
+    @FunctionalInterface
+    private interface IconPainter {
+        void paint(Graphics2D g2, int size);
+    }
+
+    private static Icon paintedIcon(Color color, int size, IconPainter painter) {
+        Color ink = orElse(color, Color.GRAY);
+        return new Icon() {
+            @Override
+            public int getIconWidth() {
+                return size;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return size;
+            }
+
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.translate(x, y);
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                    g2.setColor(ink);
+                    painter.paint(g2, size);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
     }
 
     private void gap(int height) {

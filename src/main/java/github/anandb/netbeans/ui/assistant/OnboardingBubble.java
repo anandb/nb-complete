@@ -368,8 +368,10 @@ public class OnboardingBubble extends JPanel {
         textPanel.add(nameWithBadge(harness, theme));
         textPanel.add(pathLabel);
         row.add(textPanel, BorderLayout.CENTER);
-        JButton activeBtn = new JButton("\u2713 "
-                + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
+        JButton activeBtn = new JButton(
+                NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
+        activeBtn.setIcon(ThemeManager.getIcon("check.svg", 14));
+        activeBtn.setIconTextGap(6);
         activeBtn.setEnabled(false);
         activeBtn.setFocusPainted(false);
         row.add(activeBtn, BorderLayout.EAST);
@@ -378,8 +380,10 @@ public class OnboardingBubble extends JPanel {
         if (activation != null) {
             card.add(activation, BorderLayout.SOUTH);
         } else {
-            JLabel auth = new JLabel("\u24D8 " + NbBundle.getMessage(
+            JLabel auth = new JLabel(NbBundle.getMessage(
                     UIBundle.class, "OnboardingBubble.AuthWarning"));
+            auth.setIcon(ThemeManager.getIcon("info.svg", 13));
+            auth.setIconTextGap(5);
             auth.setFont(ThemeManager.getFont().deriveFont(11f));
             auth.setForeground(theme.mutedForeground());
             auth.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
@@ -431,8 +435,10 @@ public class OnboardingBubble extends JPanel {
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         btnPanel.setOpaque(false);
         if (isActive) {
-            JButton activeBtn = new JButton("\u2713 "
-                    + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
+            JButton activeBtn = new JButton(
+                    NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
+            activeBtn.setIcon(ThemeManager.getIcon("check.svg", 14));
+            activeBtn.setIconTextGap(6);
             activeBtn.setEnabled(false);
             activeBtn.setFocusPainted(false);
             btnPanel.add(activeBtn);
@@ -569,9 +575,11 @@ public class OnboardingBubble extends JPanel {
         note.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(theme.bubbleBorder()),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
-        JButton header = new JButton("\u26A0 "
-                + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note") + "  "
+        JButton header = new JButton(
+                NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note") + "  "
                 + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note.Title"));
+        header.setIcon(ThemeManager.getIcon("warning.svg", 14));
+        header.setIconTextGap(6);
         header.setFocusPainted(false);
         header.setHorizontalAlignment(JButton.LEFT);
         header.setContentAreaFilled(false);
