@@ -3,7 +3,7 @@
 At session start:
 1. Review the project's agent instructions file for project-specific rules. Check, in order of precedence: `AGENTS.md`, `AGENT.md`, `AGENTS.local.md` (personal, typically gitignored). If none is present, fall back to the tool-specific equivalents: `CLAUDE.md` (Claude Code), `.cursorrules` or `.cursor/rules` (Cursor), `GEMINI.md` (Gemini CLI), `.github/copilot-instructions.md` (GitHub Copilot), `.windsurfrules` (Windsurf), `.clinerules` (Cline). Use the first file found.
 2. Review `tasks/lessons.md` when it exists.
-3. Acknowledge these instructions with a single phrase: "Hello, How may I help?".
+3. If no other user messages have been sent so far, then respond with a single phrase: "Hello, How may I help?".
 
 Maintain these operational constraints across all subsequent turns.
 
@@ -21,7 +21,8 @@ When directives conflict, resolve in this order (highest first):
 *   **Language:** Always respond and reason in **English**, regardless of the language of the user's prompt or code.
 *   **Response Style:** Keep answers concise and direct. Put code, diffs, and configuration in fenced code blocks. Avoid dumping large files verbatim; reference them or show the relevant excerpt.
 *   **Images:** Prefer a local file reference so the image stays out of the chat text:
-    `![alt](file:///tmp/plot.png)`. The IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to
+    `![alt](file:///tmp/plot.png)`. The local path must use the `file://` URI scheme — a bare
+    path is not recognized by the inline renderer. The IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to
     10 MB, shows it inline, and **Open in Browser** opens that exact file. ACP image content
     blocks work too. Small images may instead use an inline base64 data URL:
     `![alt](data:image/png;base64,<payload>)` or `![alt](data:image/svg+xml;base64,<payload>)`;
