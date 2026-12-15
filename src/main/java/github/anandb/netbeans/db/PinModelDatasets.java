@@ -61,7 +61,7 @@ final class PinModelDatasets {
     /** Serialises the read-modify-write of one harness's model list on the caller thread. */
     private final Object modelsLock = new Object();
 
-    private final Logger log = Logger.from(PinModelDatasets.class);
+    private static final Logger LOG = Logger.from(PinModelDatasets.class);
 
     /** A cached model and the time the harness last reported it. */
     record TimedModel(AvailableModel model, long lastSeen) { }
@@ -156,7 +156,7 @@ final class PinModelDatasets {
                     }
                 }
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to persist the pin state of a message", e);
+                LOG.log(Level.WARNING, "Failed to persist the pin state of a message", e);
             }
         });
     }
@@ -182,14 +182,14 @@ final class PinModelDatasets {
             pins.put(sessionId, kept);
             pinsDirty.add(sessionId);
         }
-        log.info("Pinned-message cleanup for session {0}: kept {1}",
+        LOG.info("Pinned-message cleanup for session {0}: kept {1}",
                 sessionId, kept.size());
         Set<String> snapshot = kept;
         db.runDb(() -> {
             try {
                 replacePins(db, sessionId, snapshot);
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to prune stale pinned messages", e);
+                LOG.log(Level.WARNING, "Failed to prune stale pinned messages", e);
             }
         });
     }
@@ -235,7 +235,7 @@ final class PinModelDatasets {
             try {
                 replaceModels(db, harnessId, merged);
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to persist the model list for harness " + harnessId, e);
+                LOG.log(Level.WARNING, "Failed to persist the model list for harness " + harnessId, e);
             }
         });
     }

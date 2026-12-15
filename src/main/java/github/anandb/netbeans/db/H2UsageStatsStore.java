@@ -71,7 +71,7 @@ public class H2UsageStatsStore
      * @param jdbcUrl an H2 URL, e.g. {@code jdbc:h2:mem:test;DB_CLOSE_DELAY=-1}
      */
     H2UsageStatsStore(String jdbcUrl) {
-        this.lifecycle = new DbLifecycle(LOG, jdbcUrl);
+        this.lifecycle = new DbLifecycle(jdbcUrl);
         UsageCapture.Db db = new UsageCapture.Db() {
             @Override
             public Connection connection() throws SQLException {
@@ -81,11 +81,6 @@ public class H2UsageStatsStore
             @Override
             public void runDb(Runnable task) {
                 lifecycle.runDb(task);
-            }
-
-            @Override
-            public Logger log() {
-                return LOG;
             }
         };
         this.pins = new PinModelDatasets();
@@ -100,7 +95,7 @@ public class H2UsageStatsStore
                 lifecycle.runDb(task);
             }
         };
-        this.migration = new PrefsMigration(LOG);
+        this.migration = new PrefsMigration();
         this.migDb = new PrefsMigration.Db() {
             @Override
             public boolean ensureDatabase() {
@@ -133,7 +128,7 @@ public class H2UsageStatsStore
             }
         };
         this.capture = new UsageCapture(db);
-        this.sessions = new SessionDatasets(LOG);
+        this.sessions = new SessionDatasets();
         this.sessionDb = new SessionDatasets.Db() {
             @Override
             public Connection connection() throws SQLException {
@@ -148,11 +143,6 @@ public class H2UsageStatsStore
             @Override
             public <T> T call(Callable<T> task, T fallback) {
                 return lifecycle.call(task, fallback);
-            }
-
-            @Override
-            public Logger log() {
-                return LOG;
             }
         };
     }

@@ -877,7 +877,7 @@ class H2UsageStatsStoreTest {
         blocker.deleteOnExit();
         H2UsageStatsStore broken = new H2UsageStatsStore("jdbc:h2:" + blocker.getAbsolutePath() + "/db");
 
-        Logger jul = Logger.getLogger(H2UsageStatsStore.class.getName());
+        Logger jul = Logger.getLogger(DbLifecycle.class.getName());
         List<LogRecord> warnings = new ArrayList<>();
         Level previousLevel = jul.getLevel();
         jul.setLevel(Level.WARNING);
@@ -906,7 +906,7 @@ class H2UsageStatsStoreTest {
         blocker.deleteOnExit();
         H2UsageStatsStore broken = new H2UsageStatsStore("jdbc:h2:" + blocker.getAbsolutePath() + "/db");
 
-        Logger jul = Logger.getLogger(H2UsageStatsStore.class.getName());
+        Logger jul = Logger.getLogger(DbLifecycle.class.getName());
         List<LogRecord> warnings = new ArrayList<>();
         Level previousLevel = jul.getLevel();
         jul.setLevel(Level.WARNING);

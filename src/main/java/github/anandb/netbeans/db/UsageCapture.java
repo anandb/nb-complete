@@ -23,13 +23,13 @@ import github.anandb.netbeans.support.Logger;
  */
 final class UsageCapture {
 
-    /** Minimal seam over the facade: a connection, the executor runner, and the log. */
+    private static final Logger LOG = Logger.from(UsageCapture.class);
+
+    /** Minimal seam over the facade: a connection and the executor runner. */
     interface Db {
         Connection connection() throws SQLException;
 
         void runDb(Runnable task);
-
-        Logger log();
     }
 
     private final Db db;
@@ -56,7 +56,7 @@ final class UsageCapture {
                 ps.setString(9, row.costCurrency() != null ? row.costCurrency() : "USD");
                 ps.executeUpdate();
             } catch (SQLException e) {
-                db.log().log(Level.WARNING, "Failed to record usage_update row", e);
+                LOG.log(Level.WARNING, "Failed to record usage_update row", e);
             }
         });
     }
@@ -105,7 +105,7 @@ final class UsageCapture {
                 UsageQueries.setNullableLong(ps, 10, UsageQueries.nonNegative(row.cachedReadTokens()));
                 ps.executeUpdate();
             } catch (SQLException e) {
-                db.log().log(Level.WARNING, "Failed to record prompt usage row", e);
+                LOG.log(Level.WARNING, "Failed to record prompt usage row", e);
             }
         });
     }
@@ -130,7 +130,7 @@ final class UsageCapture {
                 ps.setBoolean(15, row.compaction());
                 ps.executeUpdate();
             } catch (SQLException e) {
-                db.log().log(Level.WARNING, "Failed to record message_usage row", e);
+                LOG.log(Level.WARNING, "Failed to record message_usage row", e);
             }
         });
     }
@@ -146,7 +146,7 @@ final class UsageCapture {
                 ps.setString(6, event.kind() != null ? event.kind().name() : "ASSISTANT");
                 ps.executeUpdate();
             } catch (SQLException e) {
-                db.log().log(Level.WARNING, "Failed to record message event", e);
+                LOG.log(Level.WARNING, "Failed to record message event", e);
             }
         });
     }
@@ -167,7 +167,7 @@ final class UsageCapture {
                 ps.setString(9, row.status() != null ? row.status().name().toLowerCase(Locale.ROOT) : "ok");
                 ps.executeUpdate();
             } catch (SQLException e) {
-                db.log().log(Level.WARNING, "Failed to record tool-call usage row", e);
+                LOG.log(Level.WARNING, "Failed to record tool-call usage row", e);
             }
         });
     }

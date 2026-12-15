@@ -82,7 +82,7 @@ final class DbLifecycle {
     private static final String[] CAPTURE_TABLES = {"usage_update", "prompt_usage", "message_event", "tool_call_usage",
             "message_usage"};
 
-    private final Logger log;
+    private static final Logger LOG = Logger.from(DbLifecycle.class);
     private final String jdbcUrl;
     private final Object initLock = new Object();
     private final ExecutorService dbExecutor;
@@ -101,8 +101,7 @@ final class DbLifecycle {
     /** Open attempts made so far; only {@link #connection()} writes it, under {@link #initLock}. */
     private int openAttempts;
 
-    DbLifecycle(Logger log, String jdbcUrl) {
-        this.log = log;
+    DbLifecycle(String jdbcUrl) {
         this.jdbcUrl = jdbcUrl;
         this.dbExecutor = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "usage-stats-db");
@@ -116,7 +115,7 @@ final class DbLifecycle {
         try {
             Class.forName("org.h2.Driver");
         } catch (ClassNotFoundException e) {
-            log.log(Level.WARNING, "H2 driver not on the classpath", e);
+            LOG.log(Level.WARNING, "H2 driver not on the classpath", e);
         }
         Connection conn = DriverManager.getConnection(jdbcUrl);
         try {
@@ -139,7 +138,7 @@ final class DbLifecycle {
             try {
                 conn.close();
             } catch (SQLException closed) {
-                log.log(Level.FINE, "Failed to close abandoned H2 connection", closed);
+                LOG.log(Level.FINE, "Failed to close abandoned H2 connection", closed);
             }
             throw e;
         }
@@ -186,7 +185,7 @@ final class DbLifecycle {
                 }
             }
         }
-        log.log(Level.INFO, "Canonicalised {0} stored model id(s)", stale.size());
+        LOG.log(Level.INFO, "Canonicalised {0} stored model id(s)", stale.size());
     }
 
     /** Renders a statement whose only slot is a capture table name; binds stay with the caller. */
@@ -238,7 +237,7 @@ final class DbLifecycle {
         } catch (RejectedExecutionException e) {
             // shutdown() already ran: a late capture has nowhere to go, and the
             // caller (often the session pipeline) must not see it as a failure.
-            log.log(Level.FINE, "Store already shut down; dropping a queued write", e);
+            LOG.log(Level.FINE, "Store already shut down; dropping a queued write", e);
         }
     }
 
@@ -259,10 +258,10 @@ final class DbLifecycle {
             connection();
             return true;
         } catch (SQLException e) {
-            log.log(Level.WARNING,
+            LOG.log(Level.WARNING,
                     "Usage-stats database unavailable ({0}); capture disabled until the next restart: {1}",
                     jdbcUrl, e.getMessage());
-            log.log(Level.FINE, "Usage-stats database open failed", e);
+            LOG.log(Level.FINE, "Usage-stats database open failed", e);
             return false;
         }
     }
@@ -342,9 +341,9 @@ final class DbLifecycle {
             ps.executeUpdate();
         }
         if (dbVersion < 2) {
-            log.log(Level.INFO, "Reset usage-stats store to schema version {0}", SCHEMA_VERSION);
+            LOG.log(Level.INFO, "Reset usage-stats store to schema version {0}", SCHEMA_VERSION);
         } else {
-            log.log(Level.INFO, "Upgraded usage-stats store from schema version {0} to {1}",
+            LOG.log(Level.INFO, "Upgraded usage-stats store from schema version {0} to {1}",
                     new Object[]{dbVersion, SCHEMA_VERSION});
         }
         return dropped;
@@ -391,7 +390,7 @@ final class DbLifecycle {
             future = dbExecutor.submit(() -> ensureDatabase() ? task.call() : fallback);
         } catch (RejectedExecutionException e) {
             // shutdown() already ran: a late read is not an error, it has nowhere to go.
-            log.log(Level.FINE, "Store already shut down; answering from the fallback", e);
+            LOG.log(Level.FINE, "Store already shut down; answering from the fallback", e);
             return fallback;
         }
         try {
@@ -400,7 +399,7 @@ final class DbLifecycle {
             Thread.currentThread().interrupt();
             return fallback;
         } catch (ExecutionException e) {
-            log.log(Level.WARNING, "Usage-stats query failed", e.getCause());
+            LOG.log(Level.WARNING, "Usage-stats query failed", e.getCause());
             return fallback;
         }
     }
@@ -413,10 +412,10 @@ final class DbLifecycle {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException e) {
-            log.log(Level.WARNING, "Timed out waiting for queued store writes", e);
+            LOG.log(Level.WARNING, "Timed out waiting for queued store writes", e);
         } catch (RejectedExecutionException e) {
             // shutdown() already ran: nothing can be queued behind us.
-            log.log(Level.FINE, "Store already shut down; skipping the flush barrier", e);
+            LOG.log(Level.FINE, "Store already shut down; skipping the flush barrier", e);
         }
     }
 
@@ -449,16 +448,16 @@ final class DbLifecycle {
                 return;
             } catch (SQLException e) {
                 if (attempt == CLOSE_ATTEMPTS) {
-                    log.log(Level.WARNING,
+                    LOG.log(Level.WARNING,
                             "Could not close the usage-stats database after " + CLOSE_ATTEMPTS + " attempts", e);
                     return;
                 }
-                log.log(Level.FINE, "Usage-stats database close failed; retrying", e);
+                LOG.log(Level.FINE, "Usage-stats database close failed; retrying", e);
                 try {
                     Thread.sleep(CLOSE_RETRY_DELAY_MS * attempt);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    log.log(Level.WARNING,
+                    LOG.log(Level.WARNING,
                             "Interrupted while closing the usage-stats database; it may stay locked", interrupted);
                     return;
                 }

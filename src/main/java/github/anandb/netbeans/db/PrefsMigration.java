@@ -43,11 +43,10 @@ import github.anandb.netbeans.support.PreferenceKeys;
  */
 final class PrefsMigration {
 
-    private final Logger log;
+    private static final Logger LOG = Logger.from(PrefsMigration.class);
     private final ObjectMapper mapper;
 
-    PrefsMigration(Logger log) {
-        this.log = log;
+    PrefsMigration() {
         this.mapper = MapperSupplier.get();
     }
 
@@ -132,13 +131,13 @@ final class PrefsMigration {
             // everything may record the marker, so the next launch retries the rest.
             boolean stored = writeFailures[0] == 0 && failedBuckets.isEmpty();
             if (stored && !markMigrated(db, PREFS_MIGRATED_KEY)) {
-                log.log(Level.WARNING,
+                LOG.log(Level.WARNING,
                         "Preference migration could not record its marker; leaving preferences untouched");
             } else {
                 deleteLegacyPreferences(root, metaNodes, idNodes, bucketsToKeep, historyKeys,
                         foldedKeys, failedBuckets, reasons);
                 if (!stored) {
-                    log.log(Level.WARNING,
+                    LOG.log(Level.WARNING,
                             "Preference migration could not store every entry; retrying on the next launch");
                 }
             }
@@ -152,10 +151,10 @@ final class PrefsMigration {
 
         MigrationReport report = new MigrationReport(migrated[0], skipped[0], reasons);
         if (report.hasSkips()) {
-            log.log(Level.WARNING, "Preference migration moved {0} entries and skipped {1}",
+            LOG.log(Level.WARNING, "Preference migration moved {0} entries and skipped {1}",
                     new Object[]{report.migrated(), report.skipped()});
         } else if (report.migrated() > 0) {
-            log.log(Level.INFO, "Preference migration moved {0} entries into the database",
+            LOG.log(Level.INFO, "Preference migration moved {0} entries into the database",
                     report.migrated());
         }
         return report;
@@ -168,7 +167,7 @@ final class PrefsMigration {
                 return rs.next() && "true".equalsIgnoreCase(rs.getString(1));
             }
         } catch (SQLException e) {
-            log.log(Level.FINE, "Could not read the migration marker; treating as not migrated", e);
+            LOG.log(Level.FINE, "Could not read the migration marker; treating as not migrated", e);
             return false;
         }
     }
@@ -181,7 +180,7 @@ final class PrefsMigration {
             ps.executeUpdate();
             return true;
         } catch (SQLException e) {
-            log.log(Level.WARNING, "Could not record the preference migration marker", e);
+            LOG.log(Level.WARNING, "Could not record the preference migration marker", e);
             return false;
         }
     }
@@ -226,10 +225,10 @@ final class PrefsMigration {
             }
         }
         if (failures > 0) {
-            log.log(Level.WARNING,
+            LOG.log(Level.WARNING,
                     "Could not store every pinned-message entry; retrying on the next launch");
         } else if (!markMigrated(db, PINNED_MIGRATED_KEY)) {
-            log.log(Level.WARNING, "Could not record the pinned-message migration marker");
+            LOG.log(Level.WARNING, "Could not record the pinned-message migration marker");
             return;
         }
         for (String sessionId : written) {
@@ -280,9 +279,9 @@ final class PrefsMigration {
             }
         }
         if (failures > 0) {
-            log.log(Level.WARNING, "Could not store every model list entry; retrying on the next launch");
+            LOG.log(Level.WARNING, "Could not store every model list entry; retrying on the next launch");
         } else if (!markMigrated(db, MODELS_MIGRATED_KEY)) {
-            log.log(Level.WARNING, "Could not record the model-list migration marker");
+            LOG.log(Level.WARNING, "Could not record the model-list migration marker");
             return;
         }
         for (String harnessId : written) {
@@ -663,7 +662,8 @@ final class PrefsMigration {
             reasons.add(reason);
         }
     }
-    /** Minimal seam over the facade: executor gate, datasets, and log. */
+    
+    /** Minimal seam over the facade: executor gate and datasets. */
     interface Db {
         boolean ensureDatabase();
 

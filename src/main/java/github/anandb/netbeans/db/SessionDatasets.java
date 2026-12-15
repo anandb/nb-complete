@@ -57,10 +57,9 @@ final class SessionDatasets {
      */
     private final Set<String> lastViewedDirty = ConcurrentHashMap.newKeySet();
 
-    private final Logger log;
+    private static final Logger LOG = Logger.from(SessionDatasets.class);
 
-    SessionDatasets(Logger log) {
-        this.log = log;
+    SessionDatasets() {
     }
 
     List<String> inputHistory() {
@@ -87,7 +86,7 @@ final class SessionDatasets {
                 ps.executeUpdate();
                 pruneHistory(db);
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to append an input history entry", e);
+                LOG.log(Level.WARNING, "Failed to append an input history entry", e);
             }
         });
     }
@@ -98,7 +97,7 @@ final class SessionDatasets {
             try (PreparedStatement ps = db.connection().prepareStatement(Sql.get("delete_all_input_history"))) {
                 ps.executeUpdate();
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to clear input history", e);
+                LOG.log(Level.WARNING, "Failed to clear input history", e);
             }
         });
     }
@@ -126,7 +125,7 @@ final class SessionDatasets {
                         : sessionMetadata;
                 upsertSessionMeta(db, bucket, sessionId, effective, null);
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to save session metadata", e);
+                LOG.log(Level.WARNING, "Failed to save session metadata", e);
             }
         });
     }
@@ -147,7 +146,7 @@ final class SessionDatasets {
             try {
                 upsertSessionMetaBatch(db, bucket, snapshot, fillFromStored);
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to save session metadata batch", e);
+                LOG.log(Level.WARNING, "Failed to save session metadata batch", e);
             }
         });
     }
@@ -309,7 +308,7 @@ final class SessionDatasets {
                     ps.setString(1, bucket);
                     ps.executeUpdate();
                 } catch (SQLException e) {
-                    log.log(Level.WARNING, "Failed to clear last viewed session for {0}", bucket, e);
+                    LOG.log(Level.WARNING, "Failed to clear last viewed session for {0}", bucket, e);
                 }
             });
             return;
@@ -321,7 +320,7 @@ final class SessionDatasets {
                 ps.setString(2, sessionId);
                 ps.executeUpdate();
             } catch (SQLException e) {
-                log.log(Level.WARNING, "Failed to save last viewed session for {0}", bucket, e);
+                LOG.log(Level.WARNING, "Failed to save last viewed session for {0}", bucket, e);
             }
         });
     }
@@ -443,7 +442,7 @@ final class SessionDatasets {
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getLong(1) : 0;
         } catch (SQLException e) {
-            log.log(Level.FINE, "Could not count input history rows; treating as empty", e);
+            LOG.log(Level.FINE, "Could not count input history rows; treating as empty", e);
             return 0;
         }
     }
@@ -515,15 +514,13 @@ final class SessionDatasets {
             return null;
         }
     }
-    /** Minimal seam over the facade: executor, connection, and log. */
+    /** Minimal seam over the facade: executor and connection. */
     interface Db {
         Connection connection() throws SQLException;
 
         void runDb(Runnable task);
 
         <T> T call(Callable<T> task, T fallback);
-
-        Logger log();
     }
 
 }
