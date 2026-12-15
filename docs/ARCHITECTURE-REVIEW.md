@@ -24,35 +24,7 @@ Source layout (426 Java files under `src/main/java/github/anandb/netbeans/`):
 
 The codebase implements a **Hexagonal (Ports & Adapters)** design adapted to the NetBeans rich-client module environment. Dependencies flow downward only:
 
-```mermaid
-graph TD
-    UI[ui/ Swing Presentation] -->|Consumes| Contract[contract/ Service Interfaces]
-    UI -->|Uses| Support[support/ Utilities]
-    UI -->|Uses| Model[model/ Data Records]
-
-    Manager[manager/ Core Orchestration] -->|Implements| Contract
-    Manager -->|Uses| Model
-    Manager -->|Uses| Support
-    Manager -->|Uses| Pattern[pattern/ Regex Constants]
-
-    Mcp[mcp/ Tool Adapters] -->|Uses| Contract
-    Mcp -->|Uses| Model
-    Mcp -->|Uses| Support
-
-    Db[db/ H2 Adapter] -->|Implements| Contract
-    Db -->|Uses| Model
-    Db -->|Uses| Support
-
-    Contract -->|Imports| Model
-
-    classDef high fill:#d4edda,stroke:#28a745,stroke-width:2px;
-    classDef mid fill:#fff3cd,stroke:#ffc107,stroke-width:2px;
-    classDef low fill:#f8d7da,stroke:#dc3545,stroke-width:2px;
-
-    class UI high;
-    class Manager,Mcp,Db mid;
-    class Contract,Model,Support,Pattern low;
-```
+[![Hexagonal architecture diagram](diagrams/architecture-review.svg)](diagrams/architecture-review.dot)
 
 `project/`, `mcp/`, `tasks/`, `db/`, and `pattern/` sit outside the five-layer model: `project/` is NetBeans lifecycle wiring, `mcp/` is the tool-serving adapter surface, `tasks/` is a self-contained bugtracking feature, `db/` is the H2 persistence adapter, and `pattern/` is a dependency-free regex-constant satellite imported by every layer.
 

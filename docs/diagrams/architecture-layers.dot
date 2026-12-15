@@ -1,0 +1,59 @@
+digraph layers {
+    rankdir=TB;
+    compound=true;
+    fontname="Sans";
+    node [shape=box, style="rounded,filled", fontname="Sans", fontsize=11];
+    edge [fontname="Sans", fontsize=9];
+
+    subgraph cluster_top {
+        label="1. Presentation (top)";
+        style=rounded;
+        color="#4A90D9";
+        ui [label="ui/", fillcolor="#DCEBFF"];
+    }
+
+    subgraph cluster_adapters {
+        label="2. Adapters & Satellites (peers)";
+        style=rounded;
+        color="#5B9BD5";
+        manager [label="manager/", fillcolor="#E8F3FF"];
+        mcp [label="mcp/", fillcolor="#E8F3FF"];
+        db [label="db/", fillcolor="#E8F3FF"];
+        project [label="project/", fillcolor="#E8F3FF"];
+        tasks [label="tasks/", fillcolor="#E8F3FF"];
+    }
+
+    subgraph cluster_core {
+        label="3. Ports, Domain & Utilities";
+        style=rounded;
+        color="#70AD47";
+        contract [label="contract/", fillcolor="#EBF7E3"];
+        model [label="model/", fillcolor="#EBF7E3"];
+        support [label="support/", fillcolor="#EBF7E3"];
+    }
+
+    subgraph cluster_leaves {
+        label="4. Dependency-Free Leaves (bottom)";
+        style=rounded;
+        color="#A5A5A5";
+        json [label="json/", fillcolor="#F2F2F2"];
+        pattern [label="pattern/", fillcolor="#F2F2F2"];
+        stereotype [label="stereotype/", fillcolor="#F2F2F2"];
+    }
+
+    // Downward flow (solid)
+    ui -> contract [lhead=cluster_core];
+    ui -> json [lhead=cluster_leaves];
+    manager -> contract [ltail=cluster_adapters, lhead=cluster_core];
+    manager -> json [ltail=cluster_adapters, lhead=cluster_leaves];
+    contract -> model;
+    contract -> stereotype;
+    model -> json [lhead=cluster_leaves];
+    support -> json [lhead=cluster_leaves];
+
+    // Accepted debt (dashed — file-pinned in LayerDependencyTest)
+    ui -> project [style=dashed, color="#C0504D", fontcolor="#C0504D", label="debt: 3 files"];
+    tasks -> ui [style=dashed, color="#C0504D", fontcolor="#C0504D", label="debt: 2 files"];
+    manager -> mcp [style=dashed, color="#C0504D", fontcolor="#C0504D", label="debt: ProcessManager"];
+    support -> model [style=dashed, color="#C0504D", fontcolor="#C0504D", label="debt: 7 files"];
+}

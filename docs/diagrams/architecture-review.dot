@@ -1,0 +1,36 @@
+digraph architecture {
+    rankdir=TB;
+    fontname="Sans";
+    node [shape=box, style="rounded,filled", penwidth=2, fontname="Sans", fontsize=11];
+    edge [fontname="Sans", fontsize=9];
+
+    UI [label="ui/ Swing Presentation", fillcolor="#d4edda", color="#28a745"];
+
+    Manager [label="manager/ Core Orchestration", fillcolor="#fff3cd", color="#ffc107"];
+    Mcp [label="mcp/ Tool Adapters", fillcolor="#fff3cd", color="#ffc107"];
+    Db [label="db/ H2 Adapter", fillcolor="#fff3cd", color="#ffc107"];
+
+    Contract [label="contract/ Service Interfaces", fillcolor="#f8d7da", color="#dc3545"];
+    Model [label="model/ Data Records", fillcolor="#f8d7da", color="#dc3545"];
+    Support [label="support/ Utilities", fillcolor="#f8d7da", color="#dc3545"];
+    Pattern [label="pattern/ Regex Constants", fillcolor="#f8d7da", color="#dc3545"];
+
+    UI -> Contract [label="Consumes"];
+    UI -> Support [label="Uses"];
+    UI -> Model [label="Uses"];
+
+    Manager -> Contract [label="Implements"];
+    Manager -> Model [label="Uses"];
+    Manager -> Support [label="Uses"];
+    Manager -> Pattern [label="Uses"];
+
+    Mcp -> Contract [label="Uses"];
+    Mcp -> Model [label="Uses"];
+    Mcp -> Support [label="Uses"];
+
+    Db -> Contract [label="Implements"];
+    Db -> Model [label="Uses"];
+    Db -> Support [label="Uses"];
+
+    Contract -> Model [label="Imports"];
+}

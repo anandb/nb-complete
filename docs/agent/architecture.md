@@ -14,11 +14,15 @@ Read this when: changing a package dependency, adding a class, or touching the a
 ## Hexagonal Architecture Rules
 
 ### Layer Model (dependencies flow downward only)
+
+[![Architecture layer diagram](../diagrams/architecture-layers.svg)](../diagrams/architecture-layers.dot)
+
 `ui/`, `manager/`, `mcp/` and `db/` are adapters over `contract/` and `model/`. `project/` and
 `tasks/` are satellites; `support/` provides shared utilities. Dependencies flow downward to
-`contract/`/`model/`; `model/` is a leaf. `manager/` and `mcp/` are peers. `json/` is a
-dependency-free leaf holding `MapperSupplier` and fluent JSON builders; it imports no other project
-packages (`support/` and adapters may import `json/`). `stereotype/` is a
+`contract/`/`model/`; `model/` is a leaf (may import only dependency-free leaves like `json/`).
+`manager/` and `mcp/` are peers. `json/` is a dependency-free leaf wrapping Jackson (`MapperSupplier`
+and fluent JSON builders); it imports no other project packages (`model/`, `support/` and adapters
+may import `json/`). `stereotype/` is a
 dependency-free leaf of marker annotations (`@HexagonalPort`, `@Boundary`, `@McpToolInput`,
 `@McpToolProvider`) carried by `contract/`, `manager/` and `mcp/` classes; it imports nothing.
 
@@ -103,11 +107,10 @@ Resolved — kept as regression guards:
   Fixed by accessing `Lookup.getDefault().lookup(FileCacheQuery.class)`.
 - **model/ → support/ (NOT PRESENT)**: an earlier `model/MessageTransformer →
   support/Logger` exemption is obsolete. `model/MessageTransformer` has no imports at
-  all and `model/` does not reference `support/Logger` anywhere. `model/` is a clean
-  leaf package — treat any `model/` → other-package import as a new violation.
-  **Exception — test tree**: `src/test/.../model/ToolCallDataTest` may import
-  `json/MapperSupplier` to obtain its `ObjectMapper`. The leaf rule governs
-  `src/main` only; tests in the `model` package may reuse `json/`/`support/` helpers. Do NOT
-  add `support/` (or any project) imports to main-tree `model/` classes.
+  all and `model/` does not reference `support/Logger` anywhere. `model/` may import
+  dependency-free leaves (such as `json/`) but must not import `support/`, `contract/`,
+  or adapter packages. The rule governs `src/main` only; tests in the `model` package
+  may reuse `json/`/`support/` helpers. Do NOT add `support/` (or adapter) imports to
+  main-tree `model/` classes.
 - **New extraction pattern**: When extracting utilities from `ui/` god components, place
   pure logic in `support/` (e.g. `ToolContextExtractor`, `ShortcutUtils`). Keep Swing-coupled code in `ui/`.
