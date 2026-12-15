@@ -74,7 +74,7 @@ import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.ModelIdNormalizer;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;

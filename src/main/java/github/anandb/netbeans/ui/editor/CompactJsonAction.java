@@ -17,7 +17,7 @@ import org.openide.util.actions.Presenter;
 import javax.swing.JMenuItem;
 import javax.swing.AbstractAction;
 
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.awt.StatusDisplayer;
 import github.anandb.netbeans.ui.UIBundle;

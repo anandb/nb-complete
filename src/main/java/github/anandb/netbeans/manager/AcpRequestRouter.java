@@ -58,7 +58,7 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.FileAccessGuard;
 import github.anandb.netbeans.support.JsonFields;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.ProtectedPaths;

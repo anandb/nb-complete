@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

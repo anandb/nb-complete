@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;

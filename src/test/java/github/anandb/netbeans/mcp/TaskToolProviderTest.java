@@ -44,7 +44,7 @@ import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.model.TaskInput;
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.ProjectPaths;
 import org.netbeans.api.project.Project;
 import org.openide.util.Lookup;

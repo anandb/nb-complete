@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;

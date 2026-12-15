@@ -28,7 +28,7 @@ import github.anandb.netbeans.model.AvailableModel;
 import github.anandb.netbeans.model.MigrationReport;
 import github.anandb.netbeans.model.SessionMetadata;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PreferenceKeys;
 
 /**

@@ -1,7 +1,7 @@
 package github.anandb.netbeans.model;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;

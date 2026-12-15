@@ -21,7 +21,7 @@ import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 
 /**
  * Standard ACP compaction reporting: one tool-style entry per compaction id, updated

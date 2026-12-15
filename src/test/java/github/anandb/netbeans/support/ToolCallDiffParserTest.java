@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

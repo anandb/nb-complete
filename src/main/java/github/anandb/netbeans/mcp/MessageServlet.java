@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 
 import github.anandb.netbeans.model.McpAuthMode;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;

@@ -12,7 +12,7 @@ import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.InterjectSupport;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;

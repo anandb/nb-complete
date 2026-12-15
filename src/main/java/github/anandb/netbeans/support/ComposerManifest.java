@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;

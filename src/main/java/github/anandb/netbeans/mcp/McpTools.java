@@ -12,7 +12,7 @@ import java.util.logging.Level;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 

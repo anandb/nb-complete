@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

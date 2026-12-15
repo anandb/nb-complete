@@ -10,7 +10,7 @@ import java.io.InputStream;
 import github.anandb.netbeans.model.ModelRecords.MessageClassification;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.AgentUtils;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import org.junit.jupiter.api.Test;
 

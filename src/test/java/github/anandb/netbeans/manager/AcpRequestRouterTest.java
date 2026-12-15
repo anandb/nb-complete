@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 import github.anandb.netbeans.support.AcpFsPolicy;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

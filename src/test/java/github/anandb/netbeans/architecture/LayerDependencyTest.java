@@ -31,19 +31,23 @@ class LayerDependencyTest {
             "^import\\s+(?:static\\s+)?" + Pattern.quote(PREFIX) + "([\\w.]+);", Pattern.MULTILINE);
 
     /** Top-level packages whose edges are policed; a new one must be classified here. */
-    private static final Set<String> LAYERS = Set.of("contract", "db", "manager", "mcp", "model",
-            "pattern", "project", "stereotype", "support", "tasks", "ui");
+    private static final Set<String> LAYERS = Set.of("contract", "db", "json", "manager", "mcp",
+            "model", "pattern", "project", "stereotype", "support", "tasks", "ui");
 
     /** Edges that no file may have. Accepted debt is re-admitted per file in EXCEPTIONS. */
     private static final Set<String> FORBIDDEN = Set.of(
             "manager -> ui",
             "ui -> manager", "ui -> mcp",
             "model -> ui", "model -> manager", "model -> mcp", "model -> db",
-            "model -> contract", "model -> support", "model -> tasks", "model -> project",
+            "model -> contract", "model -> support", "model -> json",
+            "model -> tasks", "model -> project",
             "contract -> ui", "contract -> manager", "contract -> mcp", "contract -> db",
-            "contract -> support", "contract -> tasks", "contract -> project",
+            "contract -> support", "contract -> json", "contract -> tasks", "contract -> project",
             "support -> ui", "support -> manager", "support -> mcp", "support -> db",
             "support -> tasks", "support -> project", "support -> model",
+            "json -> ui", "json -> manager", "json -> mcp", "json -> db",
+            "json -> contract", "json -> model", "json -> support",
+            "json -> tasks", "json -> project", "json -> pattern", "json -> stereotype",
             "db -> ui", "db -> manager", "db -> mcp",
             "tasks -> manager", "tasks -> mcp",
             "project -> ui", "project -> manager", "project -> mcp");

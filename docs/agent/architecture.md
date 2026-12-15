@@ -16,13 +16,15 @@ Read this when: changing a package dependency, adding a class, or touching the a
 ### Layer Model (dependencies flow downward only)
 `ui/`, `manager/`, `mcp/` and `db/` are adapters over `contract/` and `model/`. `project/` and
 `tasks/` are satellites; `support/` provides shared utilities. Dependencies flow downward to
-`contract/`/`model/`; `model/` is a leaf. `manager/` and `mcp/` are peers. `stereotype/` is a
+`contract/`/`model/`; `model/` is a leaf. `manager/` and `mcp/` are peers. `json/` is a
+dependency-free leaf holding `MapperSupplier` and fluent JSON builders; it imports no other project
+packages (`support/` and adapters may import `json/`). `stereotype/` is a
 dependency-free leaf of marker annotations (`@HexagonalPort`, `@Boundary`, `@McpToolInput`,
 `@McpToolProvider`) carried by `contract/`, `manager/` and `mcp/` classes; it imports nothing.
 
 ### Forbidden Patterns (do NOT introduce these)
 - No upward dependencies: `manager/` must not import `ui/`; `ui/` uses `contract/`, not
-  `manager/`/`mcp/`; `model/`, `contract/`, `support/` must not import adapter packages.
+  `manager/`/`mcp/`; `model/`, `contract/`, `support/`, `json/` must not import adapter packages.
 - `project/` uses TopComponents by string ID. Only `ui/` consumes `ui/platform/`, except the two
   accepted `tasks/` violations listed under debt.
 
@@ -40,7 +42,8 @@ dependencies.
 ### What Belongs Where
 `ui/<feature>/` owns Swing; `ui/platform/` holds UI seams. `manager/` owns session/process
 orchestration; `mcp/` IDE tools and path guards; `db/` persistence; `tasks/` task repository;
-`project/` project lifecycle. `contract/` defines ports, `model/` records, `support/` utilities.
+`project/` project lifecycle. `contract/` defines ports, `model/` records, `support/` utilities,
+`json/` fluent JSON builders.
 
 ### Architectural Debt (Known Violations)
 
@@ -103,8 +106,8 @@ Resolved — kept as regression guards:
   all and `model/` does not reference `support/Logger` anywhere. `model/` is a clean
   leaf package — treat any `model/` → other-package import as a new violation.
   **Exception — test tree**: `src/test/.../model/ToolCallDataTest` may import
-  `support/MapperSupplier` to obtain its `ObjectMapper`. The leaf rule governs
-  `src/main` only; tests in the `model` package may reuse `support/` helpers. Do NOT
+  `json/MapperSupplier` to obtain its `ObjectMapper`. The leaf rule governs
+  `src/main` only; tests in the `model` package may reuse `json/`/`support/` helpers. Do NOT
   add `support/` (or any project) imports to main-tree `model/` classes.
 - **New extraction pattern**: When extracting utilities from `ui/` god components, place
   pure logic in `support/` (e.g. `ToolContextExtractor`, `ShortcutUtils`). Keep Swing-coupled code in `ui/`.

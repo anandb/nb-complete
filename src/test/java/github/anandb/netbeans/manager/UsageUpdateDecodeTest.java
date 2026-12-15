@@ -3,7 +3,7 @@ package github.anandb.netbeans.manager;
 import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionUpdate;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
 

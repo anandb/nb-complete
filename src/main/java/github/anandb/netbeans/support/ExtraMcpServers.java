@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;

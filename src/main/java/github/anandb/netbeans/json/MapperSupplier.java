@@ -1,4 +1,4 @@
-package github.anandb.netbeans.support;
+package github.anandb.netbeans.json;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.StreamReadFeature;

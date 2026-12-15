@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import github.anandb.netbeans.model.MessageType;

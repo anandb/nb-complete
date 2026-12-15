@@ -12,7 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.model.ColorKey;
 import github.anandb.netbeans.model.ColorRegistry;
-import github.anandb.netbeans.support.MapperSupplier;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
