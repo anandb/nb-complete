@@ -32,9 +32,13 @@ import javax.swing.border.EmptyBorder;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.support.ToolDataExtractor;
+
 import org.openide.util.NbBundle;
 
+import java.util.logging.Level;
+
 import static org.apache.commons.lang3.StringUtils.length;
+
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -150,14 +154,20 @@ public class MessageBubble extends JPanel implements Scrollable {
     public MessageBubble(MessageType type, String text, String messageId,
             String toolTitle, AvatarPosition avatarPosition,
             boolean streaming, String sessionId) {
+        this(type, text, messageId, toolTitle, avatarPosition, streaming, sessionId, null);
+    }
+
+    public MessageBubble(MessageType type, String text, String messageId,
+            String toolTitle, AvatarPosition avatarPosition,
+            boolean streaming, String sessionId, Level severity) {
         this.role = type.roleName();
         this.messageId = messageId;
         // User bubbles may carry <metadata> context blocks and harness-injected
-        // <system-reminder>/<system-notice> blocks folded into mixed text. Strip
-        // complete blocks up front so non-streaming user messages — local echo,
-        // session reload — never display them; the streamed chunk tails are still
-        // stripped in finalizeStreaming(). The dispatcher strips wholesale echoes
-        // before they get here.
+        // <system-reminder> blocks folded into mixed text. Strip complete blocks up
+        // front so non-streaming user messages — local echo, session reload — never
+        // display them; the streamed chunk tails are still stripped in
+        // finalizeStreaming(). <system-notice> blocks are left in place: notices are
+        // first-class ACP updates and rendered as notice bubbles.
         this.text = new StringBuilder("user".equals(type.roleName())
                 ? ToolDataExtractor.stripMessageNoise(text) : text);
         this.toolTitle = toolTitle;
@@ -250,7 +260,7 @@ public class MessageBubble extends JPanel implements Scrollable {
         int anchor = isAssistant ? GridBagConstraints.NORTHWEST : GridBagConstraints.WEST;
         int fill = GridBagConstraints.HORIZONTAL;
 
-        themeApplier.applyBubbleTheme(theme, role);
+        themeApplier.applyBubbleTheme(theme, role, severity);
 
         if (!"user".equals(role)) {
             // AI messages use full width

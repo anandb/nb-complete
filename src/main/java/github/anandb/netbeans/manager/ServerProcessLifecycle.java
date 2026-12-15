@@ -578,8 +578,9 @@ class ServerProcessLifecycle {
         // Advertise both elicitation modes: form mode renders the requested schema, url mode
         // shows the address and opens it only after the user clicks (see ADR 0051).
         caps.put("elicitation", Map.of("form", Map.of(), "url", Map.of()));
-        // Compaction is reporting only: the agent compacts, the plugin renders the entry.
-        caps.put("sessionCapabilities", Map.of("compaction", Map.of()));
+        // Compaction and notices are reporting only: the agent compacts or advises, the
+        // plugin renders the entry/bubble. Never advertise what the dispatcher cannot render.
+        caps.put("sessionCapabilities", Map.of("compaction", Map.of(), "notices", Map.of()));
         caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         return caps;
     }

@@ -1,7 +1,11 @@
 package github.anandb.netbeans.ui.chat;
 
 import github.anandb.netbeans.model.MessageType;
+
 import org.openide.util.NbBundle;
+
+import java.util.logging.Level;
+
 import github.anandb.netbeans.ui.UIBundle;
 
 /**
@@ -30,10 +34,12 @@ final class BubbleFactory {
                 MessageBubble.AvatarPosition.NONE, streaming, null);
     }
 
-    /** Create a bubble for user/assistant messages with avatar positioning. */
+    /** Create a bubble for user/assistant/notice messages with avatar positioning. */
     static MessageBubble createRoleBubble(MessageType type, String text,
-            String messageId, String toolTitle, boolean streaming, String sessionId) {
+            String messageId, String toolTitle, boolean streaming, String sessionId,
+            Level severity) {
         MessageBubble.AvatarPosition avatarPos = resolveAvatarPosition(type.roleName());
-        return new MessageBubble(type, text, messageId, toolTitle, avatarPos, streaming, sessionId);
+        return new MessageBubble(type, text, messageId, toolTitle, avatarPos, streaming, sessionId,
+                severity);
     }
 }

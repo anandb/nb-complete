@@ -1,6 +1,8 @@
 package github.anandb.netbeans.model;
 
 import java.util.Set;
+import java.util.logging.Level;
+
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
@@ -13,7 +15,8 @@ public record ProcessedMessage(
         String rawText,
         boolean streaming,
         String status,
-        boolean queued) {
+        boolean queued,
+        Level severity) {
 
     private static final Set<String> TASK_STATUS_VALUES = Set.of(
         "completed", "failed", "in-progress", "in progress", "in_progress",
@@ -68,6 +71,7 @@ public record ProcessedMessage(
         private boolean streaming;
         private String status;
         private boolean queued;
+        private Level severity;
 
         public Builder messageType(MessageType messageType) {
             this.messageType = messageType;
@@ -114,8 +118,14 @@ public record ProcessedMessage(
             return this;
         }
 
+        public Builder severity(Level severity) {
+            this.severity = severity;
+            return this;
+        }
+
         public ProcessedMessage build() {
-            return new ProcessedMessage(messageType, text, messageId, kind, toolTitle, rawText, streaming, status, queued);
+            return new ProcessedMessage(messageType, text, messageId, kind, toolTitle, rawText,
+                    streaming, status, queued, severity);
         }
     }
 }

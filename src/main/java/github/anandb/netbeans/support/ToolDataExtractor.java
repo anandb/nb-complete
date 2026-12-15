@@ -114,7 +114,7 @@ public final class ToolDataExtractor {
         return MetadataBlockPattern.stripFrom(HtmlCommentPattern.stripFrom(text));
     }
 
-    /** Strips harness-injected {@code <system-reminder>}/{@code <system-notice>} blocks. */
+    /** Strips harness-injected {@code <system-reminder>} blocks. */
     public static String stripSystemBlocks(String text) {
         return SystemReminderPattern.stripFrom(text);
     }

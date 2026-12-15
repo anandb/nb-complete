@@ -94,13 +94,16 @@ class MessageBubbleTest {
     }
 
     @Test
-    void userBubbleStripsSystemBlocksForEveryHarness() {
+    void userBubbleStripsRemindersButKeepsNotices() {
         String raw = "fix the bug\n<system-reminder>\nbe nice\n</system-reminder>\n"
                 + "<system-notice id=\"x\">queue drained</system-notice>";
         MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk, raw,
                 null, null, MessageBubble.AvatarPosition.LEFT, false, null);
 
-        assertEquals("fix the bug", bubble.getRawText().strip());
+        String text = bubble.getRawText().strip();
+        assertTrue(text.startsWith("fix the bug"));
+        assertFalse(text.contains("system-reminder"), "reminders must be stripped");
+        assertTrue(text.contains("queue drained"), "notice blocks stay in the text");
     }
 
     @Test

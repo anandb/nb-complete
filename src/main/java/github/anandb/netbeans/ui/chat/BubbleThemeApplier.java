@@ -11,6 +11,9 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import org.openide.util.NbBundle;
+
+import java.util.logging.Level;
+
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -49,6 +52,16 @@ public class BubbleThemeApplier {
      * @param type  the message type (user, error, assistant, tool, thought)
      */
     void applyBubbleTheme(ColorTheme theme, String type) {
+        applyBubbleTheme(theme, type, null);
+    }
+
+    /**
+     * Applies the bubble fill and, for a notice with a severity, its left accent capsule.
+     * The accent reuses the card-bar motif already used by queued messages and apply
+     * actions: info is the theme accent, warning the yellow token, error the dedicated
+     * red token; {@code null} (a plugin-authored notice with no severity) draws no bar.
+     */
+    void applyBubbleTheme(ColorTheme theme, String type, Level noticeSeverity) {
         Color bgColor;
         if (null == type) {
             bgColor = TRANSPARENT;
@@ -76,7 +89,24 @@ public class BubbleThemeApplier {
             // Both chat cards keep the default 1px hairline; no shadows anywhere.
             rp.setBaseColor(bgColor);
             rp.setOpaque(false);
+            if ("notice".equals(type)) {
+                rp.setLeftAccent(noticeAccent(theme, noticeSeverity));
+            }
         }
+    }
+
+    /** Severity to accent-capsule color; null when the notice carries no severity. */
+    static Color noticeAccent(ColorTheme theme, Level severity) {
+        if (severity == null || Level.OFF.equals(severity)) {
+            return null;
+        }
+        if (Level.WARNING.equals(severity)) {
+            return theme.yellow();
+        }
+        if (Level.SEVERE.equals(severity)) {
+            return theme.noticeErrorAccent();
+        }
+        return theme.accent();
     }
 
     /**

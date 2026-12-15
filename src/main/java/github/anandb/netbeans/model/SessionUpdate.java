@@ -99,7 +99,12 @@ public record SessionUpdate(
         // absent leaves it untouched.
         JsonNode summary,
         // Failure text on a failed compaction_update.
-        JsonNode error
+        JsonNode error,
+        // Advisory severity on a standard ACP notice ("info", "warning", "error", or a
+        // harness-specific string); null on every other update.
+        String severity,
+        // Optional plain-text body of a standard ACP notice (not markdown).
+        String description
     ) {
 
         /**
@@ -114,7 +119,7 @@ public record SessionUpdate(
                           JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, null, null, null, null, null);
+                    entries, locations, cost, usage, null, null, null, null, null, null, null);
         }
 
         /** An update with {@code _meta} but no tool name. */
@@ -127,7 +132,7 @@ public record SessionUpdate(
                           JsonNode meta) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, meta, null, null, null, null);
+                    entries, locations, cost, usage, meta, null, null, null, null, null, null);
         }
 
         /**
@@ -162,6 +167,8 @@ public record SessionUpdate(
             private String compactionId;
             private JsonNode summary;
             private JsonNode error;
+            private String severity;
+            private String description;
 
             public Builder type(MessageType type) {
                 this.type = type;
@@ -293,11 +300,21 @@ public record SessionUpdate(
                 return this;
             }
 
+            public Builder severity(String severity) {
+                this.severity = severity;
+                return this;
+            }
+
+            public Builder description(String description) {
+                this.description = description;
+                return this;
+            }
+
             public UpdateData build() {
                 return new UpdateData(type, title, rawInput, messageId, content, message, agents,
                         sessions, isThinking, status, kind, toolCallId, rawOutput, availableCommands,
                         configOptions, used, size, entries, locations, cost, usage, meta, name,
-                        compactionId, summary, error);
+                        compactionId, summary, error, severity, description);
             }
         }
 
@@ -397,6 +414,18 @@ public record SessionUpdate(
     public String kind() {
         UpdateData ud = update();
         return ud != null ? ud.kind() : null;
+    }
+
+    /** Advisory severity of a standard ACP notice update, or null on other updates. */
+    public String severity() {
+        UpdateData ud = update();
+        return ud != null ? ud.severity() : null;
+    }
+
+    /** Optional plain-text body of a standard ACP notice update, or null. */
+    public String description() {
+        UpdateData ud = update();
+        return ud != null ? ud.description() : null;
     }
 
     public String toolCallId() {

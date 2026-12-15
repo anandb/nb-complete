@@ -87,10 +87,12 @@ class ToolDataExtractorTest {
     }
 
     @Test
-    void testStripSystemBlocksRemovesNoticeWithAttributes() {
+    void testStripSystemBlocksKeepsNoticeWithAttributes() {
+        // Notices are first-class ACP updates and rendered as entries; an inline notice
+        // block must not be dropped together with reminders.
         String result = ToolDataExtractor.stripSystemBlocks(
             "hello\n<system-notice id=\"mcp-instructions\">\nserver changed\n</system-notice>\nworld");
-        assertEquals("hello\n\nworld", result);
+        assertEquals("hello\n<system-notice id=\"mcp-instructions\">\nserver changed\n</system-notice>\nworld", result);
     }
 
     @Test
@@ -105,8 +107,9 @@ class ToolDataExtractorTest {
     }
 
     @Test
-    void testStripMessageNoiseStripsNotices() {
-        assertEquals("ask ", ToolDataExtractor.stripMessageNoise("ask <system-notice>notice</system-notice>"));
+    void testStripMessageNoiseKeepsNotices() {
+        assertEquals("ask <system-notice>notice</system-notice>",
+                ToolDataExtractor.stripMessageNoise("ask <system-notice>notice</system-notice>"));
     }
 
     @Test

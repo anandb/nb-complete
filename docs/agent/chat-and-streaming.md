@@ -332,19 +332,33 @@ the header, toggles on header click, clears on session start and on
 a plan `displayMessage` call, and do NOT move the panel between the split
 divider and the input area (it must borrow space from the thread only).
 
+## Standard ACP Notices
+- `clientCapabilities.sessionCapabilities` advertises both `compaction` and `notices`.
+  A compliant agent sends `notice` (`severity`, `title`, `description`) as a live
+  `session/update`; `StrategyRegistry.renderNotice` renders it as an assistant-style
+  `MessageType.notice` bubble — the notice tint from `colors.json`, no avatar, full
+  width, left accent capsule by severity (info = `accent`, warning = `yellow`,
+  error = `noticeErrorAccent`). Unknown severities render as info; a notice with no
+  severity (plugin-authored `ProcessedMessage.createNotice`) keeps the plain tint.
+- Title is bold and description plain: both are CommonMark backslash-escaped so
+  `**Plain text**` in a description stays literal. Raw copy text carries the unescaped
+  title and description.
+- Notices are live only: not captured into the transcript, excluded from export by the
+  `notice` role, and not merged — two identical notices open two bubbles.
+- Kiro's `_kiro/system/notify` still maps to the synthetic `system_notice` bubble path
+  (`UIHandler.onSystemNotice`), not the standard notice route.
+
 ## User Message Display
 - User bubbles are a wrapping `JTextArea` (stream and finalize). Do not use
   `FitEditorPane` or HTML for user text.
 - `MessageBubble.finalizeStreaming` strips harness noise via
   `ToolDataExtractor.stripMessageNoise` then refreshes the `JTextArea`.
-- `<metadata>`/HTML-comment blocks and harness `<system-reminder>`/`<system-notice>`
-  blocks are always stripped from user text — no harness flag. `StrategyRegistry` splits
-  the echoed `user_message_chunk` first, so display and export agree and the blocks never
-  reach the bubble.
-- A turn that is nothing but harness blocks produces no bubble. A reminder is dropped; a
-  notice is shown on the composer status line through `UIHandler.showStatus`, which
-  `StatusController.show` caps to the row width and keeps the full message in the label
-  tooltip (`UIUtils.wrapTooltip`).
+- `<metadata>`/HTML-comment blocks and harness `<system-reminder>` blocks are always
+  stripped from user text — no harness flag. `StrategyRegistry` splits the echoed
+  `user_message_chunk` first, so display and export agree and the blocks never reach the
+  bubble. `<system-notice>` blocks are no longer stripped: ACP notices are first-class
+  `notice` updates (see "Standard ACP Notices").
+- A turn that is nothing but harness blocks produces no bubble. A reminder is dropped.
 - A user bubble left empty after stripping metadata is dropped at add time in
   `ChatThreadPanel.addSingleBubble` (user text renders immediately, so this needs no
   finalize); `finalizeStreaming` repeats the strip and removes a bubble left empty there,

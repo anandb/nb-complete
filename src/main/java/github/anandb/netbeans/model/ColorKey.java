@@ -21,6 +21,7 @@ public enum ColorKey {
     bubble_assistant("bubbleAssistant"),
     bubble_border("bubbleBorder"),
     notice_background("noticeBackground"),
+    notice_error_accent("noticeErrorAccent"),
     assistant_foreground("assistantForeground"),
     panel_header("panelHeader"),
     base1("base1"),

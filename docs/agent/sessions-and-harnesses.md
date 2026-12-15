@@ -20,8 +20,8 @@ Do not re-add catalog overrides for them: gemini and openhands lose `session/lis
 report no mode rows, and a model-backed Muse run reports a real `model` option.
 
 The initialize `clientCapabilities` also declare what the plugin can render: `fs`,
-`terminal: false`, `elicitation` (form+url), `sessionCapabilities.compaction = {}` and
-`_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
+`terminal: false`, `elicitation` (form+url), `sessionCapabilities.compaction = {}`,
+`sessionCapabilities.notices = {}` and `_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
 the matching updates, so never advertise one the dispatcher cannot render
 (compaction rendering rules live in `chat-and-streaming.md`).
 
@@ -125,12 +125,11 @@ are permanent" exclusion: it made a load that succeeds seconds later fail immedi
 extend the retry to other harnesses without re-measuring — so far only OMP has shown this
 transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are unchanged.
 
-OMP also folds harness-injected `<system-reminder>` and `<system-notice>` blocks
-(`<system-notice id="...">` for MCP-instruction updates) into the user turn and replays them
-as `user_message_chunk` on `session/load`. Those blocks are stripped from every harness's
-user text: a mixed echo keeps only the typed text, a reminder-only turn is dropped, and a
-notice is shown on the composer status line (full text in its tooltip), never as chat
-content.
+OMP also folds harness-injected `<system-reminder>` blocks into the user turn and replays
+them as `user_message_chunk` on `session/load`. Those blocks are stripped from every
+harness's user text: a mixed echo keeps only the typed text and a reminder-only turn is
+dropped. `<system-notice>` blocks are not stripped; standard ACP notices arrive as their
+own update and render as notice bubbles.
 
 ## ACP Server Working Directory (Experimental)
 

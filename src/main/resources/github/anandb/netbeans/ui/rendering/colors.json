@@ -63,6 +63,12 @@
     "light": "#E9EDF1"
   },
   {
+    "name": "noticeErrorAccent",
+    "property": "beanbot.color.noticeErrorAccent",
+    "dark": "#F87171",
+    "light": "#B91C1C"
+  },
+  {
     "name": "assistantForeground",
     "property": "beanbot.color.assistantForeground",
     "key": "TextArea.foreground",

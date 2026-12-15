@@ -244,7 +244,7 @@ public class ComponentLifecycleHandler {
                 SwingUtilities.invokeLater(() -> {
                     chatPanel.addMessage(new ProcessedMessage(
                         MessageType.tool_call_update,
-                        text, null, null, title, text, false, "completed", false));
+                        text, null, null, title, text, false, "completed", false, null));
                 });
             }
 

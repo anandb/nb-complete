@@ -31,6 +31,23 @@ class SessionUpdateTest {
     }
 
     @Test
+    void noticeUpdateMapsItsWireFields() throws Exception {
+        ObjectMapper mapper = MapperSupplier.get();
+        JsonNode root = mapper.readTree("""
+                {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{
+                  "sessionUpdate":"notice","severity":"warning","title":"MCP server unavailable",
+                  "description":"Plain **text**"}}}
+                """);
+
+        SessionUpdate update = mapper.convertValue(root, SessionUpdate.class);
+
+        assertEquals(MessageType.notice, update.update().type());
+        assertEquals("warning", update.update().severity());
+        assertEquals("MCP server unavailable", update.update().title());
+        assertEquals("Plain **text**", update.update().description());
+    }
+
+    @Test
     void testSessionUpdateStructure() {
         SessionUpdate.Params params = new SessionUpdate.Params("session1", null);
         SessionUpdate update = new SessionUpdate("2.0", "session/update", params);

@@ -1,6 +1,7 @@
 package github.anandb.netbeans.manager.strategy;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -53,7 +54,10 @@ import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+
 import org.apache.commons.lang3.Strings;
+
+import java.util.logging.Level;
 
 @ServiceProvider(service = UpdateDispatcher.class)
 public class StrategyRegistry implements UpdateDispatcher {
@@ -158,6 +162,8 @@ public class StrategyRegistry implements UpdateDispatcher {
 
             case "compaction_update", "compaction_summary_chunk" -> renderCompaction(update, handler, type);
 
+            case "notice" -> renderNotice(update, handler);
+
             case "status_message" -> {
                 JsonNode notice = update.statusMessage();
                 String message = notice != null ? notice.path("message").asText("") : "";
@@ -235,16 +241,12 @@ public class StrategyRegistry implements UpdateDispatcher {
                     LOG.fine("Skipping text-matched echoed steer for session {0}", userSessionId);
                     return;
                 }
-                // Harness system blocks never enter the transcript: a notice is shown
-                // on the status line (its tooltip keeps the full text); a reminder is
-                // dropped. Whatever the user typed still becomes their bubble.
-                String notices = SystemReminderPattern.extractNotices(text);
-                if (isNotBlank(notices)) {
-                    handler.showStatus(notices);
-                }
+                // Harness reminders never enter the transcript: they are replay state and
+                // are dropped. Notice blocks are not stripped — ACP notices arrive as
+                // their own update and are rendered as entries.
                 String body = SystemReminderPattern.stripFrom(text);
                 if (isBlank(body)) {
-                    LOG.fine("Ignoring user_message_chunk: only harness system blocks, update={0}", update);
+                    LOG.fine("Ignoring user_message_chunk: only harness reminders, update={0}", update);
                     return;
                 }
                 handler.displayMessage(buildStreamingMessage(update, body));
@@ -436,7 +438,8 @@ public class StrategyRegistry implements UpdateDispatcher {
         // tool output: the DCP and other text heuristics below must not reclassify either.
         MessageType messageType = update.update().type();
         if (messageType != null
-                && (messageType == MessageType.system_notice || messageType.isCompaction())) {
+                && (messageType == MessageType.system_notice || messageType == MessageType.notice
+                        || messageType.isCompaction())) {
             return type;
         }
         try {
@@ -946,6 +949,106 @@ public class StrategyRegistry implements UpdateDispatcher {
             body = compactionBody(entry.text, status, error);
         }
         emitCompaction(handler, "compaction:" + compactionId, status, body);
+    }
+
+    /**
+     * Renders a standard ACP notice as an assistant-style notice bubble. The payload is
+     * plain text, not markdown: the title is bolded and both fields are escaped so
+     * asterisks or underscores in the harness message cannot turn into formatting.
+     * Unknown severities render as info. Live only — never captured, never exported.
+     */
+    private static void renderNotice(SessionUpdate update, UIHandler handler) {
+        SessionUpdate.UpdateData data = update.update();
+        if (data == null) {
+            return;
+        }
+        String title = defaultString(data.title());
+        String description = defaultString(data.description());
+        if (isBlank(title) && isBlank(description)) {
+            LOG.fine("Ignoring notice without title or description, update={0}", update);
+            return;
+        }
+        Level severity = normalizeNoticeSeverity(data.severity());
+        StringBuilder markdown = new StringBuilder();
+        if (isNotBlank(title)) {
+            markdown.append("**").append(escapeMarkdown(title)).append("**");
+        }
+        if (isNotBlank(description)) {
+            if (markdown.length() > 0) {
+                markdown.append("\n\n");
+            }
+            markdown.append(escapeMarkdown(description));
+        }
+        String raw = isNotBlank(title) && isNotBlank(description) ? title + "\n\n" + description
+                : isNotBlank(title) ? title : description;
+        ProcessedMessage notice = new ProcessedMessage.Builder()
+                .messageType(MessageType.notice)
+                .text(markdown.toString())
+                .rawText(raw)
+                .severity(severity)
+                .build();
+        handler.displayMessage(notice);
+    }
+
+    /** Maps a notice severity to a {@link Level}; missing or unknown severities render as info. */
+    private static Level normalizeNoticeSeverity(String severity) {
+        return switch (defaultString(severity).trim().toLowerCase(Locale.ROOT)) {
+            case "warning", "warn" -> Level.WARNING;
+            case "error", "severe" -> Level.SEVERE;
+            default -> Level.INFO;
+        };
+    }
+
+    private static final String INLINE_MARKDOWN = "\\`*_[]<>~|";
+
+    /**
+     * CommonMark backslash escapes, so plain notice text renders literally: inline
+     * emphasis/code/link markers anywhere, and block markers (#, >, -, +, ordered list
+     * digits) only at the start of a line — escaping those mid-line would litter the
+     * text with backslashes for no benefit.
+     */
+    private static String escapeMarkdown(String text) {
+        StringBuilder escaped = new StringBuilder(text.length());
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) {
+                escaped.append('\n');
+            }
+            escapeMarkdownLine(escaped, lines[i]);
+        }
+        return escaped.toString();
+    }
+
+    private static void escapeMarkdownLine(StringBuilder escaped, String line) {
+        int k = 0;
+        while (k < line.length() && Character.isWhitespace(line.charAt(k))) {
+            escaped.append(line.charAt(k));
+            k++;
+        }
+        if (k < line.length()) {
+            char first = line.charAt(k);
+            if (first == '#' || first == '>' || first == '-' || first == '+' || first == '=') {
+                escaped.append('\\').append(first);
+                k++;
+            } else {
+                int digits = k;
+                while (digits < line.length() && Character.isDigit(line.charAt(digits))) {
+                    digits++;
+                }
+                if (digits > k && digits < line.length()
+                        && (line.charAt(digits) == '.' || line.charAt(digits) == ')')) {
+                    escaped.append(line, k, digits).append('\\').append(line.charAt(digits));
+                    k = digits + 1;
+                }
+            }
+        }
+        for (; k < line.length(); k++) {
+            char c = line.charAt(k);
+            if (INLINE_MARKDOWN.indexOf(c) >= 0) {
+                escaped.append('\\');
+            }
+            escaped.append(c);
+        }
     }
 
     /** Per-run compaction state: the accumulated summary and the last status seen. */

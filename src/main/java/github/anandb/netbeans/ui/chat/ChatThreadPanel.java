@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.chat;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -56,10 +57,13 @@ import github.anandb.netbeans.support.MessageIdGenerator;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.TimingConstants;
+
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isBlank;
+
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.permission.PermissionBubble;
 import github.anandb.netbeans.ui.permission.PermissionOption;
@@ -460,7 +464,8 @@ public class ChatThreadPanel extends JPanel {
             if (pm.messageType().isAssistant() && isDotPlaceholder(text)) {
                 return;
             }
-            addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, wasAtBottom);
+            addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, wasAtBottom,
+                    pm.severity());
         }
         trimMessages();
     }
@@ -543,6 +548,7 @@ public class ChatThreadPanel extends JPanel {
             if (canMerge) {
                 switch (role) {
                     case "thought" -> canMerge = true;
+                    case "notice" -> canMerge = false;
                     case "tool" -> {
                         /**
                             Merge if message IDs match (incl. streaming prefixes) OR
@@ -601,7 +607,8 @@ public class ChatThreadPanel extends JPanel {
                     lastBubble.finalizeStreaming(allBlocksExpanded);
                 }
 
-                addSingleBubble(pm.messageType(), part, pm.messageId(), pm.toolTitle(), pm.streaming(), wasAtBottom);
+                addSingleBubble(pm.messageType(), part, pm.messageId(), pm.toolTitle(), pm.streaming(), wasAtBottom,
+                        pm.severity());
                 lastBubble = findLastNonIgnorableBubble();
                 // Force-scroll if user was at bottom before finalize; addSingleBubble may have seen a post-shrink viewport.
                 if (wasAtBottom) {
@@ -620,7 +627,8 @@ public class ChatThreadPanel extends JPanel {
         return currentSessionId;
     }
 
-    private void addSingleBubble(MessageType type, String text, String messageId, String toolTitle, boolean streaming, boolean wasAtBottom) {
+    private void addSingleBubble(MessageType type, String text, String messageId, String toolTitle,
+            boolean streaming, boolean wasAtBottom, Level severity) {
 
         // Permission grouping is resolved at addPermissionResult() time by
         // scanning the container for the last visible permission wrapper, so
@@ -670,7 +678,8 @@ public class ChatThreadPanel extends JPanel {
             seenMessageIdsBySession.computeIfAbsent(sid, k -> ConcurrentHashMap.newKeySet()).add(messageId);
         }
 
-        MessageBubble bubble = BubbleFactory.createRoleBubble(type, text, messageId, toolTitle, streaming, sid);
+        MessageBubble bubble = BubbleFactory.createRoleBubble(type, text, messageId, toolTitle, streaming, sid,
+                severity);
         bubble.setGeneratedMessageId(generatedId);
 
         // A user message can be nothing but harness-injected metadata (a bare
@@ -1571,7 +1580,8 @@ public class ChatThreadPanel extends JPanel {
                     } else if (pm.streaming()) {
                         processMessageSections(pm, text, pm.messageType().roleName(), false, true);
                     } else {
-                        addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, false);
+                        addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, false,
+                                pm.severity());
                     }
                 } catch (Exception ex) {
                     LOG.warn("Error rendering loaded message: {0}", ExceptionUtils.getMessage(ex));

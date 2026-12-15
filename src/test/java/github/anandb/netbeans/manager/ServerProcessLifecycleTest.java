@@ -237,6 +237,8 @@ class ServerProcessLifecycleTest {
         assertTrue(sessionCaps instanceof Map, "client capabilities carry a sessionCapabilities block");
         assertTrue(((Map<?, ?>) sessionCaps).get("compaction") instanceof Map,
                 "compaction must be advertised or compliant agents never report it");
+        assertTrue(((Map<?, ?>) sessionCaps).get("notices") instanceof Map,
+                "notices must be advertised or compliant agents stay silent");
     }
 
     @Test

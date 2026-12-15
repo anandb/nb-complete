@@ -414,25 +414,31 @@ class StrategyRegistryCaptureTest {
     }
 
     @Test
-    void standaloneSystemNoticeEchoGoesToTheStatusLineOnly() {
+    void standaloneSystemNoticeBlockIsNotDropped() {
+        // Notices are first-class ACP updates; an inline notice block is not stripped
+        // with reminders and no longer goes to the status line.
         UIHandler handler = noopHandler();
 
         registry().handle(userChunk("u1",
                 "<system-notice id=\"mcp-instructions\">\nserver changed\n</system-notice>"), handler);
 
-        verify(handler, never()).displayMessage(any());
-        verify(handler).showStatus("server changed");
+        ProcessedMessage pm = captureDisplayed(handler);
+        assertTrue(pm.text().contains("<system-notice id=\"mcp-instructions\">"));
+        verify(handler, never()).showStatus(any());
     }
 
     @Test
-    void everyNoticeBodyReachesTheStatusLine() {
+    void everyNoticeBlockStaysInTheText() {
         UIHandler handler = noopHandler();
 
         registry().handle(userChunk("u1",
                 "<system-notice>\nfirst\n</system-notice><system-notice>\nsecond\n</system-notice>"),
                 handler);
 
-        verify(handler).showStatus("first\n\nsecond");
+        ProcessedMessage pm = captureDisplayed(handler);
+        assertTrue(pm.text().contains("first"));
+        assertTrue(pm.text().contains("second"));
+        verify(handler, never()).showStatus(any());
     }
 
     @Test
@@ -449,16 +455,16 @@ class StrategyRegistryCaptureTest {
     }
 
     @Test
-    void aNoticeInMixedTextIsShownOnTheStatusLineAndStrippedFromTheBubble() {
+    void aNoticeInMixedTextStaysInTheBubble() {
         UIHandler handler = noopHandler();
 
         registry().handle(userChunk("u1",
                 "look at this <system-notice>queue drained</system-notice>"), handler);
 
-        verify(handler).showStatus("queue drained");
         ProcessedMessage pm = captureDisplayed(handler);
         assertTrue(pm.text().contains("look at this"));
-        assertFalse(pm.text().contains("system-notice"));
+        assertTrue(pm.text().contains("queue drained"));
+        verify(handler, never()).showStatus(any());
     }
 
     private static ProcessedMessage captureDisplayed(UIHandler handler) {
