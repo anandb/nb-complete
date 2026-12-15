@@ -1,10 +1,13 @@
 package github.anandb.netbeans.mcp;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonString;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,8 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
-import github.anandb.netbeans.model.McpAuthMode;
+import github.anandb.netbeans.json.Json;
 import github.anandb.netbeans.json.MapperSupplier;
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.model.McpAuthMode;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
@@ -103,7 +108,7 @@ class MessageServlet extends HttpServlet {
                     mode, expected);
             response.setStatus(403);
             response.setContentType("application/json");
-            response.getWriter().write(MAPPER.writeValueAsString(jsonRpcError(-32001, "Unauthorized")));
+            response.getWriter().write(toJsonString(jsonRpcError(-32001, "Unauthorized")));
             return;
         }
 
@@ -136,7 +141,7 @@ class MessageServlet extends HttpServlet {
                     HttpServletResponse httpResp = (HttpServletResponse) asyncContext.getResponse();
                     httpResp.setContentType("application/json");
                     httpResp.setStatus(400);
-                    httpResp.getWriter().write(MAPPER.writeValueAsString(
+                    httpResp.getWriter().write(toJsonString(
                             jsonRpcError(-32600, "Missing required field: method")));
                     return;
                 }
@@ -153,9 +158,7 @@ class MessageServlet extends HttpServlet {
                 isToolsCall = !isNotification && "tools/call".equals(method);
 
                 if (!isNotification) {
-                    ObjectNode resp = MAPPER.createObjectNode();
-                    resp.put("jsonrpc", "2.0");
-                    resp.set("id", idNode);
+                    ObjectBuilder resp = jsonRpc().put("id", idNode);
 
                     if ("tools/call".equals(method)) {
                         // tools/call handles response asynchronously with minimum delay
@@ -168,10 +171,7 @@ class MessageServlet extends HttpServlet {
                     } catch (Exception e) {
                         LOG.log(Level.SEVERE, "Error handling MCP method: {0}: {1}", new Object[]{method, ExceptionUtils.getMessage(e)});
                         LOG.log(Level.FINE, "Exception details", e);
-                        ObjectNode error = MAPPER.createObjectNode();
-                        error.put("code", -32603);
-                        error.put("message", "Internal error");
-                        resp.set("error", error);
+                        resp.put("error", errorObject(-32603, "Internal error"));
                     }
 
                     writeResponse(asyncContext, resp);
@@ -189,7 +189,7 @@ class MessageServlet extends HttpServlet {
                     HttpServletResponse httpResp = (HttpServletResponse) asyncContext.getResponse();
                     httpResp.setContentType("application/json");
                     httpResp.setStatus(500);
-                    httpResp.getWriter().write(MAPPER.writeValueAsString(
+                    httpResp.getWriter().write(toJsonString(
                             jsonRpcError(-32603, "Internal error")));
                 } catch (IOException ex) {
                     LOG.log(Level.WARNING, "Failed to write error response", ex);
@@ -216,7 +216,7 @@ class MessageServlet extends HttpServlet {
      * Handles tools/call asynchronously on the RequestProcessor thread.
      * The response is sent immediately after tool execution completes.
      */
-    private void handleToolsCallAsync(JsonNode params, ObjectNode resp, AsyncContext asyncContext, long requestStart) {
+    private void handleToolsCallAsync(JsonNode params, ObjectBuilder resp, AsyncContext asyncContext, long requestStart) {
         if (params == null || !params.has("name")) {
             try {
                 writeError(asyncContext, resp, -32602, "Missing required parameter: name");
@@ -232,20 +232,25 @@ class MessageServlet extends HttpServlet {
         asyncExecutor.post(() -> {
             try {
                 long toolStart = System.nanoTime();
-                JsonNode toolResponse = mcpTools.callTool(name, arguments);
+                JsonNode toolResponse;
+                try {
+                    toolResponse = mcpTools.callTool(name, arguments);
+                } catch (IllegalArgumentException e) {
+                    LOG.log(Level.WARNING, "Tool call invalid params: {0}", ExceptionUtils.getMessage(e));
+                    scheduleErrorResponse(resp, asyncContext, -32602, "Invalid parameters");
+                    return;
+                }
                 long toolElapsed = (System.nanoTime() - toolStart) / 1_000_000;
                 long totalElapsed = (System.nanoTime() - requestStart) / 1_000_000;
 
                 // Build result (cheap, no blocking)
-                ObjectNode result = MAPPER.createObjectNode();
+                ObjectBuilder result = obj();
                 // structuredContent expects a record (object), not an array.
                 // Wrap array-type tool responses so the content is always an object.
                 if (toolResponse.isArray()) {
-                    ObjectNode wrapped = MAPPER.createObjectNode();
-                    wrapped.set("items", toolResponse);
-                    result.set("structuredContent", wrapped);
+                    result.put("structuredContent", obj("items", toolResponse));
                 } else {
-                    result.set("structuredContent", toolResponse);
+                    result.put("structuredContent", toolResponse);
                     // A tool reports {"status":"error"} for expected validation failures too.
                     // Only a tool that marks the failure "fatal": true maps to isError, so the
                     // harness shows a failed call for real breakage without painting every
@@ -255,13 +260,10 @@ class MessageServlet extends HttpServlet {
                         result.put("isError", true);
                     }
                 }
-                ArrayNode contentNode = MAPPER.createArrayNode();
-                ObjectNode contentElement = MAPPER.createObjectNode();
-                contentElement.put("type", "text");
-                contentElement.put("text", MAPPER.writeValueAsString(toolResponse));
-                contentNode.add(contentElement);
-                result.set("content", contentNode);
-                resp.set("result", result);
+                result.put("content", arr(
+                    obj("type", "text").put("text", MAPPER.writeValueAsString(toolResponse))
+                ));
+                resp.put("result", result);
 
                 try {
                     writeResponse(asyncContext, resp);
@@ -271,9 +273,6 @@ class MessageServlet extends HttpServlet {
                 } finally {
                     asyncContext.complete();
                 }
-            } catch (IllegalArgumentException e) {
-                LOG.log(Level.WARNING, "Tool call invalid params: {0}", ExceptionUtils.getMessage(e));
-                scheduleErrorResponse(resp, asyncContext, -32602, "Invalid parameters");
             } catch (Exception e) {
                 LOG.log(Level.SEVERE, "Tool execution failed: {0}", ExceptionUtils.getMessage(e));
                 LOG.log(Level.FINE, "Tool exception details", e);
@@ -282,7 +281,7 @@ class MessageServlet extends HttpServlet {
         });
     }
 
-    private void scheduleErrorResponse(ObjectNode resp, AsyncContext ctx, int code, String message) {
+    private void scheduleErrorResponse(ObjectBuilder resp, AsyncContext ctx, int code, String message) {
         asyncExecutor.post(() -> {
             try {
                 writeError(ctx, resp, code, message);
@@ -292,30 +291,21 @@ class MessageServlet extends HttpServlet {
         });
     }
 
-    private void writeError(AsyncContext ctx, ObjectNode resp, int code, String message) throws IOException {
-        ObjectNode error = MAPPER.createObjectNode();
-        error.put("code", code);
-        error.put("message", message);
-        resp.set("error", error);
+    private void writeError(AsyncContext ctx, ObjectBuilder resp, int code, String message) throws IOException {
+        resp.put("error", errorObject(code, message));
         writeResponse(ctx, resp);
         ctx.complete();
     }
 
-    private void handleRequest(String method, JsonNode params, ObjectNode resp) {
+    private void handleRequest(String method, JsonNode params, ObjectBuilder resp) {
         switch (method) {
             case "initialize" -> handleInitialize(params, resp);
             case "tools/list" -> handleToolsList(resp);
-            case "ping" -> resp.set("result", MAPPER.createObjectNode());
+            case "ping", "resources/subscribe", "resources/unsubscribe" -> resp.put("result", obj());
             case "resources/list" -> handleResourcesList(resp);
             case "resources/read" -> handleResourcesRead(params, resp);
-            case "resources/subscribe" -> resp.set("result", MAPPER.createObjectNode());
-            case "resources/unsubscribe" -> resp.set("result", MAPPER.createObjectNode());
-            default -> {
-                ObjectNode error = MAPPER.createObjectNode();
-                error.put("code", -32601);
-                error.put("message", NbBundle.getMessage(MessageServlet.class, "MSG_MethodNotFound", method));
-                resp.set("error", error);
-            }
+            default -> resp.put("error", errorObject(-32601,
+                    NbBundle.getMessage(MessageServlet.class, "MSG_MethodNotFound", method)));
         }
     }
 
@@ -332,7 +322,7 @@ class MessageServlet extends HttpServlet {
         }
     }
 
-    private void handleInitialize(JsonNode params, ObjectNode resp) {
+    private void handleInitialize(JsonNode params, ObjectBuilder resp) {
         String clientName = "unknown";
         String clientVersion = "unknown";
         if (params != null && params.has("clientInfo")) {
@@ -342,76 +332,50 @@ class MessageServlet extends HttpServlet {
         }
         LOG.info("MCP initialize from {0} v{1}", clientName, clientVersion);
 
-        ObjectNode result = MAPPER.createObjectNode();
-        result.put("protocolVersion", MCP_PROTOCOL_VERSION);
-
-        ObjectNode capabilities = MAPPER.createObjectNode();
-        ObjectNode tools = MAPPER.createObjectNode();
-        tools.put("listChanged", true);
-        capabilities.set("tools", tools);
-        ObjectNode resources = MAPPER.createObjectNode();
-        resources.put("listChanged", false);
-        capabilities.set("resources", resources);
-        result.set("capabilities", capabilities);
-
-        ObjectNode serverInfo = MAPPER.createObjectNode();
-        serverInfo.put("name", SERVER_NAME);
-        serverInfo.put("version", SERVER_VERSION);
-        result.set("serverInfo", serverInfo);
-
-        resp.set("result", result);
+        resp.put("result", obj()
+                .put("protocolVersion", MCP_PROTOCOL_VERSION)
+                .put("capabilities", obj()
+                        .put("tools", obj("listChanged", true))
+                        .put("resources", obj("listChanged", false)))
+                .put("serverInfo", obj("name", SERVER_NAME).put("version", SERVER_VERSION)));
     }
 
-    private void handleToolsList(ObjectNode resp) {
+    private void handleToolsList(ObjectBuilder resp) {
         long start = System.nanoTime();
         LOG.fine("MCP tools/list request");
-        ObjectNode result = MAPPER.createObjectNode();
-        result.set("tools", mcpTools.getToolList());
-        resp.set("result", result);
+        resp.put("result", obj("tools", mcpTools.getToolList()));
         long durationMs = (System.nanoTime() - start) / 1_000_000;
         LOG.fine("MCP tools/list completed in {0}ms, tools={1}", durationMs, mcpTools.toolCount());
     }
 
-    private void handleResourcesList(ObjectNode resp) {
-        ObjectNode result = MAPPER.createObjectNode();
-        ArrayNode resources = MAPPER.createArrayNode();
-
-        result.set("resources", resources);
-        resp.set("result", result);
+    private void handleResourcesList(ObjectBuilder resp) {
+        resp.put("result", obj("resources", arr()));
     }
 
-    private void handleResourcesRead(JsonNode params, ObjectNode resp) {
+    private void handleResourcesRead(JsonNode params, ObjectBuilder resp) {
         if (params == null || !params.has("uri")) {
-            ObjectNode error = MAPPER.createObjectNode();
-            error.put("code", -32602);
-            error.put("message", "Missing required parameter: uri");
-            resp.set("error", error);
+            resp.put("error", errorObject(-32602, "Missing required parameter: uri"));
             return;
         }
 
         String uri = params.get("uri").asText();
-        ObjectNode error = MAPPER.createObjectNode();
-        error.put("code", -32602);
-        error.put("message", "Unknown resource: " + uri);
-        resp.set("error", error);
+        resp.put("error", errorObject(-32602, "Unknown resource: " + uri));
     }
 
-    private static ObjectNode jsonRpcError(int code, String message) {
-        ObjectNode root = MAPPER.createObjectNode();
-        root.put("jsonrpc", "2.0");
-        ObjectNode error = MAPPER.createObjectNode();
-        error.put("code", code);
-        error.put("message", message);
-        root.set("error", error);
-        return root;
+    private static ObjectBuilder errorObject(int code, String message) {
+        return obj("code", code).put("message", message);
     }
 
-    private void writeResponse(AsyncContext asyncContext, ObjectNode resp) throws IOException {
+    private static ObjectBuilder jsonRpcError(int code, String message) {
+        return jsonRpc().put("error", errorObject(code, message));
+    }
+
+    private void writeResponse(AsyncContext asyncContext, Json resp) throws IOException {
         HttpServletResponse httpResp = (HttpServletResponse) asyncContext.getResponse();
         httpResp.setContentType("application/json");
         httpResp.setCharacterEncoding(StandardCharsets.UTF_8.name());
         applyCorsHeaders((HttpServletRequest) asyncContext.getRequest(), httpResp);
-        httpResp.getWriter().write(MAPPER.writeValueAsString(resp));
+        httpResp.getWriter().write(toJsonString(resp));
     }
 
     @Override

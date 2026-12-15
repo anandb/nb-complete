@@ -1,8 +1,11 @@
 package github.anandb.netbeans.mcp;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.mcp.input.AddTaskInput;
 import github.anandb.netbeans.model.McpAuthMode;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +20,7 @@ import java.io.BufferedReader;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -220,16 +224,87 @@ class MessageServletTest {
         assertFalse(body.contains("isError"), body);
     }
 
+    @Test
+    void wrapsArrayToolResponseUnderStructuredContentItems() throws Exception {
+        mcpTools.registerTool("list_items", "returns a list", ToolSchema.object().build(),
+                new ToolExecutor<AddTaskInput, List<String>>(AddTaskInput.class) {
+                    @Override
+                    List<String> execute(AddTaskInput args) {
+                        return List.of("one", "two");
+                    }
+                });
+
+        JsonNode root = MapperSupplier.get().readTree(callTool("list_items"));
+
+        assertEquals(2, root.at("/result/structuredContent/items").size());
+        assertEquals("one", root.at("/result/structuredContent/items/0").asText());
+        assertEquals("[\"one\",\"two\"]", root.at("/result/content/0/text").asText());
+    }
+
+    @Test
+    void allowsToolResponseBetweenOneAndTwoMegabytes() throws Exception {
+        String payload = "x".repeat(1_200_000);
+        mcpTools.registerTool("large_ok", "returns 1.2 MB", ToolSchema.object().build(),
+                new ToolExecutor<AddTaskInput, Map<String, Object>>(AddTaskInput.class) {
+                    @Override
+                    Map<String, Object> execute(AddTaskInput args) {
+                        return Map.of("data", payload);
+                    }
+                });
+
+        JsonNode root = MapperSupplier.get().readTree(callTool("large_ok"));
+
+        assertEquals(payload, root.at("/result/structuredContent/data").asText());
+        assertTrue(root.at("/error").isMissingNode(), "expected success response");
+    }
+
+    @Test
+    void rejectsToolResponseExceedingTwoMegabytesAsExecutionFailure() throws Exception {
+        String payload = "x".repeat(2_097_153);
+        mcpTools.registerTool("too_big", "exceeds 2 MB", ToolSchema.object().build(),
+                new ToolExecutor<AddTaskInput, Map<String, Object>>(AddTaskInput.class) {
+                    @Override
+                    Map<String, Object> execute(AddTaskInput args) {
+                        return Map.of("data", payload);
+                    }
+                });
+
+        JsonNode root = MapperSupplier.get().readTree(callTool("too_big"));
+
+        assertEquals(-32603, root.at("/error/code").asInt());
+        assertEquals("Tool execution failed", root.at("/error/message").asText());
+    }
+
+    @Test
+    void resourcesListAndReadReturnExpectedJsonRpcPayloads() throws Exception {
+        JsonNode listRoot = MapperSupplier.get().readTree(postRaw(
+                "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"resources/list\"}"));
+        assertTrue(listRoot.at("/result/resources").isArray());
+        assertEquals(0, listRoot.at("/result/resources").size());
+
+        JsonNode missingUri = MapperSupplier.get().readTree(postRaw(
+                "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"resources/read\",\"params\":{}}"));
+        assertEquals(-32602, missingUri.at("/error/code").asInt());
+
+        JsonNode unknownUri = MapperSupplier.get().readTree(postRaw(
+                "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///nope\"}}"));
+        assertEquals(-32602, unknownUri.at("/error/code").asInt());
+        assertTrue(unknownUri.at("/error/message").asText().contains("file:///nope"));
+    }
+
     /** Runs one JSON-RPC tools/call through the servlet and returns the written body. */
     private String callTool(String name) throws Exception {
+        return postRaw("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}");
+    }
+
+    private String postRaw(String jsonBody) throws Exception {
         Captured c = new Captured();
         AsyncContext ctx = mock(AsyncContext.class);
         when(c.request.startAsync()).thenReturn(ctx);
         when(ctx.getResponse()).thenReturn(c.response);
         when(ctx.getRequest()).thenReturn(c.request);
-        when(c.request.getReader()).thenReturn(new BufferedReader(
-                new StringReader("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
-                        + "\"params\":{\"name\":\"" + name + "\",\"arguments\":{}}}")));
+        when(c.request.getReader()).thenReturn(new BufferedReader(new StringReader(jsonBody)));
 
         servlet(McpAuthMode.NONE).doPost(c.request, c.response);
 

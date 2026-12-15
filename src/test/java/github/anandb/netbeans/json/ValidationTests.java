@@ -15,13 +15,13 @@ class ValidationTests {
 
     @Test
     void shouldRejectStringValueExceedingMaxLength() {
-        String longString = "x".repeat(1_048_577);
+        String longString = "x".repeat(2_097_153);
         assertThrows(IllegalArgumentException.class, () -> obj().put("key", longString));
     }
 
     @Test
     void shouldAcceptStringValueAtMaxLength() throws Exception {
-        String maxString = "x".repeat(1_048_576);
+        String maxString = "x".repeat(2_097_152);
         var result = toJson(obj().put("key", val(maxString)));
         var parsed = parseJson(result);
         assertEquals(maxString, parsed.get("key"));

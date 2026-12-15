@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public interface Json {
 
     int MAX_KEY_LENGTH = 255;
-    int MAX_STRING_VALUE_LENGTH = 1_048_576;
+    int MAX_STRING_VALUE_LENGTH = 2_097_152;
 
     static void validateKey(String key) {
         if (key == null) {
@@ -20,7 +20,7 @@ public interface Json {
 
     static void validateValue(Object value) {
         if (value instanceof String string && string.length() > MAX_STRING_VALUE_LENGTH) {
-            throw new IllegalArgumentException("JSON string value length exceeds maximum of 1MB");
+            throw new IllegalArgumentException("JSON string value length exceeds maximum of 2MB");
         }
     }
 
