@@ -100,6 +100,7 @@ public class ChatThreadPanel extends JPanel {
     private final transient MessageTransformer messageTransformer;
     private final transient StreamingCoordinator streamingCoordinator;
     private final transient MessageTrimmer messageTrimmer;
+    private final transient ViewportBubbleFinalizer viewportBubbleFinalizer;
 
     // --- Message queue ---
     private final ConcurrentLinkedQueue<Runnable> messageQueue = new ConcurrentLinkedQueue<>();
@@ -211,6 +212,8 @@ public class ChatThreadPanel extends JPanel {
         // Following a stream must stop the moment the user scrolls away.
         scrollController.setUserScrollListener(() -> followStreamBottom = false);
         messageTrimmer = new MessageTrimmer(messagesContainer, scrollController);
+        viewportBubbleFinalizer = new ViewportBubbleFinalizer(
+                scrollPane.getViewport(), messagesContainer, scrollController, () -> allBlocksExpanded);
 
         layeredPane.add(scrollPane, JLayeredPane.DEFAULT_LAYER);
 
@@ -677,10 +680,13 @@ public class ChatThreadPanel extends JPanel {
             seenMessageIdsBySession.computeIfAbsent(sid, k -> ConcurrentHashMap.newKeySet()).add(messageId);
         }
 
+        boolean deferHtml = isBatchMode && !streaming && type.isAssistant();
         MessageBubble bubble = BubbleFactory.createRoleBubble(type, text, messageId, toolTitle, streaming, sid,
-                severity);
+                severity, deferHtml);
         bubble.setGeneratedMessageId(generatedId);
-        if (!streaming && allBlocksExpanded && type.isAssistant()) {
+        if (deferHtml) {
+            viewportBubbleFinalizer.track(bubble);
+        } else if (!streaming && allBlocksExpanded && type.isAssistant()) {
             bubble.toggleAllBlocks(true);
         }
 
@@ -1287,11 +1293,13 @@ public class ChatThreadPanel extends JPanel {
         // leaving the panel blank until the user manually resizes or reopens.
         revalidate();
         repaint();
+        SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
     }
 
     @Override
     public void removeNotify() {
         PlatformBridge.prefStoreSafe().removeChangeListener(scrollSpeedListener);
+        viewportBubbleFinalizer.stopTimer();
         // Finalize ALL in-flight streaming bubbles before tearing down —
         // otherwise non-active streaming bubbles (interrupted by tool/thought
         // chunks that reset activeStreamBubble, or late SSE deltas) stay as
@@ -1466,6 +1474,7 @@ public class ChatThreadPanel extends JPanel {
             messageQueue.clear();
             pendingBuffersBySession.clear();
             seenMessageIdsBySession.clear();
+            viewportBubbleFinalizer.clear();
             stopStreaming();
             messagesContainer.removeAll();
             sessionStartCard = null;
@@ -1644,6 +1653,7 @@ public class ChatThreadPanel extends JPanel {
                 messagesContainer.revalidate();
                 scrollController.scrollToBottom(true);
                 loadRenderInProgress = false;
+                SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
                 // Always re-arm finalization (300ms after the last chunk) so the
                 // tail streaming bubble is finalized even when the render was not
                 // entered with the flush timer already running.
@@ -1669,8 +1679,9 @@ public class ChatThreadPanel extends JPanel {
 
     /**
      * Texts of the messages the next render batch will draw whose markdown the EDT would parse.
-     * User bubbles render into a plain text area and tool/thought bubbles append their text, so
-     * only errors, info and assistant bubbles actually go through the markdown renderer.
+     * User bubbles render into a plain text area, tool/thought bubbles append their text, and
+     * reloaded assistant bubbles defer HTML until visible in the viewport, so only errors, info
+     * and notices go through the markdown renderer during chunked reload.
      */
     private static List<String> warmableTexts(List<ProcessedMessage> toRender, int from, int to) {
         List<String> texts = new ArrayList<>(Math.max(0, to - from));
@@ -1680,7 +1691,8 @@ public class ChatThreadPanel extends JPanel {
                 continue;
             }
             String role = pm.messageType().roleName();
-            if ("user".equals(role) || "tool".equals(role) || "thought".equals(role)) {
+            if ("user".equals(role) || "assistant".equals(role)
+                    || "tool".equals(role) || "thought".equals(role)) {
                 continue;
             }
             String text = pm.text();
@@ -1719,6 +1731,7 @@ public class ChatThreadPanel extends JPanel {
             stopStreaming();
             // Clear synchronously — avoid clearMessages()'s own invokeLater
             // which would add an extra EDT tick.
+            viewportBubbleFinalizer.clear();
             messagesContainer.removeAll();
             messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
             scrollController.unfixAllMouseWheel();
@@ -1880,6 +1893,11 @@ public class ChatThreadPanel extends JPanel {
     /** Test seam: inspects the top loading bar docked below the toolbar. */
     SessionLoadingBar loadingBarForTest() {
         return loadingBar;
+    }
+
+    /** Test seam: inspects the deferred viewport-visibility assistant bubble finalizer. */
+    ViewportBubbleFinalizer viewportBubbleFinalizerForTest() {
+        return viewportBubbleFinalizer;
     }
 
     /** True when a loaded history must draw every {@code agent_message_chunk} in its

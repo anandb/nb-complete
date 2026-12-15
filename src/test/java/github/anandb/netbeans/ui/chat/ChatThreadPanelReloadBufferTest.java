@@ -191,6 +191,65 @@ class ChatThreadPanelReloadBufferTest {
         });
     }
 
+    @Test
+    void reloadedAssistantBubblesDeferHtmlUntilVisibleForDwell() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.viewportBubbleFinalizerForTest().setDwellMsForTest(150);
+            panel.viewportBubbleFinalizerForTest().setShowingCheckForTest(() -> true);
+            panel.setSessionLoading(true);
+            panel.addMessage(chunk(MessageType.user_message_chunk, "du1", "Explain deferred rendering"));
+            panel.addMessage(chunk(MessageType.agent_message_chunk, "da1", "**Deferred** assistant reply."));
+            panel.flushSessionBuffer();
+        });
+
+        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(() -> {
+            AtomicBoolean loaded = new AtomicBoolean();
+            SwingUtilities.invokeAndWait(() ->
+                    loaded.set(!panel.loadingBarForTest().isVisible()
+                            && messageBubblesOnEdt().size() == 2));
+            return loaded.get();
+        });
+
+        // Immediately after reload: assistant bubble is non-streaming but still deferred (0 FitEditorPanes).
+        AtomicReference<MessageBubble> assistantRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            MessageBubble assistant = messageBubblesOnEdt().get(1);
+            assistantRef.set(assistant);
+            assertFalse(assistant.isStreaming(), "reloaded assistant bubble must not report streaming");
+            assertTrue(assistant.isHtmlDeferred(), "reloaded assistant bubble must start deferred");
+            assertEquals("da1", assistant.getMessageId());
+            assertEquals("**Deferred** assistant reply.", assistant.getRawText());
+            assertEquals(0, countHtmlPanes(assistant), "no FitEditorPane before viewport dwell");
+            // Lay out the headless scroll pane hierarchy so the viewport intersects the bubble.
+            panel.doLayout();
+            javax.swing.JScrollPane sp = (javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
+                    javax.swing.JScrollPane.class, panel.getMessagesContainer());
+            sp.setBounds(0, 0, 600, 400);
+            sp.doLayout();
+            sp.getViewport().doLayout();
+            panel.getMessagesContainer().doLayout();
+            panel.viewportBubbleFinalizerForTest().recheck();
+        });
+
+        // Once continuously visible for the dwell window, HTML materializes.
+        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(() -> {
+            AtomicBoolean done = new AtomicBoolean();
+            SwingUtilities.invokeAndWait(() -> done.set(!assistantRef.get().isHtmlDeferred()
+                    && countHtmlPanes(assistantRef.get()) == 1));
+            return done.get();
+        });
+    }
+
+    private static int countHtmlPanes(Component c) {
+        int count = "FitEditorPane".equals(c.getClass().getSimpleName()) ? 1 : 0;
+        if (c instanceof java.awt.Container container) {
+            for (Component child : container.getComponents()) {
+                count += countHtmlPanes(child);
+            }
+        }
+        return count;
+    }
+
     private static ProcessedMessage chunk(MessageType type, String id, String text) {
         return new ProcessedMessage.Builder()
                 .messageType(type)

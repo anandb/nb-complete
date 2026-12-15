@@ -30,6 +30,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.support.ToolDataExtractor;
 
@@ -81,6 +82,10 @@ public class MessageBubble extends JPanel implements Scrollable {
     private JLabel compositeHeaderLabel;
     /** Group visibility for adopted panes; panes stay in the tree when hidden. */
     private boolean compositeExpanded = true;
+    /** True while an assistant bubble's HTML render is deferred until viewport dwell. */
+    private boolean htmlDeferred;
+    /** Plain-text placeholder shown while {@link #htmlDeferred} is true; null once materialized. */
+    private JTextArea deferredTextArea;
 
     @Override
     public float getAlignmentX() {
@@ -160,6 +165,12 @@ public class MessageBubble extends JPanel implements Scrollable {
     public MessageBubble(MessageType type, String text, String messageId,
             String toolTitle, AvatarPosition avatarPosition,
             boolean streaming, String sessionId, Level severity) {
+        this(type, text, messageId, toolTitle, avatarPosition, streaming, sessionId, severity, false);
+    }
+
+    MessageBubble(MessageType type, String text, String messageId,
+            String toolTitle, AvatarPosition avatarPosition,
+            boolean streaming, String sessionId, Level severity, boolean deferHtml) {
         this.role = type.roleName();
         this.messageId = messageId;
         // User bubbles may carry <metadata> context blocks and harness-injected
@@ -251,6 +262,16 @@ public class MessageBubble extends JPanel implements Scrollable {
             streamer.setStreamingTextArea(ta);
             segments.add(ta);
             streamer.setLastDisplayedLength(this.text.length());
+        } else if ("assistant".equals(role) && deferHtml) {
+            this.htmlDeferred = true;
+            String preview = BubbleContentRenderer.imageAttachmentMetadata(this.text.toString());
+            JTextArea ta = streamer.createWrappingTextArea(theme, preview);
+            ta.setForeground(theme.assistantForeground());
+            int chatFontSize = PluginSettings.getChatFontSize();
+            int fontSize = chatFontSize > 0 ? chatFontSize : ThemeManager.getFont().getSize() - 2;
+            ta.setFont(ThemeManager.getFont().deriveFont((float) fontSize));
+            this.deferredTextArea = ta;
+            segments.add(ta);
         } else {
             updateContent(theme, false);
         }
@@ -509,6 +530,30 @@ public class MessageBubble extends JPanel implements Scrollable {
         return text.toString();
     }
 
+    /** True while this assistant bubble is showing a plain-text placeholder awaiting HTML render. */
+    boolean isHtmlDeferred() {
+        return htmlDeferred;
+    }
+
+    /** Replaces the deferred plain-text placeholder with full rendered HTML; no-op if already finalized. */
+    void materializeHtml(boolean expanded) {
+        if (!htmlDeferred) {
+            return;
+        }
+        htmlDeferred = false;
+        deferredTextArea = null;
+        segments.removeAll();
+        updateContent(ThemeManager.getCurrentTheme(), expanded);
+        if (expanded) {
+            toggleAllBlocks(true);
+        }
+        revalidate();
+        repaint();
+        if (actionBar != null) {
+            actionBar.checkHover();
+        }
+    }
+
     /** Returns true if this bubble is still in streaming mode (not yet converted to HTML)
      *  or if finalization has been deferred pending a cooldown period. */
     public boolean isStreaming() {
@@ -573,6 +618,9 @@ public class MessageBubble extends JPanel implements Scrollable {
     public void setFontSizeOverride(int size) {
         if (contentRenderer != null) {
             contentRenderer.setFontSizeOverride(size);
+        }
+        if (deferredTextArea != null && size > 0) {
+            deferredTextArea.setFont(ThemeManager.getFont().deriveFont((float) size));
         }
     }
 

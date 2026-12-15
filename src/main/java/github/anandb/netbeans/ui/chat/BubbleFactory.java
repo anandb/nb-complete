@@ -38,8 +38,15 @@ final class BubbleFactory {
     static MessageBubble createRoleBubble(MessageType type, String text,
             String messageId, String toolTitle, boolean streaming, String sessionId,
             Level severity) {
+        return createRoleBubble(type, text, messageId, toolTitle, streaming, sessionId, severity, false);
+    }
+
+    /** Create a role bubble, optionally deferring assistant HTML rendering until visible. */
+    static MessageBubble createRoleBubble(MessageType type, String text,
+            String messageId, String toolTitle, boolean streaming, String sessionId,
+            Level severity, boolean deferHtml) {
         MessageBubble.AvatarPosition avatarPos = resolveAvatarPosition(type.roleName());
         return new MessageBubble(type, text, messageId, toolTitle, avatarPos, streaming, sessionId,
-                severity);
+                severity, deferHtml);
     }
 }
