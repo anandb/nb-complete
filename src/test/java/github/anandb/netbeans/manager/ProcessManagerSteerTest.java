@@ -1,8 +1,11 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.nullValue;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.support.SteerRequest;
 import github.anandb.netbeans.support.SteeringRequest;
@@ -79,9 +82,7 @@ class ProcessManagerSteerTest {
 
     /** The raw {@code session_info_update} node goose publishes the run id on. */
     private static JsonNode runUpdate(String runId) {
-        ObjectNode root = MapperSupplier.get().createObjectNode();
-        root.putObject("_meta").putObject("goose").put("activeRunId", runId);
-        return root;
+        return toJsonNode(obj("_meta", obj("goose", obj("activeRunId", runId))));
     }
 
     @Test
@@ -122,7 +123,7 @@ class ProcessManagerSteerTest {
         if (processManager == null) {
             return;
         }
-        ObjectNode reply = MapperSupplier.get().createObjectNode().put("outcome", "injected");
+        JsonNode reply = toJsonNode(obj("outcome", "injected"));
         when(client.sendRequest(eq(SteeringRequest.METHOD), any(), anyLong(), any(TimeUnit.class)))
                 .thenReturn(CompletableFuture.completedFuture(reply));
         List<Map<String, Object>> blocks = List.of(Map.of("type", "text", "text", "attached"));
@@ -142,10 +143,10 @@ class ProcessManagerSteerTest {
 
     /** goose's rejection of a steer whose expectedRunId no longer names the live run. */
     private static AcpRpcException staleRunRejection(String expected, String actual) {
-        ObjectNode data = MapperSupplier.get().createObjectNode();
-        data.put("message", "expected active run id `" + expected + "` but found `" + actual + "`");
-        data.put("expectedRunId", expected);
-        data.put("actualRunId", actual);
+        JsonNode data = toJsonNode(obj()
+                .put("message", "expected active run id `" + expected + "` but found `" + actual + "`")
+                .put("expectedRunId", expected)
+                .put("actualRunId", actual));
         return new AcpRpcException(-32602, "Invalid params", data);
     }
 
@@ -155,7 +156,7 @@ class ProcessManagerSteerTest {
             return;
         }
         ActiveRunTracker.update("s1", runUpdate("run-old"));
-        ObjectNode ok = MapperSupplier.get().createObjectNode().put("messageId", "steer_2");
+        JsonNode ok = toJsonNode(obj("messageId", "steer_2"));
         when(client.sendRequest(eq(SteerRequest.METHOD), any(), anyLong(), any(TimeUnit.class)))
                 .thenReturn(CompletableFuture.failedFuture(staleRunRejection("run-old", "run-new")),
                             CompletableFuture.completedFuture(ok));
@@ -181,7 +182,7 @@ class ProcessManagerSteerTest {
         when(client.sendRequest(eq(SteerRequest.METHOD), any(), anyLong(), any(TimeUnit.class)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(-32602, "Invalid params",
-                                MapperSupplier.get().getNodeFactory().textNode("no active run to steer"))));
+                                toJsonNode(val("no active run to steer")))));
 
         CompletableFuture<JsonNode> future = processManager.steerMessage("s1", "hello", List.of());
 
@@ -198,8 +199,7 @@ class ProcessManagerSteerTest {
         SteerEchoes.expect("s1", "steer_1");
 
         // goose publishes activeRunId=null when the run finishes.
-        ObjectNode ended = MapperSupplier.get().createObjectNode();
-        ended.putObject("_meta").putObject("goose").putNull("activeRunId");
+        JsonNode ended = toJsonNode(obj("_meta", obj("goose", obj("activeRunId", nullValue()))));
         ActiveRunTracker.update("s1", ended);
 
         assertNull(processManager.getActiveRunId("s1"));

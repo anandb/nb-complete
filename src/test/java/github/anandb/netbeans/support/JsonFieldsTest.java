@@ -1,12 +1,14 @@
 package github.anandb.netbeans.support;
 
-import github.anandb.netbeans.json.MapperSupplier;
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -79,13 +81,7 @@ class JsonFieldsTest {
     }
 
     /** Same construction as MessageServlet.jsonRpcError. */
-    private static String wireError(int code, String message) throws Exception {
-        ObjectNode root = MAPPER.createObjectNode();
-        root.put("jsonrpc", "2.0");
-        ObjectNode error = MAPPER.createObjectNode();
-        error.put("code", code);
-        error.put("message", message);
-        root.set("error", error);
-        return MAPPER.writeValueAsString(root);
+    private static String wireError(int code, String message) {
+        return toJsonString(jsonRpc().put("error", obj("code", code).put("message", message)));
     }
 }

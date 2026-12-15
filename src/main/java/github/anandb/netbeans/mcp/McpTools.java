@@ -1,9 +1,14 @@
 package github.anandb.netbeans.mcp;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.typedArray;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.json.TypedArrayBuilder;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,20 +32,18 @@ public class McpTools {
     public McpTools() {
     }
 
-    public <T, R> void registerTool(String name, String description, ObjectNode inputSchema, ToolExecutor<T, R> executor) {
+    public <T, R> void registerTool(String name, String description, Json inputSchema, ToolExecutor<T, R> executor) {
         tools.put(name, new McpToolDefinition(name, description, inputSchema));
         executors.put(name, executor);
         LOG.info("Registered MCP tool: {0}", name);
     }
 
-    public ArrayNode getToolList() {
-        ArrayNode arr = MAPPER.createArrayNode();
+    public Json getToolList() {
+        TypedArrayBuilder<ObjectBuilder> arr = typedArray();
         for (McpToolDefinition def : tools.values()) {
-            ObjectNode tool = MAPPER.createObjectNode();
-            tool.put("name", def.name());
-            tool.put("description", def.description());
-            tool.set("inputSchema", def.inputSchema() != null ? def.inputSchema() : MAPPER.createObjectNode());
-            arr.add(tool);
+            arr.add(obj("name", def.name())
+                    .put("description", def.description())
+                    .put("inputSchema", def.inputSchema() != null ? def.inputSchema() : obj()));
         }
         return arr;
     }

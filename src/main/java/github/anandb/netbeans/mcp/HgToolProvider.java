@@ -5,7 +5,7 @@ import github.anandb.netbeans.mcp.input.HgFileHistoryInput;
 import github.anandb.netbeans.mcp.input.HgLogInput;
 import github.anandb.netbeans.mcp.input.HgStatusInput;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +58,7 @@ public class HgToolProvider {
     }
 
     private void registerHgDiff(McpTools mcpTools) {
-        ObjectNode schema = VcsToolSupport.repoDirSchema()
+        Json schema = VcsToolSupport.repoDirSchema()
                 .str("target", "Revision to diff against ('.', 'tip', a hash, or a tag); "
                         + "blank diffs the working directory")
                 .build();

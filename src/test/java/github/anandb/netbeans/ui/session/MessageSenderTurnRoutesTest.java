@@ -1,7 +1,9 @@
 package github.anandb.netbeans.ui.session;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.RpcFailure;
 import github.anandb.netbeans.contract.SessionControl;
@@ -12,7 +14,6 @@ import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.InterjectSupport;
-import github.anandb.netbeans.json.MapperSupplier;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
@@ -366,7 +367,7 @@ class MessageSenderTurnRoutesTest {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.PI);
         when(proc.supportsSessionSteering()).thenReturn(true);
-        ObjectNode reply = MapperSupplier.get().createObjectNode().put("outcome", "promptRequired");
+        JsonNode reply = toJsonNode(obj("outcome", "promptRequired"));
         when(proc.steerSession(anyString(), anyString(), any()))
                 .thenReturn(CompletableFuture.completedFuture(reply));
         input.append("hello");
@@ -424,7 +425,7 @@ class MessageSenderTurnRoutesTest {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.PI);
         when(proc.supportsSessionSteering()).thenReturn(true);
-        ObjectNode result = MapperSupplier.get().createObjectNode().put("outcome", "promptRequired");
+        JsonNode result = toJsonNode(obj("outcome", "promptRequired"));
         when(proc.steerSession(anyString(), anyString(), any()))
                 .thenReturn(CompletableFuture.completedFuture(result));
         input.append("follow up");
@@ -677,7 +678,7 @@ class MessageSenderTurnRoutesTest {
         input.append("hello");
 
         sender.sendMessage();
-        pending.complete(MapperSupplier.get().createObjectNode().put("stopReason", "max_tokens"));
+        pending.complete(toJsonNode(obj("stopReason", "max_tokens")));
         drainEdt();
 
         assertTrue(drawnNotices() > 0, "a reply cut short by the output limit is not just logged");
@@ -692,7 +693,7 @@ class MessageSenderTurnRoutesTest {
         input.append("hello");
 
         sender.sendMessage();
-        pending.complete(MapperSupplier.get().createObjectNode().put("stopReason", "end_turn"));
+        pending.complete(toJsonNode(obj("stopReason", "end_turn")));
         drainEdt();
 
         assertEquals(0, drawnNotices());

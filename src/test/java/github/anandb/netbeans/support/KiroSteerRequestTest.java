@@ -1,6 +1,8 @@
 package github.anandb.netbeans.support;
 
-import github.anandb.netbeans.json.MapperSupplier;
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 /**
  * Pins Kiro's steer contract: the {@code _session/steer} notification payload
@@ -48,11 +50,8 @@ class KiroSteerRequestTest {
 
     @Test
     void malformedAdvertisementIsRejected() {
-        ObjectNode textualList = MapperSupplier.get().createObjectNode()
-                .put("extensionMethods", "_session/steer");
-        JsonNode withoutKiro = MapperSupplier.get().createObjectNode()
-                .putObject("agentCapabilities")
-                .putObject("_meta");
+        Json textualList = obj("extensionMethods", "_session/steer");
+        JsonNode withoutKiro = toJsonNode(obj("agentCapabilities", obj("_meta", obj())));
 
         assertFalse(KiroSteerRequest.advertised(handshake(textualList)));
         assertFalse(KiroSteerRequest.advertised(withoutKiro));
@@ -67,19 +66,11 @@ class KiroSteerRequestTest {
         assertEquals("_session/steer", KiroSteerRequest.METHOD);
     }
 
-    private static ObjectNode kiroMeta(String... methods) {
-        ObjectNode kiro = MapperSupplier.get().createObjectNode();
-        var array = kiro.putArray("extensionMethods");
-        for (String method : methods) {
-            array.add(method);
-        }
-        return kiro;
+    private static Json kiroMeta(String... methods) {
+        return obj("extensionMethods", arr(methods));
     }
 
-    private static JsonNode handshake(ObjectNode kiro) {
-        ObjectNode root = MapperSupplier.get().createObjectNode();
-        ObjectNode meta = root.putObject("agentCapabilities").putObject("_meta");
-        meta.set("kiro", kiro);
-        return root;
+    private static JsonNode handshake(Json kiro) {
+        return toJsonNode(obj("agentCapabilities", obj("_meta", obj("kiro", kiro))));
     }
 }

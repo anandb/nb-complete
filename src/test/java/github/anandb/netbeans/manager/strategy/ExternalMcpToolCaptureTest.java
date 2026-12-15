@@ -1,10 +1,14 @@
 package github.anandb.netbeans.manager.strategy;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import github.anandb.netbeans.contract.ToolCallRecorder;
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.MapperSupplier;
+import github.anandb.netbeans.json.ObjectBuilder;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
-import github.anandb.netbeans.json.MapperSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -192,9 +196,8 @@ class ExternalMcpToolCaptureTest {
     }
 
     private static SessionUpdate start(String sessionId, String toolCallId, String path) {
-        ObjectNode update = base(toolCallId, "tool_call", "pending");
-        update.putObject("rawInput").put("path", path);
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call", "pending")
+                .put("rawInput", obj("path", path)));
     }
 
     private static SessionUpdate ompDone(String sessionId, String toolCallId, String server,
@@ -204,73 +207,55 @@ class ExternalMcpToolCaptureTest {
 
     private static SessionUpdate ompDone(String sessionId, String toolCallId, String server,
             String tool, boolean error, String status) {
-        ObjectNode update = base(toolCallId, "tool_call_update", status);
-        ObjectNode details = update.putObject("rawOutput").putObject("details");
-        details.put("serverName", server);
-        details.put("mcpToolName", tool);
-        details.put("isError", error);
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call_update", status)
+                .put("rawOutput", obj("details", inner(server, tool, error))));
     }
 
     /** Pre-19.1.0 omp: MCP tools were dispatched as {@code xd://} devices. */
     private static SessionUpdate ompLegacyDone(String sessionId, String toolCallId, String server,
             String tool, boolean error) {
-        ObjectNode update = base(toolCallId, "tool_call_update", "completed");
-        update.putObject("rawOutput").putObject("details").putObject("xdev")
-                .set("inner", inner(server, tool, error));
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call_update", "completed")
+                .put("rawOutput", obj("details", obj("xdev", obj("inner", inner(server, tool, error))))));
     }
 
     private static SessionUpdate gooseStart(String sessionId, String toolCallId,
             String extension, String toolName) {
-        ObjectNode update = base(toolCallId, "tool_call", null);
-        update.putObject("_meta").putObject("goose").putObject("toolCall")
-                .put("extensionName", extension).put("toolName", toolName);
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call", null)
+                .put("_meta", obj("goose", obj("toolCall",
+                        obj("extensionName", extension).put("toolName", toolName)))));
     }
 
     private static SessionUpdate codexStart(String sessionId, String toolCallId,
             String status, String server, String tool) {
-        ObjectNode update = base(toolCallId, "tool_call", status);
-        update.putObject("_meta").put("is_mcp_tool_call", true);
-        ObjectNode rawInput = update.putObject("rawInput");
-        rawInput.put("server", server);
-        rawInput.put("tool", tool);
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call", status)
+                .put("_meta", obj("is_mcp_tool_call", true))
+                .put("rawInput", obj("server", server).put("tool", tool)));
     }
 
     private static SessionUpdate openCodeStart(String sessionId, String toolCallId, String name) {
-        ObjectNode update = base(toolCallId, "tool_call", "pending");
-        update.put("name", name);
-        return update(sessionId, update);
+        return update(sessionId, base(toolCallId, "tool_call", "pending").put("name", name));
     }
 
     private static SessionUpdate status(String sessionId, String toolCallId, String status) {
         return update(sessionId, base(toolCallId, "tool_call_update", status));
     }
 
-    private static ObjectNode base(String toolCallId, String type, String status) {
-        ObjectNode update = MapperSupplier.get().createObjectNode();
-        update.put("sessionUpdate", type);
-        update.put("toolCallId", toolCallId);
+    private static ObjectBuilder base(String toolCallId, String type, String status) {
+        ObjectBuilder update = obj("sessionUpdate", type).put("toolCallId", toolCallId);
         if (status != null) {
             update.put("status", status);
         }
         return update;
     }
 
-    private static ObjectNode inner(String server, String tool, boolean error) {
-        ObjectNode inner = MapperSupplier.get().createObjectNode();
-        inner.put("serverName", server);
-        inner.put("mcpToolName", tool);
-        inner.put("isError", error);
-        return inner;
+    private static ObjectBuilder inner(String server, String tool, boolean error) {
+        return obj("serverName", server).put("mcpToolName", tool).put("isError", error);
     }
 
-    private static SessionUpdate update(String sessionId, ObjectNode updateNode) {
+    private static SessionUpdate update(String sessionId, Json updateNode) {
         SessionUpdate.UpdateData data;
         try {
-            data = MapperSupplier.get().treeToValue(updateNode, SessionUpdate.UpdateData.class);
+            data = MapperSupplier.get().treeToValue(toJsonNode(updateNode), SessionUpdate.UpdateData.class);
         } catch (Exception ex) {
             throw new AssertionError(ex);
         }

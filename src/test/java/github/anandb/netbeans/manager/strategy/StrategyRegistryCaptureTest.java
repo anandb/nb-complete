@@ -1,8 +1,12 @@
 package github.anandb.netbeans.manager.strategy;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SessionExportControl;
@@ -169,22 +173,20 @@ class StrategyRegistryCaptureTest {
 
     /** Builds a standard compaction_update for the capture session. */
     private static SessionUpdate compactionUpdate() {
-        ObjectNode root = MAPPER.createObjectNode();
-        root.put("jsonrpc", "2.0");
-        root.put("method", "session/update");
-        ObjectNode update = root.putObject("params").put("sessionId", "ses_capture")
-                .putObject("update");
-        update.put("sessionUpdate", "compaction_update");
-        update.put("compactionId", "c1");
-        update.put("status", "completed");
-        update.putArray("summary").addObject().put("type", "text").put("text", "retained");
+        var root = jsonRpc("session/update")
+                .put("params", obj("sessionId", "ses_capture")
+                        .put("update", obj()
+                                .put("sessionUpdate", "compaction_update")
+                                .put("compactionId", "c1")
+                                .put("status", "completed")
+                                .put("summary", arr(obj("type", "text").put("text", "retained")))));
         return MAPPER.convertValue(root, SessionUpdate.class);
     }
 
     /** Builds a goose custom message_usage update. */
     private static SessionUpdate messageUsage(String messageId, long input, long output, long total,
                                               long cacheRead, double cost, long elapsedMs) {
-        ObjectNode usage = MAPPER.createObjectNode()
+        JsonNode usage = toJsonNode(obj()
                 .put("inputTokens", input)
                 .put("outputTokens", output)
                 .put("totalTokens", total)
@@ -192,7 +194,7 @@ class StrategyRegistryCaptureTest {
                 .put("cost", cost)
                 .put("elapsedMs", elapsedMs)
                 .put("timeToFirstTokenMs", 120)
-                .put("isCompaction", false);
+                .put("isCompaction", false));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.message_usage,
                 null, null, messageId, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, usage);
@@ -200,10 +202,10 @@ class StrategyRegistryCaptureTest {
     }
 
     /** Builds a usage_update carrying the gauge and an optional USD cost. */
-    private static SessionUpdate usageUpdate(long used, long size, Double amount) {        ObjectNode cost = null;
-        if (amount != null) {
-            cost = MAPPER.createObjectNode().put("amount", amount).put("currency", "USD");
-        }
+    private static SessionUpdate usageUpdate(long used, long size, Double amount) {
+        JsonNode cost = amount != null
+                ? toJsonNode(obj("amount", amount).put("currency", "USD"))
+                : null;
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.usage_update,
                 null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, used, size, null, null, cost, null);
@@ -212,7 +214,7 @@ class StrategyRegistryCaptureTest {
 
     /** Builds an agent_message_chunk with the given streaming message id. */
     private static SessionUpdate assistantChunk(String sessionId, String messageId) {
-        JsonNode content = MAPPER.createObjectNode().put("type", "text").put("text", "t");
+        JsonNode content = toJsonNode(obj("type", "text").put("text", "t"));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_message_chunk,
                 null, null, messageId, content, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null);
@@ -225,8 +227,8 @@ class StrategyRegistryCaptureTest {
     }
 
     /** An agent chunk carrying the goose {@code _meta} the harness attaches to messages. */
-    private static SessionUpdate assistantChunkWithMeta(String messageId, ObjectNode meta) {
-        JsonNode content = MAPPER.createObjectNode().put("type", "text").put("text", "t");
+    private static SessionUpdate assistantChunkWithMeta(String messageId, JsonNode meta) {
+        JsonNode content = toJsonNode(obj("type", "text").put("text", "t"));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_message_chunk,
                 null, null, messageId, content, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, meta);
@@ -283,11 +285,10 @@ class StrategyRegistryCaptureTest {
 
     @Test
     void harnessReportedModelOverridesTheSessionModel() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("goose").putObject("inference")
+        JsonNode meta = toJsonNode(obj("goose", obj("inference", obj()
                 .put("provider", "openrouter")
                 .put("requestedModel", "openrouter:auto")
-                .put("resolvedModel", "openrouter/anthropic/claude-sonnet-4");
+                .put("resolvedModel", "openrouter/anthropic/claude-sonnet-4"))));
         SessionUpdate update = assistantChunkWithMeta("m-meta", meta);
 
         registry().handle(update, noopHandler());
@@ -380,7 +381,7 @@ class StrategyRegistryCaptureTest {
 
     /** Builds the user_message_chunk goose replays for a steer, carrying the steer's id. */
     private static SessionUpdate userChunk(String messageId, String text) {
-        JsonNode content = MAPPER.createObjectNode().put("type", "text").put("text", text);
+        JsonNode content = toJsonNode(obj("type", "text").put("text", text));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.user_message_chunk,
                 null, null, messageId, content, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null);
@@ -475,7 +476,7 @@ class StrategyRegistryCaptureTest {
 
     /** Builds an agent_thought_chunk with the given text. */
     private static SessionUpdate thoughtChunk(String text) {
-        JsonNode content = MAPPER.createObjectNode().put("type", "text").put("text", text);
+        JsonNode content = toJsonNode(obj("type", "text").put("text", text));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_thought_chunk,
                 null, null, null, content, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null);

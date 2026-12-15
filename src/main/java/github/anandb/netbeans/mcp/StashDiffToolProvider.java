@@ -2,7 +2,7 @@ package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.StashDiffInput;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.contract.StashDiffControl;
@@ -28,7 +28,7 @@ public class StashDiffToolProvider {
             return;
         }
 
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .number("stashIndex", "The stash index to diff (e.g., 0 for stash@{0})")
                 .str("repoDir", "Optional repository path. If not provided, "
                         + "uses the first Git repo found in open projects.")

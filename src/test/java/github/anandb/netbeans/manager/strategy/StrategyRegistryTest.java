@@ -1,11 +1,13 @@
 package github.anandb.netbeans.manager.strategy;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.model.SessionUpdate;
-import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,14 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StrategyRegistryTest {
 
-    private static final JsonMapper MAPPER = MapperSupplier.get();
-
     private static JsonNode text(String value) {
-        return value == null ? null : MAPPER.getNodeFactory().textNode(value);
+        return value == null ? null : toJsonNode(val(value));
     }
 
     private static SessionUpdate createUpdateWithOutput(String outputText) {
-        JsonNode rawOutput = MAPPER.createObjectNode().put("output", outputText);
+        JsonNode rawOutput = toJsonNode(obj("output", outputText));
         SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(
                 MessageType.tool_call, null, null, "m1", null, null, null, null, null,
                 text("completed"), null, null, rawOutput, null, null, null, null, null, null, null, null
@@ -94,7 +94,7 @@ class StrategyRegistryTest {
 
     @Test
     void nonCompletedStatusIsNotPlan() {
-        JsonNode rawOutput = MAPPER.createObjectNode().put("output", "[{\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}]");
+        JsonNode rawOutput = toJsonNode(obj("output", "[{\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}]"));
         SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(
                 MessageType.tool_call, null, null, "m1", null, null, null, null, null,
                 text("running"), null, null, rawOutput, null, null, null, null, null, null, null, null

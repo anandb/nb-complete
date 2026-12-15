@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager.strategy;
 
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.obj;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,7 +12,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.logging.Level;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,10 +19,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import github.anandb.netbeans.contract.UIHandler;
+import github.anandb.netbeans.json.MapperSupplier;
+import github.anandb.netbeans.json.ObjectBuilder;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
-import github.anandb.netbeans.json.MapperSupplier;
 
 /**
  * Standard ACP notice updates: rendered as notice bubbles with severity, title and
@@ -128,8 +130,7 @@ class StrategyRegistryNoticeTest {
 
     private static SessionUpdate notice(String sessionId, String severity, String title,
                                         String description) {
-        ObjectNode update = MAPPER.createObjectNode();
-        update.put("sessionUpdate", "notice");
+        ObjectBuilder update = obj("sessionUpdate", "notice");
         if (severity != null) {
             update.put("severity", severity);
         }
@@ -139,10 +140,8 @@ class StrategyRegistryNoticeTest {
         if (description != null) {
             update.put("description", description);
         }
-        ObjectNode root = MAPPER.createObjectNode();
-        root.put("jsonrpc", "2.0");
-        root.put("method", "session/update");
-        root.putObject("params").put("sessionId", sessionId).set("update", update);
+        var root = jsonRpc("session/update")
+                .put("params", obj("sessionId", sessionId).put("update", update));
         return MAPPER.convertValue(root, SessionUpdate.class);
     }
 }

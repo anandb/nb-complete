@@ -1,11 +1,11 @@
 package github.anandb.netbeans.support;
 
-import github.anandb.netbeans.json.MapperSupplier;
-import java.util.List;
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.nullValue;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.List;
 
 import github.anandb.netbeans.support.ToolCallDiffParser.DiffPair;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
@@ -21,11 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * edge cases, and failure modes.
  */
 class ToolCallDiffParserTest {
-
-    private static final ObjectMapper MAPPER = MapperSupplier.get();
-
-    private static ObjectNode obj() { return MAPPER.createObjectNode(); }
-    private static ArrayNode arr() { return MAPPER.createArrayNode(); }
 
     // ========================================================
     // parseUnifiedDiff
@@ -167,97 +162,87 @@ class ToolCallDiffParserTest {
 
     @Test
     void extractFilePath_fromArgsFilePath() {
-        ObjectNode args = obj().put("filePath", "/src/main.java");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("filePath", "/src/main.java")));
         assertEquals("/src/main.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromArgsFilePathWithUnderscore() {
-        ObjectNode args = obj().put("file_path", "/src/main.java");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("file_path", "/src/main.java")));
         assertEquals("/src/main.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromArgsPath() {
-        ObjectNode args = obj().put("path", "/src/main.java");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("path", "/src/main.java")));
         assertEquals("/src/main.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromRawInput() {
-        ObjectNode ri = obj().put("filePath", "/src/util.java");
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("filePath", "/src/util.java")));
         assertEquals("/src/util.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromContentBlockPath() {
-        ObjectNode block = obj()
-                .put("type", "diff")
-                .put("path", "/home/anand/.cursor/cli-config.json");
-        ObjectNode tc = obj().set("content", arr().add(block));
-        tc.put("title", "Write /home/anand/.cursor/cli-config.json");
+        var block = obj("type", "diff").put("path", "/home/anand/.cursor/cli-config.json");
+        var tc = toJsonNode(obj("content", arr(block))
+                .put("title", "Write /home/anand/.cursor/cli-config.json"));
         assertEquals("/home/anand/.cursor/cli-config.json", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromAcpLocation() {
-        ObjectNode tc = obj().set("locations", arr().add(obj()
-                .put("path", "/workspace/src/Main.java")
-                .put("line", 12)));
+        var tc = toJsonNode(obj("locations", arr(
+                obj("path", "/workspace/src/Main.java").put("line", 12))));
         assertEquals("/workspace/src/Main.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_ambiguousAcpLocationsDoNotMisattributeFile() {
-        ObjectNode tc = obj().set("locations", arr()
-                .add(obj().put("path", "/workspace/src/First.java"))
-                .add(obj().put("path", "/workspace/src/Second.java")));
+        var tc = toJsonNode(obj("locations", arr(
+                obj("path", "/workspace/src/First.java"),
+                obj("path", "/workspace/src/Second.java"))));
         assertNull(ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_argsTakesPriority() {
-        ObjectNode args = obj().put("filePath", "/from/args.java");
-        ObjectNode ri = obj().put("filePath", "/from/raw.java");
-        ObjectNode tc = obj();
-        tc.set("args", args);
-        tc.set("rawInput", ri);
+        var tc = toJsonNode(obj()
+                .put("args", obj("filePath", "/from/args.java"))
+                .put("rawInput", obj("filePath", "/from/raw.java")));
         assertEquals("/from/args.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromTitleWithSlash() {
-        ObjectNode tc = obj().put("title", "/home/project/src/Main.java");
+        var tc = toJsonNode(obj("title", "/home/project/src/Main.java"));
         assertEquals("/home/project/src/Main.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_fromTitleWithDotOnly_noPathSeparator() {
         // Title with a dot but no path separator is not a valid file path
-        ObjectNode tc = obj().put("title", "Main.java");
+        var tc = toJsonNode(obj("title", "Main.java"));
         assertNull(ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_nullWhenNotFound() {
-        ObjectNode tc = obj().put("name", "write_file");
+        var tc = toJsonNode(obj("name", "write_file"));
         assertNull(ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_titleWithoutSlashOrDot() {
-        ObjectNode tc = obj().put("title", "Edit file");
+        var tc = toJsonNode(obj("title", "Edit file"));
         assertNull(ToolCallDiffParser.extractFilePath(tc));
     }
 
     @Test
     void extractFilePath_emptyArgsFilePath() {
-        ObjectNode args = obj().put("filePath", "");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("filePath", "")));
         assertNull(ToolCallDiffParser.extractFilePath(tc));
     }
 
@@ -272,7 +257,7 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_emptyObject() {
-        assertTrue(ToolCallDiffParser.parse(obj()).isEmpty());
+        assertTrue(ToolCallDiffParser.parse(toJsonNode(obj())).isEmpty());
     }
 
     // ========================================================
@@ -281,11 +266,10 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStringNewString_modified() {
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("args", obj()
                 .put("filePath", "/src/Main.java")
                 .put("oldString", "foo")
-                .put("newString", "bar");
-        ObjectNode tc = obj().set("args", args);
+                .put("newString", "bar")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/src/Main.java", result.get(0).filePath());
@@ -296,11 +280,10 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStringNewString_added() {
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("args", obj()
                 .put("filePath", "/src/New.java")
                 .put("oldString", "")
-                .put("newString", "class New {}");
-        ObjectNode tc = obj().set("args", args);
+                .put("newString", "class New {}")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals('A', result.get(0).status());
@@ -308,11 +291,10 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStringNewString_deleted() {
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("args", obj()
                 .put("filePath", "/src/Old.java")
                 .put("oldString", "class Old {}")
-                .put("newString", "");
-        ObjectNode tc = obj().set("args", args);
+                .put("newString", "")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals('D', result.get(0).status());
@@ -320,11 +302,10 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_argumentsVariant() {
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("arguments", obj()
                 .put("filePath", "/src/App.java")
                 .put("oldString", "old")
-                .put("newString", "new");
-        ObjectNode tc = obj().set("arguments", args);
+                .put("newString", "new")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/src/App.java", result.get(0).filePath());
@@ -334,11 +315,10 @@ class ToolCallDiffParserTest {
     @Test
     void parse_oldStringNewString_identical() {
         // Identical old and new content produces no change — filtered out
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("args", obj()
                 .put("filePath", "/src/Main.java")
                 .put("oldString", "unchanged")
-                .put("newString", "unchanged");
-        ObjectNode tc = obj().set("args", args);
+                .put("newString", "unchanged")));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
@@ -348,12 +328,14 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_rawInputBeforeAfter() {
-        ObjectNode ri = obj()
+        var ri = obj()
                 .put("path", "/home/proj/CHANGELOG.md")
                 .put("before", "old line")
                 .put("after", "new line");
-        ObjectNode tc = obj().put("kind", "other").put("title", "edit \u00b7 /home/proj/CHANGELOG.md");
-        tc.set("rawInput", ri);
+        var tc = toJsonNode(obj()
+                .put("kind", "other")
+                .put("title", "edit \u00b7 /home/proj/CHANGELOG.md")
+                .put("rawInput", ri));
 
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
@@ -365,11 +347,10 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_rawInputBeforeAfter_emptyBeforeIsAnAddition() {
-        ObjectNode ri = obj()
+        var tc = toJsonNode(obj("rawInput", obj()
                 .put("path", "/src/New.java")
                 .put("before", "")
-                .put("after", "class New {}");
-        ObjectNode tc = obj().set("rawInput", ri);
+                .put("after", "class New {}")));
 
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
@@ -378,18 +359,16 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_rawInputBeforeAfter_identicalIsDropped() {
-        ObjectNode ri = obj()
+        var tc = toJsonNode(obj("rawInput", obj()
                 .put("path", "/src/Same.java")
                 .put("before", "same")
-                .put("after", "same");
-        ObjectNode tc = obj().set("rawInput", ri);
+                .put("after", "same")));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
     @Test
     void parse_argsBeforeAfter() {
-        ObjectNode args = obj().put("path", "/src/Args.java").put("before", "a").put("after", "b");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("path", "/src/Args.java").put("before", "a").put("after", "b")));
 
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
@@ -398,8 +377,7 @@ class ToolCallDiffParserTest {
 
     @Test
     void extractFilePath_fromRawInputPath() {
-        ObjectNode ri = obj().put("path", "/src/Bare.java");
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("path", "/src/Bare.java")));
         assertEquals("/src/Bare.java", ToolCallDiffParser.extractFilePath(tc));
     }
 
@@ -414,8 +392,8 @@ class ToolCallDiffParserTest {
                 + " keep\n"
                 + "-old\n"
                 + "+new\n";
-        ObjectNode ri = obj().put("fileName", "/workspace/src/Edit.java").put("diff", diff);
-        ObjectNode tc = obj().put("kind", "edit").set("rawInput", ri);
+        var tc = toJsonNode(obj("kind", "edit")
+                .put("rawInput", obj("fileName", "/workspace/src/Edit.java").put("diff", diff)));
 
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
@@ -432,8 +410,7 @@ class ToolCallDiffParserTest {
     @Test
     void parse_rawInputDiff() {
         String diff = "@@ -1,1 +1,2 @@\n-old\n+new\n+extra\n";
-        ObjectNode ri = obj().put("diff", diff);
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("diff", diff)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("old", result.get(0).oldContent());
@@ -444,8 +421,7 @@ class ToolCallDiffParserTest {
     @Test
     void parse_rawInputDiff_withFilePath() {
         String diff = "@@ -1,1 +1,1 @@\n-a\n+b\n";
-        ObjectNode ri = obj().put("filePath", "/src/Edit.java").put("diff", diff);
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("filePath", "/src/Edit.java").put("diff", diff)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/src/Edit.java", result.get(0).filePath());
@@ -454,11 +430,9 @@ class ToolCallDiffParserTest {
     @Test
     void parse_rawInputDiff_withAcpLocation() {
         String diff = "@@ -1,1 +1,1 @@\n-old\n+new\n";
-        ObjectNode ri = obj().put("diff", diff);
-        ObjectNode location = obj().put("path", "/workspace/src/Edit.java").put("line", 12);
-        ObjectNode tc = obj();
-        tc.set("rawInput", ri);
-        tc.set("locations", arr().add(location));
+        var tc = toJsonNode(obj()
+                .put("rawInput", obj("diff", diff))
+                .put("locations", arr(obj("path", "/workspace/src/Edit.java").put("line", 12))));
 
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
@@ -467,26 +441,22 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_rawInputDiff_emptyDiff() {
-        ObjectNode ri = obj().put("diff", "");
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("diff", "")));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
     @Test
     void parse_rawInputDiff_malformed() {
-        ObjectNode ri = obj().put("diff", "not a diff");
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("diff", "not a diff")));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
     @Test
     void parse_rawInputDiff_overriddenByOldString() {
         String diff = "@@ -1,1 +1,1 @@\n-x\n+y\n";
-        ObjectNode args = obj().put("oldString", "alpha").put("newString", "beta");
-        ObjectNode ri = obj().put("diff", diff);
-        ObjectNode tc = obj();
-        tc.set("args", args);
-        tc.set("rawInput", ri);
+        var tc = toJsonNode(obj()
+                .put("args", obj("oldString", "alpha").put("newString", "beta"))
+                .put("rawInput", obj("diff", diff)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("alpha", result.get(0).oldContent());
@@ -499,11 +469,8 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_contentDiff_oldTextNewText() {
-        ObjectNode block = obj()
-                .put("type", "diff")
-                .put("oldText", "original")
-                .put("newText", "updated");
-        ObjectNode tc = obj().set("content", arr().add(block));
+        var block = obj("type", "diff").put("oldText", "original").put("newText", "updated");
+        var tc = toJsonNode(obj("content", arr(block)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("original", result.get(0).oldContent());
@@ -513,8 +480,7 @@ class ToolCallDiffParserTest {
     @Test
     void parse_contentDiff_patch() {
         String patch = "@@ -1,1 +1,1 @@\n-old\n+new\n";
-        ObjectNode block = obj().put("type", "diff").put("patch", patch);
-        ObjectNode tc = obj().set("content", arr().add(block));
+        var tc = toJsonNode(obj("content", arr(obj("type", "diff").put("patch", patch))));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("old", result.get(0).oldContent());
@@ -524,8 +490,7 @@ class ToolCallDiffParserTest {
     @Test
     void parse_contentDiff_textField() {
         String patch = "@@ -1,1 +1,1 @@\n-foo\n+bar\n";
-        ObjectNode block = obj().put("type", "diff").put("text", patch);
-        ObjectNode tc = obj().set("content", arr().add(block));
+        var tc = toJsonNode(obj("content", arr(obj("type", "diff").put("text", patch))));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("foo", result.get(0).oldContent());
@@ -534,16 +499,15 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_contentText_ignored() {
-        ObjectNode block = obj().put("type", "text").put("text", "just some text");
-        ObjectNode tc = obj().set("content", arr().add(block));
+        var tc = toJsonNode(obj("content", arr(obj("type", "text").put("text", "just some text"))));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
     @Test
     void parse_contentMultipleDiffBlocks() {
-        ObjectNode b1 = obj().put("type", "diff").put("oldText", "v1").put("newText", "v2");
-        ObjectNode b2 = obj().put("type", "diff").put("oldText", "a").put("newText", "b");
-        ObjectNode tc = obj().set("content", arr().add(b1).add(b2));
+        var b1 = obj("type", "diff").put("oldText", "v1").put("newText", "v2");
+        var b2 = obj("type", "diff").put("oldText", "a").put("newText", "b");
+        var tc = toJsonNode(obj("content", arr(b1, b2)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(2, result.size());
         assertEquals("v1", result.get(0).oldContent());
@@ -552,11 +516,8 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_contentDiff_oldTextNewTextWithNulls() {
-        ObjectNode block = obj()
-                .put("type", "diff")
-                .put("oldText", "")
-                .put("newText", "content");
-        ObjectNode tc = obj().set("content", arr().add(block));
+        var block = obj("type", "diff").put("oldText", "").put("newText", "content");
+        var tc = toJsonNode(obj("content", arr(block)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals('A', result.get(0).status());
@@ -564,14 +525,15 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_contentDiff_jsonNullOldText_isNewFile() {
-        ObjectNode block = obj()
+        var block = obj()
                 .put("type", "diff")
                 .put("path", "/home/anand/.cursor/cli-config.json")
-                .put("newText", "{\n  \"version\": 1\n}\n");
-        block.putNull("oldText");
-        ObjectNode tc = obj().set("content", arr().add(block));
-        tc.put("kind", "edit");
-        tc.put("title", "Write /home/anand/.cursor/cli-config.json");
+                .put("newText", "{\n  \"version\": 1\n}\n")
+                .put("oldText", nullValue());
+        var tc = toJsonNode(obj()
+                .put("content", arr(block))
+                .put("kind", "edit")
+                .put("title", "Write /home/anand/.cursor/cli-config.json"));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/home/anand/.cursor/cli-config.json", result.get(0).filePath());
@@ -586,10 +548,7 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStyleWrite_content() {
-        ObjectNode args = obj()
-                .put("filePath", "/src/NewFile.java")
-                .put("content", "class New {}");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("filePath", "/src/NewFile.java").put("content", "class New {}")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/src/NewFile.java", result.get(0).filePath());
@@ -600,10 +559,7 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStyleWrite_text() {
-        ObjectNode args = obj()
-                .put("filePath", "/src/Notes.md")
-                .put("text", "hello");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("filePath", "/src/Notes.md").put("text", "hello")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("hello", result.get(0).newContent());
@@ -612,19 +568,17 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStyleWrite_noContent() {
-        ObjectNode args = obj().put("filePath", "/src/Empty.java");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("filePath", "/src/Empty.java")));
         assertTrue(ToolCallDiffParser.parse(tc).isEmpty());
     }
 
     @Test
     void parse_oldStyleWrite_overriddenByOldString() {
-        ObjectNode args = obj()
+        var tc = toJsonNode(obj("args", obj()
                 .put("filePath", "/src/Foo.java")
                 .put("oldString", "before")
                 .put("newString", "after")
-                .put("content", "this should be ignored");
-        ObjectNode tc = obj().set("args", args);
+                .put("content", "this should be ignored")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("before", result.get(0).oldContent());
@@ -637,14 +591,9 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_oldStringPlusContentDiff() {
-        ObjectNode args = obj()
-                .put("filePath", "/src/A.java")
-                .put("oldString", "a")
-                .put("newString", "b");
-        ObjectNode b1 = obj().put("type", "diff").put("oldText", "x").put("newText", "y");
-        ObjectNode tc = obj();
-        tc.set("args", args);
-        tc.set("content", arr().add(b1));
+        var tc = toJsonNode(obj()
+                .put("args", obj("filePath", "/src/A.java").put("oldString", "a").put("newString", "b"))
+                .put("content", arr(obj("type", "diff").put("oldText", "x").put("newText", "y"))));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(2, result.size());
         assertEquals("/src/A.java", result.get(0).filePath());
@@ -652,14 +601,9 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_duplicateDiffs_areDeduplicated() {
-        ObjectNode args = obj()
-                .put("filePath", "/src/A.java")
-                .put("oldString", "a")
-                .put("newString", "b");
-        ObjectNode b1 = obj().put("type", "diff").put("oldText", "a").put("newText", "b");
-        ObjectNode tc = obj();
-        tc.set("args", args);
-        tc.set("content", arr().add(b1));
+        var tc = toJsonNode(obj()
+                .put("args", obj("filePath", "/src/A.java").put("oldString", "a").put("newString", "b"))
+                .put("content", arr(obj("type", "diff").put("oldText", "a").put("newText", "b"))));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("/src/A.java", result.get(0).filePath());
@@ -671,8 +615,7 @@ class ToolCallDiffParserTest {
 
     @Test
     void parse_noFilePath_fallbackToUnknown() {
-        ObjectNode args = obj().put("oldString", "a").put("newString", "b");
-        ObjectNode tc = obj().set("args", args);
+        var tc = toJsonNode(obj("args", obj("oldString", "a").put("newString", "b")));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("unknown", result.get(0).filePath());
@@ -681,8 +624,7 @@ class ToolCallDiffParserTest {
     @Test
     void parse_rawInputDiff_noFilePath() {
         String diff = "@@ -1,1 +1,1 @@\n-x\n+y\n";
-        ObjectNode ri = obj().put("diff", diff);
-        ObjectNode tc = obj().set("rawInput", ri);
+        var tc = toJsonNode(obj("rawInput", obj("diff", diff)));
         List<FileChange> result = ToolCallDiffParser.parse(tc);
         assertEquals(1, result.size());
         assertEquals("unknown", result.get(0).filePath());

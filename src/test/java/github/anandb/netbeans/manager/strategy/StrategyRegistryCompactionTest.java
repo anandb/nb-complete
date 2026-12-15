@@ -1,5 +1,9 @@
 package github.anandb.netbeans.manager.strategy;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.nullValue;
+import static github.anandb.netbeans.json.Json.obj;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,19 +13,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import github.anandb.netbeans.contract.UIHandler;
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.MapperSupplier;
+import github.anandb.netbeans.json.ObjectBuilder;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
-import github.anandb.netbeans.json.MapperSupplier;
 
 /**
  * Standard ACP compaction reporting: one tool-style entry per compaction id, updated
@@ -82,8 +86,7 @@ class StrategyRegistryCompactionTest {
     void aNullSummaryClearsTheAccumulatedChunks() {
         registry.handle(chunkText("s1", "c1", "draft summary"), handler);
 
-        registry.handle(compaction("s1", "c1", "in_progress", MAPPER.getNodeFactory().nullNode(),
-                null), handler);
+        registry.handle(compaction("s1", "c1", "in_progress", nullValue(), null), handler);
 
         assertEquals("", captureDisplayed().text());
     }
@@ -162,11 +165,11 @@ class StrategyRegistryCompactionTest {
 
     @Test
     void anObjectShapedErrorStillShowsItsMessage() {
-        ObjectNode update = MAPPER.createObjectNode();
-        update.put("sessionUpdate", "compaction_update");
-        update.put("compactionId", "c1");
-        update.put("status", "failed");
-        update.putObject("error").put("message", "summary model unavailable");
+        var update = obj()
+                .put("sessionUpdate", "compaction_update")
+                .put("compactionId", "c1")
+                .put("status", "failed")
+                .put("error", obj("message", "summary model unavailable"));
 
         registry.handle(wrap("s1", update), handler);
 
@@ -194,15 +197,13 @@ class StrategyRegistryCompactionTest {
         return captor.getValue();
     }
 
-    private static JsonNode summary(String text) {
-        return MAPPER.createArrayNode()
-                .add(MAPPER.createObjectNode().put("type", "text").put("text", text));
+    private static Json summary(String text) {
+        return arr(obj("type", "text").put("text", text));
     }
 
     private static SessionUpdate compaction(String sessionId, String compactionId, String status,
-                                            JsonNode summary, String error) {
-        ObjectNode update = MAPPER.createObjectNode();
-        update.put("sessionUpdate", "compaction_update");
+                                            Json summary, String error) {
+        ObjectBuilder update = obj("sessionUpdate", "compaction_update");
         if (compactionId != null) {
             update.put("compactionId", compactionId);
         }
@@ -210,7 +211,7 @@ class StrategyRegistryCompactionTest {
             update.put("status", status);
         }
         if (summary != null) {
-            update.set("summary", summary);
+            update.put("summary", summary);
         }
         if (error != null) {
             update.put("error", error);
@@ -219,18 +220,15 @@ class StrategyRegistryCompactionTest {
     }
 
     private static SessionUpdate chunkText(String sessionId, String compactionId, String text) {
-        ObjectNode update = MAPPER.createObjectNode();
-        update.put("sessionUpdate", "compaction_summary_chunk");
-        update.put("compactionId", compactionId);
-        update.set("content", MAPPER.createObjectNode().put("type", "text").put("text", text));
-        return wrap(sessionId, update);
+        return wrap(sessionId, obj()
+                .put("sessionUpdate", "compaction_summary_chunk")
+                .put("compactionId", compactionId)
+                .put("content", obj("type", "text").put("text", text)));
     }
 
-    private static SessionUpdate wrap(String sessionId, ObjectNode update) {
-        ObjectNode root = MAPPER.createObjectNode();
-        root.put("jsonrpc", "2.0");
-        root.put("method", "session/update");
-        root.putObject("params").put("sessionId", sessionId).set("update", update);
+    private static SessionUpdate wrap(String sessionId, Json update) {
+        var root = jsonRpc("session/update")
+                .put("params", obj("sessionId", sessionId).put("update", update));
         return MAPPER.convertValue(root, SessionUpdate.class);
     }
 }

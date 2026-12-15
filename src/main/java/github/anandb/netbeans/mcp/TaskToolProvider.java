@@ -5,7 +5,7 @@ import github.anandb.netbeans.mcp.input.CloseTaskInput;
 import github.anandb.netbeans.mcp.input.SearchTaskInput;
 import github.anandb.netbeans.mcp.input.UpdateTaskInput;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import java.io.File;
 import java.io.IOException;
@@ -46,7 +46,7 @@ public class TaskToolProvider {
     }
 
     private void registerAddTask(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("repoId", "Id of the repository to add the task to. "
                         + "Optional if only one repository exists.")
                 .str("summary", "Short task summary/title.")
@@ -147,7 +147,7 @@ public class TaskToolProvider {
     }
 
     private void registerCloseTask(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("repoId", "Id of the repository holding the task. "
                         + "Optional if only one repository exists.")
                 .str("taskId", "Id of the task to close (as returned by add_task).")
@@ -186,7 +186,7 @@ public class TaskToolProvider {
     }
 
     private void registerUpdateTask(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("repoId", "Id of the repository holding the task. "
                         + "Optional if only one repository exists.")
                 .str("taskId", "Id of the task to update (as returned by add_task).")
@@ -247,7 +247,7 @@ public class TaskToolProvider {
     }
 
     private void registerSearchTask(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("repoId", "Id of the repository to search. "
                         + "Optional; searches all repositories when omitted.")
                 .str("query", "Case-insensitive substring to match against open task summaries.")

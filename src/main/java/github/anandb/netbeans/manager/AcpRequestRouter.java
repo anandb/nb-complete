@@ -47,9 +47,17 @@ import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.json.TypedArrayBuilder;
 
 import javax.swing.SwingUtilities;
 
@@ -248,8 +256,6 @@ class AcpRequestRouter {
         }
 
         CompletableFuture<JsonNode> result = response.thenApply(optionId -> {
-            ObjectNode res = MAPPER.createObjectNode();
-
             // Map common internal IDs to standard ACP ones if needed
             String mappedId = optionId;
             if ("allow".equals(optionId) || "true".equals(optionId)) {
@@ -273,10 +279,7 @@ class AcpRequestRouter {
             }
 
             // Match ACP outcome structure
-            ObjectNode outcome = MAPPER.createObjectNode();
-            outcome.put("outcome", "selected");
-            outcome.put("optionId", mappedId);
-            res.set("outcome", outcome);
+            ObjectBuilder res = obj("outcome", obj("outcome", "selected").put("optionId", mappedId));
 
             if (sessionId != null) {
                 res.put("sessionId", sessionId);
@@ -296,7 +299,7 @@ class AcpRequestRouter {
             // outcome field already says, and the outcome field is the ACP standard one.
             res.put("allow", !"reject".equals(mappedId));
 
-            return res;
+            return toJsonNode(res);
         });
         // The protocol layer completes only this derived future when the agent withdraws the
         // request ($/cancel_request): a CompletableFuture does not propagate upstream, so the
@@ -678,28 +681,24 @@ class AcpRequestRouter {
      * makes accept there consent to open the URL, and the interaction happens out of band.
      */
     private static JsonNode elicitationResponse(ElicitationOutcome outcome, boolean urlMode) {
-        ObjectNode response = MAPPER.createObjectNode();
         Action action = outcome != null ? outcome.action() : null;
         if (action == Action.ACCEPT) {
-            response.put("action", "accept");
+            ObjectBuilder response = obj("action", "accept");
             if (!urlMode) {
-                ObjectNode content = MAPPER.createObjectNode();
+                ObjectBuilder content = obj();
                 Map<String, Object> values =
                         outcome.content() != null ? outcome.content() : Map.of();
                 for (Map.Entry<String, Object> entry : values.entrySet()) {
                     putElicitationValue(content, entry.getKey(), entry.getValue());
                 }
-                response.set("content", content);
+                response.put("content", content);
             }
-        } else if (action == Action.DECLINE) {
-            response.put("action", "decline");
-        } else {
-            response.put("action", "cancel");
+            return toJsonNode(response);
         }
-        return response;
+        return toJsonNode(obj("action", action == Action.DECLINE ? "decline" : "cancel"));
     }
 
-    private static void putElicitationValue(ObjectNode content, String key, Object value) {
+    private static void putElicitationValue(ObjectBuilder content, String key, Object value) {
         if (value == null) {
             return;
         }
@@ -717,16 +716,17 @@ class AcpRequestRouter {
             }
             content.put(key, asDouble);
         } else if (value instanceof List<?> list) {
-            var array = content.putArray(key);
+            TypedArrayBuilder<Json> array = arr();
             for (Object item : list) {
                 if (item instanceof Number number) {
-                    array.add(number.doubleValue());
+                    array.add(val(number.doubleValue()));
                 } else if (item instanceof Boolean bool) {
-                    array.add(bool);
+                    array.add(val(bool));
                 } else if (item != null) {
-                    array.add(String.valueOf(item));
+                    array.add(val(String.valueOf(item)));
                 }
             }
+            content.put(key, array);
         } else {
             content.put(key, String.valueOf(value));
         }
@@ -1091,7 +1091,7 @@ class AcpRequestRouter {
                         Document doc = ec.getDocument();
                         if (doc != null) {
                             String content = selectLines(doc.getText(0, doc.getLength()), startLine, lineLimit);
-                            resultFuture.complete(MAPPER.createObjectNode().put("content", content));
+                            resultFuture.complete(toJsonNode(obj("content", content)));
                             return;
                         }
                     }
@@ -1115,7 +1115,7 @@ class AcpRequestRouter {
                 byte[] bytes = Files.readAllBytes(file.toPath());
                 String content = new String(bytes, StandardCharsets.UTF_8);
                 content = selectLines(content, startLine, lineLimit);
-                return MAPPER.createObjectNode().put("content", content);
+                return toJsonNode(obj("content", content));
             } catch (Exception e) {
                 LOG.severe("fs/readTextFile failed: {0}", ExceptionUtils.getMessage(e));
                 LOG.log(Level.FINE, "fs/readTextFile details", e);
@@ -1217,7 +1217,7 @@ class AcpRequestRouter {
             }
         }, FS_RP).thenAccept(ctx -> {
             if (ctx.wasNew) {
-                result.complete(MAPPER.createObjectNode());
+                result.complete(toJsonNode(obj()));
                 return;
             }
             SwingUtilities.invokeLater(() -> {
@@ -1234,7 +1234,7 @@ class AcpRequestRouter {
                     doc.insertString(0, content, null);
                     FileUtil.runAtomicAction((FileSystem.AtomicAction) () -> ec.saveDocument());
                     LOG.fine("Wrote fs/writeTextFile via editor: {0}", filePath);
-                    result.complete(MAPPER.createObjectNode());
+                    result.complete(toJsonNode(obj()));
                 } catch (Exception e) {
                     LOG.severe("fs/writeTextFile failed: {0}", ExceptionUtils.getMessage(e));
                     LOG.log(Level.FINE, "fs/writeTextFile details", e);

@@ -1,7 +1,10 @@
 package github.anandb.netbeans.ui.permission;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
@@ -14,9 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import github.anandb.netbeans.support.PermissionAutoAllow;
 
@@ -52,8 +52,7 @@ import github.anandb.netbeans.ui.platform.SessionService;
 
 class PermissionDialogManagerTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final JsonNode EMPTY_PARAMS = MAPPER.createObjectNode();
+    private static final JsonNode EMPTY_PARAMS = toJsonNode(obj());
     private static final String TEST_SESSION = "test-session";
 
     /** Test double that records showRequest calls instead of rendering UI. */
@@ -155,12 +154,9 @@ class PermissionDialogManagerTest {
     @Test
     void testBreakModeAutoAllowsWithoutShowingPanel() throws Exception {
         PermissionAutoAllow.setEnabled(true);
-        ObjectNode params = MAPPER.createObjectNode();
-        ArrayNode options = params.putArray("options");
-        options.addObject().put("optionId", "allow_always").put("name", "Always")
-                .put("kind", "allow_always");
-        options.addObject().put("optionId", "allow_once").put("name", "Allow once")
-                .put("kind", "allow_once");
+        JsonNode params = toJsonNode(obj("options", arr(
+                obj("optionId", "allow_always").put("name", "Always").put("kind", "allow_always"),
+                obj("optionId", "allow_once").put("name", "Allow once").put("kind", "allow_once"))));
 
         CompletableFuture<String> response = new CompletableFuture<>();
         onEDT(() -> manager.handlePermissionRequest(TEST_SESSION, params, response, () -> {}));
@@ -177,9 +173,8 @@ class PermissionDialogManagerTest {
     @Test
     void testBreakModeRejectsWhenNoAllowOptionExists() throws Exception {
         PermissionAutoAllow.setEnabled(true);
-        ObjectNode params = MAPPER.createObjectNode();
-        params.putArray("options").addObject()
-                .put("optionId", "reject").put("name", "Reject").put("kind", "reject");
+        JsonNode params = toJsonNode(obj("options", arr(
+                obj("optionId", "reject").put("name", "Reject").put("kind", "reject"))));
 
         CompletableFuture<String> response = new CompletableFuture<>();
         onEDT(() -> manager.handlePermissionRequest(TEST_SESSION, params, response, () -> {}));
@@ -192,13 +187,9 @@ class PermissionDialogManagerTest {
 
     /** Options row with a narrow allow-once option and a wider always option. */
     private static JsonNode allowOnceOptions() {
-        ObjectNode params = MAPPER.createObjectNode();
-        ArrayNode options = params.putArray("options");
-        options.addObject().put("optionId", "allow_always").put("name", "Always")
-                .put("kind", "allow_always");
-        options.addObject().put("optionId", "allow_once").put("name", "Allow once")
-                .put("kind", "allow_once");
-        return options;
+        return toJsonNode(arr(
+                obj("optionId", "allow_always").put("name", "Always").put("kind", "allow_always"),
+                obj("optionId", "allow_once").put("name", "Allow once").put("kind", "allow_once")));
     }
 
     @Test

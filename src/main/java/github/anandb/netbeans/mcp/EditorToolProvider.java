@@ -5,7 +5,7 @@ import github.anandb.netbeans.mcp.input.OpenFileInput;
 import github.anandb.netbeans.mcp.input.RenameSessionInput;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import github.anandb.netbeans.contract.EditorContextQuery;
 import github.anandb.netbeans.contract.SessionControl;
@@ -47,7 +47,7 @@ public class EditorToolProvider {
     }
 
     private void registerGetCurrentFileContext(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object().build();
+        Json schema = ToolSchema.object().build();
 
         mcpTools.registerTool(
                 "get_current_file_context",
@@ -70,7 +70,7 @@ public class EditorToolProvider {
     }
 
     private void registerGetOpenedFiles(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object().build();
+        Json schema = ToolSchema.object().build();
 
         mcpTools.registerTool(
                 "get_tabs",
@@ -99,7 +99,7 @@ public class EditorToolProvider {
     }
 
     private void registerOpenFileAtLine(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", NbBundle.getMessage(EditorToolProvider.class, "DESC_FilePath"))
                 .integer("line", NbBundle.getMessage(EditorToolProvider.class, "DESC_LineNumber"), 1)
                 .bool("focus", NbBundle.getMessage(EditorToolProvider.class, "DESC_Focus"), false)
@@ -157,7 +157,7 @@ public class EditorToolProvider {
     }
 
     private void registerRenameSession(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("sessionId", "The ID of the session to rename. Omit to rename the current session.")
                 .str("title", "The new custom title for the session")
                 .require("title")

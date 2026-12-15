@@ -15,7 +15,7 @@ import java.util.regex.PatternSyntaxException;
 
 import javax.lang.model.element.TypeElement;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import org.openide.filesystems.FileObject;
 import org.openide.util.Lookup;
@@ -46,7 +46,7 @@ final class FindTypeToolProvider {
     private static final int MAX_LIMIT = 200;
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("query", "Type name. camel (default) matches camel-case initials: NPE finds NullPointerException")
                 .str("kind", "camel (default), prefix, exact (whole simple name) or regexp (case-insensitive)")
                 .str("scope", "all (default: sources plus dependencies), project, or dependencies (JDK and libraries)")

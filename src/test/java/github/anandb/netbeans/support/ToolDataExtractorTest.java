@@ -8,6 +8,8 @@ import github.anandb.netbeans.model.ModelRecords.MessageClassification;
 import github.anandb.netbeans.model.SessionUpdate;
 import org.junit.jupiter.api.Test;
 
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,7 +21,7 @@ class ToolDataExtractorTest {
 
     /** Wraps a tool-call status string as the JsonNode the wire record carries. */
     private static JsonNode text(String value) {
-        return value == null ? null : MAPPER.getNodeFactory().textNode(value);
+        return value == null ? null : toJsonNode(val(value));
     }
 
     @Test

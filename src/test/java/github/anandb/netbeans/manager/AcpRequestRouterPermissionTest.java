@@ -1,9 +1,6 @@
 package github.anandb.netbeans.manager;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.PermissionHandler;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
@@ -12,6 +9,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,17 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AcpRequestRouterPermissionTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     /** Completes every permission request with the given decision, including null. */
     private static PermissionHandler handlerReturning(String decision) {
         return (sessionId, params, response) -> response.complete(decision);
     }
 
     private static JsonNode request() {
-        return MAPPER.createObjectNode()
-                .put("sessionId", "sess-1")
-                .put("toolCallId", "call-1");
+        return toJsonNode(obj("sessionId", "sess-1").put("toolCallId", "call-1"));
     }
 
     private static JsonNode decide(PermissionHandler handler) throws Exception {
@@ -128,9 +125,8 @@ class AcpRequestRouterPermissionTest {
             receivedSession.set(sessionId);
             response.complete("allow_once");
         });
-        JsonNode params = MAPPER.createObjectNode()
-                .put("session_id", "sess-snake")
-                .put("tool_call_id", "call-snake");
+        JsonNode params = toJsonNode(obj("session_id", "sess-snake")
+                .put("tool_call_id", "call-snake"));
 
         CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -150,15 +146,13 @@ class AcpRequestRouterPermissionTest {
         String path = dir.resolve("denied.txt").toString();
         cache.recordPending("sess-1", path, false);
 
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        params.put("toolCallId", "call-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "read");
-        tc.putObject("rawInput").put("path", path);
-        ArrayNode options = params.putArray("options");
-        options.addObject().put("optionId", "yes_opt").put("kind", "allow_once");
-        options.addObject().put("optionId", "no_opt").put("kind", "reject_once");
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCallId", "call-1")
+                .put("toolCall", obj("kind", "read")
+                        .put("rawInput", obj("path", path)))
+                .put("options", arr(
+                        obj("optionId", "yes_opt").put("kind", "allow_once"),
+                        obj("optionId", "no_opt").put("kind", "reject_once"))));
 
         CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -176,12 +170,10 @@ class AcpRequestRouterPermissionTest {
         router.setPermissionHandler(handlerReturning("allow_once"));
         String path = dir.resolve("break.txt").toString();
 
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        params.put("toolCallId", "call-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "read");
-        tc.putObject("rawInput").put("path", path);
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCallId", "call-1")
+                .put("toolCall", obj("kind", "read")
+                        .put("rawInput", obj("path", path))));
 
         CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -198,12 +190,10 @@ class AcpRequestRouterPermissionTest {
         router.setPermissionHandler(handlerReturning("allow_once"));
         String path = dir.resolve("shell-target.txt").toString();
 
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        params.put("toolCallId", "call-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "execute");
-        tc.putObject("rawInput").put("path", path);
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCallId", "call-1")
+                .put("toolCall", obj("kind", "execute")
+                        .put("rawInput", obj("path", path))));
 
         CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -221,12 +211,10 @@ class AcpRequestRouterPermissionTest {
         router.setSessionDirectoryResolver(sid -> dir.resolve("project").toString());
         router.setPermissionHandler(handlerReturning("allow_once"));
 
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        params.put("toolCallId", "call-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "read");
-        tc.putObject("rawInput").put("path", "../outside.txt");
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCallId", "call-1")
+                .put("toolCall", obj("kind", "read")
+                        .put("rawInput", obj("path", "../outside.txt"))));
 
         CompletableFuture<JsonNode> future = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -244,11 +232,9 @@ class AcpRequestRouterPermissionTest {
 
         // Title "Read /.../edit_notes.txt" must classify as READ despite "edit" in filename.
         String editNamedFile = dir.resolve("edit_notes.txt").toString();
-        ObjectNode readTitle = MAPPER.createObjectNode();
-        readTitle.put("sessionId", "sess-1");
-        ObjectNode readTc = readTitle.putObject("toolCall");
-        readTc.put("title", "Read " + editNamedFile);
-        readTc.putArray("locations").addObject().put("path", editNamedFile);
+        JsonNode readTitle = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("title", "Read " + editNamedFile)
+                        .put("locations", arr(obj("path", editNamedFile)))));
         CompletableFuture<JsonNode> f1 = router.handleRequestPermission(readTitle);
         SwingUtilities.invokeAndWait(() -> { });
         f1.get(5, TimeUnit.SECONDS);
@@ -257,11 +243,9 @@ class AcpRequestRouterPermissionTest {
 
         // MCP prefixed name mcp__nb__write_to_file must classify as WRITE.
         String mcpWrite = dir.resolve("mcp-out.txt").toString();
-        ObjectNode mcpParams = MAPPER.createObjectNode();
-        mcpParams.put("sessionId", "sess-1");
-        ObjectNode mcpTc = mcpParams.putObject("toolCall");
-        mcpTc.put("name", "mcp__nb__write_to_file");
-        mcpTc.putObject("rawInput").put("filePath", mcpWrite);
+        JsonNode mcpParams = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("name", "mcp__nb__write_to_file")
+                        .put("rawInput", obj("filePath", mcpWrite))));
         CompletableFuture<JsonNode> f2 = router.handleRequestPermission(mcpParams);
         SwingUtilities.invokeAndWait(() -> { });
         f2.get(5, TimeUnit.SECONDS);
@@ -270,10 +254,8 @@ class AcpRequestRouterPermissionTest {
 
         // Diff content block with no kind/title classifies as WRITE.
         String diffFile = dir.resolve("diff-out.txt").toString();
-        ObjectNode diffParams = MAPPER.createObjectNode();
-        diffParams.put("sessionId", "sess-1");
-        ObjectNode diffTc = diffParams.putObject("toolCall");
-        diffTc.putArray("content").addObject().put("type", "diff").put("path", diffFile);
+        JsonNode diffParams = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("content", arr(obj("type", "diff").put("path", diffFile)))));
         CompletableFuture<JsonNode> f3 = router.handleRequestPermission(diffParams);
         SwingUtilities.invokeAndWait(() -> { });
         f3.get(5, TimeUnit.SECONDS);
@@ -282,11 +264,9 @@ class AcpRequestRouterPermissionTest {
 
         // Chained prefix mcp_nb_read_file and camelCase fs/readTextFile / fs/writeTextFile classify accurately.
         String chainedFile = dir.resolve("chained.txt").toString();
-        ObjectNode chainedParams = MAPPER.createObjectNode();
-        chainedParams.put("sessionId", "sess-1");
-        ObjectNode chainedTc = chainedParams.putObject("toolCall");
-        chainedTc.put("name", "mcp_nb_read_file");
-        chainedTc.putObject("rawInput").put("filePath", chainedFile);
+        JsonNode chainedParams = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("name", "mcp_nb_read_file")
+                        .put("rawInput", obj("filePath", chainedFile))));
         CompletableFuture<JsonNode> f4 = router.handleRequestPermission(chainedParams);
         SwingUtilities.invokeAndWait(() -> { });
         f4.get(5, TimeUnit.SECONDS);
@@ -294,11 +274,9 @@ class AcpRequestRouterPermissionTest {
         assertTrue(cache.consumeApproval("sess-1", chainedFile, false));
 
         String camelWrite = dir.resolve("camel-write.txt").toString();
-        ObjectNode camelParams = MAPPER.createObjectNode();
-        camelParams.put("sessionId", "sess-1");
-        ObjectNode camelTc = camelParams.putObject("toolCall");
-        camelTc.put("name", "fs/writeTextFile");
-        camelTc.putObject("rawInput").put("path", camelWrite);
+        JsonNode camelParams = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("name", "fs/writeTextFile")
+                        .put("rawInput", obj("path", camelWrite))));
         CompletableFuture<JsonNode> f5 = router.handleRequestPermission(camelParams);
         SwingUtilities.invokeAndWait(() -> { });
         f5.get(5, TimeUnit.SECONDS);
@@ -315,12 +293,10 @@ class AcpRequestRouterPermissionTest {
         String path = dir.resolve("external.txt").toString();
 
         // Unclassified read-only MCP tool (e.g. git_diff, composer_info) with no pending entry.
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "other");
-        tc.put("name", "git_diff");
-        tc.putObject("rawInput").put("path", path);
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("kind", "other")
+                        .put("name", "git_diff")
+                        .put("rawInput", obj("path", path))));
 
         CompletableFuture<JsonNode> f1 = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -350,13 +326,10 @@ class AcpRequestRouterPermissionTest {
         // Option with kind "cancel" must fail closed and clear pending.
         cache.recordPending("sess-1", path, false);
         router.setPermissionHandler(handlerReturning("cancel_opt"));
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sess-1");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "read");
-        tc.putObject("rawInput").put("path", path);
-        ArrayNode options = params.putArray("options");
-        options.addObject().put("optionId", "cancel_opt").put("kind", "cancel");
+        JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                .put("toolCall", obj("kind", "read")
+                        .put("rawInput", obj("path", path)))
+                .put("options", arr(obj("optionId", "cancel_opt").put("kind", "cancel"))));
 
         CompletableFuture<JsonNode> f1 = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });
@@ -368,11 +341,9 @@ class AcpRequestRouterPermissionTest {
         for (String id : new String[] {"cancel_once", "cancelled", "decline", "abort"}) {
             cache.recordPending("sess-1", path, false);
             router.setPermissionHandler(handlerReturning(id));
-            ObjectNode noOpts = MAPPER.createObjectNode();
-            noOpts.put("sessionId", "sess-1");
-            ObjectNode tc2 = noOpts.putObject("toolCall");
-            tc2.put("kind", "read");
-            tc2.putObject("rawInput").put("path", path);
+            JsonNode noOpts = toJsonNode(obj("sessionId", "sess-1")
+                    .put("toolCall", obj("kind", "read")
+                            .put("rawInput", obj("path", path))));
             CompletableFuture<JsonNode> f = router.handleRequestPermission(noOpts);
             SwingUtilities.invokeAndWait(() -> { });
             f.get(5, TimeUnit.SECONDS);
@@ -397,11 +368,9 @@ class AcpRequestRouterPermissionTest {
         for (String[] entry : new String[][] {
             {"read", inProject}, {"read", secret}, {"edit", protectedFile}
         }) {
-            ObjectNode params = MAPPER.createObjectNode();
-            params.put("sessionId", "sess-1");
-            ObjectNode tc = params.putObject("toolCall");
-            tc.put("kind", entry[0]);
-            tc.putObject("rawInput").put("path", entry[1]);
+            JsonNode params = toJsonNode(obj("sessionId", "sess-1")
+                    .put("toolCall", obj("kind", entry[0])
+                            .put("rawInput", obj("path", entry[1]))));
             CompletableFuture<JsonNode> f = router.handleRequestPermission(params);
             SwingUtilities.invokeAndWait(() -> { });
             f.get(5, TimeUnit.SECONDS);
@@ -422,11 +391,9 @@ class AcpRequestRouterPermissionTest {
         String path = dir.resolve("mcp-sub.txt").toString();
         cache.recordPending("root-session", path, false);
 
-        ObjectNode params = MAPPER.createObjectNode();
-        params.put("sessionId", "sub-session");
-        ObjectNode tc = params.putObject("toolCall");
-        tc.put("kind", "read");
-        tc.putObject("rawInput").put("path", path);
+        JsonNode params = toJsonNode(obj("sessionId", "sub-session")
+                .put("toolCall", obj("kind", "read")
+                        .put("rawInput", obj("path", path))));
 
         CompletableFuture<JsonNode> f = router.handleRequestPermission(params);
         SwingUtilities.invokeAndWait(() -> { });

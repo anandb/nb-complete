@@ -1,32 +1,30 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.nullValue;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 class AcpRpcExceptionTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Test
     void dataLongReadsNumbers() {
-        ObjectNode data = MAPPER.createObjectNode().put("status", 429);
+        JsonNode data = toJsonNode(obj("status", 429));
         assertEquals(429, new AcpRpcException(-32603, "limit", data).dataLong("status", 0));
     }
 
     @Test
     void dataLongParsesNumericStrings() {
-        ObjectNode data = MAPPER.createObjectNode().put("status", "429");
+        JsonNode data = toJsonNode(obj("status", "429"));
         assertEquals(429, new AcpRpcException(-32603, "limit", data).dataLong("status", 0));
     }
 
     @Test
     void dataLongFallsBackForMissingOrNonNumericFields() {
-        ObjectNode data = MAPPER.createObjectNode()
-                .put("status", "unavailable")
-                .putNull("retryAfterMs");
+        JsonNode data = toJsonNode(obj("status", "unavailable").put("retryAfterMs", nullValue()));
         AcpRpcException failure = new AcpRpcException(-32603, "limit", data);
         assertEquals(7, failure.dataLong("missing", 7));
         assertEquals(7, failure.dataLong("status", 7));

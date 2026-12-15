@@ -1,9 +1,12 @@
 package github.anandb.netbeans.mcp;
 
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.val;
 
-import github.anandb.netbeans.json.MapperSupplier;
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.json.TypedArrayBuilder;
 
 /**
  * Fluent builder for MCP tool input schemas. Replaces the repeated
@@ -12,7 +15,7 @@ import github.anandb.netbeans.json.MapperSupplier;
  * per property.
  *
  * <pre>{@code
- * ObjectNode schema = ToolSchema.object()
+ * Json schema = ToolSchema.object()
  *         .str("filePath", "Absolute path to file")
  *         .integer("startLine", "Start line (1-indexed, inclusive)")
  *         .bool("recursive", "Whether to list recursively", false)
@@ -25,17 +28,12 @@ import github.anandb.netbeans.json.MapperSupplier;
  */
 public final class ToolSchema {
 
-    private final ObjectNode schema;
-    private final ObjectNode properties;
-    private final ArrayNode required;
+    private final ObjectBuilder properties = obj();
+    private final TypedArrayBuilder<Json> required = arr();
     /** The property most recently added, for default-value chaining. */
-    private ObjectNode lastProperty;
+    private ObjectBuilder lastProperty;
 
     private ToolSchema() {
-        schema = MapperSupplier.get().createObjectNode();
-        schema.put("type", "object");
-        properties = schema.putObject("properties");
-        required = MapperSupplier.get().createArrayNode();
     }
 
     /** Starts a new {@code {"type":"object"}} schema. */
@@ -76,7 +74,7 @@ public final class ToolSchema {
     /** Marks one or more properties as required. */
     public ToolSchema require(String... names) {
         for (String name : names) {
-            required.add(name);
+            required.add(val(name));
         }
         return this;
     }
@@ -87,20 +85,20 @@ public final class ToolSchema {
      * {@code required} is omitted when nothing was marked required — matching the
      * hand-written schemas this builder replaces.
      */
-    public ObjectNode build() {
-        if (properties.isEmpty()) {
-            schema.remove("properties");
+    public Json build() {
+        ObjectBuilder schema = obj("type", "object");
+        if (!properties.getFields().isEmpty()) {
+            schema.put("properties", properties);
         }
-        if (!required.isEmpty()) {
-            schema.set("required", required);
+        if (!required.elements().isEmpty()) {
+            schema.put("required", required);
         }
         return schema;
     }
 
     private ToolSchema property(String name, String type, String description) {
-        ObjectNode node = properties.putObject(name);
-        node.put("type", type);
-        node.put("description", description);
+        ObjectBuilder node = obj("type", type).put("description", description);
+        properties.put(name, node);
         lastProperty = node;
         return this;
     }

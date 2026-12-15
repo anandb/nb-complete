@@ -4,7 +4,7 @@ import java.io.File;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import org.openide.util.Lookup;
 
@@ -30,7 +30,7 @@ public class DiffRangeToolProvider {
     private static final int MAX_COMMITS = 1000;
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("repoDir", "Repository directory (defaults to the first open project)")
                 .str("fromRevision", "Start revision: a hash, branch, tag, or expression such as "
                         + "'HEAD~10'. Ignored when lastCommits is set.")

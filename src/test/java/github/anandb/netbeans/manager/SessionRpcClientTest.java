@@ -1,10 +1,11 @@
 package github.anandb.netbeans.manager;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
-import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +42,6 @@ class SessionRpcClientTest {
     private ProcessManager processManager;
 
     private SessionRpcClient client;
-    private final ObjectMapper mapper = MapperSupplier.get();
 
     @BeforeEach
     void setUp() {
@@ -51,7 +51,7 @@ class SessionRpcClientTest {
     @Test
     void getSessionsCallsCorrectMethod() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.getSessions("/test/dir");
         verify(processManager).sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS));
@@ -60,7 +60,7 @@ class SessionRpcClientTest {
     @Test
     void getSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.getSessions(null);
         verify(processManager).sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS));
@@ -71,7 +71,7 @@ class SessionRpcClientTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.createSession("/project");
         verify(processManager).sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS));
@@ -85,7 +85,7 @@ class SessionRpcClientTest {
                 .build();
         when(processManager.getCapabilities()).thenReturn(noMcp);
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.createSession("/project");
 
@@ -103,7 +103,7 @@ class SessionRpcClientTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.loadSessionFromServer("sid", "/cwd");
         verify(processManager).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
@@ -128,7 +128,7 @@ class SessionRpcClientTest {
             }
         });
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.loadSessionFromServer("sid", "/cwd", false);
 
@@ -159,7 +159,7 @@ class SessionRpcClientTest {
     @Test
     void setSessionConfigOptionCallsCorrectMethod() {
         when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.setSessionConfigOption("sid", "cfg1", "val1");
         verify(processManager).sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS));
@@ -179,7 +179,7 @@ class SessionRpcClientTest {
     void renameSessionUsesGoosesRenameExtension() {
         when(processManager.sendRequest(eq("_goose/unstable/session/rename"), any(), eq(30L),
                 eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.renameSession("sid", "New name").join();
 
@@ -196,7 +196,7 @@ class SessionRpcClientTest {
     void updateWorkingDirectoryUsesGoosesExtension() {
         when(processManager.sendRequest(eq("_goose/unstable/session/working-dir/update"), any(),
                 eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.updateWorkingDirectory("sid", "/new/dir").join();
 
@@ -211,7 +211,7 @@ class SessionRpcClientTest {
     @Test
     void deleteSessionUsesTheStandardMethod() {
         when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.deleteSession("sid").join();
 
@@ -225,7 +225,7 @@ class SessionRpcClientTest {
     void forkSessionUsesTheStandardMethod() {
         stubSessionCapabilities();
         when(processManager.sendRequest(eq("session/fork"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.forkSession("sid", "/cwd").join();
 
@@ -241,7 +241,7 @@ class SessionRpcClientTest {
     void resumeSessionUsesTheStandardMethod() {
         stubSessionCapabilities();
         when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.resumeSession("sid", "/cwd").join();
 
@@ -262,7 +262,7 @@ class SessionRpcClientTest {
     void closeBeforeLoadCancelsThenClosesWhenAdvertised() {
         when(processManager.isSessionCloseSupported()).thenReturn(true);
         when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         client.closeBeforeLoad("sid").join();
 

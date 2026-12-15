@@ -1,7 +1,14 @@
 package github.anandb.netbeans.ui.permission;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.typedArray;
+import static github.anandb.netbeans.json.Json.val;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.json.TypedArrayBuilder;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,17 +17,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /** Break mode answers with the narrowest allow option and never escalates scope. */
 class PermissionOptionAutoAllowTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private static JsonNode options(String... idKindPairs) {
-        var array = MAPPER.createArrayNode();
+        TypedArrayBuilder<ObjectBuilder> array = typedArray();
         for (int i = 0; i < idKindPairs.length; i += 2) {
-            array.addObject()
-                    .put("optionId", idKindPairs[i])
+            array.add(obj("optionId", idKindPairs[i])
                     .put("kind", idKindPairs[i + 1])
-                    .put("name", idKindPairs[i]);
+                    .put("name", idKindPairs[i]));
         }
-        return array;
+        return toJsonNode(array);
     }
 
     @Test
@@ -51,8 +55,8 @@ class PermissionOptionAutoAllowTest {
     @Test
     void missingOptionsFallBackToLegacyAllow() {
         assertEquals("allow", PermissionOption.autoAllowId(null));
-        assertEquals("allow", PermissionOption.autoAllowId(MAPPER.createArrayNode()));
-        assertEquals("allow", PermissionOption.autoAllowId(MAPPER.getNodeFactory().textNode("not-an-array")));
+        assertEquals("allow", PermissionOption.autoAllowId(toJsonNode(arr())));
+        assertEquals("allow", PermissionOption.autoAllowId(toJsonNode(val("not-an-array"))));
     }
 
     @Test

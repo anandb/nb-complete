@@ -1,9 +1,10 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolExecutor;
-import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.SteerEchoes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,8 +62,6 @@ class ServerProcessLifecycleStopTest {
 
     /** The raw {@code session_info_update} node goose publishes the run id on. */
     private static JsonNode runUpdate(String runId) {
-        ObjectNode root = MapperSupplier.get().createObjectNode();
-        root.putObject("_meta").putObject("goose").put("activeRunId", runId);
-        return root;
+        return toJsonNode(obj("_meta", obj("goose", obj("activeRunId", runId))));
     }
 }

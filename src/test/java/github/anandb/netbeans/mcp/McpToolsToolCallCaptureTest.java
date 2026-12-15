@@ -2,11 +2,12 @@ package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.EmptyToolInput;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.ToolCallRecorder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
-import github.anandb.netbeans.json.MapperSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * touches the database or Lookup.
  */
 class McpToolsToolCallCaptureTest {
-
-    private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     private record Call(String tool, long capturedAt, long durationMs, ToolCallStatus status) {
     }
@@ -56,7 +55,7 @@ class McpToolsToolCallCaptureTest {
     }
 
     private JsonNode call(String name) throws Exception {
-        return tools.callTool(name, MAPPER.createObjectNode());
+        return tools.callTool(name, toJsonNode(obj()));
     }
 
     @Test

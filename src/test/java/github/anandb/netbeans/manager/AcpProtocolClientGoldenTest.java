@@ -1,8 +1,10 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionUpdate;
@@ -83,7 +85,7 @@ class AcpProtocolClientGoldenTest {
         List<JsonNode> rawParams = new CopyOnWriteArrayList<>();
         client.onNotification("session/update", rawParams::add);
         client.onRequest("session/request_permission",
-            params -> CompletableFuture.completedFuture(JsonNodeFactory.instance.objectNode()));
+            params -> CompletableFuture.completedFuture(toJsonNode(obj())));
 
         server.sendToClient(fixture("goose-turn.jsonl"));
         awaitCount(rawParams::size, 4);

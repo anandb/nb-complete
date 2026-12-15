@@ -1,5 +1,8 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.model.MessageType;
@@ -94,11 +97,8 @@ class OmpLiveAcpSmokeTest {
                 }
             }
             assertNotNull(optionId, "permission options: " + params.path("options"));
-            var result = MAPPER.createObjectNode();
-            var outcome = result.putObject("outcome");
-            outcome.put("outcome", "selected");
-            outcome.put("optionId", optionId);
-            return CompletableFuture.completedFuture(result);
+            return CompletableFuture.completedFuture(toJsonNode(obj("outcome",
+                    obj("outcome", "selected").put("optionId", optionId))));
         });
 
         JsonNode init = request("initialize", Map.of(

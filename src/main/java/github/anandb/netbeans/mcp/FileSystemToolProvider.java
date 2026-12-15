@@ -9,7 +9,7 @@ import github.anandb.netbeans.mcp.input.RunCommandInput;
 import github.anandb.netbeans.mcp.input.SearchProjectInput;
 import github.anandb.netbeans.mcp.input.WriteToFileInput;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.ProjectQuery;
@@ -156,7 +156,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerReadFile(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", "Absolute path to file")
                 .integer("startLine", "Start line (1-indexed, inclusive)")
                 .integer("endLine", "End line (1-indexed, inclusive)")
@@ -272,7 +272,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerWriteToFile(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", "Absolute path to file")
                 .str("content", "Content to write")
                 .require("filePath", "content")
@@ -323,7 +323,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerReplaceLines(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", "Absolute path to file")
                 .integer("startLine", "Start line to replace (1-indexed, inclusive)")
                 .integer("endLine", "End line to replace (1-indexed, inclusive)")
@@ -364,7 +364,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerInsertInFile(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", "Absolute path to file")
                 .integer("line", "Line number to insert before")
                 .str("content", "Content to insert")
@@ -399,7 +399,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerDeleteLines(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("filePath", "Absolute path to file")
                 .integer("startLine", "Start line to delete (1-indexed, inclusive)")
                 .integer("endLine", "End line to delete (1-indexed, inclusive)")
@@ -456,7 +456,7 @@ public class FileSystemToolProvider {
 
 
     private void registerSearchProject(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("query", "Search pattern (regex supported)")
                 .str("filePattern", "Glob filter, e.g. '*.java'")
                 .str("directory", "Subdirectory to restrict search")
@@ -550,7 +550,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerListDirectory(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("dirPath", "Absolute path to directory")
                 .bool("recursive", "Whether to list recursively", false)
                 .require("dirPath")
@@ -622,7 +622,7 @@ public class FileSystemToolProvider {
     }
 
     private void registerRunCommand(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("command", "Shell command to execute")
                 .str("workingDirectory", "Working directory for the command")
                 .integer("timeoutSeconds", "Timeout in seconds", 120)

@@ -1,10 +1,15 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.jsonRpc;
+import static github.anandb.netbeans.json.Json.obj;
+
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import github.anandb.netbeans.json.Json;
+import github.anandb.netbeans.json.ObjectBuilder;
 
 import java.io.BufferedWriter;
 import java.io.Closeable;
@@ -195,11 +200,7 @@ public class AcpProtocolClient implements Closeable {
             return future;
         }
 
-        ObjectNode request = MAPPER.createObjectNode();
-        request.put("jsonrpc", "2.0");
-        request.put("id", id);
-        request.put("method", method);
-        request.set("params", MAPPER.valueToTree(params));
+        ObjectBuilder request = jsonRpc(method, id).put("params", params);
 
         // Send the request on the writer thread to avoid blocking the caller
         // (which may be EDT) on pipe I/O. If writer.flush() blocks because the
@@ -278,10 +279,7 @@ public class AcpProtocolClient implements Closeable {
 
     public void sendNotification(String method, Object params) {
         if (closed.get()) return;
-        ObjectNode notification = MAPPER.createObjectNode();
-        notification.put("jsonrpc", "2.0");
-        notification.put("method", method);
-        notification.set("params", MAPPER.valueToTree(params));
+        ObjectBuilder notification = jsonRpc(method).put("params", params);
 
         String json;
         try {
@@ -650,7 +648,7 @@ public class AcpProtocolClient implements Closeable {
         }
     }
 
-    private void sendJsonMessage(ObjectNode message) {
+    private void sendJsonMessage(Json message) {
         String json;
         try {
             json = MAPPER.writeValueAsString(message);
@@ -681,22 +679,15 @@ public class AcpProtocolClient implements Closeable {
     }
 
     private void sendResponse(JsonNode idNode, JsonNode result) {
-        ObjectNode response = MAPPER.createObjectNode();
-        response.put("jsonrpc", "2.0");
-        response.set("id", idNode);
-        response.set("result", result != null ? result : MAPPER.createObjectNode());
-        sendJsonMessage(response);
+        sendJsonMessage(jsonRpc()
+                .put("id", idNode)
+                .put("result", result != null ? result : obj()));
     }
 
     private void sendError(JsonNode idNode, int code, String message) {
-        ObjectNode response = MAPPER.createObjectNode();
-        response.put("jsonrpc", "2.0");
-        response.set("id", idNode);
-        ObjectNode error = MAPPER.createObjectNode();
-        error.put("code", code);
-        error.put("message", message);
-        response.set("error", error);
-        sendJsonMessage(response);
+        sendJsonMessage(jsonRpc()
+                .put("id", idNode)
+                .put("error", obj("code", code).put("message", message)));
     }
 
     private void notifyConnectionError(Throwable t) {

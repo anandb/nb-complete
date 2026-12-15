@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import org.openide.util.Lookup;
 
@@ -53,7 +53,7 @@ final class FindFileToolProvider {
     static final String SCOPE_PROJECTS = "projects";
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("query", "File name or path fragment; glob is allowed (*Test, **/main/**, *.java)")
                 .str("scope", "session (default) or projects")
                 .require("query")

@@ -1,5 +1,10 @@
 package github.anandb.netbeans.manager.strategy;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.nullValue;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,7 +24,6 @@ import org.mockito.ArgumentCaptor;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.model.MessageType;
@@ -72,9 +76,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void queuedSteerMetaMarksTheMessageAsQueued() {
-        ObjectNode queued = MAPPER.createObjectNode().put("messageId", "steer_1").put("runId", "run-9");
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("goose").set("queuedSteer", queued);
+        JsonNode meta = toJsonNode(obj("goose", obj("queuedSteer",
+                obj("messageId", "steer_1").put("runId", "run-9"))));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -87,11 +90,10 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void opencodeRetryMetaShowsTheRetryStatus() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        ObjectNode retry = meta.putObject("opencode/retry");
-        retry.put("attempt", 2);
-        retry.put("nextRetryAt", "2026-12-04T06:00:00Z");
-        retry.putObject("error").put("type", "provider.rate-limit").put("message", "slow down");
+        JsonNode meta = toJsonNode(obj("opencode/retry", obj()
+                .put("attempt", 2)
+                .put("nextRetryAt", "2026-12-04T06:00:00Z")
+                .put("error", obj("type", "provider.rate-limit").put("message", "slow down"))));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -104,8 +106,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void aClearedRetryMetaRestoresTheRunningStatus() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putNull("opencode/retry");
+        JsonNode meta = toJsonNode(obj("opencode/retry", nullValue()));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -117,8 +118,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void opencodeCompactionMetaShowsProgress() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("opencode/compaction").put("status", "started").put("reason", "auto");
+        JsonNode meta = toJsonNode(obj("opencode/compaction",
+                obj("status", "started").put("reason", "auto")));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -134,10 +135,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void aFailedCompactionCarriesItsReason() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        ObjectNode compaction = meta.putObject("opencode/compaction");
-        compaction.put("status", "failed");
-        compaction.putObject("error").put("message", "summary model unavailable");
+        JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", "failed")
+                .put("error", obj("message", "summary model unavailable"))));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -152,8 +151,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void aRetryWithoutAnAttemptIsIgnoredInsteadOfClearing() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("opencode/retry").put("nextRetryAt", "2026-12-04T06:00:00Z");
+        JsonNode meta = toJsonNode(obj("opencode/retry",
+                obj("nextRetryAt", "2026-12-04T06:00:00Z")));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -166,8 +165,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void aCompletedCompactionIsForwarded() {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("opencode/compaction").put("status", "completed");
+        JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", "completed")));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -221,9 +219,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void chunkAnnotatedForTheAssistantIsSkipped() {
-        ObjectNode content = MAPPER.createObjectNode();
-        content.put("text", "internal reasoning");
-        content.putObject("annotations").putArray("audience").add("assistant");
+        JsonNode content = toJsonNode(obj("text", "internal reasoning")
+                .put("annotations", obj("audience", arr("assistant"))));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.agent_message_chunk, null, null, "m1", content, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null);
@@ -292,9 +289,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void statusMessageIsShownAsLiveStatus() {
-        ObjectNode status = MAPPER.createObjectNode()
-                .put("type", "progress")
-                .put("message", "Compacting conversation");
+        JsonNode status = toJsonNode(obj("type", "progress").put("message", "Compacting conversation"));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.status_message, null, null, null, null, null, null, null,
                 null, status, null, null, null, null, null, null, null, null, null, null, null);
@@ -343,7 +338,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void statusMessageWithoutTextRendersNothing() {
-        ObjectNode status = MAPPER.createObjectNode().put("type", "notice");
+        JsonNode status = toJsonNode(obj("type", "notice"));
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.status_message, null, null, null, null, null, null, null,
                 null, status, null, null, null, null, null, null, null, null, null, null, null);
@@ -395,7 +390,7 @@ class StrategyRegistryDispatchTest {
     void emptyPlanIsIgnored() {
         SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
                 MessageType.plan, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, MAPPER.createArrayNode(), null, null, null);
+                null, null, null, null, null, null, null, null, null, toJsonNode(arr()), null, null, null);
 
         registry.handle(update("s1", data), handler);
 
@@ -431,7 +426,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void toolTitleCarriesTheHarnessIntentLabel() {
-        ObjectNode meta = MAPPER.createObjectNode().put("intent", "List workspace files");
+        JsonNode meta = toJsonNode(obj("intent", "List workspace files"));
         registry.handle(update("s1", toolCall("m1", "s1", "ls -la", "in_progress", meta)), handler);
 
         ProcessedMessage pm = captureDisplayed();
@@ -441,7 +436,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void toolTitleDoesNotRepeatAnIntentThatIsAlreadyTheTitle() {
-        ObjectNode meta = MAPPER.createObjectNode().put("intent", "ls -la");
+        JsonNode meta = toJsonNode(obj("intent", "ls -la"));
         registry.handle(update("s1", toolCall("m1", "s1", "ls -la", "in_progress", meta)), handler);
 
         ProcessedMessage pm = captureDisplayed();
@@ -462,8 +457,7 @@ class StrategyRegistryDispatchTest {
     }
 
     private static SessionUpdate.UpdateData opencodeCompaction(String status) {
-        ObjectNode meta = MAPPER.createObjectNode();
-        meta.putObject("opencode/compaction").put("status", status);
+        JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", status)));
         return new SessionUpdate.UpdateData(
                 MessageType.session_info_update, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
@@ -487,17 +481,13 @@ class StrategyRegistryDispatchTest {
     }
 
     private static SessionUpdate.UpdateData chunk(MessageType type, String text, String messageId) {
-        ObjectNode content = MAPPER.createObjectNode();
-        content.put("text", text);
+        JsonNode content = toJsonNode(obj("text", text));
         return new SessionUpdate.UpdateData(type, null, null, messageId, content, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static SessionUpdate.UpdateData imageChunk(String mimeType, String data, String messageId) {
-        ObjectNode content = MAPPER.createObjectNode();
-        content.put("type", "image");
-        content.put("mimeType", mimeType);
-        content.put("data", data);
+        JsonNode content = toJsonNode(obj("type", "image").put("mimeType", mimeType).put("data", data));
         return new SessionUpdate.UpdateData(MessageType.agent_message_chunk, null, null, messageId,
                 content, null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null);
@@ -505,7 +495,7 @@ class StrategyRegistryDispatchTest {
 
     /** Wraps a tool-call status string as the JsonNode the wire record carries. */
     private static JsonNode text(String value) {
-        return value == null ? null : MAPPER.getNodeFactory().textNode(value);
+        return value == null ? null : toJsonNode(val(value));
     }
 
     private static SessionUpdate.UpdateData toolCall(String messageId, String toolCallId,
@@ -516,12 +506,8 @@ class StrategyRegistryDispatchTest {
     /** A tool call whose {@code _meta} carries the harness extras (omp's intent label). */
     private static SessionUpdate.UpdateData toolCall(String messageId, String toolCallId,
                                                      String command, String status, JsonNode meta) {
-        ObjectNode rawInput = MAPPER.createObjectNode();
-        rawInput.put("command", command);
-        ObjectNode part = MAPPER.createObjectNode();
-        part.put("type", "text");
-        part.put("text", "output of " + command);
-        var content = MAPPER.createArrayNode().add(part);
+        JsonNode rawInput = toJsonNode(obj("command", command));
+        JsonNode content = toJsonNode(arr(obj("type", "text").put("text", "output of " + command)));
         return new SessionUpdate.UpdateData.Builder()
                 .type(MessageType.tool_call)
                 .title(command)

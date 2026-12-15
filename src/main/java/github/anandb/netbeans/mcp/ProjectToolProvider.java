@@ -2,7 +2,7 @@ package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.EmptyToolInput;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.support.ProjectPaths;
@@ -28,7 +28,7 @@ public class ProjectToolProvider {
     }
 
     private void registerListProjects(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object().build();
+        Json schema = ToolSchema.object().build();
 
         mcpTools.registerTool(
                 "list_projects",

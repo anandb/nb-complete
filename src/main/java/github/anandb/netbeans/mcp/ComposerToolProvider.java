@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
@@ -32,7 +32,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 final class ComposerToolProvider {
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("path", "Absolute project root holding composer.json; omit when exactly one project is open")
                 .build();
 

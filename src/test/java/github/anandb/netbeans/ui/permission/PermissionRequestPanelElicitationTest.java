@@ -1,7 +1,9 @@
 package github.anandb.netbeans.ui.permission;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
+import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
@@ -33,8 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PermissionRequestPanelElicitationTest {
-
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @BeforeEach
     void setUp() {
@@ -210,8 +210,7 @@ class PermissionRequestPanelElicitationTest {
         PermissionRequestPanel panel = new PermissionRequestPanel();
         CompletableFuture<String> permission = new CompletableFuture<>();
         CompletableFuture<ElicitationOutcome> elicitation = new CompletableFuture<>();
-        ObjectNode toolCall = MAPPER.createObjectNode()
-                .put("kind", "edit").put("title", "Write /tmp/notes.txt");
+        JsonNode toolCall = toJsonNode(obj("kind", "edit").put("title", "Write /tmp/notes.txt"));
 
         // Both requests are shown in one EDT task, so the background diff load can only land
         // after the elicitation already owns the panel.

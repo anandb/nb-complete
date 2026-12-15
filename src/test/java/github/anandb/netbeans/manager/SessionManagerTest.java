@@ -1,5 +1,10 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.arr;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.typedArray;
+import static github.anandb.netbeans.json.Json.val;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -68,8 +73,9 @@ import org.mockito.quality.Strictness;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import github.anandb.netbeans.json.ObjectBuilder;
+import github.anandb.netbeans.json.TypedArrayBuilder;
 
 import github.anandb.netbeans.contract.SessionStore;
 import github.anandb.netbeans.model.MigrationReport;
@@ -146,9 +152,7 @@ class SessionManagerTest {
 
     @Test
     void testCreateSession() throws Exception {
-        JsonNode mockResponse = mapper.createObjectNode()
-                .put("id", "new-id")
-                .put("title", "New");
+        JsonNode mockResponse = toJsonNode(obj("id", "new-id").put("title", "New"));
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mockResponse));
 
@@ -162,9 +166,7 @@ class SessionManagerTest {
     @Test
     void createSessionDoesNotBindWhenProjectSwitchRestartIsDisabled() throws Exception {
         PluginSettings.setProjectSwitchRestartForTest(false);
-        JsonNode mockResponse = mapper.createObjectNode()
-                .put("id", "v127-id")
-                .put("title", "V127");
+        JsonNode mockResponse = toJsonNode(obj("id", "v127-id").put("title", "V127"));
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mockResponse));
 
@@ -210,9 +212,7 @@ class SessionManagerTest {
 
     @Test
     void createSessionDoesNotMarkLocalWhenSessionListSupported() throws Exception {
-        JsonNode mockResponse = mapper.createObjectNode()
-                .put("sessionId", "listed-id")
-                .put("title", "Listed");
+        JsonNode mockResponse = toJsonNode(obj("sessionId", "listed-id").put("title", "Listed"));
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mockResponse));
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
@@ -223,9 +223,7 @@ class SessionManagerTest {
 
     @Test
     void createSessionMarksLocalWhenSessionListUnsupported() throws Exception {
-        JsonNode mockResponse = mapper.createObjectNode()
-                .put("sessionId", "gemini-id")
-                .put("title", "Gemini");
+        JsonNode mockResponse = toJsonNode(obj("sessionId", "gemini-id").put("title", "Gemini"));
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(mockResponse));
         // session/list is runtime-stamped; the stamp decides local tracking.
@@ -753,12 +751,11 @@ class SessionManagerTest {
 
     @Test
     void getSessionsLoadsOnlyTheFirstPageAndCapsTheList() throws Exception {
-        ObjectNode page = mapper.createObjectNode().put("nextCursor", "c1");
-        ArrayNode rows = mapper.createArrayNode();
+        TypedArrayBuilder<ObjectBuilder> rows = typedArray();
         for (int i = 1; i <= 25; i++) {
-            rows.add(mapper.createObjectNode().put("sessionId", "s" + i).put("cwd", "/test/cwd"));
+            rows.add(obj("sessionId", "s" + i).put("cwd", "/test/cwd"));
         }
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("nextCursor", "c1").put("sessions", rows));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -774,17 +771,12 @@ class SessionManagerTest {
 
     @Test
     void getSessionsLiftsChildSessionsFromMetaAndListsRootsOnly() throws Exception {
-        ObjectNode page = mapper.createObjectNode();
-        ArrayNode rows = mapper.createArrayNode();
-        rows.add(mapper.createObjectNode().put("sessionId", "root").put("cwd", "/test/cwd")
-                .put("title", "Root"));
-        ObjectNode child = mapper.createObjectNode().put("sessionId", "kid").put("cwd", "/test/cwd")
-                .put("title", "Kid");
         // opencode lists subagent sessions as roots and puts the hierarchy in _meta.
-        child.putObject("_meta").putObject("opencode/child-session")
-                .put("id", "kid").put("parentID", "root").put("title", "Kid");
-        rows.add(child);
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("sessions", arr(
+                obj("sessionId", "root").put("cwd", "/test/cwd").put("title", "Root"),
+                obj("sessionId", "kid").put("cwd", "/test/cwd").put("title", "Kid")
+                        .put("_meta", obj("opencode/child-session",
+                                obj("id", "kid").put("parentID", "root").put("title", "Kid"))))));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -799,10 +791,8 @@ class SessionManagerTest {
 
     @Test
     void aLiveSessionTitleUpdateRenamesTheCachedSession() throws Exception {
-        ObjectNode page = mapper.createObjectNode();
-        page.set("sessions", mapper.createArrayNode().add(
-                mapper.createObjectNode().put("sessionId", "s1").put("cwd", "/test/cwd")
-                        .put("title", "Old")));
+        JsonNode page = toJsonNode(obj("sessions", arr(
+                obj("sessionId", "s1").put("cwd", "/test/cwd").put("title", "Old"))));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
         sessionManager.getSessions("/test/cwd").get(5, TimeUnit.SECONDS);
@@ -897,7 +887,7 @@ class SessionManagerTest {
     @Test
     void testGetSessionsWithNullDirectory() {
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.getSessions(null);
         verify(processManager).sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS));
     }
@@ -980,7 +970,7 @@ class SessionManagerTest {
     @SuppressWarnings("unchecked")
     void captureTranscriptReplaysTheTranscriptWithoutTouchingTheDisplay() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         driveToStreaming("s1");
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(sse.capture());
@@ -1024,7 +1014,7 @@ class SessionManagerTest {
 
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
         Thread.sleep(350);
-        loadResponse.complete(mapper.createObjectNode());
+        loadResponse.complete(toJsonNode(obj()));
         Thread.sleep(200);
         sse.getValue().accept(update("s1", chunk(MessageType.agent_message_chunk,
                 "replayed after response", "late-a1")));
@@ -1049,7 +1039,7 @@ class SessionManagerTest {
 
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
         Thread.sleep(1100);
-        loadResponse.complete(mapper.createObjectNode());
+        loadResponse.complete(toJsonNode(obj()));
         sse.getValue().accept(update("s1", chunk(MessageType.agent_message_chunk, "after", "slow-a1")));
 
         List<ProcessedMessage> transcript = future.get(5, TimeUnit.SECONDS);
@@ -1090,7 +1080,7 @@ class SessionManagerTest {
     @SuppressWarnings("unchecked")
     void captureTranscriptFailsInsteadOfExportingPartialHistoryAtDeadline() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         driveToStreaming("s1");
         sessionManager.setTranscriptCaptureMaxDrainMsForTest(1);
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
@@ -1162,10 +1152,10 @@ class SessionManagerTest {
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
         SessionUpdate replay = update("s1", chunk(MessageType.agent_message_chunk, "replayed", "retry-a1"));
         sse.getValue().accept(replay);
-        ObjectNode details = mapper.createObjectNode().put("details", "unknown_execution");
+        JsonNode details = toJsonNode(obj("details", "unknown_execution"));
         firstLoad.completeExceptionally(new AcpRpcException(AcpRpcException.INTERNAL_ERROR,
                 "Internal error", details));
-        retryLoad.complete(mapper.createObjectNode());
+        retryLoad.complete(toJsonNode(obj()));
         sse.getValue().accept(replay);
 
         List<ProcessedMessage> transcript = future.get(5, TimeUnit.SECONDS);
@@ -1189,7 +1179,7 @@ class SessionManagerTest {
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
         sse.getValue().accept(update("s1", chunk(MessageType.agent_message_chunk, "replayed", "mcp-a1")));
         firstLoad.completeExceptionally(new AcpRpcException(-32602, "Invalid params"));
-        retryLoad.complete(mapper.createObjectNode());
+        retryLoad.complete(toJsonNode(obj()));
         sse.getValue().accept(update("s1", chunk(MessageType.agent_message_chunk, "replayed", "mcp-a1")));
 
         List<ProcessedMessage> transcript = future.get(5, TimeUnit.SECONDS);
@@ -1203,7 +1193,7 @@ class SessionManagerTest {
         seedCachedSession("s1", "/p");
         CompletableFuture<JsonNode> exportLoad = new CompletableFuture<>();
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(exportLoad, CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(exportLoad, CompletableFuture.completedFuture(toJsonNode(obj())));
         driveToStreaming("s1");
 
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
@@ -1217,7 +1207,7 @@ class SessionManagerTest {
     @SuppressWarnings("unchecked")
     void serverRestartAbortsTheActiveCapture() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         when(processManager.serverGeneration()).thenReturn(1L);
         driveToStreaming("s1");
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
@@ -1245,7 +1235,7 @@ class SessionManagerTest {
     @Test
     void captureTranscriptIsAbortedByADisplayReloadOfTheSameSession() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         driveToStreaming("s1");
 
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
@@ -1261,14 +1251,9 @@ class SessionManagerTest {
     }
 
     private static SessionUpdate.UpdateData chunk(MessageType type, String text, String messageId) {
-        ObjectNode content = mapper().createObjectNode();
-        content.put("text", text);
+        JsonNode content = toJsonNode(obj("text", text));
         return new SessionUpdate.UpdateData(type, null, null, messageId, content, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null);
-    }
-
-    private static ObjectMapper mapper() {
-        return MapperSupplier.get();
     }
 
     @Test
@@ -1284,7 +1269,7 @@ class SessionManagerTest {
     @Test
     void failedLoadReportsTheHarnessReasonAndKeepsTheSession() throws Exception {
         seedCachedSession("s1", "/p");
-        ObjectNode data = mapper.createObjectNode().put("details", "Could not restore model m1");
+        JsonNode data = toJsonNode(obj("details", "Could not restore model m1"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
@@ -1384,7 +1369,7 @@ class SessionManagerTest {
         // The rebind restart fires ready while the explicit load is in flight.
         readyHandler.getValue().run();
 
-        pendingLoad.complete(mapper.createObjectNode());
+        pendingLoad.complete(toJsonNode(obj()));
         awaitLoaded();
         releaseEdt.countDown();
         SwingUtilities.invokeAndWait(() -> {});
@@ -1399,7 +1384,7 @@ class SessionManagerTest {
     void loadSessionDoesNotBindWhenProjectSwitchRestartIsDisabled() throws Exception {
         PluginSettings.setProjectSwitchRestartForTest(false);
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1420,7 +1405,7 @@ class SessionManagerTest {
         when(processManager.serverGeneration()).thenReturn(1L);
         seedCachedSession("s1", "/p");
         seedCachedSession("s2", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1442,9 +1427,9 @@ class SessionManagerTest {
         when(processManager.isSessionCloseSupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(1L);
         when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1470,9 +1455,9 @@ class SessionManagerTest {
         when(processManager.isSessionResumeSupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(1L);
         when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1492,9 +1477,9 @@ class SessionManagerTest {
         when(processManager.isSessionCloseSupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(1L);
         when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1513,7 +1498,7 @@ class SessionManagerTest {
         when(processManager.isSessionCloseSupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(1L);
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));
@@ -1534,7 +1519,7 @@ class SessionManagerTest {
     @Test
     void loadSessionStartupFlagPassedToListener() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1", true));
@@ -1573,7 +1558,7 @@ class SessionManagerTest {
 
     @Test
     void loadSessionWithoutCwdProceedsWhenSessionListSupported() throws Exception {
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
         assertTrue(sessionManager.loadSession("s1"));
@@ -1591,7 +1576,7 @@ class SessionManagerTest {
 
     @Test
     void loadSessionFallsBackToSingleOpenProjectCwd(@TempDir Path projectRoot) throws Exception {
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
         ProjectQuery projectQuery = mock(ProjectQuery.class);
         Project project = mock(Project.class);
@@ -1629,7 +1614,7 @@ class SessionManagerTest {
 
         assertTrue(sessionManager.loadSession("s1"));
         sessionManager.closeSession();
-        pending.complete(mapper.createObjectNode());
+        pending.complete(toJsonNode(obj()));
 
         long deadline = System.currentTimeMillis() + 1000;
         while (System.currentTimeMillis() < deadline) {
@@ -1657,7 +1642,7 @@ class SessionManagerTest {
     @Test
     void loadSessionReconnectPromptIsOneShot() throws Exception {
         seedCachedSession("s1", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.scheduleManualReconnectPrompt();
         sessionManager.addSessionListener(mockListener());
 
@@ -1705,7 +1690,7 @@ class SessionManagerTest {
         sessionManager.createNewSession("/p");
         assertEquals(SessionState.LOADING, sessionManager.getCurrentState());
         sessionManager.closeSession();
-        pending.complete(mapper.createObjectNode().put("sessionId", "orphan").put("title", "Orphan"));
+        pending.complete(toJsonNode(obj("sessionId", "orphan").put("title", "Orphan")));
 
         long deadline = System.currentTimeMillis() + 1000;
         while (System.currentTimeMillis() < deadline) {
@@ -1845,7 +1830,7 @@ class SessionManagerTest {
     @Test
     void loadingWhileATurnIsStoppingIsAllowed() throws Exception {
         seedCachedSession("s2", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
         driveToStreaming("s1");
         sessionManager.onTurnStarted("s1");
@@ -1903,7 +1888,7 @@ class SessionManagerTest {
     @Test
     void switchingSessionsResetsOldTurnAndIgnoresItsLateEnd() throws Exception {
         seedCachedSession("s2", "/p");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         sessionManager.addSessionListener(mockListener());
         driveToStreaming("s1");
         sessionManager.onTurnStarted("s1");
@@ -2019,7 +2004,7 @@ class SessionManagerTest {
         when(processManager.getCapabilities()).thenReturn(setModelOnly);
 
         when(processManager.sendRequest(eq("session/set_model"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.setSessionConfigOption("s1", "model", "m2").get(5, TimeUnit.SECONDS);
         verify(processManager).sendRequest(eq("session/set_model"), any(), eq(30L), eq(TimeUnit.SECONDS));
         verify(processManager, never()).sendRequest(eq("session/set_config_option"), any(),
@@ -2034,7 +2019,7 @@ class SessionManagerTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.HERMES);
 
         when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.setSessionConfigOption("s1", "effort", "high").get(5, TimeUnit.SECONDS);
         verify(processManager).sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS));
         verify(processManager, never()).sendRequest(eq("session/set_model"), any(),
@@ -2048,7 +2033,7 @@ class SessionManagerTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
 
         when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.setSessionConfigOption("s1", "model", "m2").get(5, TimeUnit.SECONDS);
         verify(processManager).sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS));
         verify(processManager, never()).sendRequest(eq("session/set_model"), any(),
@@ -2059,7 +2044,7 @@ class SessionManagerTest {
     void getSessionsGatesOnServerReadinessBeforeMcp() throws Exception {
         when(processManager.sendRequest(any(), any(), anyLong(), any(TimeUnit.class)))
                 .thenReturn(CompletableFuture.completedFuture(
-                        mapper.createObjectNode().set("sessions", mapper.createArrayNode())));
+                        toJsonNode(obj("sessions", arr()))));
 
         assertTrue(sessionManager.getSessions("/test/cwd").get(5, TimeUnit.SECONDS).isEmpty());
 
@@ -2074,7 +2059,7 @@ class SessionManagerTest {
     @Test
     void setSessionModeSendsRpc() throws Exception {
         when(processManager.sendRequest(eq("session/set_mode"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.setSessionMode("s1", "default").get(5, TimeUnit.SECONDS);
         verify(processManager).sendRequest(eq("session/set_mode"), any(), eq(30L), eq(TimeUnit.SECONDS));
     }
@@ -2111,7 +2096,7 @@ class SessionManagerTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
         when(processManager.sendRequest(eq("_goose/unstable/session/rename"), any(), eq(30L),
                 eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         sessionManager.renameSession("s1", "Named on the server");
 
@@ -2197,7 +2182,7 @@ class SessionManagerTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
         when(processManager.sendRequest(eq("_goose/unstable/session/working-dir/update"), any(),
                 eq(60L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         Session seeded = cachedSession("s1", "/old");
         cacheManager().cacheSession(seeded);
         cacheManager().setCachedSessions(List.of(seeded), "unknown", false);
@@ -2220,7 +2205,7 @@ class SessionManagerTest {
             when(processManager.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
             when(processManager.sendRequest(eq("_goose/unstable/session/working-dir/update"), any(),
                     eq(60L), eq(TimeUnit.SECONDS)))
-                    .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                    .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
             prepareSessionLoad("s1", "/new/project");
 
@@ -2388,7 +2373,7 @@ class SessionManagerTest {
     void deleteSessionDropsTheRowAndNotifies() throws Exception {
         when(processManager.isSessionDeleteSupported()).thenReturn(true);
         when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         cacheManager().setCachedSessions(
                 List.of(cachedSession("s1", "/p"), cachedSession("s2", "/p")), "unknown", false);
         AtomicReference<List<Session>> shown = new AtomicReference<>();
@@ -2436,7 +2421,7 @@ class SessionManagerTest {
     @Test
     void forkSessionReturnsTheNewSessionId() throws Exception {
         when(processManager.isSessionForkSupported()).thenReturn(true);
-        ObjectNode response = mapper.createObjectNode().put("sessionId", "s1-fork");
+        JsonNode response = toJsonNode(obj("sessionId", "s1-fork"));
         when(processManager.sendRequest(eq("session/fork"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.completedFuture(response));
 
@@ -2454,7 +2439,7 @@ class SessionManagerTest {
         when(processManager.isSessionForkSupported()).thenReturn(true);
         // Hold the refresh so it cannot rebuild the list from the (empty) project set.
         when(processManager.whenReady()).thenReturn(new CompletableFuture<>());
-        ObjectNode response = mapper.createObjectNode().put("sessionId", "s1-fork");
+        JsonNode response = toJsonNode(obj("sessionId", "s1-fork"));
         when(processManager.sendRequest(eq("session/fork"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.completedFuture(response));
         cacheManager().addLocallyCreated(cachedSession("s1", "/p"), "jcode");
@@ -2570,7 +2555,7 @@ class SessionManagerTest {
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error")))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
@@ -2595,8 +2580,8 @@ class SessionManagerTest {
         // omp refuses to open a stored session whose saved model is gone; the same
         // answer comes back forever, so the startup retry must not spin on it.
         sessionManager.setHarnessStartupPendingForTest(true);
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/iceman-contributor-free");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/iceman-contributor-free"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
@@ -2613,14 +2598,14 @@ class SessionManagerTest {
         NbPreferences.forModule(PreferenceKeys.class)
                 .put(PreferenceKeys.ACP_HARNESS_ID, "omp");
         sessionManager.setModelRestoreRetryDelaysForTest(new long[]{1, 1, 1});
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/hy4-flash-free");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/hy4-flash-free"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
@@ -2638,12 +2623,12 @@ class SessionManagerTest {
         NbPreferences.forModule(PreferenceKeys.class)
                 .put(PreferenceKeys.ACP_HARNESS_ID, "omp");
         sessionManager.setModelRestoreRetryDelaysForTest(new long[]{1, 1, 1});
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/hy4-flash-free");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/hy4-flash-free"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(new CompletionException(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data))))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
@@ -2663,17 +2648,17 @@ class SessionManagerTest {
         when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(null));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/hy4-flash-free");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/hy4-flash-free"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
         verify(processManager, times(1)).sendRequest(eq("session/close"), any(),
@@ -2688,8 +2673,8 @@ class SessionManagerTest {
                 .put(PreferenceKeys.ACP_HARNESS_ID, "omp");
         sessionManager.setModelRestoreRetryDelaysForTest(new long[]{1, 1, 1});
         sessionManager.setModelRestoreRetryBudgetForTest(0);
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/gone");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/gone"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
@@ -2704,8 +2689,8 @@ class SessionManagerTest {
         NbPreferences.forModule(PreferenceKeys.class)
                 .put(PreferenceKeys.ACP_HARNESS_ID, "omp");
         sessionManager.setModelRestoreRetryDelaysForTest(new long[]{1, 1, 1});
-        JsonNode data = mapper.createObjectNode()
-                .put("details", "Could not restore model opencode-go/gone");
+        JsonNode data = toJsonNode(
+                obj("details", "Could not restore model opencode-go/gone"));
         when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
@@ -2724,12 +2709,12 @@ class SessionManagerTest {
         sessionManager.setStartupRetryDelaysForTest(new long[]{1});
         when(toolExecutor.getServerConfig()).thenReturn(
                 List.of(Map.of("name", "nb", "url", "http://127.0.0.1:1/mcp")));
-        JsonNode lostTurn = mapper.createObjectNode().put("details", "unknown_execution");
+        JsonNode lostTurn = toJsonNode(obj("details", "unknown_execution"));
         ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
         when(processManager.sendRequest(eq("session/load"), params.capture(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", lostTurn)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
 
         sessionManager.loadSessionFromServer("sid", "/x").get(5, TimeUnit.SECONDS);
 
@@ -2745,7 +2730,7 @@ class SessionManagerTest {
 
     @Test
     void rootMessageSurfacesHarnessErrorDetails() {
-        JsonNode data = mapper.createObjectNode().put("details", "Could not restore model provider/model");
+        JsonNode data = toJsonNode(obj("details", "Could not restore model provider/model"));
         AcpRpcException rpc = new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data);
 
         assertEquals("AcpRpcException: Internal error: Could not restore model provider/model",
@@ -2755,8 +2740,8 @@ class SessionManagerTest {
     @Test
     void rootMessageSurfacesTextualHarnessErrorData() {
         // goose puts provider failures in a bare-string error.data, not data.details.
-        JsonNode data = mapper.getNodeFactory()
-                .textNode("Error getting agent reply: missing required key OPENCODE_API_KEY");
+        JsonNode data = toJsonNode(
+                val("Error getting agent reply: missing required key OPENCODE_API_KEY"));
         AcpRpcException rpc = new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data);
 
         assertEquals("AcpRpcException: Internal error: Error getting agent reply: "
@@ -2803,14 +2788,12 @@ class SessionManagerTest {
     void getSessionsFiltersOutOffProjectRowsFromUnfilteredHarness() throws Exception {
         // Antigravity (agy) ignores session/list's cwd filter and returns sessions from
         // every workspace (/tmp, /tmp/agytest, ~/.gemini, open project).
-        ObjectNode page = mapper.createObjectNode();
-        ArrayNode rows = mapper.createArrayNode();
-        rows.add(mapper.createObjectNode().put("sessionId", "s-gemini").put("cwd", "/home/user/.gemini"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-proj").put("cwd", "/workspace/nb-complete"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-tmp").put("cwd", "/tmp"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-sib").put("cwd", "/workspace/nb-complete-2"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-sub").put("cwd", "/workspace/nb-complete/docs"));
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("sessions", arr(
+                obj("sessionId", "s-gemini").put("cwd", "/home/user/.gemini"),
+                obj("sessionId", "s-proj").put("cwd", "/workspace/nb-complete"),
+                obj("sessionId", "s-tmp").put("cwd", "/tmp"),
+                obj("sessionId", "s-sib").put("cwd", "/workspace/nb-complete-2"),
+                obj("sessionId", "s-sub").put("cwd", "/workspace/nb-complete/docs"))));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -2823,15 +2806,14 @@ class SessionManagerTest {
 
     @Test
     void getSessionsFiltersByDirectoryBeforeApplyingListLimit() throws Exception {
-        ObjectNode page = mapper.createObjectNode();
-        ArrayNode rows = mapper.createArrayNode();
+        TypedArrayBuilder<ObjectBuilder> rows = typedArray();
         for (int i = 1; i <= 15; i++) {
-            rows.add(mapper.createObjectNode().put("sessionId", "off-" + i).put("cwd", "/tmp"));
+            rows.add(obj("sessionId", "off-" + i).put("cwd", "/tmp"));
         }
         for (int i = 1; i <= 10; i++) {
-            rows.add(mapper.createObjectNode().put("sessionId", "in-" + i).put("cwd", "/workspace/proj"));
+            rows.add(obj("sessionId", "in-" + i).put("cwd", "/workspace/proj"));
         }
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("sessions", rows));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -2850,13 +2832,11 @@ class SessionManagerTest {
         java.nio.file.Path linkProj = tempDir.resolve("link-proj");
         java.nio.file.Files.createSymbolicLink(linkProj, realProj);
 
-        ObjectNode page = mapper.createObjectNode();
-        ArrayNode rows = mapper.createArrayNode();
-        rows.add(mapper.createObjectNode().put("sessionId", "s-trailing").put("cwd", realProj + "/"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-link").put("cwd", linkProj.toString()));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-nocwd"));
-        rows.add(mapper.createObjectNode().put("sessionId", "s-other").put("cwd", tempDir.toString()));
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("sessions", arr(
+                obj("sessionId", "s-trailing").put("cwd", realProj + "/"),
+                obj("sessionId", "s-link").put("cwd", linkProj.toString()),
+                obj("sessionId", "s-nocwd"),
+                obj("sessionId", "s-other").put("cwd", tempDir.toString()))));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -2889,17 +2869,15 @@ class SessionManagerTest {
 
     @Test
     void getSessionsSortsByUpdatedAtDescendingBeforeApplyingListLimit() throws Exception {
-        ObjectNode page = mapper.createObjectNode();
-        ArrayNode rows = mapper.createArrayNode();
+        TypedArrayBuilder<ObjectBuilder> rows = typedArray();
         // Server returns 25 sessions oldest-first; the 5 newest are beyond index 20.
         for (int i = 1; i <= 25; i++) {
             String ts = String.format("2026-12-12T00:%02d:00Z", i);
-            rows.add(mapper.createObjectNode()
-                    .put("sessionId", "s-" + i)
+            rows.add(obj("sessionId", "s-" + i)
                     .put("cwd", "/proj")
                     .put("updatedAt", ts));
         }
-        page.set("sessions", rows);
+        JsonNode page = toJsonNode(obj("sessions", rows));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
@@ -2934,7 +2912,7 @@ class SessionManagerTest {
     void createSessionStampsUpdatedAtWhenServerOmitsIt() throws Exception {
         when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(
-                        mapper.createObjectNode().put("sessionId", "new-1").put("title", "New")));
+                        toJsonNode(obj("sessionId", "new-1").put("title", "New"))));
 
         Session created = sessionManager.createSession("/proj").get(5, TimeUnit.SECONDS);
 
@@ -2945,10 +2923,10 @@ class SessionManagerTest {
     @Test
     void lastViewedSessionRecordedOnLoadPreservedOnCloseAndClearedOnDelete() throws Exception {
         seedCachedSession("s1", "/proj");
-        stubSessionLoad(mapper.createObjectNode());
+        stubSessionLoad(toJsonNode(obj()));
         when(processManager.isSessionDeleteSupported()).thenReturn(true);
         when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
-                .thenReturn(CompletableFuture.completedFuture(mapper.createObjectNode()));
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
         sessionManager.addSessionListener(mockListener());
 
         assertTrue(sessionManager.loadSession("s1"));

@@ -1,5 +1,8 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -169,7 +172,7 @@ class AcpProtocolClientTest {
         AtomicReference<JsonNode> receivedParams = new AtomicReference<>();
         client.onRequest("test", params -> {
             receivedParams.set(params);
-            return CompletableFuture.completedFuture(mapper.createObjectNode().put("status", "ok"));
+            return CompletableFuture.completedFuture(toJsonNode(obj("status", "ok")));
         });
 
         // Send an incoming request with a string UUID id (like goose sends)
@@ -228,7 +231,7 @@ class AcpProtocolClientTest {
     @Test
     void cancelRequestForAnUnknownIdIsIgnored() throws Exception {
         client.onRequest("test", params ->
-                CompletableFuture.completedFuture(mapper.createObjectNode().put("status", "ok")));
+                CompletableFuture.completedFuture(toJsonNode(obj("status", "ok"))));
 
         server.sendToClient("{\"jsonrpc\":\"2.0\",\"method\":\"$/cancel_request\","
                 + "\"params\":{\"requestId\":404}}\n");
@@ -285,7 +288,7 @@ class AcpProtocolClientTest {
                         "an elicitation form blocks on a human answer, so the idle watchdog "
                                 + "must be suppressed while it is open"));
 
-        answer.complete(mapper.createObjectNode().put("action", "cancel"));
+        answer.complete(toJsonNode(obj("action", "cancel")));
 
         await().atMost(5, TimeUnit.SECONDS)
                 .untilAsserted(() -> assertEquals(0, pendingPermissions(),
@@ -319,13 +322,9 @@ class AcpProtocolClientTest {
 
         WireLogger logger = new WireLogger(tmp.resolve("wire.log").toString(), "agy");
         try (AcpProtocolClient logged = new AcpProtocolClient(clientIn, clientOut, logger)) {
-            logged.onRequest("session/request_permission", params -> {
-                var result = mapper.createObjectNode();
-                result.putObject("outcome")
-                        .put("outcome", "selected")
-                        .put("optionId", "allow_once");
-                return CompletableFuture.completedFuture(result);
-            });
+            logged.onRequest("session/request_permission", params ->
+                    CompletableFuture.completedFuture(toJsonNode(obj("outcome",
+                            obj("outcome", "selected").put("optionId", "allow_once")))));
             logged.start();
 
             String incoming = "{\"jsonrpc\":\"2.0\",\"id\":\"perm-1\","

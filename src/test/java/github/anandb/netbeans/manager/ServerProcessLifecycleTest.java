@@ -1,7 +1,9 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
@@ -9,7 +11,6 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.BinaryResolver;
-import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,9 +154,8 @@ class ServerProcessLifecycleTest {
 
     @Test
     void kiroSystemNoticeBecomesAPersistentNoticeWithItsLevel() {
-        ObjectNode params = MapperSupplier.get().createObjectNode()
-                .put("level", "warning")
-                .put("message", "You're using credits faster than your rate limit allows. Retrying in 5 minutes.");
+        JsonNode params = toJsonNode(obj("level", "warning")
+                .put("message", "You're using credits faster than your rate limit allows. Retrying in 5 minutes."));
 
         SessionUpdate notice = ServerProcessLifecycle.decodeKiroSystemNotice(params);
 
@@ -169,7 +169,7 @@ class ServerProcessLifecycleTest {
 
     @Test
     void kiroSystemNoticeWithoutTextIsDropped() {
-        ObjectNode params = MapperSupplier.get().createObjectNode().put("level", "warning");
+        JsonNode params = toJsonNode(obj("level", "warning"));
 
         assertNull(ServerProcessLifecycle.decodeKiroSystemNotice(params));
         assertNull(ServerProcessLifecycle.decodeKiroSystemNotice(null));
@@ -177,10 +177,10 @@ class ServerProcessLifecycleTest {
 
     @Test
     void diracSteeringStatusQueuedAndSentBecomeSessionStatusMessages() {
-        ObjectNode queued = MapperSupplier.get().createObjectNode()
+        JsonNode queued = toJsonNode(obj()
                 .put("sessionId", "dirac-s1")
                 .put("steeringMessageId", "m1")
-                .put("status", "queued");
+                .put("status", "queued"));
         SessionUpdate queuedUpdate = ServerProcessLifecycle.decodeDiracSteeringStatus(queued);
 
         assertNotNull(queuedUpdate);
@@ -189,10 +189,10 @@ class ServerProcessLifecycleTest {
         assertEquals("Guidance queued for current turn",
                 queuedUpdate.statusMessage().path("message").asText());
 
-        ObjectNode sent = MapperSupplier.get().createObjectNode()
+        JsonNode sent = toJsonNode(obj()
                 .put("sessionId", "dirac-s1")
                 .put("steeringMessageId", "m1")
-                .put("status", "sent");
+                .put("status", "sent"));
         SessionUpdate sentUpdate = ServerProcessLifecycle.decodeDiracSteeringStatus(sent);
 
         assertNotNull(sentUpdate);
@@ -204,11 +204,8 @@ class ServerProcessLifecycleTest {
 
     @Test
     void diracSteeringStatusWithUnknownStatusOrMissingSessionIsDropped() {
-        ObjectNode unknownStatus = MapperSupplier.get().createObjectNode()
-                .put("sessionId", "dirac-s1")
-                .put("status", "dropped");
-        ObjectNode missingSession = MapperSupplier.get().createObjectNode()
-                .put("status", "queued");
+        JsonNode unknownStatus = toJsonNode(obj("sessionId", "dirac-s1").put("status", "dropped"));
+        JsonNode missingSession = toJsonNode(obj("status", "queued"));
 
         assertNull(ServerProcessLifecycle.decodeDiracSteeringStatus(unknownStatus));
         assertNull(ServerProcessLifecycle.decodeDiracSteeringStatus(missingSession));

@@ -1,5 +1,8 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.contract.RpcFailure;
@@ -126,9 +129,8 @@ class MuseLiveAcpSmokeTest {
             // Muse until a model-backed probe exercises it (see the class
             // javadoc on deliberately-not-covered behavior).
             permissionRequests.incrementAndGet();
-            var result = MAPPER.createObjectNode();
-            result.putObject("outcome").put("outcome", "selected");
-            return CompletableFuture.completedFuture(result);
+            return CompletableFuture.completedFuture(
+                    toJsonNode(obj("outcome", obj("outcome", "selected"))));
         });
 
         JsonNode init = request("initialize", Map.of(

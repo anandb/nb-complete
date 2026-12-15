@@ -1,16 +1,16 @@
 package github.anandb.netbeans.model;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+import static github.anandb.netbeans.json.Json.val;
+import static org.apache.commons.lang3.StringUtils.defaultString;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import github.anandb.netbeans.model.ModelRecords.Agent;
 
 import java.util.List;
-
-import static org.apache.commons.lang3.StringUtils.defaultString;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SessionUpdate(
@@ -42,7 +42,7 @@ public record SessionUpdate(
     public static SessionUpdate syntheticSystemNotice(String level, String message) {
         UpdateData data = new UpdateData.Builder()
                 .type(MessageType.system_notice)
-                .content(TextNode.valueOf(message == null ? "" : message))
+                .content(toJsonNode(val(message == null ? "" : message)))
                 .kind(level)
                 .build();
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(null, data));
@@ -54,11 +54,9 @@ public record SessionUpdate(
      * existing {@code status_message} strategy to {@code UIHandler.showStatus}.
      */
     public static SessionUpdate syntheticStatusMessage(String sessionId, String message) {
-        ObjectNode status = JsonNodeFactory.instance.objectNode();
-        status.put("message", message == null ? "" : message);
         UpdateData data = new UpdateData.Builder()
                 .type(MessageType.status_message)
-                .status(status)
+                .status(toJsonNode(obj("message", message == null ? "" : message)))
                 .build();
         return new SessionUpdate(JSONRPC_VERSION, METHOD, new Params(sessionId, data));
     }

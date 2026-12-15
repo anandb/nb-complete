@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
@@ -68,7 +68,7 @@ final class FindPhpTypeToolProvider {
             });
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("query", "Type or function name; camel-case initials by default, e.g. HC finds HomeController")
                 .str("kind", "camel (default), prefix, exact (simple or fully qualified name) or regexp on the FQN")
                 .str("type", "all (default), class, interface, trait, enum or function")

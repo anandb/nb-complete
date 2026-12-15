@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.json.Json;
 
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.contract.SessionQuery;
@@ -36,7 +36,7 @@ final class PhpTestReportToolProvider {
     private static final int MAX_LIMIT = 100;
 
     public void registerTools(McpTools mcpTools) {
-        ObjectNode schema = ToolSchema.object()
+        Json schema = ToolSchema.object()
                 .str("path", "JUnit XML file written by phpunit --log-junit; a relative path resolves "
                         + "against the session's working directory (where run_command executed)")
                 .integer("limit", "Maximum failing tests returned (1-100)", DEFAULT_LIMIT)

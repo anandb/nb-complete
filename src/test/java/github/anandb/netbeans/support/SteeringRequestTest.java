@@ -1,8 +1,9 @@
 package github.anandb.netbeans.support;
 
-import github.anandb.netbeans.json.MapperSupplier;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -56,14 +57,14 @@ class SteeringRequestTest {
         assertFalse(SteeringRequest.isInjected(reply("promptRequired")));
         assertFalse(SteeringRequest.isInjected(reply("startedNewTurn")));
         assertFalse(SteeringRequest.isInjected(null));
-        assertFalse(SteeringRequest.isInjected(MapperSupplier.get().createObjectNode()),
+        assertFalse(SteeringRequest.isInjected(toJsonNode(obj())),
                 "a reply with no outcome cannot claim the message landed");
     }
 
     @Test
     void outcomeIsNullWhenTheReplyCarriesNone() {
         assertNull(SteeringRequest.outcome(null));
-        assertNull(SteeringRequest.outcome(MapperSupplier.get().createObjectNode()));
+        assertNull(SteeringRequest.outcome(toJsonNode(obj())));
         assertEquals("injected", SteeringRequest.outcome(reply("injected")));
     }
 
@@ -78,8 +79,6 @@ class SteeringRequestTest {
     }
 
     private static JsonNode reply(String outcome) {
-        ObjectNode root = MapperSupplier.get().createObjectNode();
-        root.put("outcome", outcome);
-        return root;
+        return toJsonNode(obj("outcome", outcome));
     }
 }

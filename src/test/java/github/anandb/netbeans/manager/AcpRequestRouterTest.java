@@ -1,11 +1,13 @@
 package github.anandb.netbeans.manager;
 
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.anandb.netbeans.contract.ToolCallRecorder;
+import github.anandb.netbeans.json.ObjectBuilder;
 import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 import github.anandb.netbeans.support.AcpFsPolicy;
-import github.anandb.netbeans.json.MapperSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,10 +37,10 @@ class AcpRequestRouterTest {
     void handleReadTextFileAppliesLineWindow(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("sample.txt");
         Files.writeString(file, CONTENT);
-        ObjectNode params = MapperSupplier.get().createObjectNode();
-        params.put("path", file.toString());
-        params.put("line", 2);
-        params.put("limit", 2);
+        JsonNode params = toJsonNode(obj()
+                .put("path", file.toString())
+                .put("line", 2)
+                .put("limit", 2));
 
         AcpRequestRouter router = routerFor(dir, AcpFsPolicy.ALLOW);
         JsonNode result = router.handleReadTextFile(params).get(5, TimeUnit.SECONDS);
@@ -63,19 +65,18 @@ class AcpRequestRouterTest {
         return router;
     }
 
-    private static ObjectNode permissionParams(String sessionId, String kind, String path) {
-        ObjectNode params = MapperSupplier.get().createObjectNode();
-        params.put("sessionId", sessionId);
-        params.put("toolCallId", "tc-1");
-        ObjectNode toolCall = params.putObject("toolCall");
+    private static JsonNode permissionParams(String sessionId, String kind, String path) {
+        ObjectBuilder toolCall = obj("rawInput", obj("path", path));
         if (kind != null) {
             toolCall.put("kind", kind);
         }
-        toolCall.putObject("rawInput").put("path", path);
-        return params;
+        return toJsonNode(obj()
+                .put("sessionId", sessionId)
+                .put("toolCallId", "tc-1")
+                .put("toolCall", toolCall));
     }
 
-    private static void approvePermission(AcpRequestRouter router, ObjectNode params, String decision)
+    private static void approvePermission(AcpRequestRouter router, JsonNode params, String decision)
             throws Exception {
         router.setPermissionHandler((sid, p, response) -> response.complete(decision));
         CompletableFuture<JsonNode> fut = router.handleRequestPermission(params);
@@ -83,17 +84,12 @@ class AcpRequestRouterTest {
         fut.get(5, TimeUnit.SECONDS);
     }
 
-    private static ObjectNode readParams(Path file) {
-        ObjectNode params = MapperSupplier.get().createObjectNode();
-        params.put("path", file.toString());
-        params.put("sessionId", "s1");
-        return params;
+    private static JsonNode readParams(Path file) {
+        return toJsonNode(obj("path", file.toString()).put("sessionId", "s1"));
     }
 
-    private static ObjectNode writeParams(Path file) {
-        ObjectNode params = readParams(file);
-        params.put("content", "x");
-        return params;
+    private static JsonNode writeParams(Path file) {
+        return toJsonNode(obj("path", file.toString()).put("sessionId", "s1").put("content", "x"));
     }
 
     /** A path outside both the project and the temp directory, under the build output. */
@@ -551,8 +547,7 @@ class AcpRequestRouterTest {
         AcpRequestRouter router = routerFor(project, AcpFsPolicy.ALLOW, cache, new AtomicBoolean(false));
         router.setCurrentSessionIdSupplier(() -> "active-s1");
 
-        ObjectNode noSidParams = MapperSupplier.get().createObjectNode();
-        noSidParams.put("path", outside.toString());
+        JsonNode noSidParams = toJsonNode(obj("path", outside.toString()));
 
         ExecutionException first = assertThrows(ExecutionException.class,
                 () -> router.handleReadTextFile(noSidParams).get(5, TimeUnit.SECONDS));

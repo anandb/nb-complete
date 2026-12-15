@@ -36,11 +36,12 @@ import org.mockito.quality.Strictness;
 import java.io.File;
 import java.nio.file.Path;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.contract.SessionQuery;
+import github.anandb.netbeans.json.Json;
 import github.anandb.netbeans.model.TaskInput;
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
@@ -137,13 +138,13 @@ class TaskToolProviderTest {
     void schemaHasAllProperties() {
         provider.registerTools(mcpTools);
 
-        ArgumentCaptor<ObjectNode> schemaCaptor = ArgumentCaptor.forClass(ObjectNode.class);
+        ArgumentCaptor<Json> schemaCaptor = ArgumentCaptor.forClass(Json.class);
         verify(mcpTools).registerTool(eq("add_task"), any(), schemaCaptor.capture(), any());
 
-        ObjectNode schema = schemaCaptor.getValue();
+        JsonNode schema = MAPPER.valueToTree(schemaCaptor.getValue());
         assertEquals("object", schema.get("type").asText());
 
-        ObjectNode properties = (ObjectNode) schema.get("properties");
+        JsonNode properties = schema.get("properties");
         assertNotNull(properties);
         assertTrue(properties.has("repoId"));
         assertTrue(properties.has("summary"));
@@ -422,7 +423,7 @@ class TaskToolProviderTest {
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
 
-        verify(mcpTools).registerTool(eq("close_task"), descCaptor.capture(), any(ObjectNode.class), any());
+        verify(mcpTools).registerTool(eq("close_task"), descCaptor.capture(), any(Json.class), any());
 
         assertTrue(descCaptor.getValue().contains("Closes (marks as done)"));
     }
@@ -564,7 +565,7 @@ class TaskToolProviderTest {
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
 
-        verify(mcpTools).registerTool(eq("search_task"), descCaptor.capture(), any(ObjectNode.class), any());
+        verify(mcpTools).registerTool(eq("search_task"), descCaptor.capture(), any(Json.class), any());
 
         assertTrue(descCaptor.getValue().contains("Searches open tasks"));
     }
@@ -817,7 +818,7 @@ class TaskToolProviderTest {
         provider.registerTools(mcpTools);
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(mcpTools).registerTool(eq("update_task"), descCaptor.capture(), any(ObjectNode.class), any());
+        verify(mcpTools).registerTool(eq("update_task"), descCaptor.capture(), any(Json.class), any());
 
         assertTrue(descCaptor.getValue().contains("Updates an existing task"));
     }

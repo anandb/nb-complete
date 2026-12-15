@@ -2,6 +2,7 @@ package github.anandb.netbeans.json;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public interface Json {
@@ -79,6 +80,14 @@ public interface Json {
 
     static ScalarBuilder<Object> nullValue() {
         return val(null);
+    }
+
+    static JsonNode toJsonNode(Json json) {
+        return toJsonNode(json, MapperSupplier.get());
+    }
+
+    static JsonNode toJsonNode(Json json, ObjectMapper mapper) {
+        return mapper.valueToTree(json);
     }
 
     static String toJsonString(Json json) {
