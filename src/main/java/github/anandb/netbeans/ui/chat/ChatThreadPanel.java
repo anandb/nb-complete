@@ -597,7 +597,7 @@ public class ChatThreadPanel extends JPanel {
                         streamingCoordinator.stopStreaming();
                     }
                     lastBubble.flushUpdate(true);
-                    lastBubble.finalizeStreaming(allBlocksExpanded);
+                    lastBubble.finalizeStreaming(!isBatchMode && allBlocksExpanded);
                 }
 
                 addSingleBubble(pm.messageType(), part, pm.messageId(), pm.toolTitle(), pm.streaming(), wasAtBottom,
@@ -634,10 +634,12 @@ public class ChatThreadPanel extends JPanel {
             sweepStreamingBubbles(wasAtBottom);
         }
 
-        // Tool/thought messages create individual bubbles immediately (not accumulated)
+        // Tool/thought messages create individual bubbles immediately (not accumulated).
+        // On session reload (isBatchMode), keep tool/thought panes collapsed so their
+        // bodies stay unmaterialized until the user expands them after reload.
         if (type.isTool() || type.isThought()) {
             MessageBubble bubble = BubbleFactory.createToolThoughtBubble(type, text, messageId, toolTitle, streaming);
-            if (!streaming && allBlocksExpanded) {
+            if (!streaming && allBlocksExpanded && !isBatchMode) {
                 bubble.toggleAllBlocks(true);
             }
             addBubbleWithGap(bubble, visible);
@@ -658,8 +660,9 @@ public class ChatThreadPanel extends JPanel {
         }
 
         // Combine tool/thought bubbles before user/assistant. Batch-safe (scanStart limits per-call).
+        // Keep combined groups collapsed during session reload (isBatchMode).
         if (type.isUser() || type.isAssistant()) {
-            ToolThoughtCombiner.combine(messagesContainer, allBlocksExpanded, scrollController);
+            ToolThoughtCombiner.combine(messagesContainer, !isBatchMode && allBlocksExpanded, scrollController);
         }
 
         String sid = ensureCurrentSessionId();

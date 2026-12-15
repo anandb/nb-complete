@@ -40,8 +40,9 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
 
         String initial = content != null ? content : "";
         combinedPlainTextBuilder.append(initial);
-        JTextArea textArea = createActivityTextArea(initial);
-        contentPanel.add(textArea, BorderLayout.CENTER);
+        if (expandedAtStart) {
+            ensureTextArea();
+        }
 
         updateAppearance();
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -61,10 +62,10 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
             existing.setText(combinedPlainTextBuilder.toString());
             return;
         }
-
-        contentPanel.removeAll();
-        JTextArea textArea = createActivityTextArea(combinedPlainTextBuilder.toString());
-        contentPanel.add(textArea, BorderLayout.CENTER);
+        if (!expanded) {
+            return;
+        }
+        ensureTextArea();
         contentPanel.revalidate();
         contentPanel.repaint();
     }
@@ -82,11 +83,31 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
             existing.append(text);
             return;
         }
+        if (!expanded) {
+            return;
+        }
+        ensureTextArea();
+        contentPanel.revalidate();
+        contentPanel.repaint();
+    }
+
+    @Override
+    protected void onToggle(boolean expanded) {
+        if (expanded) {
+            ensureTextArea();
+        }
+        super.onToggle(expanded);
+    }
+
+    /** Materializes the body JTextArea on demand so collapsed panes pay no text-layout cost. */
+    private void ensureTextArea() {
+        if (contentPanel.getComponentCount() > 0
+                && contentPanel.getComponent(0) instanceof JTextArea) {
+            return;
+        }
         contentPanel.removeAll();
         JTextArea textArea = createActivityTextArea(combinedPlainTextBuilder.toString());
         contentPanel.add(textArea, BorderLayout.CENTER);
-        contentPanel.revalidate();
-        contentPanel.repaint();
     }
 
     @Override

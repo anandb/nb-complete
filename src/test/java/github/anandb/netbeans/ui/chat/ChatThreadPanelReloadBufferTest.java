@@ -129,6 +129,68 @@ class ChatThreadPanelReloadBufferTest {
         });
     }
 
+    @Test
+    void toolAndThoughtPanesStayCollapsedOnReloadAndMaterializeOnExpand() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // Even when Expand All was previously toggled on, reload starts activity collapsed.
+            panel.toggleAllBlocks(true);
+            panel.setSessionLoading(true);
+            panel.addMessage(chunk(MessageType.user_message_chunk, "u1", "Investigate bug"));
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.agent_thought_chunk)
+                    .text("Checking stack trace")
+                    .rawText("Checking stack trace")
+                    .toolTitle("Thinking")
+                    .streaming(true)
+                    .build());
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.tool_call_update)
+                    .text("Found match in Foo.java")
+                    .rawText("Found match in Foo.java")
+                    .messageId("t1")
+                    .toolTitle("Search Foo.java")
+                    .status("completed")
+                    .streaming(true)
+                    .build());
+            panel.addMessage(chunk(MessageType.agent_message_chunk, "a1", "Fixed the issue."));
+            panel.flushSessionBuffer();
+        });
+
+        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(() -> {
+            AtomicBoolean done = new AtomicBoolean();
+            SwingUtilities.invokeAndWait(() ->
+                    done.set(!panel.loadingBarForTest().isVisible()
+                            && messageBubblesOnEdt().size() >= 3));
+            return done.get();
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            List<BaseCollapsiblePane> activityPanes = new ArrayList<>();
+            for (MessageBubble bubble : messageBubblesOnEdt()) {
+                if ("tool".equals(bubble.getRole()) || "thought".equals(bubble.getRole())) {
+                    if (Boolean.TRUE.equals(bubble.getClientProperty("nb-complete.combined"))) {
+                        assertTrue(bubble.childPanes().stream().noneMatch(Component::isVisible),
+                                "combined tool/thought group must start collapsed on reload");
+                    }
+                    activityPanes.addAll(bubble.childPanes());
+                }
+            }
+            assertFalse(activityPanes.isEmpty(), "reloaded session must include tool/thought panes");
+            for (BaseCollapsiblePane pane : activityPanes) {
+                assertFalse(pane.isExpanded(), "tool/thought panes must start collapsed on reload");
+                if (pane instanceof CollapsibleActivityPane activity) {
+                    assertEquals(0, activity.contentPanel.getComponentCount(),
+                            "collapsed pane must not allocate a JTextArea before expansion");
+                    assertFalse(activity.getContentToCopy().isEmpty(),
+                            "copy text must remain available while collapsed");
+                    activity.setExpanded(true);
+                    assertEquals(1, activity.contentPanel.getComponentCount(),
+                            "expanding after reload must materialize the body JTextArea");
+                }
+            }
+        });
+    }
+
     private static ProcessedMessage chunk(MessageType type, String id, String text) {
         return new ProcessedMessage.Builder()
                 .messageType(type)
