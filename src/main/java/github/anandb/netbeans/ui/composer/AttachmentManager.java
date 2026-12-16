@@ -83,22 +83,27 @@ public class AttachmentManager {
     /**
      * Builds ACP v1 {@code ContentBlock}s for the attachments.
      * <p>
-     * ACP has no {@code "file"} content block, so a non-image attachment is sent
-     * as (1) an embedded {@code resource} when the agent advertises
-     * {@code promptCapabilities.embeddedContext}, (2) an inlined {@code text}
-     * block for textual files otherwise (text is the one block type every agent
-     * must support, and it does not depend on the agent reading a local path),
-     * and (3) a {@code resource_link} as the last resort for binary files.
+     * Image and audio attachments use their dedicated content block only when the
+     * agent advertised the matching {@code promptCapabilities} flag; otherwise they
+     * fall through to the file-shaped routes. ACP has no {@code "file"} content
+     * block, so a non-media attachment is sent as (1) an embedded {@code resource}
+     * when the agent advertises {@code promptCapabilities.embeddedContext}, (2) an
+     * inlined {@code text} block for textual files otherwise (text is the one block
+     * type every agent must support, and it does not depend on the agent reading a
+     * local path), and (3) a {@code resource_link} as the last resort for binary
+     * files.
      */
-    public List<Map<String, Object>> buildFileBlocks(boolean embeddedContextSupported) {
+    public List<Map<String, Object>> buildFileBlocks(boolean embeddedContextSupported,
+            boolean imageSupported, boolean audioSupported) {
         List<Map<String, Object>> blocks = new ArrayList<>();
         for (AttachedFile af : attachments) {
-            blocks.add(toContentBlock(af, embeddedContextSupported));
+            blocks.add(toContentBlock(af, embeddedContextSupported, imageSupported, audioSupported));
         }
         return blocks;
     }
 
-    private static Map<String, Object> toContentBlock(AttachedFile af, boolean embeddedContextSupported) {
+    private static Map<String, Object> toContentBlock(AttachedFile af, boolean embeddedContextSupported,
+            boolean imageSupported, boolean audioSupported) {
         if (af.reference()) {
             Map<String, Object> block = new HashMap<>();
             block.put("type", "resource_link");
@@ -109,9 +114,17 @@ public class AttachmentManager {
             return block;
         }
 
-        if (af.isImage()) {
+        if (af.isImage() && imageSupported) {
             Map<String, Object> block = new HashMap<>();
             block.put("type", "image");
+            block.put("mimeType", af.mimeType());
+            block.put("data", af.base64Data());
+            return block;
+        }
+
+        if (af.isAudio() && audioSupported) {
+            Map<String, Object> block = new HashMap<>();
+            block.put("type", "audio");
             block.put("mimeType", af.mimeType());
             block.put("data", af.base64Data());
             return block;

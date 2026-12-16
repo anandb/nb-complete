@@ -1067,6 +1067,23 @@ class MessageSenderTurnRoutesTest {
     }
 
     @Test
+    void imageAttachmentUsesAnImageBlockOnlyWhenImagePromptsAreAdvertised() throws Exception {
+        session(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.supportsImagePrompts()).thenReturn(true);
+        attachments.add(new AttachedFile("pic.png", "image/png",
+                new byte[]{1}, 1, "file:///tmp/pic.png"));
+        input.append("look");
+
+        sender.sendMessage();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Map<String, Object>>> blocks = ArgumentCaptor.forClass(List.class);
+        verify(proc).sendMessage(eq(SESSION), eq("look"), any(), blocks.capture());
+        assertEquals("image", blocks.getValue().get(0).get("type"));
+    }
+
+    @Test
     void aKiroHarnessWithoutTheSteerAdvertisementQueues() throws Exception {
         session(false);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.KIRO);

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.manager;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -82,11 +83,42 @@ final class SessionRpcClient {
 
     /**
      * The {@code mcpServers} value for a session request: the editor tool servers when the
-     * harness accepts them and the caller wants them, otherwise an empty list.
+     * harness accepts them and the caller wants them, otherwise an empty list. HTTP and SSE
+     * entries are sent only when the agent advertised the matching transport capability;
+     * stdio is the ACP baseline and needs no capability.
      */
     private Object mcpServers(boolean editorMcp) {
-        return editorMcp && caps().sendsMcpServerConfig()
-                ? processManager.getToolExecutor().getServerConfig() : List.of();
+        if (!editorMcp || !caps().sendsMcpServerConfig()) {
+            return List.of();
+        }
+        return filterMcpServersByTransport(processManager.getToolExecutor().getServerConfig(),
+                processManager.supportsMcpHttp(), processManager.supportsMcpSse());
+    }
+
+    /**
+     * Keeps the MCP server entries whose transport the agent advertised. ACP requires stdio
+     * support from every agent; HTTP and SSE are optional capabilities.
+     */
+    static List<Map<String, Object>> filterMcpServersByTransport(
+            List<Map<String, Object>> servers, boolean httpSupported, boolean sseSupported) {
+        if (servers == null || servers.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> accepted = new ArrayList<>(servers.size());
+        for (Map<String, Object> server : servers) {
+            if (server == null) {
+                continue;
+            }
+            Object type = server.get("type");
+            if ("http".equals(type) && !httpSupported) {
+                continue;
+            }
+            if ("sse".equals(type) && !sseSupported) {
+                continue;
+            }
+            accepted.add(server);
+        }
+        return accepted;
     }
 
     /** Standard {@code session/fork}; the caller gates on the advertised capability. */

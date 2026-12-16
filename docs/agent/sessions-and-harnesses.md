@@ -24,8 +24,14 @@ The initialize `clientCapabilities` also declare what the plugin can render: `fs
 `sessionCapabilities.notices = {}`, `sessionCapabilities.configOptions = {"boolean": {}}`,
 top-level `plan = {}` for keyed `plan_update`/`plan_removed`, and
 `_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
-the matching updates, so never advertise one the dispatcher cannot render
-(rendering rules live in `chat-and-streaming.md`).
+ the matching updates, so never advertise one the dispatcher cannot render
+ (rendering rules live in `chat-and-streaming.md`).
+
+The initialize response's `agentCapabilities` also gates outbound content:
+`promptCapabilities.embeddedContext`, `.image`, and `.audio` shape attachment blocks
+(unsupported media falls back to an embedded resource or `resource_link`), while
+`mcpCapabilities.http` and `.sse` filter outbound `mcpServers` entries; stdio is the ACP
+baseline and needs no capability. Missing capabilities default to false.
 
 Deliberately still static, because the wire cannot express the difference:
 `supportsSessionSetMode` (kilo/grok use `session/set_mode` with no legacy `modes` field,

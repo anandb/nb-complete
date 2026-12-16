@@ -213,6 +213,33 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
+    void initializeResponseCapturesPromptAndMcpCapabilities() {
+        JsonNode response = toJsonNode(obj("agentCapabilities",
+                obj("promptCapabilities",
+                        obj("embeddedContext", true).put("image", true).put("audio", false))
+                        .put("mcpCapabilities", obj("http", true).put("sse", false))));
+
+        lifecycle.capturePromptAndMcpCapabilities(response);
+
+        assertTrue(lifecycle.isEmbeddedContextSupported());
+        assertTrue(lifecycle.isImageSupported());
+        assertFalse(lifecycle.isAudioSupported());
+        assertTrue(lifecycle.isMcpHttpSupported());
+        assertFalse(lifecycle.isMcpSseSupported());
+    }
+
+    @Test
+    void missingInitializeCapabilitiesDefaultToFalse() {
+        lifecycle.capturePromptAndMcpCapabilities(toJsonNode(obj()));
+
+        assertFalse(lifecycle.isEmbeddedContextSupported());
+        assertFalse(lifecycle.isImageSupported());
+        assertFalse(lifecycle.isAudioSupported());
+        assertFalse(lifecycle.isMcpHttpSupported());
+        assertFalse(lifecycle.isMcpSseSupported());
+    }
+
+    @Test
     void initializeAdvertisesGooseCustomNotifications() {
         Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 

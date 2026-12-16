@@ -123,7 +123,7 @@ class AttachmentButtonTest {
         assertTrue(manager.add(ref));
         assertEquals(1, manager.size());
 
-        List<Map<String, Object>> blocks = manager.buildFileBlocks(true);
+        List<Map<String, Object>> blocks = manager.buildFileBlocks(true, true, false);
         assertEquals(1, blocks.size());
         assertEquals("resource_link", blocks.get(0).get("type"));
         assertEquals("file:///huge.log", blocks.get(0).get("uri"));

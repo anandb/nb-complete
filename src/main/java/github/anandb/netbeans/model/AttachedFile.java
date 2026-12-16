@@ -68,6 +68,11 @@ public record AttachedFile(
         return mimeType != null && mimeType.startsWith("image/");
     }
 
+    /** True when the agent should receive this as an ACP audio block. */
+    public boolean isAudio() {
+        return mimeType != null && mimeType.regionMatches(true, 0, "audio/", 0, 6);
+    }
+
     /** Base64 of the raw bytes, encoded on demand. */
     public String base64Data() {
         return Base64.getEncoder().encodeToString(data);
@@ -146,6 +151,12 @@ public record AttachedFile(
             case "gif" -> "image/gif";
             case "svg" -> "image/svg+xml";
             case "webp" -> "image/webp";
+            case "mp3" -> "audio/mpeg";
+            case "wav" -> "audio/wav";
+            case "ogg", "oga" -> "audio/ogg";
+            case "flac" -> "audio/flac";
+            case "m4a", "aac" -> "audio/mp4";
+            case "opus" -> "audio/opus";
             case "csv" -> "text/csv";
             case "odt" -> "application/vnd.oasis.opendocument.text";
             case "doc" -> "application/msword";

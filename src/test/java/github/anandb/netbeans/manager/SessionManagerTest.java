@@ -2724,8 +2724,9 @@ class SessionManagerTest {
         // unknown_execution). A read-only attach (empty mcpServers) still loads the history.
         sessionManager.setHarnessStartupPendingForTest(true);
         sessionManager.setStartupRetryDelaysForTest(new long[]{1});
+        when(processManager.supportsMcpHttp()).thenReturn(true);
         when(toolExecutor.getServerConfig()).thenReturn(
-                List.of(Map.of("name", "nb", "url", "http://127.0.0.1:1/mcp")));
+                List.of(Map.of("name", "nb", "type", "http", "url", "http://127.0.0.1:1/mcp")));
         JsonNode lostTurn = toJsonNode(obj("details", "unknown_execution"));
         ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
         when(processManager.sendRequest(eq("session/load"), params.capture(), eq(2L), eq(TimeUnit.MINUTES)))

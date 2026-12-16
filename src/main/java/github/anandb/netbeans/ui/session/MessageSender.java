@@ -345,9 +345,12 @@ public class MessageSender {
         // The block shape depends on the handshake capability, so the blocks are built once
         // here and the echo uses the attachment list, not the blocks.
         boolean embeddedContext = sendProc != null && sendProc.supportsEmbeddedContext();
+        boolean imageSupported = sendProc != null && sendProc.supportsImagePrompts();
+        boolean audioSupported = sendProc != null && sendProc.supportsAudioPrompts();
         List<AttachedFile> attachedFiles = attachmentManager.getAttachments();
         List<Map<String, Object>> fileBlocks = isForwardedSlash
-                ? List.of() : attachmentManager.buildFileBlocks(embeddedContext);
+                ? List.of() : attachmentManager.buildFileBlocks(
+                        embeddedContext, imageSupported, audioSupported);
         // Client-generated correlation ID so the local echo bubble can be matched to the
         // server-assigned message ID when it is echoed back — and dropped again if the
         // send fails, which is why it travels with the payload.
@@ -942,7 +945,9 @@ public class MessageSender {
         if ((text == null || text.isEmpty()) && attachedFiles.isEmpty()) {
             return null;
         }
-        List<Map<String, Object>> fileBlocks = attachmentManager.buildFileBlocks(proc.supportsEmbeddedContext());
+        List<Map<String, Object>> fileBlocks = attachmentManager.buildFileBlocks(
+                proc.supportsEmbeddedContext(), proc.supportsImagePrompts(),
+                proc.supportsAudioPrompts());
         attachmentManager.clear();
         paperclipUpdater.run();
         inputArea.setText("");

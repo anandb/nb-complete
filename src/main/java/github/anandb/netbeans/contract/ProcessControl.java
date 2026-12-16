@@ -144,6 +144,12 @@ public interface ProcessControl {
      */
     boolean supportsEmbeddedContext();
 
+    /** Whether the current agent advertised {@code promptCapabilities.image}. */
+    boolean supportsImagePrompts();
+
+    /** Whether the current agent advertised {@code promptCapabilities.audio}. */
+    boolean supportsAudioPrompts();
+
     /**
      * Consumes a short-lived one-shot file-access approval granted via a recent
      * {@code session/request_permission} confirmation for {@code sessionId}, {@code path},

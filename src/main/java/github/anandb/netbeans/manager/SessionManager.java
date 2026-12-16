@@ -2273,9 +2273,12 @@ public class SessionManager implements SessionQuery, SessionControl,
                 return;
             }
             Harness caps = processManager.getCapabilities();
+            List<Map<String, Object>> accepted = SessionRpcClient.filterMcpServersByTransport(
+                    tools.getServerConfig(), processManager.supportsMcpHttp(),
+                    processManager.supportsMcpSse());
             events.mcpServersStatus(McpSessionStatusBuilder.build(
                     sessionId,
-                    tools.getServerConfig(),
+                    accepted,
                     tools.embeddedServerStatus(),
                     ExtraMcpServers.parseStored(PluginSettings.getExtraMcpServers()),
                     caps != null && caps.sendsMcpServerConfig(),

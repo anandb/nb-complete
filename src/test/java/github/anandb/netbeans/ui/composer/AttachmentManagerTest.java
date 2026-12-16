@@ -97,7 +97,7 @@ class AttachmentManagerTest {
         Files.write(f, new byte[]{1, 2, 3});
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        List<Map<String, Object>> blocks = am.buildFileBlocks(true);
+        List<Map<String, Object>> blocks = am.buildFileBlocks(true, true, false);
         assertEquals(1, blocks.size());
         Map<String, Object> block = blocks.get(0);
         assertEquals("image", block.get("type"));
@@ -106,12 +106,68 @@ class AttachmentManagerTest {
     }
 
     @Test
+    void buildFileBlocksFallsBackToEmbeddedResourceWhenImageUnsupported() throws IOException {
+        Path f = tempDir.resolve("test.png");
+        Files.write(f, new byte[]{1, 2, 3});
+        AttachmentManager am = new AttachmentManager();
+        am.add(new AttachedFile(f.toFile()));
+
+        Map<String, Object> block = am.buildFileBlocks(true, false, false).get(0);
+
+        assertEquals("resource", block.get("type"), "image block requires promptCapabilities.image");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resource = (Map<String, Object>) block.get("resource");
+        assertEquals("image/png", resource.get("mimeType"));
+        assertNotNull(resource.get("blob"));
+    }
+
+    @Test
+    void buildFileBlocksLinksImageWhenNeitherImageNorEmbeddedContextIsSupported() throws IOException {
+        Path f = tempDir.resolve("test.png");
+        Files.write(f, new byte[]{1, 2, 3});
+        AttachmentManager am = new AttachmentManager();
+        am.add(new AttachedFile(f.toFile()));
+
+        Map<String, Object> block = am.buildFileBlocks(false, false, false).get(0);
+
+        assertEquals("resource_link", block.get("type"));
+        assertEquals("image/png", block.get("mimeType"));
+    }
+
+    @Test
+    void buildFileBlocksAudioUsesAudioBlockWhenAdvertised() {
+        AttachedFile audio = new AttachedFile("clip.wav", "audio/wav",
+                new byte[]{1, 2, 3}, 3, "file:///clip.wav");
+        AttachmentManager am = new AttachmentManager();
+        am.add(audio);
+
+        Map<String, Object> block = am.buildFileBlocks(false, false, true).get(0);
+
+        assertEquals("audio", block.get("type"));
+        assertEquals("audio/wav", block.get("mimeType"));
+        assertNotNull(block.get("data"));
+    }
+
+    @Test
+    void buildFileBlocksAudioFallsBackToResourceLinkWhenUnsupported() {
+        AttachedFile audio = new AttachedFile("clip.wav", "audio/wav",
+                new byte[]{1, 2, 3}, 3, "file:///clip.wav");
+        AttachmentManager am = new AttachmentManager();
+        am.add(audio);
+
+        Map<String, Object> block = am.buildFileBlocks(false, true, false).get(0);
+
+        assertEquals("resource_link", block.get("type"));
+        assertEquals("audio/wav", block.get("mimeType"));
+    }
+
+    @Test
     void buildFileBlocksEmbedsTextResource() throws IOException {
         Path f = tempDir.resolve("test.md");
         Files.writeString(f, "# Title\n\nBody\n");
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        List<Map<String, Object>> blocks = am.buildFileBlocks(true);
+        List<Map<String, Object>> blocks = am.buildFileBlocks(true, true, false);
         assertEquals(1, blocks.size());
         Map<String, Object> block = blocks.get(0);
         assertEquals("resource", block.get("type"));
@@ -128,7 +184,7 @@ class AttachmentManagerTest {
         Files.writeString(f, "line one\n```\ncode\n```\n");
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        List<Map<String, Object>> blocks = am.buildFileBlocks(false);
+        List<Map<String, Object>> blocks = am.buildFileBlocks(false, true, false);
         assertEquals(1, blocks.size());
         Map<String, Object> block = blocks.get(0);
         assertEquals("text", block.get("type"));
@@ -145,7 +201,7 @@ class AttachmentManagerTest {
         Files.write(f, new byte[]{1, 2, 3});
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        List<Map<String, Object>> blocks = am.buildFileBlocks(true);
+        List<Map<String, Object>> blocks = am.buildFileBlocks(true, true, false);
         @SuppressWarnings("unchecked")
         Map<String, Object> resource = (Map<String, Object>) blocks.get(0).get("resource");
         assertEquals("application/pdf", resource.get("mimeType"));
@@ -159,7 +215,7 @@ class AttachmentManagerTest {
         Files.write(f, new byte[]{1, 2, 3});
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        Map<String, Object> block = am.buildFileBlocks(false).get(0);
+        Map<String, Object> block = am.buildFileBlocks(false, true, false).get(0);
         assertEquals("resource_link", block.get("type"));
         assertEquals("test.pdf", block.get("name"));
         assertEquals(3L, block.get("size"));
@@ -172,7 +228,7 @@ class AttachmentManagerTest {
         Files.writeString(f, "hello");
         AttachmentManager am = new AttachmentManager();
         am.add(new AttachedFile(f.toFile()));
-        List<Map<String, Object>> blocks = am.buildFileBlocks(true);
+        List<Map<String, Object>> blocks = am.buildFileBlocks(true, true, false);
         am.clear();
         assertFalse(blocks.isEmpty());
     }
@@ -206,7 +262,7 @@ class AttachmentManagerTest {
 
         AttachmentManager am = new AttachmentManager();
         am.add(sniffed);
-        Map<String, Object> block = am.buildFileBlocks(false).get(0);
+        Map<String, Object> block = am.buildFileBlocks(false, true, false).get(0);
         assertEquals("text", block.get("type"), "a sniffed text file is inlined, not linked");
     }
 
@@ -218,7 +274,7 @@ class AttachmentManagerTest {
         assertNull(file.textContent(), "NUL bytes mean binary");
         AttachmentManager am = new AttachmentManager();
         am.add(file);
-        assertEquals("resource_link", am.buildFileBlocks(false).get(0).get("type"));
+        assertEquals("resource_link", am.buildFileBlocks(false, true, false).get(0).get("type"));
     }
 
     @Test
@@ -230,7 +286,7 @@ class AttachmentManagerTest {
 
         AttachmentManager am = new AttachmentManager();
         am.add(file);
-        Map<String, Object> block = am.buildFileBlocks(false).get(0);
+        Map<String, Object> block = am.buildFileBlocks(false, true, false).get(0);
         assertEquals("resource_link", block.get("type"));
     }
 
@@ -243,12 +299,12 @@ class AttachmentManagerTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> resource = (Map<String, Object>)
-                am.buildFileBlocks(true).get(0).get("resource");
+                am.buildFileBlocks(true, true, false).get(0).get("resource");
         String embedded = (String) resource.get("text");
         assertEquals(AttachmentManager.MAX_INLINE_TEXT_CHARS, embedded.length());
         assertTrue(embedded.endsWith("continues]"), "embedded text carries the marker");
 
-        String plain = (String) am.buildFileBlocks(false).get(0).get("text");
+        String plain = (String) am.buildFileBlocks(false, true, false).get(0).get("text");
         assertTrue(plain.contains("[BeanBot: attachment truncated"), "inline block carries the marker");
         assertTrue(plain.length() < AttachmentManager.MAX_INLINE_TEXT_CHARS + 200,
                 "inline block stays within the cap plus its wrapper");

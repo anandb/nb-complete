@@ -40,6 +40,13 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
 - ACP has no client capability for receiving images: `clientCapabilities` carries `fs`,
   `terminal` and vendor `_meta` only, and agents may emit `image` content blocks at any time.
   `promptCapabilities.image` is the opposite direction — the agent accepting images in prompts.
+  The handshake flags (`embeddedContext`, `image`, `audio`) are captured by
+  `ServerProcessLifecycle.capturePromptAndMcpCapabilities` and exposed through
+  `ProcessControl.supportsEmbeddedContext()` / `supportsImagePrompts()` / `supportsAudioPrompts()`.
+  `AttachmentManager.buildFileBlocks(embeddedContext, image, audio)` emits `image`/`audio`
+  blocks only when the matching capability is advertised; otherwise the attachment falls
+  through to an embedded `resource` (when `embeddedContext` is advertised) or a
+  `resource_link` (the ACP baseline). Never send an image/audio block without its capability.
 - `StrategyRegistry.extractMarkdown` turns an `agent_message_chunk` image block into
   `![image](data:<mime>;base64,<data>)`; `Message.ContentPart.toMarkdown` does the same for
   `message` updates. The MIME type and payload are pattern-validated, and a malformed block

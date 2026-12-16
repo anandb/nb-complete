@@ -660,6 +660,26 @@ public class ProcessManager implements ProcessControl {
     }
 
     @Override
+    public boolean supportsImagePrompts() {
+        return serverLifecycle.isImageSupported();
+    }
+
+    @Override
+    public boolean supportsAudioPrompts() {
+        return serverLifecycle.isAudioSupported();
+    }
+
+    /** Whether the agent advertised {@code mcpCapabilities.http}. */
+    public boolean supportsMcpHttp() {
+        return serverLifecycle.isMcpHttpSupported();
+    }
+
+    /** Whether the agent advertised {@code mcpCapabilities.sse}. */
+    public boolean supportsMcpSse() {
+        return serverLifecycle.isMcpSseSupported();
+    }
+
+    @Override
     public boolean consumeFileAccessApproval(String sessionId, String path, boolean write) {
         return fileAccessEscalationCache.consumeApproval(sessionId, path, write);
     }

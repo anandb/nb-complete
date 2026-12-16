@@ -97,6 +97,11 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
   preference; the rejection flag is set only by the session/new fallback (`reportRejection`) because
   `ToolExecutor.isDisabled()` is a process latch, which is why a later session shows the "disabled after
   an earlier rejection" line instead of a false "rejected" footer.
+- Outbound `mcpServers` are filtered by the handshake's `agentCapabilities.mcpCapabilities.http` and
+  `.sse` through `SessionRpcClient.filterMcpServersByTransport`: HTTP and SSE entries (including the
+  embedded `nb` HTTP server) are omitted unless the matching capability is advertised; stdio entries
+  remain because stdio is the ACP baseline. `SessionManager.publishMcpStatus` uses the same filtered list
+  for the receipt so the UI never claims an unaccepted transport is attached.
 - `McpManager.embeddedServerStatus()` must strip the URL query, fragment and userinfo: auth modes
   can carry the token in any of them. An accepted `nb` entry surfaces the embedded server's own
   state (a failure is shown, not flattened to attached), and the rejected layout keeps the failure

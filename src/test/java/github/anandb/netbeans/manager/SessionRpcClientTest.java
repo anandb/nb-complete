@@ -99,6 +99,50 @@ class SessionRpcClientTest {
     }
 
     @Test
+    void createSessionFiltersMcpServersByAdvertisedTransports() {
+        Harness mcp = Harness.builder("mcp", "MCP", "agent")
+                .binaryNames("mcp")
+                .sendsMcpServerConfig(true)
+                .build();
+        when(processManager.getCapabilities()).thenReturn(mcp);
+        when(processManager.supportsMcpHttp()).thenReturn(true);
+        when(processManager.supportsMcpSse()).thenReturn(false);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor(List.of(
+                Map.of("name", "nb", "type", "http"),
+                Map.of("name", "local", "command", "/bin/local"),
+                Map.of("name", "legacy", "type", "sse"))));
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+
+        client.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> sent = (Map<String, Object>) params.getValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> servers = (List<Map<String, Object>>) sent.get("mcpServers");
+        assertEquals(2, servers.size());
+        assertEquals("nb", servers.get(0).get("name"));
+        assertEquals("local", servers.get(1).get("name"));
+    }
+
+    @Test
+    void filterMcpServersKeepsOnlyAdvertisedTransportsAndStdio() {
+        List<Map<String, Object>> configured = List.of(
+                Map.of("name", "nb", "type", "http"),
+                Map.of("name", "local", "command", "/bin/local"),
+                Map.of("name", "legacy", "type", "sse"));
+
+        List<Map<String, Object>> accepted =
+                SessionRpcClient.filterMcpServersByTransport(configured, false, true);
+
+        assertEquals(List.of("local", "legacy"),
+                accepted.stream().map(server -> server.get("name")).toList());
+    }
+
+    @Test
     void loadSessionFromServerCallsCorrectMethod() {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
@@ -140,11 +184,15 @@ class SessionRpcClientTest {
     }
 
     private ToolExecutor createMockToolExecutor() {
+        return createMockToolExecutor(List.of());
+    }
+
+    private ToolExecutor createMockToolExecutor(List<Map<String, Object>> config) {
         return new ToolExecutor() {
             @Override public void start() {}
             @Override public void stop() {}
             @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
-            @Override public List<Map<String, Object>> getServerConfig() { return List.of(); }
+            @Override public List<Map<String, Object>> getServerConfig() { return config; }
             @Override public void checkServerSupport(Harness caps) {}
             @Override public void setMcpAuthMode(McpAuthMode mode) {}
             @Override public void disable() {}

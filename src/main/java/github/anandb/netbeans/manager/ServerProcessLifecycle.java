@@ -100,6 +100,14 @@ class ServerProcessLifecycle {
     private volatile boolean sessionLoadUnsupported;
     /** Whether the agent advertised {@code promptCapabilities.embeddedContext}. */
     private volatile boolean embeddedContextSupported;
+    /** Whether the agent advertised {@code promptCapabilities.image}. */
+    private volatile boolean imageSupported;
+    /** Whether the agent advertised {@code promptCapabilities.audio}. */
+    private volatile boolean audioSupported;
+    /** Whether the agent advertised {@code mcpCapabilities.http}. */
+    private volatile boolean mcpHttpSupported;
+    /** Whether the agent advertised {@code mcpCapabilities.sse}. */
+    private volatile boolean mcpSseSupported;
     /**
      * Whether this agent advertised the {@code _session/steering} extension at
      * {@code _meta.steering.supported} in the {@code initialize} response. Per connection,
@@ -208,6 +216,26 @@ class ServerProcessLifecycle {
     /** Whether the agent advertised {@code promptCapabilities.embeddedContext}. */
     boolean isEmbeddedContextSupported() {
         return embeddedContextSupported;
+    }
+
+    /** Whether the agent advertised {@code promptCapabilities.image}. */
+    boolean isImageSupported() {
+        return imageSupported;
+    }
+
+    /** Whether the agent advertised {@code promptCapabilities.audio}. */
+    boolean isAudioSupported() {
+        return audioSupported;
+    }
+
+    /** Whether the agent advertised {@code mcpCapabilities.http}. */
+    boolean isMcpHttpSupported() {
+        return mcpHttpSupported;
+    }
+
+    /** Whether the agent advertised {@code mcpCapabilities.sse}. */
+    boolean isMcpSseSupported() {
+        return mcpSseSupported;
     }
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */
@@ -396,6 +424,10 @@ class ServerProcessLifecycle {
             sessionResumeSupported = false;
             sessionLoadUnsupported = false;
             embeddedContextSupported = false;
+            imageSupported = false;
+            audioSupported = false;
+            mcpHttpSupported = false;
+            mcpSseSupported = false;
             sessionSteeringSupported = false;
             whisperSteeringSupported = false;
             kiroSteerSupported = false;
@@ -591,6 +623,19 @@ class ServerProcessLifecycle {
         return caps;
     }
 
+    /** Captures the prompt-content and MCP transport capabilities from initialize. */
+    void capturePromptAndMcpCapabilities(JsonNode res) {
+        JsonNode agentCaps = res == null ? null : res.path("agentCapabilities");
+        JsonNode promptCaps = agentCaps == null ? null : agentCaps.path("promptCapabilities");
+        embeddedContextSupported = promptCaps != null
+                && promptCaps.path("embeddedContext").asBoolean(false);
+        imageSupported = promptCaps != null && promptCaps.path("image").asBoolean(false);
+        audioSupported = promptCaps != null && promptCaps.path("audio").asBoolean(false);
+        JsonNode mcpCaps = agentCaps == null ? null : agentCaps.path("mcpCapabilities");
+        mcpHttpSupported = mcpCaps != null && mcpCaps.path("http").asBoolean(false);
+        mcpSseSupported = mcpCaps != null && mcpCaps.path("sse").asBoolean(false);
+    }
+
     /**
      * Probes Grok Build's {@code x.ai/interject}, which is not advertised in the handshake.
      * A bogus-session interject answers {@code -32601 Method not found} when the running
@@ -697,11 +742,9 @@ class ServerProcessLifecycle {
                         // accepts the guidance notification.
                         whisperSteeringSupported = WhisperRequest.advertised(res);
                         kiroSteerSupported = KiroSteerRequest.advertised(res);
-                        // Prompt capabilities decide how an attachment reaches the
-                        // agent: embedded resources need embeddedContext, otherwise
-                        // the client inlines text or sends a resource link.
-                        JsonNode promptCaps = res.path("agentCapabilities").path("promptCapabilities");
-                        embeddedContextSupported = promptCaps.path("embeddedContext").asBoolean(false);
+                        // Prompt and MCP capabilities decide how outbound content and
+                        // server configs are shaped; the schema defaults are false.
+                        capturePromptAndMcpCapabilities(res);
                         // Resolve harness from stored preferences, ignoring the
                         // agent name from the initialize response.
                         capabilities = configuredHarness();
