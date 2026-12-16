@@ -82,6 +82,7 @@ public final class PermissionRequestPanel extends JPanel {
 
     private final FitEditorPane promptLabel;
     private final JPanel buttonPanel;
+    private final JPanel contentBody;
     private final JPanel contentBlocks;
     private final JScrollPane contentScroll;
     private final JPanel content;
@@ -165,13 +166,23 @@ public final class PermissionRequestPanel extends JPanel {
         promptWrapper.setOpaque(false);
         promptWrapper.add(promptLabel);
         messageRow.add(promptWrapper, BorderLayout.CENTER);
-        content.add(messageRow, BorderLayout.NORTH);
+        messageRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // Row 1b: code/diff content blocks (shown when toolCall has diff data)
-        contentBlocks = new ScrollableBlocksPanel();
+        // Row 1b + body: the prompt and the content blocks/form share one scrollable
+        // viewport so a tall prompt cannot overlap or swallow the button row below.
+        contentBlocks = new JPanel();
         contentBlocks.setLayout(new BoxLayout(contentBlocks, BoxLayout.Y_AXIS));
         contentBlocks.setOpaque(false);
-        contentScroll = new JScrollPane(contentBlocks);
+        contentBlocks.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        contentBody = new ScrollableBlocksPanel();
+        contentBody.setLayout(new BoxLayout(contentBody, BoxLayout.Y_AXIS));
+        contentBody.setOpaque(false);
+        contentBody.add(messageRow);
+        contentBody.add(Box.createVerticalStrut(4));
+        contentBody.add(contentBlocks);
+
+        contentScroll = new JScrollPane(contentBody);
         contentScroll.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
         contentScroll.setOpaque(false);
         contentScroll.getViewport().setOpaque(false);
@@ -206,7 +217,9 @@ public final class PermissionRequestPanel extends JPanel {
         Dimension d = super.getPreferredSize();
         int cap = maxPermissionHeight();
         if (cap > 0 && d.height > cap) {
-            d.height = cap;
+            int buttons = buttonPanel.getPreferredSize().height
+                    + content.getInsets().top + content.getInsets().bottom + 4;
+            d.height = Math.min(d.height, Math.max(cap, buttons));
         }
         return d;
     }
@@ -385,6 +398,9 @@ public final class PermissionRequestPanel extends JPanel {
         buildButtons(options, responseFuture);
         buttonPanel.revalidate();
         buttonPanel.repaint();
+        contentBody.revalidate();
+        contentScroll.revalidate();
+        contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
 
         // Show the panel immediately so the user sees the prompt + buttons
         slideOpen();
@@ -396,6 +412,7 @@ public final class PermissionRequestPanel extends JPanel {
             if (isExecute) {
                 // No file I/O needed — safe to build on EDT
                 buildExecuteContext(toolCall);
+                contentBody.revalidate();
                 contentScroll.revalidate();
             } else {
                 loadContentBlocksAsync(toolCall, options, responseFuture);
@@ -440,8 +457,10 @@ public final class PermissionRequestPanel extends JPanel {
 
         buttonPanel.revalidate();
         buttonPanel.repaint();
+        contentBody.revalidate();
         contentScroll.revalidate();
         contentScroll.repaint();
+        contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
 
         slideOpen();
         wobbleAnimator.scheduleStart();
@@ -498,6 +517,7 @@ public final class PermissionRequestPanel extends JPanel {
                 buildButtons(options, responseFuture);
                 buttonPanel.revalidate();
                 buttonPanel.repaint();
+                contentBody.revalidate();
                 contentScroll.revalidate();
                 contentScroll.repaint();
             }, SwingUtilities::invokeLater)
@@ -506,6 +526,7 @@ public final class PermissionRequestPanel extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     if (!requestActive || pendingResponse != responseFuture) return;
                     showUnparseableDiffMessage();
+                    contentBody.revalidate();
                     contentScroll.revalidate();
                 });
                 return null;

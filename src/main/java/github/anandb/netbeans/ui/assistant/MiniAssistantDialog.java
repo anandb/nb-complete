@@ -407,12 +407,23 @@ public class MiniAssistantDialog extends JDialog {
 
         JPanel labelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         labelRow.setOpaque(false);
+        labelRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         miniPermissionLabel = new JLabel();
         labelRow.add(miniPermissionLabel);
 
         // Two-line-capped context/filename display: word-wraps and truncates
         // (clips) anything beyond two lines instead of growing the panel.
-        miniContextLabel = new JTextArea();
+        miniContextLabel = new JTextArea() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                int maxHeight = getFontMetrics(getFont()).getHeight() * 2;
+                if (size.height > maxHeight) {
+                    size.height = maxHeight;
+                }
+                return size;
+            }
+        };
         miniContextLabel.setEditable(false);
         miniContextLabel.setFocusable(false);
         miniContextLabel.setOpaque(false);
@@ -422,11 +433,13 @@ public class MiniAssistantDialog extends JDialog {
         miniContextLabel.setBorder(BorderFactory.createEmptyBorder());
         miniContextLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         miniContextLabel.setFont(ThemeManager.getPermissionMonospaceFont());
+        miniContextLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         FontMetrics fm = miniContextLabel.getFontMetrics(miniContextLabel.getFont());
         miniContextLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, fm.getHeight() * 2));
 
         miniPermissionButtons = new JPanel(new ButtonRowLayout(8, 4));
         miniPermissionButtons.setOpaque(false);
+        miniPermissionButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         miniElicitationBody = new JPanel();
         miniElicitationBody.setLayout(new BoxLayout(miniElicitationBody, BoxLayout.Y_AXIS));
@@ -1401,6 +1414,11 @@ public class MiniAssistantDialog extends JDialog {
                 miniContextLabel.setVisible(true);
             }
 
+            miniPermissionButtons.removeAll();
+            for (JButton button : card.buttons()) {
+                miniPermissionButtons.add(button);
+            }
+
             miniElicitationBody.removeAll();
             JComponent form = card.form();
             if (form != null) {
@@ -1409,19 +1427,25 @@ public class MiniAssistantDialog extends JDialog {
                 formScroll.setOpaque(false);
                 formScroll.getViewport().setOpaque(false);
                 formScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-                int cap = Math.max(120, (int) (getHeight() * 0.45));
-                int height = Math.min(form.getPreferredSize().height + 8, cap);
+                int hostHeight = getContentPane().getHeight() > 0
+                        ? getContentPane().getHeight() : getHeight();
+                int chrome = miniPermissionLabel.getParent().getPreferredSize().height
+                        + (miniContextLabel.isVisible()
+                                ? miniContextLabel.getPreferredSize().height : 0)
+                        + miniPermissionButtons.getPreferredSize().height
+                        + miniPermissionPanel.getInsets().top
+                        + miniPermissionPanel.getInsets().bottom;
+                int stripCap = Math.max(120, hostHeight / 2);
+                int formCap = Math.max(48, stripCap - chrome);
+                int height = Math.min(form.getPreferredSize().height + 8, formCap);
                 formScroll.setPreferredSize(new Dimension(0, height));
                 formScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
                 formScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+                miniElicitationBody.setAlignmentX(Component.LEFT_ALIGNMENT);
+                miniElicitationBody.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
                 miniElicitationBody.add(formScroll);
             }
             miniElicitationBody.setVisible(form != null);
-
-            miniPermissionButtons.removeAll();
-            for (JButton button : card.buttons()) {
-                miniPermissionButtons.add(button);
-            }
 
             miniPermissionPanel.setVisible(true);
             miniPermissionPanel.scheduleWobble();
