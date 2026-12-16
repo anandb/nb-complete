@@ -276,6 +276,47 @@ class PlanPanelTest {
     }
 
     @Test
+    void keyedPlansReplaceByIdAndRemovalFallsBackToPrevious() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "a", List.of(
+                new PlanEntry("high", "pending", "First plan step")));
+        panel.setPlanItems("s1", "b", List.of(
+                new PlanEntry("high", "pending", "Second plan step")));
+        assertTrue(panel.isVisible());
+        toggleHeader(panel);
+        assertTrue(headerLabel(panel).getText().contains("Second plan step"),
+                "the latest keyed plan is visible: " + headerLabel(panel).getText());
+
+        panel.removePlan("b");
+        assertTrue(panel.isVisible());
+        toggleHeader(panel);
+        assertTrue(headerLabel(panel).getText().contains("First plan step"),
+                "removing the visible plan falls back to the previous one: "
+                        + headerLabel(panel).getText());
+
+        panel.removePlan("missing");
+        assertTrue(headerLabel(panel).getText().contains("First plan step"),
+                "removing an unknown id is ignored");
+
+        panel.removePlan("a");
+        assertFalse(panel.isVisible(), "removing the last plan hides the slideout");
+    }
+
+    @Test
+    void markdownPlanShowsHeadingAndMarkdownPane() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanMarkdown("s1", "doc", "# Design\n\n- step one", "/tmp/plan.md");
+        assertTrue(panel.isVisible());
+        assertTrue(headerLabel(panel).getText().contains("Design"),
+                "markdown heading names the plan: " + headerLabel(panel).getText());
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        Container rows = (Container) scroll.getViewport().getView();
+        assertTrue(rows.getComponentCount() > 0, "markdown plan adds a rendered pane");
+        assertTrue(rows.getComponent(0) instanceof github.anandb.netbeans.ui.rendering.FitEditorPane,
+                "markdown plan uses the FitEditorPane renderer");
+    }
+
+    @Test
     void closeButtonHidesThePlanUntilTheNextPlanArrives() {
         PlanPanel panel = new PlanPanel();
         panel.setEntries("s1", sample());

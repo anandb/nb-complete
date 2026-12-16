@@ -1409,20 +1409,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.completedFuture(null);
         }
         return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> {
-                    if (res != null && res.has("configOptions")) {
-                        try {
-                            List<SessionConfigOption> configOptions = MAPPER.convertValue(
-                                    res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
-                            if (sessionId.equals(currentSessionId)) {
-                                notifySessionLoaded(sessionId, configOptions, false, true);
-                            }
-                        } catch (Exception e) {
-                            LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
-                        }
-                    }
-                    return (Void) null;
-                })
+                .thenApply(res -> applyConfigOptionResponse(sessionId, res))
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         // A rejected config value is an expected, recoverable outcome
@@ -1432,6 +1419,42 @@ public class SessionManager implements SessionQuery, SessionControl,
                         LOG.warn("Failed to set config {0}: {1}", configId, rootMessage(ex));
                     }
                 });
+    }
+
+    /**
+     * Sets a boolean config option with the ACP {@code {type:"boolean", value:bool}}
+     * payload. Never routes through {@code session/set_model}; booleans are toggles.
+     */
+    @Override
+    public CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, boolean value) {
+        Harness caps = processManager.getCapabilities();
+        if (caps != null && !caps.supportsSessionSetConfigOption()) {
+            LOG.fine("Harness does not support session/set_config_option, skipping config {0}", configId);
+            return CompletableFuture.completedFuture(null);
+        }
+        return rpcClient.setSessionConfigOption(sessionId, configId, value)
+                .thenApply(res -> applyConfigOptionResponse(sessionId, res))
+                .whenComplete((res, ex) -> {
+                    if (ex != null) {
+                        LOG.warn("Failed to set config {0}: {1}", configId, rootMessage(ex));
+                    }
+                });
+    }
+
+    /** Applies the config snapshot a {@code session/set_config_option} response carries. */
+    private Void applyConfigOptionResponse(String sessionId, JsonNode res) {
+        if (res != null && res.has("configOptions")) {
+            try {
+                List<SessionConfigOption> configOptions = MAPPER.convertValue(
+                        res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
+                if (sessionId.equals(currentSessionId)) {
+                    notifySessionLoaded(sessionId, configOptions, false, true);
+                }
+            } catch (Exception e) {
+                LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
+            }
+        }
+        return null;
     }
 
     @Override

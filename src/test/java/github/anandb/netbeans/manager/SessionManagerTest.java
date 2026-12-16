@@ -1949,6 +1949,23 @@ class SessionManagerTest {
     }
 
     @Test
+    void setBooleanSessionConfigOptionSendsTypedPayload() throws Exception {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.sendRequest(eq("session/set_config_option"), any(),
+                eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        sessionManager.setSessionConfigOption("s1", "fast", true).get(5, TimeUnit.SECONDS);
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/set_config_option"), params.capture(),
+                eq(30L), eq(TimeUnit.SECONDS));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> sent = (Map<String, Object>) params.getValue();
+        assertEquals("boolean", sent.get("type"));
+        assertEquals(Boolean.TRUE, sent.get("value"));
+        assertEquals("fast", sent.get("configId"));
+    }
+
+    @Test
     void setSessionConfigOptionSkippedWhenUnsupported() throws Exception {
         // supportsSessionSetConfigOption is runtime-stamped; simulate a harness the
         // stamp has disabled (the pre-session default is "supported").

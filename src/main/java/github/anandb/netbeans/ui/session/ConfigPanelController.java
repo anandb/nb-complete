@@ -2,6 +2,8 @@ package github.anandb.netbeans.ui.session;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import java.awt.Container;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.Toolkit;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -85,6 +89,9 @@ public class ConfigPanelController {
     private final JLabel modeLabel;
     private final JComboBox<ConfigItem> modelCombo;
     private final JComboBox<ConfigItem> thinkingCombo;
+    /** Dynamic row of checkboxes for ACP boolean config options ({@code type:"boolean"}). */
+    private final JPanel booleanOptionsPanel;
+    private final Map<String, JCheckBox> booleanToggles = new LinkedHashMap<>();
     private volatile Runnable onModelSelectedCallback;
     private volatile Runnable onModeSelectedCallback;
     private volatile Runnable onThinkingSelectedCallback;
@@ -97,6 +104,7 @@ public class ConfigPanelController {
     private volatile boolean modelEnabled = false;
     private volatile boolean agentEnabled = false;
     private volatile boolean thinkingEnabled = false;
+    private volatile boolean booleanEnabled = false;
     private JPopupMenu activeCustomPopup;
 
     private final JButton copyModelBtn;
@@ -145,6 +153,9 @@ public class ConfigPanelController {
         };
         thinkingCombo.setPrototypeDisplayValue(new ConfigItem("High (Slow)", "High (Slow)"));
         thinkingCombo.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_Thinking"));
+        booleanOptionsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        booleanOptionsPanel.setOpaque(false);
+        booleanOptionsPanel.setVisible(false);
 
         gbc.gridx = 0;
         gbc.gridy = 0;
@@ -416,6 +427,7 @@ public class ConfigPanelController {
         try {
             thinkingCombo.removeAllItems();
             this.thinkingEnabled = false;
+            clearBooleanControls();
             applyEnabledState();
         } finally {
             isUpdatingConfigControls = false;
@@ -472,7 +484,8 @@ public class ConfigPanelController {
         SessionConfigOption primaryMode = primaryModeOption(configOptions);
         SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
-            if (isSecondaryModeOption(opt, primaryMode)
+            if (opt.isBoolean()
+                    || isSecondaryModeOption(opt, primaryMode)
                     || isSecondaryThinkingOption(opt, primaryThinking)) {
                 continue;
             }
@@ -499,6 +512,13 @@ public class ConfigPanelController {
         SessionConfigOption primaryMode = primaryModeOption(configOptions);
         SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
+            if (opt.isBoolean()) {
+                JCheckBox toggle = booleanToggles.get(opt.id());
+                if (toggle != null) {
+                    applyConfigValue(sessionId, opt, toggle.isSelected());
+                }
+                continue;
+            }
             if (isSecondaryModeOption(opt, primaryMode)
                     || isSecondaryThinkingOption(opt, primaryThinking)) {
                 continue;
@@ -524,6 +544,14 @@ public class ConfigPanelController {
         } else {
             sessionService.get().setSessionConfigOption(sessionId, opt.id(), value);
         }
+    }
+
+    /** Sends a boolean option through the typed ACP {@code type:"boolean"} value payload. */
+    private void applyConfigValue(String sessionId, SessionConfigOption opt, boolean value) {
+        if (nonBlank(opt.id()) == null) {
+            return;
+        }
+        sessionService.get().setSessionConfigOption(sessionId, opt.id(), value);
     }
 
     public void ensureFirstModelSelected() {
@@ -583,7 +611,7 @@ public class ConfigPanelController {
                 SessionConfigOption thinkingOpt = primaryThinkingOption(options);
                 boolean thinkingDeclared = thinkingOpt != null;
                 for (SessionConfigOption opt : options) {
-                    if ("model".equals(opt.category())) {
+                    if (!opt.isBoolean() && "model".equals(opt.category())) {
                         modelOption = opt;
                         modelConfigId = nonBlank(opt.id());
                     }
@@ -610,7 +638,8 @@ public class ConfigPanelController {
 
                 // Second pass: populate all combos with variants already resolved.
                 for (SessionConfigOption opt : options) {
-                    if (isSecondaryModeOption(opt, modeOpt)
+                    if (opt.isBoolean()
+                            || isSecondaryModeOption(opt, modeOpt)
                             || isSecondaryThinkingOption(opt, thinkingOpt)) {
                         continue;
                     }
@@ -666,6 +695,7 @@ public class ConfigPanelController {
                 if (!thinkingDeclared) {
                     refreshThinkingComboForOptions(options);
                 }
+                updateBooleanControls(options);
                 ProcessControl pc = PlatformBridge.processControl();
                 Harness caps = pc == null ? null : pc.getCapabilities();
                 boolean modelSelectable = caps != null && caps.supportsModelSelection();
@@ -826,7 +856,7 @@ public class ConfigPanelController {
         }
         SessionConfigOption first = null;
         for (SessionConfigOption opt : options) {
-            if (!"mode".equals(opt.category())) {
+            if (opt.isBoolean() || !"mode".equals(opt.category())) {
                 continue;
             }
             if ("mode".equals(nonBlank(opt.id()))) {
@@ -866,7 +896,7 @@ public class ConfigPanelController {
             return null;
         }
         for (SessionConfigOption opt : options) {
-            if (isThinkingCategory(opt.category())) {
+            if (!opt.isBoolean() && isThinkingCategory(opt.category())) {
                 return opt;
             }
         }
@@ -1341,6 +1371,98 @@ public class ConfigPanelController {
         modelCombo.setEnabled(modelEnabled && !processing);
         modeCombo.setEnabled(agentEnabled && !processing);
         thinkingCombo.setEnabled(thinkingEnabled && !processing);
+        boolean enabled = booleanEnabled && !processing;
+        for (JCheckBox toggle : booleanToggles.values()) {
+            toggle.setEnabled(enabled);
+        }
+    }
+
+    /** Rebuilds the boolean checkbox row from the latest config options. Runs on the EDT. */
+    private void updateBooleanControls(List<SessionConfigOption> options) {
+        booleanToggles.clear();
+        booleanOptionsPanel.removeAll();
+        if (options != null) {
+            for (SessionConfigOption opt : options) {
+                if (!opt.isBoolean() || nonBlank(opt.id()) == null) {
+                    continue;
+                }
+                String id = opt.id();
+                String label = opt.name() != null && !opt.name().isBlank() ? opt.name() : id;
+                JCheckBox toggle = new JCheckBox(label, opt.currentBooleanValue());
+                toggle.setOpaque(false);
+                toggle.setToolTipText(opt.description());
+                toggle.addActionListener(e -> {
+                    if (isUpdatingConfigControls) {
+                        return;
+                    }
+                    boolean value = toggle.isSelected();
+                    String currentId = sessionService.get().getCurrentSessionId();
+                    if (currentId == null) {
+                        return;
+                    }
+                    LOG.fine("Config update: {0}={1} for session {2}",
+                            new Object[]{id, value, currentId});
+                    sessionService.get().setSessionConfigOption(currentId, id, value)
+                            .exceptionally(ex -> {
+                                LOG.warn("Failed to set config {0}: {1}", id, ExceptionUtils.getMessage(ex));
+                                SwingUtilities.invokeLater(() -> {
+                                    isUpdatingConfigControls = true;
+                                    try {
+                                        toggle.setSelected(!value);
+                                    } finally {
+                                        isUpdatingConfigControls = false;
+                                    }
+                                });
+                                return null;
+                            });
+                });
+                booleanToggles.put(id, toggle);
+                booleanOptionsPanel.add(toggle);
+            }
+        }
+        booleanEnabled = !booleanToggles.isEmpty();
+        booleanOptionsPanel.setVisible(booleanEnabled);
+        if (booleanEnabled) {
+            if (booleanOptionsPanel.getParent() != configPanel) {
+                GridBagConstraints bgc = new GridBagConstraints();
+                bgc.gridx = 0;
+                bgc.gridy = 1;
+                bgc.gridwidth = 4;
+                bgc.weightx = 1.0;
+                bgc.fill = GridBagConstraints.HORIZONTAL;
+                bgc.insets = new Insets(2, 0, 0, 0);
+                configPanel.add(booleanOptionsPanel, bgc);
+            }
+        } else if (booleanOptionsPanel.getParent() != null) {
+            Container parent = booleanOptionsPanel.getParent();
+            parent.remove(booleanOptionsPanel);
+        }
+        configPanel.revalidate();
+        configPanel.repaint();
+    }
+
+    /** Drops the previous session's boolean toggles and their ids. */
+    private void clearBooleanControls() {
+        booleanToggles.clear();
+        booleanOptionsPanel.removeAll();
+        booleanEnabled = false;
+        booleanOptionsPanel.setVisible(false);
+        if (booleanOptionsPanel.getParent() != null) {
+            Container parent = booleanOptionsPanel.getParent();
+            parent.remove(booleanOptionsPanel);
+        }
+        configPanel.revalidate();
+        configPanel.repaint();
+    }
+
+    /** Test seam: the boolean option id to its checkbox. */
+    Map<String, JCheckBox> getBooleanToggles() {
+        return booleanToggles;
+    }
+
+    /** Test seam: whether the boolean checkbox row is currently exposed. */
+    JPanel getBooleanOptionsPanel() {
+        return booleanOptionsPanel;
     }
 
 }

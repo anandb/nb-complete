@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -383,6 +384,57 @@ class StrategyRegistryDispatchTest {
         assertEquals("high item", plan.get(0).content());
         assertEquals("medium item", plan.get(1).content());
         assertEquals("low item", plan.get(2).content());
+        verify(handler, never()).displayMessage(any());
+    }
+
+    @Test
+    void keyedPlanUpdateItemsAreSortedAndForwarded() throws Exception {
+        JsonNode plan = MAPPER.readTree("""
+                {"type":"items","planId":"p1","entries":[
+                  {"content":"low","status":"pending","priority":"low"},
+                  {"content":"high","status":"in-progress","priority":"high"}]}""");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.plan_update)
+                .plan(plan)
+                .build();
+
+        registry.handle(update("s1", data), handler);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<PlanEntry>> captor = ArgumentCaptor.forClass(List.class);
+        verify(handler).updatePlanItems(eq("p1"), captor.capture());
+        assertEquals(List.of("high", "low"),
+                captor.getValue().stream().map(PlanEntry::content).toList());
+        verify(handler, never()).updatePlan(any());
+        verify(handler, never()).displayMessage(any());
+    }
+
+    @Test
+    void keyedPlanUpdateMarkdownForwardsContentAndPath() throws Exception {
+        JsonNode plan = MAPPER.readTree("""
+                {"type":"markdown","planId":"doc","content":"# Design\\n- step","path":"/tmp/plan.md"}""");
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.plan_update)
+                .plan(plan)
+                .build();
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).updatePlanMarkdown("doc", "# Design\n- step", "/tmp/plan.md");
+        verify(handler, never()).updatePlan(any());
+    }
+
+    @Test
+    void planRemovedForwardsPlanId() {
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.plan_removed)
+                .planId("p1")
+                .build();
+
+        registry.handle(update("s1", data), handler);
+
+        verify(handler).removePlan("p1");
+        verify(handler, never()).updatePlan(any());
         verify(handler, never()).displayMessage(any());
     }
 

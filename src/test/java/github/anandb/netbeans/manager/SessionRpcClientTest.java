@@ -166,6 +166,24 @@ class SessionRpcClientTest {
     }
 
     @Test
+    void setBooleanSessionConfigOptionSendsTypedBooleanValue() {
+        when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+
+        client.setSessionConfigOption("sid", "fast", true);
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/set_config_option"), params.capture(),
+                eq(30L), eq(TimeUnit.SECONDS));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> sent = (Map<String, Object>) params.getValue();
+        assertEquals("boolean", sent.get("type"));
+        assertEquals(Boolean.TRUE, sent.get("value"));
+        assertEquals("fast", sent.get("configId"));
+        assertEquals("sid", sent.get("sessionId"));
+    }
+
+    @Test
     void closeBeforeLoadSkipsWhenAgentDoesNotAdvertiseClose() {
         CompletableFuture<Void> future = client.closeBeforeLoad("sid");
 

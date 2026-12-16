@@ -319,18 +319,34 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   use the dropdown value when a provider alias or sub-agent may differ.
 
 ## Plan Slideout (do not reintroduce the chat bubble)
-Plan updates (`case "plan"` in `StrategyRegistry`) do NOT render as a markdown
-chat bubble. They call `UIHandler.updatePlan(entries)` (priority-sorted
-`PlanEntry` list); `SessionLifecycleHandler` forwards the entries — with the
-same session-race guard as `displayMessage` — to `ui/PlanPanel`, which docks at
-the SOUTH of the thread window (inside `AssistantTopComponent`'s `threadWindow`
-wrap, squeezing `ChatThreadPanel`'s viewport, never the input textbox). The
-panel is collapsed-by-default, shows the first unfinished entry + done/total in
-the header, toggles on header click, clears on session start and on
-`onSessionLoading(true)` (the harness replay can re-populate it while LOADING —
-`updatePlan` is deliberately NOT gated by `shouldCapture`). Do NOT reintroduce
-a plan `displayMessage` call, and do NOT move the panel between the split
-divider and the input area (it must borrow space from the thread only).
+Plan updates (`plan`, `plan_update`, `plan_removed` in `StrategyRegistry`) do NOT render as a
+markdown chat bubble. Legacy `plan` calls `UIHandler.updatePlan(entries)`; keyed
+`plan_update` calls `updatePlanItems(planId, entries)` or `updatePlanMarkdown(planId, content,
+path)`, and `plan_removed` calls `removePlan(planId)`. The client advertises
+`clientCapabilities.plan = {}` for keyed updates, and never advertises it until
+`PlanPanel` can render both types. `SessionLifecycleHandler` forwards with the same session-race
+guard as `displayMessage` to `ui/PlanPanel`, which docks at the SOUTH of the thread window
+(inside `AssistantTopComponent`'s `threadWindow` wrap, squeezing `ChatThreadPanel`'s viewport,
+never the input textbox). Item plans show priority-sorted entries; keyed plans are stored by
+`planId` and the latest changed non-empty plan is visible, falling back after an empty update or
+removal; markdown plans render the content in a `FitEditorPane` with the first heading in the
+header. The panel is collapsed-by-default, shows the first unfinished entry + done/total in the
+header, toggles on header click, clears on session start and on `onSessionLoading(true)` (the
+harness replay can re-populate it while LOADING — plans are deliberately NOT gated by
+`shouldCapture`). Do NOT reintroduce a plan `displayMessage` call, and do NOT move the panel
+between the split divider and the input area (it must borrow space from the thread only).
+
+## Boolean Config Options
+- `clientCapabilities.sessionCapabilities.configOptions.boolean = {}` advertises that boolean
+  (`type: "boolean"`, `currentValue: true|false`) ACP config options can be rendered.
+- `SessionConfigOption.isBoolean()` / `currentBooleanValue()` read the typed option.
+  `ConfigPanelController` renders every boolean option as a checkbox in its own row inside the
+  config panel; the checkbox sends `session/set_config_option` with `type: "boolean"` and a JSON
+  boolean `value` (`SessionManager.setSessionConfigOption(..., boolean)`) — never through
+  `session/set_model` and never as a `"true"`/`"false"` string.
+- Server `config_option_update` replaces the toggle state without sending; a failed send
+  restores the previous checkbox. Boolean options are skipped as mode/model/thinking primaries,
+  presets skip them, and `sendCurrentSelections` includes their current toggle state.
 
 ## Standard ACP Notices
 - `clientCapabilities.sessionCapabilities` advertises both `compaction` and `notices`.

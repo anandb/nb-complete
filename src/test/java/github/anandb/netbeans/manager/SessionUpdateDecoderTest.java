@@ -58,6 +58,23 @@ class SessionUpdateDecoderTest {
     }
 
     @Test
+    void keyedPlanUpdatesDecodeWithPlanPayloadAndPlanId() throws IOException {
+        SessionUpdate update = SessionUpdateDecoder.decode(json(
+            "{\"sessionId\":\"s1\",\"update\":{\"sessionUpdate\":\"plan_update\","
+                + "\"plan\":{\"type\":\"markdown\",\"planId\":\"doc\",\"content\":\"# Plan\"}}}"));
+        assertNotNull(update);
+        assertEquals(MessageType.plan_update, update.update().type());
+        assertEquals("doc", update.update().plan().path("planId").asText());
+        assertEquals("markdown", update.update().plan().path("type").asText());
+
+        SessionUpdate removed = SessionUpdateDecoder.decode(json(
+            "{\"sessionId\":\"s1\",\"update\":{\"sessionUpdate\":\"plan_removed\",\"planId\":\"doc\"}}"));
+        assertNotNull(removed);
+        assertEquals(MessageType.plan_removed, removed.update().type());
+        assertEquals("doc", removed.update().planId());
+    }
+
+    @Test
     void availableCommandsUpdateDecodesToItsOwnType() throws IOException {
         // Decode is type-pure: it maps wire → model. The turn-end decision belongs to
         // SessionLifecycleHandler (layer 3); nothing here flags turn end.

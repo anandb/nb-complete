@@ -51,6 +51,14 @@ public interface SessionControl extends SessionQuery {
     /** Sets a configuration option for a session. */
     CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, String value);
 
+    /**
+     * Sets a boolean configuration option for a session. ACP requires a distinct
+     * {@code {type: "boolean", value: true|false}} payload rather than a string value.
+     */
+    default CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, boolean value) {
+        return CompletableFuture.completedFuture(null);
+    }
+
     /** Switches the active agent mode for a session (ACP session/set_mode). */
     CompletableFuture<Void> setSessionMode(String sessionId, String modeId);
 

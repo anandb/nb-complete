@@ -180,6 +180,15 @@ final class SessionRpcClient {
         ), 30, TimeUnit.SECONDS);
     }
 
+    CompletableFuture<JsonNode> setSessionConfigOption(String sessionId, String configId, boolean value) {
+        return processManager.sendRequest("session/set_config_option", Map.of(
+                "sessionId", sessionId,
+                "configId", configId,
+                "type", "boolean",
+                "value", value
+        ), 30, TimeUnit.SECONDS);
+    }
+
     CompletableFuture<JsonNode> setSessionMode(String sessionId, String modeId) {
         return processManager.sendRequest("session/set_mode", Map.of(
                 "sessionId", sessionId,

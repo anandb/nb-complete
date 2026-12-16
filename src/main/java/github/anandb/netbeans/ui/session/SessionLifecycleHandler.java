@@ -387,6 +387,25 @@ public class SessionLifecycleHandler implements SessionListener {
             }
 
             @Override
+            public void updatePlanItems(String planId, List<PlanEntry> entries) {
+                String planSessionId = update.params() != null ? update.params().sessionId() : null;
+                runForSession(planSessionId, () -> planPanel.setPlanItems(planSessionId, planId, entries));
+            }
+
+            @Override
+            public void updatePlanMarkdown(String planId, String content, String path) {
+                String planSessionId = update.params() != null ? update.params().sessionId() : null;
+                runForSession(planSessionId,
+                        () -> planPanel.setPlanMarkdown(planSessionId, planId, content, path));
+            }
+
+            @Override
+            public void removePlan(String planId) {
+                String planSessionId = update.params() != null ? update.params().sessionId() : null;
+                runForSession(planSessionId, () -> planPanel.removePlan(planId));
+            }
+
+            @Override
             public void showStatus(String message) {
                 if (message == null || message.isBlank()) {
                     return;

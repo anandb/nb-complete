@@ -21,9 +21,11 @@ report no mode rows, and a model-backed Muse run reports a real `model` option.
 
 The initialize `clientCapabilities` also declare what the plugin can render: `fs`,
 `terminal: false`, `elicitation` (form+url), `sessionCapabilities.compaction = {}`,
-`sessionCapabilities.notices = {}` and `_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
+`sessionCapabilities.notices = {}`, `sessionCapabilities.configOptions = {"boolean": {}}`,
+top-level `plan = {}` for keyed `plan_update`/`plan_removed`, and
+`_meta.goose.customNotifications`. Advertising a capability is what makes an agent send
 the matching updates, so never advertise one the dispatcher cannot render
-(compaction rendering rules live in `chat-and-streaming.md`).
+(rendering rules live in `chat-and-streaming.md`).
 
 Deliberately still static, because the wire cannot express the difference:
 `supportsSessionSetMode` (kilo/grok use `session/set_mode` with no legacy `modes` field,

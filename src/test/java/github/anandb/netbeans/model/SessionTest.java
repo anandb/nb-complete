@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SessionTest {
 
@@ -67,6 +69,20 @@ class SessionTest {
                 .readValue(json, SessionConfigOption.class);
         assertEquals(List.of("v1:12:jetbrains-ai:junie-lite", "v1:12:jetbrains-ai:gpt-6-luna"),
                 option.options().stream().map(SessionConfigSelectOption::value).toList());
+    }
+
+    @Test
+    void booleanConfigOptionReadsBooleanCurrentValue() throws Exception {
+        SessionConfigOption option = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"id\":\"fast\",\"name\":\"Fast mode\",\"description\":\"Use faster replies\","
+                        + "\"category\":\"speed\",\"type\":\"boolean\",\"currentValue\":true}",
+                SessionConfigOption.class);
+        assertTrue(option.isBoolean());
+        assertTrue(option.currentBooleanValue());
+        assertNull(option.options());
+        SessionConfigOption off = new SessionConfigOption("fast", "Fast mode", null, "speed",
+                "boolean", "false", null);
+        assertFalse(off.currentBooleanValue());
     }
 
     @Test

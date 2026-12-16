@@ -102,7 +102,11 @@ public record SessionUpdate(
         // harness-specific string); null on every other update.
         String severity,
         // Optional plain-text body of a standard ACP notice (not markdown).
-        String description
+        String description,
+        // Content object of a keyed plan_update: {type, planId, entries|content, path?}.
+        JsonNode plan,
+        // Plan id on plan_removed (a plan_update carries it inside the plan object).
+        String planId
     ) {
 
         /**
@@ -117,7 +121,8 @@ public record SessionUpdate(
                           JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, null, null, null, null, null, null, null);
+                    entries, locations, cost, usage, null, null, null, null, null, null, null,
+                    null, null);
         }
 
         /** An update with {@code _meta} but no tool name. */
@@ -130,7 +135,23 @@ public record SessionUpdate(
                           JsonNode meta) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, meta, null, null, null, null, null, null);
+                    entries, locations, cost, usage, meta, null, null, null, null, null, null,
+                    null, null);
+        }
+
+        /** Full pre-plan shape kept so existing synthetic update tests do not spell the new tails. */
+        public UpdateData(MessageType type, String title, JsonNode rawInput, String messageId,
+                          JsonNode content, Message message, List<Agent> agents, List<Session> sessions,
+                          Boolean isThinking, JsonNode status, String kind, String toolCallId,
+                          JsonNode rawOutput, List<AvailableCommand> availableCommands,
+                          List<SessionConfigOption> configOptions, Long used, Long size,
+                          JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage,
+                          JsonNode meta, String name, String compactionId, JsonNode summary,
+                          JsonNode error, String severity, String description) {
+            this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
+                    status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
+                    entries, locations, cost, usage, meta, name, compactionId, summary, error,
+                    severity, description, null, null);
         }
 
         /**
@@ -167,6 +188,8 @@ public record SessionUpdate(
             private JsonNode error;
             private String severity;
             private String description;
+            private JsonNode plan;
+            private String planId;
 
             public Builder type(MessageType type) {
                 this.type = type;
@@ -308,11 +331,21 @@ public record SessionUpdate(
                 return this;
             }
 
+            public Builder plan(JsonNode plan) {
+                this.plan = plan;
+                return this;
+            }
+
+            public Builder planId(String planId) {
+                this.planId = planId;
+                return this;
+            }
+
             public UpdateData build() {
                 return new UpdateData(type, title, rawInput, messageId, content, message, agents,
                         sessions, isThinking, status, kind, toolCallId, rawOutput, availableCommands,
                         configOptions, used, size, entries, locations, cost, usage, meta, name,
-                        compactionId, summary, error, severity, description);
+                        compactionId, summary, error, severity, description, plan, planId);
             }
         }
 

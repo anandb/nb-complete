@@ -236,6 +236,12 @@ class ServerProcessLifecycleTest {
                 "compaction must be advertised or compliant agents never report it");
         assertTrue(((Map<?, ?>) sessionCaps).get("notices") instanceof Map,
                 "notices must be advertised or compliant agents stay silent");
+        Object configCaps = ((Map<?, ?>) sessionCaps).get("configOptions");
+        assertTrue(configCaps instanceof Map, "configOptions capability must be advertised");
+        assertTrue(((Map<?, ?>) configCaps).get("boolean") instanceof Map,
+                "boolean config options must be advertised so agents may send toggles");
+        assertTrue(caps.get("plan") instanceof Map,
+                "keyed plan_update/plan_removed capability must be advertised");
     }
 
     @Test

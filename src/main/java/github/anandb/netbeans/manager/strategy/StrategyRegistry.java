@@ -357,23 +357,22 @@ public class StrategyRegistry implements UpdateDispatcher {
                     LOG.fine("Ignoring plan update: no entries array, update={0}", update);
                     return;
                 }
-                List<PlanEntry> entries;
-                try {
-                    entries = MAPPER.convertValue(entriesNode, new TypeReference<List<PlanEntry>>() {});
-                } catch (Exception e) {
-                    LOG.warn("Failed to deserialize plan entries: {0}", ExceptionUtils.getMessage(e));
+                List<PlanEntry> entries = sortedPlanEntries(entriesNode);
+                if (entries == null) {
                     return;
                 }
                 if (entries.isEmpty()) {
                     LOG.fine("Ignoring plan update: empty entries, update={0}", update);
                     return;
                 }
-                entries = new ArrayList<>(entries);
-                entries.sort(Comparator.comparingInt(e -> priorityWeight(e.priority())));
                 // The plan renders in the slideout above the message thread
                 // (ui/PlanPanel), not as a chat bubble.
                 handler.updatePlan(entries);
             }
+
+            case "plan_update" -> renderPlanUpdate(update, handler);
+
+            case "plan_removed" -> renderPlanRemoved(update, handler);
 
             default -> {
                 LOG.warn("Received unknown ACP session update type: {0}", type);
@@ -667,6 +666,73 @@ public class StrategyRegistry implements UpdateDispatcher {
                 sb.append(pt);
             }
         }
+    }
+
+    /** Parses and priority-sorts a plan entries array; null on malformed input. */
+    private static List<PlanEntry> sortedPlanEntries(JsonNode entriesNode) {
+        if (entriesNode == null || !entriesNode.isArray()) {
+            return null;
+        }
+        try {
+            List<PlanEntry> entries = MAPPER.convertValue(
+                    entriesNode, new TypeReference<List<PlanEntry>>() {});
+            List<PlanEntry> sorted = new ArrayList<>(entries);
+            sorted.sort(Comparator.comparingInt(e -> priorityWeight(e.priority())));
+            return sorted;
+        } catch (Exception e) {
+            LOG.warn("Failed to deserialize plan entries: {0}", ExceptionUtils.getMessage(e));
+            return null;
+        }
+    }
+
+    /**
+     * Handles ACP keyed plan updates. {@code plan_update} carries a plan object with
+     * {@code type}, {@code planId} and either {@code entries} (items) or {@code content}
+     * plus optional {@code path} (markdown). Unknown shapes are ignored.
+     */
+    private static void renderPlanUpdate(SessionUpdate update, UIHandler handler) {
+        SessionUpdate.UpdateData data = update.update();
+        JsonNode payload = data != null ? data.plan() : null;
+        if (payload == null || !payload.isObject()) {
+            LOG.fine("Ignoring plan_update without a plan object, update={0}", update);
+            return;
+        }
+        String planId = payload.path("planId").asText("");
+        if (isBlank(planId)) {
+            LOG.fine("Ignoring plan_update without a planId, update={0}", update);
+            return;
+        }
+        String type = payload.path("type").asText("");
+        switch (type) {
+            case "items" -> {
+                List<PlanEntry> entries = sortedPlanEntries(payload.get("entries"));
+                if (entries == null) {
+                    LOG.fine("Ignoring plan_update items without an entries array, update={0}", update);
+                    return;
+                }
+                handler.updatePlanItems(planId, entries);
+            }
+            case "markdown" -> {
+                JsonNode contentNode = payload.get("content");
+                String content = contentNode != null && contentNode.isTextual()
+                        ? contentNode.asText() : "";
+                JsonNode pathNode = payload.get("path");
+                String path = pathNode != null && pathNode.isTextual() ? pathNode.asText() : null;
+                handler.updatePlanMarkdown(planId, content, path);
+            }
+            default -> LOG.fine("Ignoring plan_update with unsupported plan type: {0}", type);
+        }
+    }
+
+    /** Handles {@code plan_removed}: drops the keyed plan; unknown ids are ignored. */
+    private static void renderPlanRemoved(SessionUpdate update, UIHandler handler) {
+        SessionUpdate.UpdateData data = update.update();
+        String planId = data != null ? data.planId() : null;
+        if (isBlank(planId)) {
+            LOG.fine("Ignoring plan_removed without a planId, update={0}", update);
+            return;
+        }
+        handler.removePlan(planId);
     }
 
     /** Maps a priority string to a sort weight (1 = highest). */

@@ -17,6 +17,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +37,8 @@ import github.anandb.netbeans.support.Logger;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
+import github.anandb.netbeans.ui.rendering.FitEditorPane;
+import github.anandb.netbeans.ui.rendering.HtmlContentPreparer;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.components.UIUtils;
 
@@ -82,6 +85,13 @@ public class PlanPanel extends JPanel {
     private final JButton closeButton;
     /** Current entries, kept so expanding/collapsing re-renders from them. */
     private List<PlanEntry> entries = List.of();
+    private static final String LEGACY_PLAN_KEY = "\u0000legacy";
+    private final Map<String, PlanState> plans = new LinkedHashMap<>();
+    private String visiblePlanKey;
+    private String renderedPlanKey;
+    private String visibleMarkdownContent;
+    private String visibleMarkdownPath;
+    private long planOrder;
     /**
      * Plans the user closed, keyed by session id. The value is the step signature
      * (contents and priorities, not statuses), so a reload replay or a status-only
@@ -105,7 +115,7 @@ public class PlanPanel extends JPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 expanded = !expanded;
-                setEntries(entries);
+                renderVisiblePlan();
             }
         };
         header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -183,42 +193,136 @@ public class PlanPanel extends JPanel {
      * a changed plan (different steps or priorities) reopens the slideout.
      */
     public void setEntries(String sessionId, List<PlanEntry> entries) {
-        this.sessionId = sessionId;
-        List<PlanEntry> previous = this.entries;
-        this.entries = entries == null ? List.of() : List.copyOf(entries);
-        if (this.entries.isEmpty()) {
-            clear();
+        setPlanItems(sessionId, LEGACY_PLAN_KEY, entries);
+    }
+
+    /** Replaces the keyed items plan for {@code planId} (ACP plan_update type items). */
+    public void setPlanItems(String sessionId, String planId, List<PlanEntry> entries) {
+        beginUpdate(sessionId);
+        String key = planKey(planId);
+        List<PlanEntry> copy = entries == null ? List.of() : List.copyOf(entries);
+        if (copy.isEmpty()) {
+            plans.remove(key);
+            if (key.equals(visiblePlanKey)) {
+                visiblePlanKey = fallbackPlanKey();
+            }
+            renderVisiblePlan();
             return;
         }
-        String signature = planSignature(this.entries);
-        boolean dismissed = sessionId != null && signature.equals(dismissedPlans.get(sessionId));
+        plans.put(key, PlanState.items(key, copy, ++planOrder));
+        visiblePlanKey = key;
+        renderVisiblePlan();
+    }
+
+    /** Replaces the keyed markdown plan for {@code planId} (ACP plan_update type markdown). */
+    public void setPlanMarkdown(String sessionId, String planId, String content, String path) {
+        beginUpdate(sessionId);
+        String key = planKey(planId);
+        String text = content == null ? "" : content;
+        if (text.trim().isEmpty()) {
+            plans.remove(key);
+            if (key.equals(visiblePlanKey)) {
+                visiblePlanKey = fallbackPlanKey();
+            }
+            renderVisiblePlan();
+            return;
+        }
+        plans.put(key, PlanState.markdown(key, text, path, ++planOrder));
+        visiblePlanKey = key;
+        renderVisiblePlan();
+    }
+
+    /** Removes one keyed plan; unknown ids are ignored. */
+    public void removePlan(String planId) {
+        String key = planKey(planId);
+        if (plans.remove(key) == null) {
+            return;
+        }
+        if (key.equals(visiblePlanKey)) {
+            visiblePlanKey = fallbackPlanKey();
+        }
+        renderVisiblePlan();
+    }
+
+    private void beginUpdate(String newSessionId) {
+        if (this.sessionId != null && newSessionId != null
+                && !this.sessionId.equals(newSessionId)) {
+            plans.clear();
+            visiblePlanKey = null;
+            renderedPlanKey = null;
+        }
+        this.sessionId = newSessionId;
+    }
+
+    private static String planKey(String planId) {
+        return planId == null ? "" : planId;
+    }
+
+    private String fallbackPlanKey() {
+        PlanState latest = null;
+        String latestKey = null;
+        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
+            PlanState state = entry.getValue();
+            if (latest == null || state.order > latest.order) {
+                latest = state;
+                latestKey = entry.getKey();
+            }
+        }
+        return latestKey;
+    }
+
+    private void renderVisiblePlan() {
+        PlanState plan = visiblePlanKey == null ? null : plans.get(visiblePlanKey);
+        if (plan == null) {
+            entries = List.of();
+            visibleMarkdownContent = null;
+            visibleMarkdownPath = null;
+            renderedPlanKey = null;
+            expanded = false;
+            rowsPanel.removeAll();
+            rowsScroll.setVisible(false);
+            setVisible(false);
+            revalidate();
+            repaint();
+            return;
+        }
+        boolean samePlan = plan.key.equals(renderedPlanKey);
+        List<PlanEntry> previous = samePlan ? entries : List.of();
+        boolean dismissed = sessionId != null && plan.signature.equals(dismissedPlans.get(sessionId));
         if (!dismissed && sessionId != null) {
             dismissedPlans.remove(sessionId);
         }
-        int done = 0;
-        int activeIndex = -1;
-        for (int i = 0; i < this.entries.size(); i++) {
-            if (isCompleted(this.entries.get(i))) {
-                done++;
-            } else if (activeIndex < 0) {
-                activeIndex = i;
-            }
-        }
         boolean previousAllCompleted = !previous.isEmpty()
                 && previous.stream().allMatch(PlanPanel::isCompleted);
-        // The slideout opens itself when a plan with unfinished work is created
-        // (first entries) or populated further (more steps than before). It
-        // collapses when the plan becomes fully completed — including when
-        // session/load replays an unfinished snapshot before the final one. A
-        // completed plan the user expanded stays expanded on later status-only
-        // updates, and a same-size refresh preserves the user's choice.
-        if (activeIndex < 0) {
-            if (previous.isEmpty() || !previousAllCompleted) {
-                expanded = false;
+        int done = 0;
+        int activeIndex = -1;
+        if (plan.markdown) {
+            entries = List.of();
+            if (!samePlan) {
+                expanded = true;
             }
-        } else if (previous.isEmpty() || this.entries.size() > previous.size()) {
-            expanded = true;
+            visibleMarkdownContent = plan.markdownContent;
+            visibleMarkdownPath = plan.path;
+        } else {
+            entries = plan.entries;
+            visibleMarkdownContent = null;
+            visibleMarkdownPath = null;
+            for (int i = 0; i < entries.size(); i++) {
+                if (isCompleted(entries.get(i))) {
+                    done++;
+                } else if (activeIndex < 0) {
+                    activeIndex = i;
+                }
+            }
+            if (activeIndex < 0) {
+                if (previous.isEmpty() || !previousAllCompleted) {
+                    expanded = false;
+                }
+            } else if (previous.isEmpty() || entries.size() > previous.size()) {
+                expanded = true;
+            }
         }
+        renderedPlanKey = plan.key;
         ColorTheme theme = ThemeManager.getCurrentTheme();
         Color headerBg = theme.tableHeaderBackground();
         setBackground(headerBg);
@@ -232,53 +336,136 @@ public class PlanPanel extends JPanel {
         headerLabel.setFont(font);
 
         rowsPanel.removeAll();
-        int rowCount = this.entries.size();
-        for (int i = 0; i < rowCount; i++) {
-            rowsPanel.add(buildRow(this.entries.get(i), i == activeIndex, font, theme));
-            if (i < rowCount - 1) {
-                rowsPanel.add(Box.createVerticalStrut(ROW_GAP));
+        if (plan.markdown) {
+            renderMarkdownPlan(plan, theme);
+        } else {
+            int rowCount = entries.size();
+            for (int i = 0; i < rowCount; i++) {
+                rowsPanel.add(buildRow(entries.get(i), i == activeIndex, font, theme));
+                if (i < rowCount - 1) {
+                    rowsPanel.add(Box.createVerticalStrut(ROW_GAP));
+                }
             }
         }
-        int total = this.entries.size();
-        String count = " (" + done + "/" + total + ")";
-        if (expanded) {
-            setChevron("plan-chevron-down.svg", "v");
-            badgeIcon.setIcon(null);
-            headerLabel.setFullText(NbBundle.getMessage(UIBundle.class, "LBL_Plan") + count);
-            rowsScroll.setVisible(true);
-            // Size the viewport from the rows themselves, never from the scrollpane's
-            // own preferred size: that would freeze the slideout at the height of the
-            // first (often single-step) plan update. Inter-row struts count too.
-            int rowHeight = rowsPanel.getComponent(0).getPreferredSize().height;
-            int visibleRows = Math.min(rowCount, MAX_VISIBLE_ROWS);
-            int listHeight = rowHeight * visibleRows + ROW_GAP * Math.max(0, visibleRows - 1);
-            pinnedListHeight = listHeight;
-            // BoxLayout hands spare height to the scrollpane; pin the maximum
-            // too so a stretched slideout still shows at most 8 rows.
-            rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, listHeight));
-        } else {
-            setChevron("plan-chevron-right.svg", ">");
-            if (activeIndex >= 0) {
-                PlanEntry active = this.entries.get(activeIndex);
-                badgeIcon.setIcon(statusIcon(active));
-                headerLabel.setFullText(active.content() + count);
-            } else {
+        if (plan.markdown) {
+            String title = planTitle(plan.markdownContent);
+            if (expanded) {
+                setChevron("plan-chevron-down.svg", "v");
                 badgeIcon.setIcon(null);
-                headerLabel.setFullText(
-                        NbBundle.getMessage(UIBundle.class, "LBL_PlanCompleted") + count);
+                headerLabel.setFullText(title);
+                rowsScroll.setVisible(true);
+                pinnedListHeight = 0;
+                rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+            } else {
+                setChevron("plan-chevron-right.svg", ">");
+                badgeIcon.setIcon(null);
+                headerLabel.setFullText(title);
+                rowsScroll.setVisible(false);
             }
-            rowsScroll.setVisible(false);
+            progressBar.setVisible(false);
+        } else {
+            int total = entries.size();
+            String count = " (" + done + "/" + total + ")";
+            if (expanded) {
+                setChevron("plan-chevron-down.svg", "v");
+                badgeIcon.setIcon(null);
+                headerLabel.setFullText(NbBundle.getMessage(UIBundle.class, "LBL_Plan") + count);
+                rowsScroll.setVisible(true);
+                // Size the viewport from the rows themselves, never from the scrollpane's
+                // own preferred size: that would freeze the slideout at the height of the
+                // first (often single-step) plan update. Inter-row struts count too.
+                int rowHeight = rowsPanel.getComponent(0).getPreferredSize().height;
+                int visibleRows = Math.min(entries.size(), MAX_VISIBLE_ROWS);
+                int listHeight = rowHeight * visibleRows + ROW_GAP * Math.max(0, visibleRows - 1);
+                pinnedListHeight = listHeight;
+                rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, listHeight));
+            } else {
+                setChevron("plan-chevron-right.svg", ">");
+                if (activeIndex >= 0) {
+                    PlanEntry active = entries.get(activeIndex);
+                    badgeIcon.setIcon(statusIcon(active));
+                    headerLabel.setFullText(active.content() + count);
+                } else {
+                    badgeIcon.setIcon(null);
+                    headerLabel.setFullText(
+                            NbBundle.getMessage(UIBundle.class, "LBL_PlanCompleted") + count);
+                }
+                rowsScroll.setVisible(false);
+            }
+            progressBar.setFraction(done, total, theme.accent(), theme.tableBorder());
+            progressBar.getAccessibleContext().setAccessibleName(
+                    NbBundle.getMessage(UIBundle.class, "ACSN_PlanProgress", done, total));
         }
         headerLabel.setForeground(theme.foreground());
         chevron.setForeground(theme.mutedForeground());
-        progressBar.setFraction(done, total,
-                theme.accent(), theme.tableBorder());
-        progressBar.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACSN_PlanProgress", done, total));
         setVisible(!dismissed);
         revalidate();
         repaint();
-        LOG.fine("Plan slideout updated: {0} entries, {1} done, dismissed={2}", total, done, dismissed);
+        LOG.fine("Plan slideout updated: {0} entries, markdown={1}, dismissed={2}",
+                entries.size(), plan.markdown, dismissed);
+    }
+
+    private void renderMarkdownPlan(PlanState plan, ColorTheme theme) {
+        String html = HtmlContentPreparer.prepareHtml(plan.markdownContent, theme, "assistant", false);
+        FitEditorPane pane = FitEditorPane.createHtmlPane(html, theme.sunkenBackground(), "assistant", false);
+        pane.setBorder(BorderFactory.createEmptyBorder(4, PAD, 4, SCROLL_INSET_PX));
+        if (plan.path != null && !plan.path.isBlank()) {
+            pane.setToolTipText(plan.path);
+        }
+        rowsPanel.add(pane);
+    }
+
+    private static String planTitle(String markdown) {
+        String title = NbBundle.getMessage(UIBundle.class, "LBL_Plan");
+        if (markdown != null) {
+            for (String line : markdown.lines().toList()) {
+                String trimmed = line.stripLeading();
+                int level = 0;
+                while (level < trimmed.length() && trimmed.charAt(level) == '#') {
+                    level++;
+                }
+                if (level >= 1 && level <= 6 && level < trimmed.length()
+                        && Character.isWhitespace(trimmed.charAt(level))) {
+                    String heading = trimmed.substring(level).trim();
+                    if (!heading.isEmpty()) {
+                        return title + ": " + heading;
+                    }
+                }
+            }
+        }
+        return title;
+    }
+
+    private static final class PlanState {
+        final String key;
+        final boolean markdown;
+        final List<PlanEntry> entries;
+        final String markdownContent;
+        final String path;
+        final String signature;
+        final long order;
+
+        private PlanState(String key, boolean markdown, List<PlanEntry> entries,
+                String markdownContent, String path, String signature, long order) {
+            this.key = key;
+            this.markdown = markdown;
+            this.entries = entries;
+            this.markdownContent = markdownContent;
+            this.path = path;
+            this.signature = signature;
+            this.order = order;
+        }
+
+        static PlanState items(String key, List<PlanEntry> entries, long order) {
+            String steps = planSignature(entries);
+            String signature = key.equals(LEGACY_PLAN_KEY) ? steps : key + "\u0003" + steps;
+            return new PlanState(key, false, List.copyOf(entries), null, null, signature, order);
+        }
+
+        static PlanState markdown(String key, String content, String path, long order) {
+            String signature = key + "\u0003md:" + content + "\u0001" + (path == null ? "" : path);
+            return new PlanState(key, true, List.of(), content, path, signature, order);
+        }
     }
 
     /**
@@ -294,23 +481,31 @@ public class PlanPanel extends JPanel {
         }
     }
 
-    /** Hides the slideout entirely and forgets the entries. */
+    /** Hides the slideout entirely and forgets all plans (dismissals stay remembered). */
     public void clear() {
+        plans.clear();
+        visiblePlanKey = null;
+        renderedPlanKey = null;
         entries = List.of();
+        visibleMarkdownContent = null;
+        visibleMarkdownPath = null;
         expanded = false;
+        rowsPanel.removeAll();
+        rowsScroll.setVisible(false);
         setVisible(false);
         revalidate();
         repaint();
     }
 
     /**
-     * Hides the slideout until the plan changes. The dismissal is remembered for the
+     * Hides the slideout until the visible plan changes. The dismissal is remembered for the
      * current session and its step signature, so a {@code session/load} replay or a
      * status-only update does not reopen it. Entries are kept.
      */
     void hidePlan() {
-        if (sessionId != null && !entries.isEmpty()) {
-            dismissedPlans.put(sessionId, planSignature(entries));
+        PlanState plan = visiblePlanKey == null ? null : plans.get(visiblePlanKey);
+        if (sessionId != null && plan != null) {
+            dismissedPlans.put(sessionId, plan.signature);
         }
         setVisible(false);
         revalidate();

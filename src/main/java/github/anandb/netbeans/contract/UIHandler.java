@@ -32,6 +32,18 @@ public interface UIHandler {
      */
     void updatePlan(List<PlanEntry> entries);
 
+    /** Replaces one ACP keyed items plan ({@code plan_update} type items). */
+    default void updatePlanItems(String planId, List<PlanEntry> entries) {
+    }
+
+    /** Replaces one ACP keyed markdown plan ({@code plan_update} type markdown). */
+    default void updatePlanMarkdown(String planId, String content, String path) {
+    }
+
+    /** Removes one ACP keyed plan ({@code plan_removed}); unknown ids are ignored. */
+    default void removePlan(String planId) {
+    }
+
     /**
      * Shows a live status notice from the harness (goose {@code status_message}:
      * compaction progress, model loading). This is not transcript content and

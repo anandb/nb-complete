@@ -578,9 +578,15 @@ class ServerProcessLifecycle {
         // Advertise both elicitation modes: form mode renders the requested schema, url mode
         // shows the address and opens it only after the user clicks (see ADR 0051).
         caps.put("elicitation", Map.of("form", Map.of(), "url", Map.of()));
-        // Compaction and notices are reporting only: the agent compacts or advises, the
-        // plugin renders the entry/bubble. Never advertise what the dispatcher cannot render.
-        caps.put("sessionCapabilities", Map.of("compaction", Map.of(), "notices", Map.of()));
+        // Compaction, notices and boolean config options are capabilities the plugin can
+        // render: the agent compacts or advises, the plugin renders the entry/bubble/toggle.
+        // Keyed plan_update/plan_removed are advertised at the top level of the capabilities
+        // object. Never advertise what the dispatcher/UI cannot handle.
+        caps.put("sessionCapabilities", Map.of(
+                "compaction", Map.of(),
+                "notices", Map.of(),
+                "configOptions", Map.of("boolean", Map.of())));
+        caps.put("plan", Map.of());
         caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         return caps;
     }

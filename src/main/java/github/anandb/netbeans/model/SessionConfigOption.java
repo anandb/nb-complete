@@ -30,6 +30,16 @@ public record SessionConfigOption(
         }
     }
 
+    /** True when this option is an on/off toggle ({@code type: "boolean"}). */
+    public boolean isBoolean() {
+        return "boolean".equalsIgnoreCase(type);
+    }
+
+    /** Current value of a boolean option; false when absent or malformed. */
+    public boolean currentBooleanValue() {
+        return "true".equalsIgnoreCase(currentValue);
+    }
+
     /** ACP groups model rows by provider; the combos need the leaf rows only. */
     private static void flatten(SessionConfigSelectOption option,
                                 List<SessionConfigSelectOption> out) {

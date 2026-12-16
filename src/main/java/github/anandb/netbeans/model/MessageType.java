@@ -7,6 +7,10 @@ public enum MessageType {
     agent_thought_chunk,
     available_commands_update,
     plan,
+    // ACP keyed plan updates (clientCapabilities.plan): plan_update replaces one plan by id;
+    // plan_removed drops it. Rendered in the plan slideout, never as chat bubbles.
+    plan_update,
+    plan_removed,
     tool_call,
     tool_call_update,
     // Standard ACP compaction reporting: an entry per compactionId, rendered as a

@@ -10,6 +10,8 @@
 
 Hitting `Tab` when in the input text-area or pressing the small options button, will slide open the chat options panel, by default you'll see pre-configured agents for that harness, most of the harnesses also allow custom agents to be defined, pick one of the models supported by the providers you have configured, and a suitable Thinking Level, the actual levels displayed depend on the exact model selected. The button turns into a down arrow while the panel is open, click it to close the options panel. You can also use the `/agents`, `/models`, and `/level` slash commands to open these selectors.
 
+If the harness offers boolean session options (on/off capabilities reported as `configOptions` with `type: "boolean"`), they also appear in the chat options panel as checkboxes. Toggling one sends the boolean value to the harness immediately.
+
 [[Gemini CLI]] does not offer an in-session model dropdown — set <code>--model</code> in Process Arguments instead (see [[Options Panel Reference]]). [[Muse Code]] likewise has no model dropdown: its model is fixed per process via <code>muse acp --model</code>. The [[New Session Confirm Bar]] prompt omits "model" for Gemini CLI and Muse Code for the same reason.
 
 
