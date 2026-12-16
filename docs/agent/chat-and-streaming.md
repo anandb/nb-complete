@@ -335,16 +335,18 @@ divider and the input area (it must borrow space from the thread only).
 ## Standard ACP Notices
 - `clientCapabilities.sessionCapabilities` advertises both `compaction` and `notices`.
   A compliant agent sends `notice` (`severity`, `title`, `description`) as a live
-  `session/update`; `StrategyRegistry.renderNotice` renders it as an assistant-style
-  `MessageType.notice` bubble — the notice tint from `colors.json`, no avatar, full
-  width, left accent capsule by severity (info = `accent`, warning = `yellow`,
+  `session/update`; `StrategyRegistry.renderNotice` renders it as a collapsible
+  `MessageType.notice` card (`CollapsibleNoticePane`) — the notice tint from `colors.json`,
+  no avatar, full width, left accent capsule by severity (info = `accent`, warning = `yellow`,
   error = `noticeErrorAccent`). Unknown severities render as info; a notice with no
   severity (plugin-authored `ProcessedMessage.createNotice`) keeps the plain tint.
-- Title is bold and description plain: both are CommonMark backslash-escaped so
-  `**Plain text**` in a description stays literal. Raw copy text carries the unescaped
-  title and description.
-- Notices are live only: not captured into the transcript, excluded from export by the
-  `notice` role, and not merged — two identical notices open two bubbles.
+- Notice cards start collapsed under the common `System Notice` header (with an explicit
+  title when present, or a compact line count for multiline bodies and a hover tooltip preview),
+  materialize their wrapping plain-text `JTextArea` lazily on expand, respond to Expand/Collapse
+  All (`toggleAllBlocks`), and always start collapsed on session reload just like tool and
+  thought panes. Copy text stays available while collapsed and carries the unescaped plain text.
+- Notices are not captured into usage counts, excluded from export by the `notice` role,
+  and not merged — two identical notices open two bubbles.
 - Kiro's `_kiro/system/notify` still maps to the synthetic `system_notice` bubble path
   (`UIHandler.onSystemNotice`), not the standard notice route.
 
@@ -356,8 +358,11 @@ divider and the input area (it must borrow space from the thread only).
 - `<metadata>`/HTML-comment blocks and harness `<system-reminder>` blocks are always
   stripped from user text — no harness flag. `StrategyRegistry` splits the echoed
   `user_message_chunk` first, so display and export agree and the blocks never reach the
-  bubble. `<system-notice>` blocks are no longer stripped: ACP notices are first-class
-  `notice` updates (see "Standard ACP Notices").
+  bubble. Inline `<system-notice>` blocks folded into user or assistant messages
+  (`user_message_chunk`, `agent_message_chunk`, `message`, including across streaming
+  chunks) are split out right at `AcpProtocolClient` (`SystemNoticeSplitter`) into
+  separate `notice` updates before decoding so each notice renders in its own notice
+  bubble (see "Standard ACP Notices").
 - A turn that is nothing but harness blocks produces no bubble. A reminder is dropped.
 - A user bubble left empty after stripping metadata is dropped at add time in
   `ChatThreadPanel.addSingleBubble` (user text renders immediately, so this needs no

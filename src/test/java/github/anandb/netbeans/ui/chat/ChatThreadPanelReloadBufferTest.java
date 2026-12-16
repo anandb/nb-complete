@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
 
 import javax.swing.SwingUtilities;
 
@@ -188,6 +189,51 @@ class ChatThreadPanelReloadBufferTest {
                             "expanding after reload must materialize the body JTextArea");
                 }
             }
+        });
+    }
+
+    @Test
+    void noticePanesStayCollapsedOnReloadAndMaterializeOnExpand() throws Exception {
+        String rawNotice = "Background job grep-1 has completed.\nLine 2\nLine 3";
+        SwingUtilities.invokeAndWait(() -> {
+            // Even when Expand All was previously toggled on, reload starts notices collapsed.
+            panel.toggleAllBlocks(true);
+            panel.setSessionLoading(true);
+            panel.addMessage(chunk(MessageType.user_message_chunk, "nu1", "Run the search"));
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.notice)
+                    .text("Background job grep\\-1 has completed.\nLine 2\nLine 3")
+                    .rawText(rawNotice)
+                    .severity(Level.INFO)
+                    .build());
+            panel.addMessage(chunk(MessageType.agent_message_chunk, "na1", "Here are the matches."));
+            panel.flushSessionBuffer();
+        });
+
+        Awaitility.await().atMost(5, TimeUnit.SECONDS).until(() -> {
+            AtomicBoolean done = new AtomicBoolean();
+            SwingUtilities.invokeAndWait(() ->
+                    done.set(!panel.loadingBarForTest().isVisible()
+                            && messageBubblesOnEdt().size() == 3));
+            return done.get();
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            List<MessageBubble> noticeBubbles = messageBubblesOnEdt().stream()
+                    .filter(b -> "notice".equals(b.getRole()))
+                    .toList();
+            assertEquals(1, noticeBubbles.size(), "reloaded session must include the notice bubble");
+            List<BaseCollapsiblePane> panes = noticeBubbles.get(0).childPanes();
+            assertEquals(1, panes.size(), "reloaded notice must render as a collapsible pane");
+            CollapsibleNoticePane noticePane = (CollapsibleNoticePane) panes.get(0);
+            assertFalse(noticePane.isExpanded(), "notice panes must start collapsed on reload");
+            assertEquals(0, noticePane.contentPanel.getComponentCount(),
+                    "collapsed notice must not allocate a JTextArea before expansion");
+            assertEquals(rawNotice, noticePane.getContentToCopy(),
+                    "reloaded notice must keep unescaped plain text for copy while collapsed");
+            noticePane.setExpanded(true);
+            assertEquals(1, noticePane.contentPanel.getComponentCount(),
+                    "expanding a reloaded notice must materialize the body JTextArea");
         });
     }
 

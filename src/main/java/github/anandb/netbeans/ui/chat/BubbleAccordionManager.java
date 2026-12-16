@@ -27,9 +27,7 @@ class BubbleAccordionManager {
 
     public void setExpanded(boolean expanded) {
         for (Component c : segments.getComponents()) {
-            if (c instanceof CollapsibleToolPane pane) {
-                pane.setExpanded(expanded);
-            } else if (c instanceof CollapsibleActivityPane pane) {
+            if (c instanceof BaseCollapsiblePane pane && !(c instanceof CollapsibleCodePane)) {
                 pane.setExpanded(expanded);
             }
         }
@@ -37,12 +35,8 @@ class BubbleAccordionManager {
 
     public void toggleAllBlocks(boolean expanded) {
         for (Component c : segments.getComponents()) {
-            if (c instanceof CollapsibleCodePane codePane) {
-                codePane.setExpanded(expanded);
-            } else if (c instanceof CollapsibleToolPane toolPane) {
-                toolPane.setExpanded(expanded);
-            } else if (c instanceof CollapsibleActivityPane activityPane) {
-                activityPane.setExpanded(expanded);
+            if (c instanceof BaseCollapsiblePane pane) {
+                pane.setExpanded(expanded);
             }
         }
     }

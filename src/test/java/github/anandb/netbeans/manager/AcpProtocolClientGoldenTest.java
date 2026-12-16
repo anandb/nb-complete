@@ -6,7 +6,10 @@ import static github.anandb.netbeans.json.Json.toJsonNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.anandb.netbeans.contract.UIHandler;
+import github.anandb.netbeans.manager.strategy.StrategyRegistry;
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.SteerEchoes;
@@ -26,6 +29,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -278,5 +283,86 @@ class AcpProtocolClientGoldenTest {
 
         assertEquals(List.of("r-msg-1", "r-msg-2"), messageIds,
             "both neighbors of the garbage must decode, in order");
+    }
+
+    @Test
+    void systemNoticeCombinedWithStreamingMessagesIsSplitIntoNoticeUpdates() throws Exception {
+        List<SessionUpdate> decoded = new CopyOnWriteArrayList<>();
+        client.onNotification("session/update", params -> {
+            SessionUpdate update = SessionUpdateDecoder.decode(params);
+            if (update != null) {
+                decoded.add(update);
+            }
+        });
+
+        String stream = String.join("\n",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-notice\","
+                        + "\"update\":{\"sessionUpdate\":\"user_message_chunk\",\"messageId\":\"u1\","
+                        + "\"content\":{\"type\":\"text\",\"text\":\"its common enough<system-notice>\\n"
+                        + "Background job grep-1 completed.\\n</system-notice>\"}}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-notice\","
+                        + "\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"messageId\":\"a1\","
+                        + "\"content\":{\"type\":\"text\",\"text\":\"Sure, <sys\"}}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-notice\","
+                        + "\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"messageId\":\"a1\","
+                        + "\"content\":{\"type\":\"text\",\"text\":\"tem-notice>Heads up</system-notice>Let's check.\"}}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-notice\","
+                        + "\"sessionUpdate\":\"end_turn\"}}");
+        server.sendToClient(stream);
+        awaitCount(decoded::size, 6);
+
+        assertEquals(List.of(
+                MessageType.user_message_chunk,
+                MessageType.notice,
+                MessageType.agent_message_chunk,
+                MessageType.notice,
+                MessageType.agent_message_chunk,
+                MessageType.end_turn),
+                decoded.stream().map(u -> u.update().type()).toList());
+
+        UIHandler handler = Mockito.mock(UIHandler.class);
+        StrategyRegistry registry = new StrategyRegistry();
+        StrategyRegistry.invalidateSession("s-notice");
+        for (SessionUpdate u : decoded) {
+            if (u.update().type() != MessageType.end_turn) {
+                registry.handle(u, handler);
+            }
+        }
+        ArgumentCaptor<ProcessedMessage> captor = ArgumentCaptor.forClass(ProcessedMessage.class);
+        Mockito.verify(handler, Mockito.times(5)).displayMessage(captor.capture());
+        List<ProcessedMessage> displayed = captor.getAllValues();
+        assertEquals(List.of("user", "notice", "assistant", "notice", "assistant"),
+                displayed.stream().map(pm -> pm.messageType().roleName()).toList());
+        assertEquals("its common enough", displayed.get(0).text());
+        assertEquals("Background job grep-1 completed.", displayed.get(1).rawText());
+        assertEquals("Sure, ", displayed.get(2).text());
+        assertEquals("Heads up", displayed.get(3).rawText());
+        assertEquals("Let's check.", displayed.get(4).text());
+    }
+
+    @Test
+    void promptResponseFlushesPendingSystemNoticePrefixBeforeCompletion() throws Exception {
+        List<String> texts = new CopyOnWriteArrayList<>();
+        client.onNotification("session/update", params -> {
+            SessionUpdate update = SessionUpdateDecoder.decode(params);
+            if (update != null && update.content() != null && update.content().has("text")) {
+                texts.add(update.content().get("text").asText());
+            }
+        });
+
+        CompletableFuture<JsonNode> promptFuture = client.sendRequest("session/prompt",
+                Map.of("sessionId", "s-flush", "prompt", List.of()), 5, TimeUnit.SECONDS);
+        JsonNode req = server.readFromClient();
+        long id = req.get("id").asLong();
+
+        server.sendToClient(
+                "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-flush\","
+                        + "\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"messageId\":\"a1\","
+                        + "\"content\":{\"type\":\"text\",\"text\":\"check <sys\"}}}}\n"
+                        + "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"result\":{\"stopReason\":\"end_turn\"}}");
+
+        JsonNode result = promptFuture.get(5, TimeUnit.SECONDS);
+        assertEquals("end_turn", result.get("stopReason").asText());
+        assertEquals(List.of("check ", "<sys"), texts);
     }
 }

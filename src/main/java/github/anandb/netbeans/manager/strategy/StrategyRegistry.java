@@ -985,6 +985,7 @@ public class StrategyRegistry implements UpdateDispatcher {
                 .messageType(MessageType.notice)
                 .text(markdown.toString())
                 .rawText(raw)
+                .toolTitle(isNotBlank(title) ? title : null)
                 .severity(severity)
                 .build();
         handler.displayMessage(notice);

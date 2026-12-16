@@ -17,6 +17,7 @@ import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
 
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.apache.commons.lang3.StringUtils.length;
 
 /**
@@ -81,7 +82,9 @@ final class SessionLoadBuffer {
         if (pm == null || pm.isIgnorable()) {
             return;
         }
-        String text = pm.text() == null ? "" : pm.text();
+        String text = pm.messageType() == MessageType.notice && isNotBlank(pm.rawText())
+                ? pm.rawText()
+                : (pm.text() == null ? "" : pm.text());
         String role = pm.messageType().roleName();
 
         if (pm.messageId() != null) {

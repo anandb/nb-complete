@@ -213,7 +213,7 @@ public class MessageBubble extends JPanel implements Scrollable {
                     p.setBorder(new EmptyBorder(BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD));
                     this.bubble = p;
                 }
-            case "assistant", "notice" -> {
+            case "assistant" -> {
                     RoundedPanel p = new RoundedPanel(BUBBLE_RADIUS);
                     p.setLayout(new BorderLayout());
                     p.setBorder(new EmptyBorder(BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD, BUBBLE_PAD));
@@ -235,12 +235,8 @@ public class MessageBubble extends JPanel implements Scrollable {
             (expanded, full) -> {
                 if (!full) {
                     for (Component c : segments.getComponents()) {
-                        if (c instanceof CollapsibleCodePane codePane) {
-                            codePane.setExpanded(expanded);
-                        } else if (c instanceof CollapsibleToolPane toolPane) {
-                            toolPane.setExpanded(expanded);
-                        } else if (c instanceof CollapsibleActivityPane activityPane) {
-                            activityPane.setExpanded(expanded);
+                        if (c instanceof BaseCollapsiblePane pane) {
+                            pane.setExpanded(expanded);
                         }
                     }
                     revalidate();
@@ -254,7 +250,8 @@ public class MessageBubble extends JPanel implements Scrollable {
             segments, this.text
         );
 
-        this.contentRenderer = new BubbleContentRenderer(segments, this.text, role, codeStates, this.streamer);
+        this.contentRenderer = new BubbleContentRenderer(segments, this.text, role, codeStates, this.streamer,
+                severity);
         this.accordionManager = new BubbleAccordionManager(segments);
 
         if ("assistant".equals(role) && streaming) {

@@ -104,7 +104,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         super(radius);
         this.expanded = expandedByDefault;
         this.defaultAccent = defaultAccent;
-        this.isThinking = title.toUpperCase().contains("THINKING");
+        this.isThinking = isThinkingTitle(title);
 
         setLayout(new BorderLayout());
         setOpaque(false);
@@ -440,7 +440,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             return;
         }
 
-        String stripped = ToolPrefixPattern.stripPrefix(rawTitle);
+        String stripped = normalizeHeaderTitle(rawTitle);
 
         if (stripped.isEmpty() || "Tool".equalsIgnoreCase(stripped) || "Tool Call".equalsIgnoreCase(stripped)) {
             headerLabel.setText(CollapsibleHeaderRenderer.formatTitle(rawTitle));
@@ -483,9 +483,19 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
     }
 
     public void setTitle(String title) {
-        this.isThinking = title.toUpperCase().contains("THINKING");
+        this.isThinking = isThinkingTitle(title);
         setupTitleLabels(title);
         applyTitleElision();
+    }
+
+    /** True when the raw title represents a thinking/reasoning pane. */
+    protected boolean isThinkingTitle(String title) {
+        return title != null && title.toUpperCase().contains("THINKING");
+    }
+
+    /** Normalizes a raw title before header tag parsing. */
+    protected String normalizeHeaderTitle(String rawTitle) {
+        return ToolPrefixPattern.stripPrefix(rawTitle);
     }
 
     /**

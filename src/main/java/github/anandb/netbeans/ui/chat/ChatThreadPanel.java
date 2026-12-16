@@ -424,8 +424,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     private void processMessageOnEDT(ProcessedMessage pm, boolean replay) {
-        String text = pm.text();
-        if (text == null) text = "";
+        String text = displayTextFor(pm);
         final String role = pm.messageType().roleName();
         // Capture scroll position BEFORE any mutations (stopStreaming, addSingleBubble, etc.)
         boolean wasAtBottom = scrollController.isAtBottom();
@@ -686,7 +685,8 @@ public class ChatThreadPanel extends JPanel {
         bubble.setGeneratedMessageId(generatedId);
         if (deferHtml) {
             viewportBubbleFinalizer.track(bubble);
-        } else if (!streaming && allBlocksExpanded && type.isAssistant()) {
+        } else if (!streaming && allBlocksExpanded
+                && (type.isAssistant() || (type == MessageType.notice && !isBatchMode))) {
             bubble.toggleAllBlocks(true);
         }
 
@@ -1594,8 +1594,7 @@ public class ChatThreadPanel extends JPanel {
             for (; offset[0] < end; offset[0]++) {
                 ProcessedMessage pm = toRender.get(offset[0]);
                 if (pm.isIgnorable()) continue;
-                String text = pm.text();
-                if (text == null) text = "";
+                String text = displayTextFor(pm);
                 // Replace first user message if it matches critical rules verbatim, or drop it
                 // when a live startup card already marks the startup prompt for this session.
                 if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
@@ -1677,11 +1676,19 @@ public class ChatThreadPanel extends JPanel {
         }
     }
 
+    /** Plain text for collapsible notice cards (avoiding markdown escapes); normal text otherwise. */
+    private static String displayTextFor(ProcessedMessage pm) {
+        if (pm.messageType() == MessageType.notice && !isBlank(pm.rawText())) {
+            return pm.rawText();
+        }
+        return pm.text() == null ? "" : pm.text();
+    }
+
     /**
      * Texts of the messages the next render batch will draw whose markdown the EDT would parse.
-     * User bubbles render into a plain text area, tool/thought bubbles append their text, and
-     * reloaded assistant bubbles defer HTML until visible in the viewport, so only errors, info
-     * and notices go through the markdown renderer during chunked reload.
+     * User bubbles render into a plain text area, tool/thought/notice panes render plain text on
+     * expand, and reloaded assistant bubbles defer HTML until visible in the viewport, so only
+     * errors and info go through the markdown renderer during chunked reload.
      */
     private static List<String> warmableTexts(List<ProcessedMessage> toRender, int from, int to) {
         List<String> texts = new ArrayList<>(Math.max(0, to - from));
@@ -1692,7 +1699,7 @@ public class ChatThreadPanel extends JPanel {
             }
             String role = pm.messageType().roleName();
             if ("user".equals(role) || "assistant".equals(role)
-                    || "tool".equals(role) || "thought".equals(role)) {
+                    || "tool".equals(role) || "thought".equals(role) || "notice".equals(role)) {
                 continue;
             }
             String text = pm.text();

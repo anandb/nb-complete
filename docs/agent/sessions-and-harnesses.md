@@ -128,8 +128,9 @@ transient; the lost-turn (`unknown_execution`) and `-32601` exclusions are uncha
 OMP also folds harness-injected `<system-reminder>` blocks into the user turn and replays
 them as `user_message_chunk` on `session/load`. Those blocks are stripped from every
 harness's user text: a mixed echo keeps only the typed text and a reminder-only turn is
-dropped. `<system-notice>` blocks are not stripped; standard ACP notices arrive as their
-own update and render as notice bubbles.
+dropped. Inline `<system-notice>` blocks combined with user or assistant messages are
+split out at `AcpProtocolClient` (`SystemNoticeSplitter`) into separate `notice` updates
+and render as notice bubbles.
 
 ## ACP Server Working Directory (Experimental)
 

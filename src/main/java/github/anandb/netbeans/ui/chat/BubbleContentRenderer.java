@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 import java.util.regex.Matcher;
 
 import javax.swing.JPanel;
@@ -51,6 +52,7 @@ class BubbleContentRenderer {
     private final String role;
     private final ArrayList<CollapsibleState> codeStates;
     private final BubbleStreamer streamer;
+    private final Level severity;
     /** Last text length we rendered. Used to short-circuit re-renders when text
      *  is unchanged (e.g. toggleAllBlocks calls updateContent without text delta). */
     private int lastRenderedTextLength = -1;
@@ -76,11 +78,18 @@ class BubbleContentRenderer {
 
     BubbleContentRenderer(JPanel segments, StringBuilder text, String role,
                           ArrayList<CollapsibleState> codeStates, BubbleStreamer streamer) {
+        this(segments, text, role, codeStates, streamer, null);
+    }
+
+    BubbleContentRenderer(JPanel segments, StringBuilder text, String role,
+                          ArrayList<CollapsibleState> codeStates, BubbleStreamer streamer,
+                          Level severity) {
         this.segments = segments;
         this.text = text;
         this.role = role;
         this.codeStates = codeStates;
         this.streamer = streamer;
+        this.severity = severity;
     }
 
     void setFontSizeOverride(int size) {
@@ -160,6 +169,23 @@ class BubbleContentRenderer {
         handleToolThoughtContent(theme, expanded, toolTitle);
     }
 
+    private void handleNoticeContent(boolean expanded, String toolTitle) {
+        String displayContent = text.toString();
+        String title = CollapsibleNoticePane.buildHeaderTitle(toolTitle, displayContent);
+        if (segments.getComponentCount() > 0) {
+            Component first = segments.getComponent(0);
+            if (first instanceof CollapsibleNoticePane pane) {
+                pane.setTitle(title);
+                pane.setContent(displayContent);
+                pane.setExpanded(expanded);
+                return;
+            }
+            segments.removeAll();
+        }
+        CollapsibleNoticePane pane = new CollapsibleNoticePane(title, displayContent, severity, expanded);
+        segments.add(pane);
+    }
+
     void updateContent(ColorTheme theme, boolean expanded, String toolTitle) {
         long start = System.nanoTime();
         updateContentInternal(theme, expanded, toolTitle);
@@ -173,6 +199,11 @@ class BubbleContentRenderer {
     private void updateContentInternal(ColorTheme theme, boolean expanded, String toolTitle) {
         if ("tool".equals(role) || "thought".equals(role)) {
             handleToolThoughtContent(theme, expanded, toolTitle);
+            return;
+        }
+
+        if ("notice".equals(role)) {
+            handleNoticeContent(expanded, toolTitle);
             return;
         }
 

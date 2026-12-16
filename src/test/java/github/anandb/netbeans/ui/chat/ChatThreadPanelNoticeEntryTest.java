@@ -14,7 +14,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Standard ACP notices render as assistant-style notice bubbles (notice role, notice
@@ -54,6 +57,69 @@ class ChatThreadPanelNoticeEntryTest {
                 "a plugin notice without a severity keeps the plain tint");
         assertNull(BubbleThemeApplier.noticeAccent(theme, Level.OFF),
                 "Level.OFF keeps the plain tint");
+    }
+
+    @Test
+    void noticesStartCollapsedMaterializeOnExpandAndFollowToggleAll() throws Exception {
+        String body = "Background job grep-1 has completed.\nLine 2 of output.\nLine 3 of output.";
+        SwingUtilities.invokeAndWait(() -> panel.addMessage(new ProcessedMessage.Builder()
+                .messageType(MessageType.notice)
+                .text("escaped")
+                .rawText(body)
+                .severity(Level.INFO)
+                .build()));
+        flushEdt();
+
+        List<MessageBubble> notices = bubbles();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(1, notices.size());
+            MessageBubble bubble = notices.get(0);
+            assertEquals(1, bubble.childPanes().size(), "notice must render inside a collapsible pane");
+            CollapsibleNoticePane pane = assertInstanceOf(CollapsibleNoticePane.class, bubble.childPanes().get(0));
+            assertFalse(pane.isExpanded(), "notice must start collapsed by default");
+            assertEquals(0, pane.contentPanel.getComponentCount(),
+                    "collapsed notice must not allocate a JTextArea before expansion");
+            assertEquals(body, pane.getContentToCopy(), "copy text must use unescaped plain text");
+
+            pane.setExpanded(true);
+            assertTrue(pane.isExpanded());
+            assertEquals(1, pane.contentPanel.getComponentCount(),
+                    "expanding notice must materialize its body JTextArea");
+
+            panel.toggleAllBlocks(false);
+            assertFalse(pane.isExpanded(), "Collapse All must collapse notice panes");
+
+            panel.toggleAllBlocks(true);
+            assertTrue(pane.isExpanded(), "Expand All must expand notice panes");
+        });
+    }
+
+    @Test
+    void noticeHeaderUsesCommonSystemNoticeLabelWithOptionalTitleOrLineCount() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CollapsibleNoticePane explicit = new CollapsibleNoticePane(
+                    CollapsibleNoticePane.buildHeaderTitle("Thinking tool warning", "Body line"),
+                    "Body line", Level.WARNING, false);
+            assertFalse(explicit.isThinking, "notice title containing 'thinking' must not become a thinking pane");
+            assertEquals("System Notice", explicit.headerLabel.getText());
+            assertEquals(" Thinking tool warning", explicit.paramLabel.getText(),
+                    "notice title containing 'tool' must not be stripped by ToolPrefixPattern");
+
+            String multiLine = "\n\nBackground job grep-1 completed.\nLine 2\nLine 3";
+            CollapsibleNoticePane multi = new CollapsibleNoticePane(
+                    CollapsibleNoticePane.buildHeaderTitle(null, multiLine),
+                    multiLine, Level.INFO, false);
+            assertEquals("System Notice", multi.headerLabel.getText());
+            assertEquals(" (3 lines)", multi.paramLabel.getText());
+            assertEquals("Background job grep-1 completed.", multi.header.getToolTipText());
+
+            CollapsibleNoticePane single = new CollapsibleNoticePane(
+                    CollapsibleNoticePane.buildHeaderTitle(null, "queue drained"),
+                    "queue drained", Level.INFO, false);
+            assertEquals("System Notice", single.headerLabel.getText());
+            assertNull(single.paramLabel);
+            assertEquals("queue drained", single.header.getToolTipText());
+        });
     }
 
     private void addNotice(String text, Level severity) throws Exception {

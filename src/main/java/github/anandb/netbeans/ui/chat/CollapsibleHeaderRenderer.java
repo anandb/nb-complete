@@ -49,6 +49,7 @@ final class CollapsibleHeaderRenderer {
             case "skill" -> NbBundle.getMessage(UIBundle.class, "LBL_TagSkill");
             case "context" -> NbBundle.getMessage(UIBundle.class, "LBL_TagContext");
             case "mcp" -> NbBundle.getMessage(UIBundle.class, "LBL_TagMcp");
+            case "notice" -> NbBundle.getMessage(UIBundle.class, "LBL_TagNotice");
             case "other" -> NbBundle.getMessage(UIBundle.class, "LBL_TagOther");
             case "think" -> NbBundle.getMessage(UIBundle.class, "LBL_TagThink");
             default -> null;

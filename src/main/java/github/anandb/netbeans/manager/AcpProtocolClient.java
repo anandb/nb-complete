@@ -108,6 +108,9 @@ public class AcpProtocolClient implements Closeable {
     private final InputStream inputStream;
     private final Map<Long, CompletableFuture<JsonNode>> pendingRequests = new ConcurrentHashMap<>();
     private final Map<Long, Long> requestIdleTimeouts = new ConcurrentHashMap<>();
+    /** Tracks in-flight streamed-turn requests (prompt/load/resume) by id -> sessionId so pending buffers flush before completion. */
+    private final Map<Long, String> turnRequestSessions = new ConcurrentHashMap<>();
+    private final SystemNoticeSplitter noticeSplitter = new SystemNoticeSplitter();
 
     private final Map<String, Consumer<JsonNode>> notificationListeners = new ConcurrentHashMap<>();
     private final Map<String, RequestHandler> requestHandlers = new ConcurrentHashMap<>();
@@ -190,12 +193,15 @@ public class AcpProtocolClient implements Closeable {
         if (timeout > 0 && unit != null) {
             requestIdleTimeouts.put(id, unit.toNanos(timeout));
         }
+        if (isStreamedTurnMethod(method)) {
+            String sid = extractSessionId(params);
+            turnRequestSessions.put(id, sid != null ? sid : "");
+        }
 
         // Re-check closed after put — if close() drained the map between
         // our top-level guard and this put, remove the orphaned future.
         if (closed.get()) {
-            pendingRequests.remove(id);
-            requestIdleTimeouts.remove(id);
+            clearPendingRequest(id);
             future.completeExceptionally(new IOException("Client closed"));
             return future;
         }
@@ -210,8 +216,7 @@ public class AcpProtocolClient implements Closeable {
         try {
             json = MAPPER.writeValueAsString(request);
         } catch (IOException e) {
-            pendingRequests.remove(capturedId);
-            requestIdleTimeouts.remove(capturedId);
+            clearPendingRequest(capturedId);
             LOG.severe("Failed to serialize request method={0}, id={1}", method, capturedId, e);
             future.completeExceptionally(e);
             return future;
@@ -219,8 +224,7 @@ public class AcpProtocolClient implements Closeable {
         try {
             CompletableFuture.runAsync(() -> {
                 if (closed.get()) {
-                    pendingRequests.remove(capturedId);
-                    requestIdleTimeouts.remove(capturedId);
+                    clearPendingRequest(capturedId);
                     future.completeExceptionally(new IOException("Client closed"));
                     return;
                 }
@@ -229,8 +233,7 @@ public class AcpProtocolClient implements Closeable {
                     LOG.fine("[ACP] Sending request: {0}", method);
                     synchronized (writer) {
                         if (closed.get()) {
-                            pendingRequests.remove(capturedId);
-                            requestIdleTimeouts.remove(capturedId);
+                            clearPendingRequest(capturedId);
                             future.completeExceptionally(new IOException("Client closed"));
                             return;
                         }
@@ -244,16 +247,14 @@ public class AcpProtocolClient implements Closeable {
                     LOG.info("[ACP] Request {0} (id={1}) sent in {2}ms", method, capturedId, sendMs);
                     wireLogger.log(json);
                 } catch (IOException e) {
-                    pendingRequests.remove(capturedId);
-                    requestIdleTimeouts.remove(capturedId);
+                    clearPendingRequest(capturedId);
                     LOG.severe("IOException sending request method={0}, id={1}", method, capturedId, e);
                     future.completeExceptionally(e);
                     notifyConnectionError(e);
                 }
             }, writeExecutor);
         } catch (RejectedExecutionException e) {
-            pendingRequests.remove(capturedId);
-            requestIdleTimeouts.remove(capturedId);
+            clearPendingRequest(capturedId);
             future.completeExceptionally(rejectedWrite(e));
         }
 
@@ -393,6 +394,7 @@ public class AcpProtocolClient implements Closeable {
         for (Long id : toFail) {
             CompletableFuture<JsonNode> future = pendingRequests.remove(id);
             requestIdleTimeouts.remove(id);
+            turnRequestSessions.remove(id);
             if (future != null) {
                 LOG.warn("Request id={0} exceeded idle timeout, failing it.", id);
                 future.completeExceptionally(new TimeoutException("Request idle timeout exceeded"));
@@ -475,9 +477,13 @@ public class AcpProtocolClient implements Closeable {
             } else if (idNode.isNumber()) {
                 // Response to Outgoing Request — our own ids are numeric.
                 long id = idNode.asLong();
+                String turnSession = turnRequestSessions.remove(id);
                 CompletableFuture<JsonNode> future = pendingRequests.remove(id);
                 requestIdleTimeouts.remove(id);
                 if (future != null) {
+                    if (turnSession != null) {
+                        flushPendingNotices(turnSession);
+                    }
                     if (node.has("error")) {
                         JsonNode errNode = node.get("error");
                         String errMsg = errNode.has("message") ? errNode.get("message").asText() : errNode.toString();
@@ -514,16 +520,67 @@ public class AcpProtocolClient implements Closeable {
             }
             Consumer<JsonNode> listener = notificationListeners.get(method);
             if (listener != null) {
-                try {
-                    listener.accept(params);
-                } catch (Exception e) {
-                    LOG.warn("Notification handler error for method: {0}", method, e);
+                if ("session/update".equals(method)) {
+                    deliverNotifications(listener, noticeSplitter.process(params), method);
+                } else {
+                    deliverNotification(listener, params, method);
                 }
             } else {
                 LOG.fine("No listener for notification method: {0}", method);
             }
         } else {
             LOG.fine("Received unknown JSON payload: {0}", node);
+        }
+    }
+
+    private void clearPendingRequest(long id) {
+        pendingRequests.remove(id);
+        requestIdleTimeouts.remove(id);
+        turnRequestSessions.remove(id);
+    }
+
+    private static boolean isStreamedTurnMethod(String method) {
+        return "session/prompt".equals(method)
+                || "session/load".equals(method)
+                || "session/resume".equals(method);
+    }
+
+    private static String extractSessionId(Object params) {
+        if (params instanceof Map<?, ?> map) {
+            Object sid = map.get("sessionId");
+            return sid instanceof String s ? s : null;
+        }
+        if (params instanceof JsonNode node) {
+            JsonNode sid = node.get("sessionId");
+            return sid != null && sid.isTextual() ? sid.asText() : null;
+        }
+        return null;
+    }
+
+    private void flushPendingNotices(String turnSession) {
+        List<JsonNode> flushed = turnSession.isEmpty()
+                ? noticeSplitter.flushAll()
+                : noticeSplitter.flushSession(turnSession);
+        if (flushed.isEmpty()) {
+            return;
+        }
+        Consumer<JsonNode> listener = notificationListeners.get("session/update");
+        if (listener != null) {
+            deliverNotifications(listener, flushed, "session/update");
+        }
+    }
+
+    private static void deliverNotifications(Consumer<JsonNode> listener, List<JsonNode> items, String method) {
+        for (JsonNode item : items) {
+            deliverNotification(listener, item, method);
+        }
+    }
+
+    private static void deliverNotification(Consumer<JsonNode> listener, JsonNode params, String method) {
+        try {
+            listener.accept(params);
+        } catch (Exception e) {
+            LOG.warn("Notification handler error for method: {0}", method, e);
         }
     }
 
@@ -751,6 +808,8 @@ public class AcpProtocolClient implements Closeable {
         notifyDisconnection();
         pendingRequests.clear();
         requestIdleTimeouts.clear();
+        turnRequestSessions.clear();
+        noticeSplitter.clear();
         notificationListeners.clear();
         requestHandlers.clear();
     }
