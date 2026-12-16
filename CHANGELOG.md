@@ -43,6 +43,10 @@
   MCP servers as wrapping chips beside a hollow dot (fixing clipped server lists), marks
   **Startup prompt sent**, folds in any agent startup banner (context files and extensions, also
   fixing multiline banner-label parsing), and settles to **Session ready**.
+- **Suggest a session title from the rename dialog**: the rename dialog centers its button row
+  and adds a gold **Suggest** button with a colorful wand icon. It sends the `/title` command
+  without touching the composer draft, so the agent suggests and applies a title for the current
+  session.
 
 ### Changed
 - **Compaction progress in the chat thread**: a compaction run now renders as one

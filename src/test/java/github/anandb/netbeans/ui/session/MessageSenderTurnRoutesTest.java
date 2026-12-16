@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -78,6 +79,7 @@ class MessageSenderTurnRoutesTest {
     private StatusController statusController;
     private AttachmentManager attachments;
     private ProcessControl proc;
+    private SlashCommandInterceptor interceptor;
     private SessionControl sessionControl;
     private MessageQueueManager queue;
     private MessageSender sender;
@@ -110,7 +112,7 @@ class MessageSenderTurnRoutesTest {
 
         proc = mock(ProcessControl.class);
         when(proc.sendMessage(anyString(), anyString(), any(), any())).thenReturn(new CompletableFuture<>());
-        SlashCommandInterceptor interceptor = mock(SlashCommandInterceptor.class);
+        interceptor = mock(SlashCommandInterceptor.class);
         when(interceptor.intercept(anyString(), any())).thenReturn(CompletableFuture.completedFuture(false));
         when(proc.getSlashCommandInterceptor()).thenReturn(interceptor);
         inject("processService", (ProcessService) () -> proc);
@@ -139,6 +141,21 @@ class MessageSenderTurnRoutesTest {
 
     private void drainEdt() throws Exception {
         SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    @Test
+    void titleCommandInterceptsTitleWithoutClearingComposerDraft() throws Exception {
+        session(true);
+        input.append("keep this draft");
+        when(interceptor.intercept(eq("/title"), any()))
+                .thenReturn(CompletableFuture.completedFuture(true));
+
+        sender.sendTitleCommand();
+
+        verify(interceptor).intercept(eq("/title"), any());
+        assertEquals("keep this draft", input.toString());
+        verify(inputArea, never()).setText("");
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
     }
 
     @Test

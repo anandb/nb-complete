@@ -563,17 +563,14 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
 
         String currentTitle = selectedIdToTitle(selectedItem.session());
-        NotifyDescriptor.InputLine input = new NotifyDescriptor.InputLine(
-            NbBundle.getMessage(UIBundle.class, "MSG_EnterTitle"),
-            NbBundle.getMessage(UIBundle.class, "HINT_RenameSession")
-        );
-        input.setInputText(currentTitle);
-        Object result = DialogDisplayer.getDefault().notify(input);
-        if (result == NotifyDescriptor.OK_OPTION) {
-            String newTitle = input.getInputText();
-            if (isNotBlank(newTitle)) {
-                sessionService.get().renameSession(currentId, newTitle.trim());
+        RenameSessionDialog.Result result = RenameSessionDialog.prompt(this, currentTitle);
+        if (result.choice() == RenameSessionDialog.Choice.SUGGEST) {
+            if (messageSender != null) {
+                messageSender.sendTitleCommand();
             }
+        } else if (result.choice() == RenameSessionDialog.Choice.RENAME
+                && isNotBlank(result.title())) {
+            sessionService.get().renameSession(currentId, result.title().trim());
         }
     }
 

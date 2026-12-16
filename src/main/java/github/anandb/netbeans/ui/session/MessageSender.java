@@ -169,6 +169,11 @@ public class MessageSender {
         sendMessage("/compact", true);
     }
 
+    /** Sends /title without placing it in or clearing the user's composer draft. */
+    public void sendTitleCommand() {
+        sendMessage("/title", true);
+    }
+
     private void sendMessage(String text, boolean preserveComposer) {
         if (!verifyPlatformServices()) {
             return;
@@ -252,7 +257,6 @@ public class MessageSender {
             CompletableFuture<Boolean> handled = interceptor.intercept(text, Lookup.getDefault());
             if (handled != null && handled.isDone() && !handled.isCompletedExceptionally()
                     && Boolean.TRUE.equals(handled.join())) {
-                inputArea.setText("");
                 return new SlashRouting(true, null);
             }
         }
