@@ -1,7 +1,7 @@
 package github.anandb.netbeans.ui.mdproject;
 
 import java.io.IOException;
-import java.net.URL;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.prefs.PreferenceChangeListener;
 
@@ -10,23 +10,24 @@ import javax.swing.SwingUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.modules.OnStart;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.platform.PrefStore;
 
 /**
  * Keeps the <em>Markdown Project</em> entry in the New Project wizard in step with
  * <em>Enable Markdown Project Type</em>.
  *
- * <p>The wizard entry is created in the writable user layer instead of {@code layer.xml}, because a
- * module-layer file cannot be removed at runtime — a disabled project type would still be listed in
- * the wizard. Creating it here means switching the option off deletes the entry and switching it
- * back on restores it, without an IDE restart.</p>
+ * <p>The wizard entry is served in memory through {@link MarkdownProjectLayer} rather than
+ * {@code layer.xml} or {@code FileUtil.getConfigRoot()}: switching the option off unmounts the
+ * dynamic layer without an IDE restart, and uninstalling the plugin leaves zero files behind in the
+ * user's {@code config/} directory. Any legacy entry written to {@code config/} by an older release
+ * is removed while the dynamic layer is inactive so {@code MultiFileSystem} deletes it cleanly
+ * without writing {@code *_hidden} mask files.</p>
  */
 @OnStart
 public final class MarkdownProjectTemplate implements Runnable {
@@ -38,38 +39,55 @@ public final class MarkdownProjectTemplate implements Runnable {
     /** Layers the wizard iterates; the name is arbitrary but stable. */
     static final String ENTRY = "github-anandb-netbeans-ui-mdproject-MdProjectWizardIterator.instance";
 
-    private static final String ICON = "github/anandb/netbeans/ui/icons/mdproject.svg";
-    private static final String DESCRIPTION_URL =
-            "nbresloc:/github/anandb/netbeans/ui/mdproject/MdProjectDescription.html";
-
     /**
-     * Serialises the layer edits, and keeps them ordered: {@link #apply()}'s EDT branch must not
+     * Serialises the layer updates, and keeps them ordered: {@link #apply()}'s EDT branch must not
      * use the unlimited-parallelism default processor, or a quick disable/enable double-toggle
-     * could land remove after create and leave the entry deleted while the preference says on.
+     * could land disable after enable and leave the entry unmounted while the preference says on.
      */
-    private static final RequestProcessor LAYER_EDITS =
+    static final RequestProcessor LAYER_EDITS =
             new RequestProcessor("Markdown project wizard entry", 1);
 
-    /** The lock a create and a remove can never slip through at the same time. */
+    /** Guards legacy userdir cleanup, dynamic layer toggles, and listener registration. */
     private static final Object LOCK = new Object();
 
-    private final PreferenceChangeListener listener = evt -> {
+    private static final PreferenceChangeListener LISTENER = evt -> {
         if (PreferenceKeys.ACTIONS_MARKDOWN_PROJECT.equals(evt.getKey())) {
             apply();
         }
     };
 
+    private static PrefStore registeredStore;
+
     @Override
     public void run() {
         apply();
-        PlatformBridge.prefStoreSafe().addChangeListener(listener);
+        registerListener(PlatformBridge.prefStoreSafe());
     }
 
-    /** Adds or removes the wizard entry for the current setting. Safe to call repeatedly. */
+    static void registerListener(PrefStore store) {
+        if (store == null) {
+            return;
+        }
+        synchronized (LOCK) {
+            if (registeredStore == store) {
+                return;
+            }
+            if (registeredStore != null) {
+                try {
+                    registeredStore.removeChangeListener(LISTENER);
+                } catch (RuntimeException ex) {
+                    LOG.log(Level.FINE, "Could not remove previous Markdown project preference listener", ex);
+                }
+            }
+            store.addChangeListener(LISTENER);
+            registeredStore = store;
+        }
+    }
+
+    /** Mounts or unmounts the wizard entry for the current setting. Safe to call repeatedly. */
     static void apply() {
         if (SwingUtilities.isEventDispatchThread()) {
-            // Layer edits are file I/O. Preference events arrive off the EDT today, but the guard
-            // keeps any future EDT caller (e.g. a direct call from a dialog) from writing there.
+            // Layer refreshes and legacy file cleanup do filesystem work and must stay off the EDT.
             LAYER_EDITS.post(MarkdownProjectTemplate::applyNow);
             return;
         }
@@ -78,10 +96,21 @@ public final class MarkdownProjectTemplate implements Runnable {
 
     private static void applyNow() {
         synchronized (LOCK) {
-            if (PluginSettings.isMarkdownProjectEnabled()) {
-                create();
+            MarkdownProjectLayer layer = MarkdownProjectLayer.find();
+            boolean enabled = PluginSettings.isMarkdownProjectEnabled();
+            if (layer == null) {
+                cleanupLegacyUserLayer();
+                LOG.log(Level.WARNING, "MarkdownProjectLayer is not registered in Lookup");
+            } else if (enabled) {
+                if (!layer.isActive()) {
+                    cleanupLegacyUserLayer();
+                    layer.setActive(true);
+                }
             } else {
-                remove();
+                layer.setActive(false);
+                if (!layer.isActive()) {
+                    cleanupLegacyUserLayer();
+                }
             }
         }
         // The project manager caches "this directory is not a project" answers, and the factory
@@ -103,62 +132,39 @@ public final class MarkdownProjectTemplate implements Runnable {
         cacheClearForTest = override;
     }
 
-    private static void create() {
-        try {
-            FileObject folder = FileUtil.getConfigFile(CATEGORY);
-            if (folder == null) {
-                folder = FileUtil.createFolder(FileUtil.getConfigRoot(), CATEGORY);
-            }
-            if (folder.getAttribute("displayName") == null) {
-                // Re-applied, not only on creation: a crash right after createFolder would
-                // otherwise leave the category unnamed for ever.
-                folder.setAttribute("displayName", NbBundle.getMessage(UIBundle.class, "LBL_ProjectCategory"));
-            }
-            if (folder.getAttribute("position") == null) {
-                folder.setAttribute("position", 9900);
-            }
-            FileObject entry = folder.getFileObject(ENTRY);
-            if (entry != null && entry.getAttribute("instantiatingIterator") == null) {
-                // A leftover from an interrupted run: the wizard needs the iterator attribute, and
-                // an entry without one would open a broken panel.
-                entry.delete();
-                entry = null;
-            }
-            if (entry == null) {
-                entry = folder.createData(ENTRY);
-                entry.setAttribute("instantiatingIterator", new MdProjectWizardIterator());
-                entry.setAttribute("iconBase", ICON);
-                entry.setAttribute("templateWizardURL", new URL(DESCRIPTION_URL));
-                entry.setAttribute("template", Boolean.TRUE);
-            }
-            // The user layer stores the resolved string, so a language change needs a refresh.
-            String name = NbBundle.getMessage(MdProjectWizardIterator.class, "LBL_WizardName");
-            if (!name.equals(entry.getAttribute("displayName"))) {
-                entry.setAttribute("displayName", name);
-            }
-        } catch (IOException ex) {
-            LOG.log(Level.WARNING, "Could not register the Markdown project template", ex);
-        }
+    /** Test seam only: avoids booting NetBeans' module system inside Surefire tests. */
+    private static volatile Supplier<FileObject> configRootForTest;
+
+    static void setConfigRootForTest(Supplier<FileObject> override) {
+        configRootForTest = override;
     }
 
-    private static void remove() {
-        FileObject folder = FileUtil.getConfigFile(CATEGORY);
+    private static FileObject configRoot() {
+        Supplier<FileObject> override = configRootForTest;
+        return override != null ? override.get() : FileUtil.getConfigRoot();
+    }
+
+    /**
+     * Removes any legacy userdir {@code config/} template written by older releases. Must only be
+     * called while {@link MarkdownProjectLayer} is inactive so {@code MultiFileSystem} physically
+     * deletes the userdir entry instead of masking a read-only back layer with {@code *_hidden}.
+     */
+    private static void cleanupLegacyUserLayer() {
+        FileObject root = configRoot();
+        FileObject folder = root != null ? root.getFileObject(CATEGORY) : null;
         if (folder == null) {
             return;
         }
-        FileObject entry = folder.getFileObject(ENTRY);
-        if (entry == null) {
-            return;
-        }
         try {
-            // Only our entry: the category folder may carry other templates one day.
-            entry.delete();
-            // ...but a category with nothing left in it must not linger in the wizard.
+            FileObject entry = folder.getFileObject(ENTRY);
+            if (entry != null) {
+                entry.delete();
+            }
             if (folder.getChildren().length == 0) {
                 folder.delete();
             }
         } catch (IOException ex) {
-            LOG.log(Level.WARNING, "Could not remove the Markdown project template", ex);
+            LOG.log(Level.WARNING, "Could not remove legacy Markdown project template from user config", ex);
         }
     }
 }

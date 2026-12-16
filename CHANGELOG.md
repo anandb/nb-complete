@@ -130,6 +130,12 @@
   uses SVG chevron icons (`plan-chevron-right.svg` / `plan-chevron-down.svg`) instead of
   font-dependent Unicode triangles that could render as tofu, and spans the full header row so
   the trailing `)` is no longer clipped.
+- **Markdown Project wizard residue on uninstall**: the **Markdown Project** entry in **File > New
+  Project** is now served in memory through a dynamic `Repository.LayerProvider`
+  (`mdproject-layer.xml`) instead of writing `.instance` files into the user's `config/` folder,
+  and any legacy `Templates/Project/Coding Assistant` entry written by older releases is cleaned up
+  on startup without `_hidden` masks. Uninstalling the plugin no longer leaves a dangling wizard
+  template that threw `ClassNotFoundException` when filtering project templates.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 

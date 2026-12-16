@@ -17,8 +17,8 @@ import github.anandb.netbeans.project.mdproject.MdProjectMarker;
 
 /**
  * Wizard iterator for creating a new Markdown Project.
- * Its template entry is added to {@code Templates/Project/} by {@link MarkdownProjectTemplate}
- * only while the Markdown project type is enabled.
+ * Its template entry is exposed under {@code Templates/Project/} via {@link MarkdownProjectLayer}
+ * and toggled by {@link MarkdownProjectTemplate} only while the Markdown project type is enabled.
  */
 public final class MdProjectWizardIterator implements WizardDescriptor.InstantiatingIterator<WizardDescriptor> {
 
