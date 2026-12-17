@@ -103,6 +103,7 @@ public class StartupInfoBubble extends JPanel {
 
     private final RoundedPanel cardFrame;
     private final JPanel card;
+    private JProgressBar spinner;
     private Phase phase;
     private String rawBannerText;
     private String bannerLabel;
@@ -120,11 +121,16 @@ public class StartupInfoBubble extends JPanel {
 
     /** A card built only from the agent's startup banner, as a reloaded session replays it. */
     public StartupInfoBubble(String bannerText) {
-        this(Phase.NONE);
-        setBanner(bannerText);
+        this(Phase.NONE, false);
+        applyBanner(bannerText);
+        rebuild();
     }
 
     private StartupInfoBubble(Phase phase) {
+        this(phase, true);
+    }
+
+    private StartupInfoBubble(Phase phase, boolean buildNow) {
         this.phase = phase;
         setLayout(new BorderLayout());
         setAlignmentY(Component.CENTER_ALIGNMENT);
@@ -151,7 +157,9 @@ public class StartupInfoBubble extends JPanel {
                 }
             }
         });
-        rebuild();
+        if (buildNow) {
+            rebuild();
+        }
     }
 
     // --- state changes (EDT) ---
@@ -166,11 +174,15 @@ public class StartupInfoBubble extends JPanel {
 
     /** Adds or replaces what the agent said about itself. */
     public void setBanner(String bannerText) {
+        applyBanner(bannerText);
+        rebuild();
+    }
+
+    private void applyBanner(String bannerText) {
         rawBannerText = bannerText;
         bannerLabel = extractBannerLabel(bannerText);
         contextFiles = extractContextFiles(bannerText);
         extensions = extractExtensions(bannerText);
-        rebuild();
     }
 
     /** Whether the agent's own banner is already on this card. */
@@ -210,23 +222,35 @@ public class StartupInfoBubble extends JPanel {
         return new Snapshot(phase, rawBannerText, mcp, selection, promptSent);
     }
 
-    /** Rebuilds a startup card from a cached {@link Snapshot}. */
+    /** Rebuilds a startup card from a cached {@link Snapshot} in a single layout pass. */
     public static StartupInfoBubble fromSnapshot(Snapshot snapshot) {
-        Phase phase = snapshot.phase() != null ? snapshot.phase() : Phase.NONE;
-        StartupInfoBubble card = new StartupInfoBubble(phase);
+        Phase resolved = snapshot.phase() != null ? snapshot.phase() : Phase.NONE;
+        if (resolved == Phase.STARTING) {
+            // A restored cached session will never receive another settleStartupCard() call.
+            resolved = Phase.READY;
+        }
+        StartupInfoBubble card = new StartupInfoBubble(resolved, false);
         if (snapshot.bannerText() != null) {
-            card.setBanner(snapshot.bannerText());
+            card.applyBanner(snapshot.bannerText());
         }
-        if (snapshot.mcp() != null) {
-            card.setMcp(snapshot.mcp());
-        }
-        if (snapshot.selection() != null) {
-            card.setSelection(snapshot.selection());
-        }
-        if (snapshot.promptSent()) {
-            card.markPromptSent();
-        }
+        card.mcp = snapshot.mcp();
+        card.selection = snapshot.selection();
+        card.promptSent = snapshot.promptSent();
+        card.rebuild();
         return card;
+    }
+
+    @Override
+    public void removeNotify() {
+        stopSpinner();
+        super.removeNotify();
+    }
+
+    private void stopSpinner() {
+        if (spinner != null) {
+            spinner.setIndeterminate(false);
+            spinner = null;
+        }
     }
 
     @Override
@@ -237,6 +261,7 @@ public class StartupInfoBubble extends JPanel {
     // --- building ---
 
     private void rebuild() {
+        stopSpinner();
         ColorTheme theme = ThemeManager.getCurrentTheme();
         cardFrame.setBaseColor(orElse(theme.noticeBackground(), theme.sunkenBackground()));
         card.removeAll();
@@ -276,14 +301,15 @@ public class StartupInfoBubble extends JPanel {
         }
         header.add(titleLabel, BorderLayout.WEST);
         if (phase == Phase.STARTING) {
-            JProgressBar spinner = new JProgressBar();
-            spinner.setIndeterminate(true);
-            spinner.setBorderPainted(false);
-            spinner.setPreferredSize(new Dimension(56, 6));
+            JProgressBar bar = new JProgressBar();
+            bar.setIndeterminate(true);
+            bar.setBorderPainted(false);
+            bar.setPreferredSize(new Dimension(56, 6));
+            spinner = bar;
             JPanel spinnerSlot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             spinnerSlot.setOpaque(false);
             spinnerSlot.add(Box.createVerticalStrut(titleLabel.getPreferredSize().height));
-            spinnerSlot.add(spinner);
+            spinnerSlot.add(bar);
             header.add(spinnerSlot, BorderLayout.EAST);
         }
         card.add(header);

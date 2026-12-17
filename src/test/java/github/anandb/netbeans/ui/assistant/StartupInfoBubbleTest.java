@@ -171,6 +171,40 @@ class StartupInfoBubbleTest {
         });
     }
 
+    @Test
+    void fromSnapshotCoercesStartingToReadyAndStopsSpinnerOnRebuildAndRemoveNotify() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble starting = new StartupInfoBubble();
+            List<JProgressBar> bars = findOfType(starting, JProgressBar.class);
+            assertEquals(1, bars.size());
+            JProgressBar firstBar = bars.get(0);
+            assertTrue(firstBar.isIndeterminate());
+
+            // Snapshot taken while STARTING must restore settled as READY without a live spinner.
+            StartupInfoBubble restored = StartupInfoBubble.fromSnapshot(new StartupInfoBubble.Snapshot(
+                    Phase.STARTING,
+                    "pi v1.0",
+                    McpCardView.note("MCP ready"),
+                    new Selection("Build", "gpt-5", "high"),
+                    true));
+            assertEquals(Phase.READY, restored.phase());
+            assertTrue(findOfType(restored, JProgressBar.class).isEmpty());
+            assertTrue(labelTexts(restored).contains("pi v1.0"));
+            assertTrue(labelTexts(restored).contains("gpt-5"));
+
+            // Detaching a STARTING card must stop the indeterminate progress bar timer.
+            starting.removeNotify();
+            assertFalse(firstBar.isIndeterminate(), "removeNotify must stop indeterminate spinner");
+
+            // Rebuilding on markReady must also stop the previous spinner before removing it.
+            StartupInfoBubble another = new StartupInfoBubble();
+            JProgressBar anotherBar = findOfType(another, JProgressBar.class).get(0);
+            assertTrue(anotherBar.isIndeterminate());
+            another.markReady();
+            assertFalse(anotherBar.isIndeterminate(), "rebuild must stop previous indeterminate spinner");
+        });
+    }
+
     private static int ink(Icon icon) {
         BufferedImage img = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
