@@ -173,26 +173,10 @@ public final class ToolThoughtCombiner {
             return;
         }
 
-        // Filter segments by current type visibility so the combined pane
-        // only contains what the user wants to see.
-        List<CollapsibleToolPane.ToolSegment> visibleSegments =
-                MessageFilterManager.visibleSegments(allSegments);
-
-        if (visibleSegments.isEmpty()) {
-            // All segments hidden — remove individual bubbles but create no combined pane
-            for (int ri = toRemove.size() - 1; ri >= 0; ri--) {
-                Component removed = toRemove.get(ri);
-                messagesContainer.remove(removed);
-                if (scrollController != null) {
-                    scrollController.unfixMouseWheel(removed);
-                }
-            }
-            messagesContainer.revalidate();
-            return;
-        }
-
         // Adopt the live panes instead of rebuilding bodies from strings.
         // Each pane keeps its header, collapse state and copy button.
+        // Keep the composite bubble even when all segments are currently hidden
+        // by filters so un-hiding the filter later reveals the activity run.
         List<BaseCollapsiblePane> adopted = new ArrayList<>();
         for (int i = 0; i < owners.size(); i++) {
             MessageBubble owner = owners.get(i);
@@ -237,10 +221,11 @@ public final class ToolThoughtCombiner {
         // Store ALL segments (unfiltered) for later re-filtering by applyTypeFilters()
         combined.putClientProperty("nb-complete.segments", allSegments);
 
-        // Visible segments are non-empty here, so at least one pane stays shown.
-        combined.applyCompositeFilter();
-        combined.setVisible(true);
+        int shown = combined.applyCompositeFilter();
+        boolean visible = shown > 0;
+        combined.setVisible(visible);
         Component strut = Box.createVerticalStrut(4);
+        strut.setVisible(visible);
 
         int safeIdx = Math.max(0, Math.min(insertIndex, messagesContainer.getComponentCount()));
         messagesContainer.add(combined, safeIdx);

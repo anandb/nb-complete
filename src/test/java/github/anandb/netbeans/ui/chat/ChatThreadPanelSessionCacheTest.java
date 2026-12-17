@@ -306,6 +306,68 @@ class ChatThreadPanelSessionCacheTest {
                 "header-only read segment with empty body must survive cached restore alongside other segments");
     }
 
+    @Test
+    void restoreWhileActivityFiltersHiddenPreservesCombinedSegmentsForLaterUnhide() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.agent_thought_chunk)
+                    .text("step thought")
+                    .rawText("step thought")
+                    .toolTitle("Thinking")
+                    .build());
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.tool_call)
+                    .text("step output")
+                    .rawText("step output")
+                    .messageId("t-1")
+                    .toolTitle("Search")
+                    .build());
+            panel.addMessage(msg(MessageType.agent_message_chunk, "Answer", "a-1"));
+        });
+        flushEdt(8);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(3);
+
+        MessageFilterManager.setTypeHidden("tool", true);
+        MessageFilterManager.setTypeHidden("thought", true);
+        await().atMost(2, TimeUnit.SECONDS).until(
+                () -> MessageFilterManager.isTypeHidden("tool") && MessageFilterManager.isTypeHidden("thought"));
+
+        AtomicReference<MessageBubble> combinedRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.restoreCachedThread("s1", 1L));
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b
+                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                    combinedRef.set(b);
+                }
+            }
+            assertTrue(combinedRef.get() != null, "combined activity bubble must remain in container while hidden");
+            assertFalse(combinedRef.get().isVisible(), "combined activity bubble must be hidden under active filters");
+        });
+
+        MessageFilterManager.setTypeHidden("tool", false);
+        MessageFilterManager.setTypeHidden("thought", false);
+        await().atMost(2, TimeUnit.SECONDS).until(
+                () -> !MessageFilterManager.isTypeHidden("tool") && !MessageFilterManager.isTypeHidden("thought"));
+
+        SwingUtilities.invokeAndWait(() -> TypeFilterApplier.applyVisibilityNow(panel.getMessagesContainer()));
+        AtomicBoolean visibleAfterUnhide = new AtomicBoolean();
+        AtomicInteger paneCount = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> {
+            visibleAfterUnhide.set(combinedRef.get().isVisible());
+            paneCount.set(combinedRef.get().childPanes().size());
+        });
+        assertTrue(visibleAfterUnhide.get(), "un-hiding filters must reveal the restored combined activity bubble");
+        assertEquals(2, paneCount.get());
+    }
+
     private static ProcessedMessage msg(MessageType type, String text, String id) {
         return new ProcessedMessage.Builder()
                 .messageType(type)
