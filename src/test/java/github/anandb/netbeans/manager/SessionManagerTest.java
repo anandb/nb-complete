@@ -3086,4 +3086,29 @@ class SessionManagerTest {
                 "server restart must flush loaded session caches");
         verify(listener).onServerRestarted();
     }
+
+    @Test
+    void deleteAndCloseSessionNotifyEvictionListeners() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionDeleteSupported()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        // Deleting a non-active session fires onSessionEvicted once.
+        assertTrue(sessionManager.deleteSession("s2").get(5, TimeUnit.SECONDS));
+        verify(listener).onSessionEvicted("s2");
+
+        // Closing the active session fires onSessionEvicted once.
+        sessionManager.closeSession();
+        verify(listener).onSessionEvicted("s1");
+    }
 }

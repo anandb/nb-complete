@@ -391,6 +391,24 @@ class ChatThreadPanelSessionCacheTest {
         });
     }
 
+    @Test
+    void removeNotifyClearsCachedThreads() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Cached before close", "u-1"));
+        });
+        flushEdt(6);
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.addNotify();
+            assertTrue(panel.cacheCurrentThread(1L));
+            assertTrue(panel.hasCachedThread("s1", 1L));
+            panel.removeNotify();
+            assertFalse(panel.hasCachedThread("s1", 1L),
+                    "removeNotify must clear cached thread snapshots");
+        });
+    }
+
     private static ProcessedMessage msg(MessageType type, String text, String id) {
         return new ProcessedMessage.Builder()
                 .messageType(type)

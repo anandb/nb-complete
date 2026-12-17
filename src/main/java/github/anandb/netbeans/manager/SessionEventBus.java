@@ -98,6 +98,10 @@ final class SessionEventBus {
         snapshot().forEach(SessionListener::onServerRestarted);
     }
 
+    void sessionEvicted(String sessionId) {
+        snapshot().forEach(l -> l.onSessionEvicted(sessionId));
+    }
+
     /** A copy keeps a listener that mutates the registry from causing a CME mid-fan-out. */
     private List<SessionListener> snapshot() {
         return new ArrayList<>(listeners);

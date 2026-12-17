@@ -2251,8 +2251,11 @@ public class SessionManager implements SessionQuery, SessionControl,
     private void dropSessionLocally(String sessionId) {
         forgetLoadedSession(sessionId);
         metadata.clearLastViewedSessionIdIfMatches(sessionId);
-        if (sessionId.equals(currentSessionId)) {
+        boolean wasCurrent = sessionId.equals(currentSessionId);
+        if (wasCurrent) {
             closeSession();
+        } else {
+            events.sessionEvicted(sessionId);
         }
         StrategyRegistry.invalidateSession(sessionId);
         List<Session> remaining = cacheManager.getCachedSessions().stream()
@@ -2336,6 +2339,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         if (sessionId != null) {
             StrategyRegistry.invalidateSession(sessionId);
+            events.sessionEvicted(sessionId);
         }
     }
 

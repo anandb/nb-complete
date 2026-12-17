@@ -16,7 +16,6 @@ import java.util.zip.GZIPOutputStream;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import github.anandb.netbeans.json.MapperSupplier;
-import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TimingConstants;
@@ -36,6 +35,12 @@ final class SessionThreadCache {
 
     /** Maximum number of compressed session snapshots retained simultaneously. */
     static final int MAX_ENTRIES = 10;
+
+    /** Maximum total compressed bytes retained across all cached session snapshots. */
+    static final long MAX_TOTAL_BYTES = 16L * 1024 * 1024;
+
+    /** Maximum compressed bytes permitted for any single cached session snapshot. */
+    static final int MAX_ENTRY_BYTES = 4 * 1024 * 1024;
 
     enum EntryKind {
         MESSAGE,
@@ -120,11 +125,9 @@ final class SessionThreadCache {
     }
 
     record ThreadSnapshot(
-            List<CachedEntry> entries,
-            List<Message> cachedMessages) {
+            List<CachedEntry> entries) {
         ThreadSnapshot {
             entries = entries == null ? List.of() : List.copyOf(entries);
-            cachedMessages = cachedMessages == null ? null : List.copyOf(cachedMessages);
         }
     }
 
@@ -137,27 +140,31 @@ final class SessionThreadCache {
     private final LongSupplier nanoClock;
     private final long ttlNanos;
     private final int maxEntries;
+    private final long maxTotalBytes;
+    private final int maxEntryBytes;
     private final LinkedHashMap<String, StoredEntry> entries;
+    private long totalBytes;
 
     SessionThreadCache() {
-        this(System::nanoTime, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, MAX_ENTRIES);
+        this(System::nanoTime, TimingConstants.SESSION_PANEL_CACHE_TTL_MS,
+                MAX_ENTRIES, MAX_TOTAL_BYTES, MAX_ENTRY_BYTES);
     }
 
     SessionThreadCache(LongSupplier nanoClock, long ttlMs, int maxEntries) {
+        this(nanoClock, ttlMs, maxEntries, MAX_TOTAL_BYTES, MAX_ENTRY_BYTES);
+    }
+
+    SessionThreadCache(LongSupplier nanoClock, long ttlMs, int maxEntries,
+                       long maxTotalBytes, int maxEntryBytes) {
         this.nanoClock = nanoClock;
         this.ttlNanos = TimeUnit.MILLISECONDS.toNanos(Math.max(0L, ttlMs));
         this.maxEntries = Math.max(1, maxEntries);
-        this.entries = new LinkedHashMap<>(16, 0.75f, true) {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, StoredEntry> eldest) {
-                return size() > SessionThreadCache.this.maxEntries;
-            }
-        };
+        this.maxTotalBytes = Math.max(1L, maxTotalBytes);
+        this.maxEntryBytes = Math.max(1, maxEntryBytes);
+        this.entries = new LinkedHashMap<>(16, 0.75f, true);
     }
 
-    /** Serializes and GZIP-compresses a session's message snapshot. Empty snapshots are ignored. */
+    /** Serializes and GZIP-compresses a session's message snapshot. Empty or oversized snapshots are ignored. */
     boolean put(String sessionId, ThreadSnapshot snapshot, long serverGeneration) {
         if (sessionId == null || sessionId.isBlank()
                 || snapshot == null || snapshot.entries().isEmpty()) {
@@ -167,9 +174,21 @@ final class SessionThreadCache {
         try {
             byte[] raw = MAPPER.writeValueAsBytes(snapshot);
             byte[] compressed = gzip(raw);
+            if (compressed.length > maxEntryBytes || compressed.length > maxTotalBytes) {
+                evict(sessionId);
+                LOG.fine("Skipped caching oversized session {0}: {1} B gzip exceeds budget",
+                        sessionId, compressed.length);
+                return false;
+            }
+            StoredEntry previous = entries.remove(sessionId);
+            if (previous != null) {
+                totalBytes = Math.max(0L, totalBytes - previous.compressedPayload().length);
+            }
             entries.put(sessionId, new StoredEntry(compressed, nanoClock.getAsLong(), serverGeneration));
-            LOG.fine("Cached session {0}: {1} entries ({2} B -> {3} B gzip)",
-                    sessionId, snapshot.entries().size(), raw.length, compressed.length);
+            totalBytes += compressed.length;
+            evictExcess();
+            LOG.fine("Cached session {0}: {1} entries ({2} B -> {3} B gzip, total {4} B)",
+                    sessionId, snapshot.entries().size(), raw.length, compressed.length, totalBytes);
             return true;
         } catch (IOException e) {
             LOG.warn("Failed to compress cached thread for session {0}: {1}", sessionId, e.getMessage());
@@ -188,7 +207,7 @@ final class SessionThreadCache {
             return false;
         }
         if (entry.serverGeneration() != serverGeneration) {
-            entries.remove(sessionId);
+            evict(sessionId);
             return false;
         }
         return true;
@@ -201,7 +220,11 @@ final class SessionThreadCache {
         }
         evictExpired();
         StoredEntry entry = entries.remove(sessionId);
-        if (entry == null || entry.serverGeneration() != serverGeneration) {
+        if (entry == null) {
+            return null;
+        }
+        totalBytes = Math.max(0L, totalBytes - entry.compressedPayload().length);
+        if (entry.serverGeneration() != serverGeneration) {
             return null;
         }
         try {
@@ -216,7 +239,10 @@ final class SessionThreadCache {
     /** Removes any cached entry for {@code sessionId}. */
     void evict(String sessionId) {
         if (sessionId != null) {
-            entries.remove(sessionId);
+            StoredEntry removed = entries.remove(sessionId);
+            if (removed != null) {
+                totalBytes = Math.max(0L, totalBytes - removed.compressedPayload().length);
+            }
         }
     }
 
@@ -232,6 +258,7 @@ final class SessionThreadCache {
             StoredEntry entry = it.next().getValue();
             if (now - entry.cachedAtNanos() >= ttlNanos) {
                 it.remove();
+                totalBytes = Math.max(0L, totalBytes - entry.compressedPayload().length);
                 removed++;
             }
         }
@@ -241,6 +268,7 @@ final class SessionThreadCache {
     /** Removes every cached entry. */
     void clear() {
         entries.clear();
+        totalBytes = 0L;
     }
 
     /** Returns {@code true} when no unexpired entries remain. */
@@ -253,6 +281,21 @@ final class SessionThreadCache {
     int size() {
         evictExpired();
         return entries.size();
+    }
+
+    /** Returns the total compressed payload bytes currently retained. */
+    long totalCompressedBytes() {
+        evictExpired();
+        return totalBytes;
+    }
+
+    private void evictExcess() {
+        Iterator<Map.Entry<String, StoredEntry>> it = entries.entrySet().iterator();
+        while (it.hasNext() && (entries.size() > maxEntries || totalBytes > maxTotalBytes)) {
+            StoredEntry eldest = it.next().getValue();
+            it.remove();
+            totalBytes = Math.max(0L, totalBytes - eldest.compressedPayload().length);
+        }
     }
 
     /** Test seam: compressed payload size in bytes for {@code sessionId}, or -1 if absent. */

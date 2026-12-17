@@ -1328,6 +1328,7 @@ public class ChatThreadPanel extends JPanel {
         PlatformBridge.prefStoreSafe().removeChangeListener(scrollSpeedListener);
         viewportBubbleFinalizer.stopTimer();
         threadCacheSweepTimer.stop();
+        threadCache.clear();
         // Finalize ALL in-flight streaming bubbles before tearing down —
         // otherwise non-active streaming bubbles (interrupted by tool/thought
         // chunks that reset activeStreamBubble, or late SSE deltas) stay as
@@ -1431,7 +1432,7 @@ public class ChatThreadPanel extends JPanel {
             return false;
         }
         boolean stored = threadCache.put(currentSessionId,
-                new SessionThreadCache.ThreadSnapshot(entries, cachedMessages), serverGeneration);
+                new SessionThreadCache.ThreadSnapshot(entries), serverGeneration);
         if (stored && isDisplayable() && !threadCacheSweepTimer.isRunning()) {
             threadCacheSweepTimer.start();
         }
@@ -1487,7 +1488,7 @@ public class ChatThreadPanel extends JPanel {
 
         currentSessionId = sessionId;
         sessionStartCard = null;
-        cachedMessages = snapshot.cachedMessages() == null ? null : new ArrayList<>(snapshot.cachedMessages());
+        cachedMessages = null;
 
         isBatchMode = true;
         try {

@@ -38,8 +38,7 @@ class SessionThreadCacheTest {
                                 MessageType.agent_message_chunk, repeatedBody, "a-1", true, null, null),
                         SessionThreadCache.CachedEntry.message(
                                 MessageType.notice, "Rate limited", null, false, null, Level.WARNING),
-                        SessionThreadCache.CachedEntry.permission("Allowed once ×2", true, 2)),
-                null);
+                        SessionThreadCache.CachedEntry.permission("Allowed once ×2", true, 2)));
 
         assertTrue(cache.put("s1", snapshot, 7L));
         int compressedBytes = cache.compressedBytesForTest("s1");
@@ -111,7 +110,7 @@ class SessionThreadCacheTest {
 
         assertFalse(cache.put(null, singleMessageSnapshot("x"), 1L));
         assertFalse(cache.put("  ", singleMessageSnapshot("x"), 1L));
-        assertFalse(cache.put("s1", new SessionThreadCache.ThreadSnapshot(List.of(), null), 1L));
+        assertFalse(cache.put("s1", new SessionThreadCache.ThreadSnapshot(List.of()), 1L));
         assertTrue(cache.isEmpty());
 
         cache.put("s1", singleMessageSnapshot("1"), 1L);
@@ -122,12 +121,63 @@ class SessionThreadCacheTest {
 
         cache.clear();
         assertTrue(cache.isEmpty());
+        assertEquals(0L, cache.totalCompressedBytes());
+    }
+
+    @Test
+    void evictsLruEntriesWhenTotalCompressedByteBudgetExceeded() {
+        AtomicLong clock = new AtomicLong(10L);
+        String body1 = distinctPayload(1, 200);
+        String body2 = distinctPayload(2, 200);
+        String body3 = distinctPayload(3, 200);
+
+        SessionThreadCache probe = new SessionThreadCache(clock::get, 60_000L, 10);
+        probe.put("p1", singleMessageSnapshot(body1), 1L);
+        int oneSize = probe.compressedBytesForTest("p1");
+        long budget = (oneSize * 2L) + (oneSize / 2L);
+
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, budget, oneSize * 2);
+        assertTrue(cache.put("s1", singleMessageSnapshot(body1), 1L));
+        assertTrue(cache.put("s2", singleMessageSnapshot(body2), 1L));
+        assertTrue(cache.hasValid("s1", 1L));
+        assertTrue(cache.put("s3", singleMessageSnapshot(body3), 1L));
+
+        assertTrue(cache.totalCompressedBytes() <= budget,
+                "total compressed bytes must stay within budget");
+        assertTrue(cache.hasValid("s1", 1L), "recently accessed s1 must remain");
+        assertFalse(cache.hasValid("s2", 1L), "least-recently-used s2 must be evicted to fit budget");
+        assertTrue(cache.hasValid("s3", 1L), "newly inserted s3 must remain");
+    }
+
+    @Test
+    void skipsOversizedSnapshotAndEvictsStaleEntryForSameSession() {
+        AtomicLong clock = new AtomicLong(10L);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, 500L, 200);
+
+        assertTrue(cache.put("s1", singleMessageSnapshot("small"), 1L));
+        assertTrue(cache.hasValid("s1", 1L));
+
+        String large = distinctPayload(99, 600);
+        assertFalse(cache.put("s1", singleMessageSnapshot(large), 1L),
+                "oversized snapshot exceeding per-entry cap must be skipped");
+        assertFalse(cache.hasValid("s1", 1L),
+                "stale entry for same session must be evicted when replacement is oversized");
+        assertEquals(0L, cache.totalCompressedBytes());
+    }
+
+    private static String distinctPayload(int seed, int tokens) {
+        StringBuilder sb = new StringBuilder(tokens * 12);
+        long state = seed * 6364136223846793005L + 1442695040888963407L;
+        for (int i = 0; i < tokens; i++) {
+            state = state * 6364136223846793005L + 1442695040888963407L;
+            sb.append(Long.toHexString(state));
+        }
+        return sb.toString();
     }
 
     private static SessionThreadCache.ThreadSnapshot singleMessageSnapshot(String text) {
         return new SessionThreadCache.ThreadSnapshot(
                 List.of(SessionThreadCache.CachedEntry.message(
-                        MessageType.user_message_chunk, text, "id-1", false, null, null)),
-                null);
+                        MessageType.user_message_chunk, text, "id-1", false, null, null)));
     }
 }

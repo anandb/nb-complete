@@ -1072,6 +1072,14 @@ public class SessionLifecycleHandler implements SessionListener {
     }
 
     @Override
+    public void onSessionEvicted(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> chatPanel.evictCachedThread(sessionId));
+    }
+
+    @Override
     public void onSessionError(String message) {
         SwingUtilities.invokeLater(() -> {
             statusController.setStatus("STATUS_Error", message);

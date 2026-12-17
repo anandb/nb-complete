@@ -801,4 +801,15 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel).clearCachedThreads();
     }
 
+    @Test
+    void onSessionEvictedRemovesEntryFromChatThreadCache() throws Exception {
+        setUpMocks(false);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onSessionEvicted("s1");
+        flushEdt();
+
+        verify(chatPanel).evictCachedThread("s1");
+    }
+
 }

@@ -93,4 +93,10 @@ public interface SessionListener {
      * (such as compressed chat thread snapshots) are flushed immediately.
      */
     default void onServerRestarted() {}
+
+    /**
+     * Fired when a session is deleted or closed so UI-side caches for that session
+     * (such as compressed chat thread snapshots) are evicted immediately.
+     */
+    default void onSessionEvicted(String sessionId) {}
 }
