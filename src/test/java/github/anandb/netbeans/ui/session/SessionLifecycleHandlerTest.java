@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -753,7 +754,7 @@ class SessionLifecycleHandlerTest {
     }
 
     @Test
-    void switchToSessionCacheMissStashesIdleOutgoingAndEvictsIfLoadRejected() {
+    void switchToSessionCacheMissDoesNotStashOutgoingWhenLoadRejected() {
         setUpMocks(false);
         ProcessControl processControl = mock(ProcessControl.class);
         when(processControl.serverGeneration()).thenReturn(1L);
@@ -761,15 +762,90 @@ class SessionLifecycleHandlerTest {
                 .thenReturn((ProcessService) () -> processControl);
         when(chatPanel.getCurrentSessionId()).thenReturn("s1");
         when(chatPanel.hasCachedThread("s2", 1L)).thenReturn(false);
-        when(chatPanel.cacheCurrentThread(1L)).thenReturn(true);
         when(sessionControl.isTurnActive()).thenReturn(false);
         when(sessionControl.loadSession("s2")).thenReturn(false);
 
         SessionLifecycleHandler handler = newHandler();
         assertFalse(handler.switchToSession("s2"));
 
-        verify(chatPanel).cacheCurrentThread(1L);
-        verify(chatPanel).evictCachedThread("s1");
+        verify(chatPanel, never()).cacheCurrentThread(1L);
+        verify(chatPanel, never()).evictCachedThread("s1");
+    }
+
+    @Test
+    void switchToSessionRollsBackUiWhenCachedActivationAndFallbackLoadDecline() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(2L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 2L)).thenReturn(true);
+        when(chatPanel.cacheCurrentThread(2L)).thenReturn(true);
+        when(chatPanel.restoreCachedThread("s2", 2L)).thenReturn(true);
+        when(chatPanel.restoreCachedThread("s1", 2L)).thenReturn(true);
+        when(sessionControl.canActivateCachedSession("s2")).thenReturn(true);
+        when(sessionControl.activateCachedSession("s2")).thenReturn(false);
+        when(sessionControl.loadSession("s2")).thenReturn(false);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertFalse(handler.switchToSession("s2"));
+
+        var order = inOrder(chatPanel, sessionControl);
+        order.verify(chatPanel).cacheCurrentThread(2L);
+        order.verify(chatPanel).restoreCachedThread("s2", 2L);
+        order.verify(sessionControl).activateCachedSession("s2");
+        order.verify(sessionControl).loadSession("s2");
+        order.verify(chatPanel).restoreCachedThread("s1", 2L);
+    }
+
+    @Test
+    void switchToSessionDoesNotDoubleStashWhenCachedRestoreExpires() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(2L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 2L)).thenReturn(true);
+        when(chatPanel.cacheCurrentThread(2L)).thenReturn(true);
+        when(chatPanel.restoreCachedThread("s2", 2L)).thenReturn(false);
+        when(sessionControl.canActivateCachedSession("s2")).thenReturn(true);
+        when(sessionControl.loadSession("s2")).thenReturn(true);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertTrue(handler.switchToSession("s2"));
+
+        verify(chatPanel, times(1)).cacheCurrentThread(2L);
+        verify(sessionControl).loadSession("s2");
+    }
+
+    @Test
+    void onSessionLoadedClearsHandledOutgoingSessionIdForLaterDirectStart() throws Exception {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(1L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 1L)).thenReturn(false);
+        when(sessionControl.loadSession("s2")).thenReturn(true);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertTrue(handler.switchToSession("s2"));
+        // Simulate a resume that fires onSessionLoaded without onSessionStarted.
+        handler.onSessionLoaded("s2", List.of(), false);
+        flushEdt();
+
+        // Later, an external onSessionStarted while viewing s1 must still stash s1.
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        handler.onSessionStarted("s3");
+        flushEdt();
+
+        verify(chatPanel, times(2)).cacheCurrentThread(1L);
     }
 
     @Test

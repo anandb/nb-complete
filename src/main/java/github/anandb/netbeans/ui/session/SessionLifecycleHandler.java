@@ -339,10 +339,15 @@ public class SessionLifecycleHandler implements SessionListener {
         // Capture turn activity BEFORE loadSession/activateCachedSession clears turn state.
         boolean outgoingTurnActive = sc.isTurnActive() || userPromptInFlight;
         long generation = currentServerGeneration();
+        boolean outgoingHandled = false;
+        boolean stashedOutgoing = false;
 
         if (!sameDisplayedSession && chatPanel.hasCachedThread(sessionId, generation)
                 && sc.canActivateCachedSession(sessionId)) {
-            stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+            if (outgoingId != null) {
+                outgoingHandled = true;
+                stashedOutgoing = stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+            }
             // Prime stored pins and temp image session dir BEFORE restoring bubbles.
             TempImageDir.setSession(sessionId);
             PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
@@ -350,23 +355,45 @@ public class SessionLifecycleHandler implements SessionListener {
                 pinStore.loadSession(sessionId);
             }
             if (chatPanel.restoreCachedThread(sessionId, generation)) {
+                String prevAutoLoad = lastAutoLoadSessionId;
+                boolean prevWelcome = showingWelcomeScreen;
                 lastAutoLoadSessionId = null;
                 showingWelcomeScreen = false;
                 if (sc.activateCachedSession(sessionId)) {
+                    handledOutgoingSessionId = null;
                     return true;
                 }
                 // Activation was declined (e.g. concurrent state change); fall back to full load.
-                return sc.loadSession(sessionId);
+                if (sc.loadSession(sessionId)) {
+                    return true;
+                }
+                // Both activation and full load were declined: roll back optimistic UI restore.
+                lastAutoLoadSessionId = prevAutoLoad;
+                showingWelcomeScreen = prevWelcome;
+                TempImageDir.setSession(outgoingId);
+                if (pinStore != null && outgoingId != null) {
+                    pinStore.loadSession(outgoingId);
+                }
+                if (!stashedOutgoing || !chatPanel.restoreCachedThread(outgoingId, generation)) {
+                    chatPanel.setSessionId(outgoingId);
+                }
+                return false;
+            }
+            TempImageDir.setSession(outgoingId);
+            if (pinStore != null && outgoingId != null) {
+                pinStore.loadSession(outgoingId);
             }
         }
 
-        boolean stashedOutgoing = false;
-        if (!sameDisplayedSession && outgoingId != null) {
-            handledOutgoingSessionId = outgoingId;
-            stashedOutgoing = stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
-        }
         boolean started = sc.loadSession(sessionId);
-        if (!started) {
+        if (started) {
+            if (!sameDisplayedSession && outgoingId != null) {
+                handledOutgoingSessionId = outgoingId;
+                if (!outgoingHandled) {
+                    stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+                }
+            }
+        } else {
             handledOutgoingSessionId = null;
             if (stashedOutgoing) {
                 chatPanel.evictCachedThread(outgoingId);
@@ -904,6 +931,7 @@ public class SessionLifecycleHandler implements SessionListener {
     public void onSessionLoaded(String sessionId, List<SessionConfigOption> configOptions, boolean isStartup) {
         lastAutoLoadSessionId = null;
         SwingUtilities.invokeLater(() -> {
+            handledOutgoingSessionId = null;
             chatPanel.setSessionId(sessionId);
             // Prime the pinned-message cache so bubble constructors see stored pins.
             PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
