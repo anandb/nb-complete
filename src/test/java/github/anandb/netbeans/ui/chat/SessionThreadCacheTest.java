@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -24,7 +26,8 @@ class SessionThreadCacheTest {
     void putAndTakeCompressesAndRestoresSnapshotWithinTtl() {
         AtomicLong clock = new AtomicLong(1_000_000L);
         SessionThreadCache cache = new SessionThreadCache(
-                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5);
+                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5,
+                SessionThreadCache.MAX_TOTAL_BYTES, SessionThreadCache.MAX_ENTRY_BYTES, Runnable::run);
         String repeatedBody = "Assistant markdown explanation with repeated code patterns.\n".repeat(40);
         SessionThreadCache.ThreadSnapshot snapshot = new SessionThreadCache.ThreadSnapshot(
                 List.of(
@@ -67,7 +70,8 @@ class SessionThreadCacheTest {
     void entryExpiresAtFourMinuteBoundary() {
         AtomicLong clock = new AtomicLong(5_000_000L);
         SessionThreadCache cache = new SessionThreadCache(
-                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5);
+                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5,
+                SessionThreadCache.MAX_TOTAL_BYTES, SessionThreadCache.MAX_ENTRY_BYTES, Runnable::run);
         assertTrue(cache.put("s1", singleMessageSnapshot("hello"), 1L));
 
         clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(TimingConstants.SESSION_PANEL_CACHE_TTL_MS));
@@ -131,12 +135,13 @@ class SessionThreadCacheTest {
         String body2 = distinctPayload(2, 200);
         String body3 = distinctPayload(3, 200);
 
-        SessionThreadCache probe = new SessionThreadCache(clock::get, 60_000L, 10);
+        SessionThreadCache probe = new SessionThreadCache(clock::get, 60_000L, 10,
+                SessionThreadCache.MAX_TOTAL_BYTES, SessionThreadCache.MAX_ENTRY_BYTES, Runnable::run);
         probe.put("p1", singleMessageSnapshot(body1), 1L);
         int oneSize = probe.compressedBytesForTest("p1");
         long budget = (oneSize * 2L) + (oneSize / 2L);
 
-        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, budget, oneSize * 2);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, budget, oneSize * 2, Runnable::run);
         assertTrue(cache.put("s1", singleMessageSnapshot(body1), 1L));
         assertTrue(cache.put("s2", singleMessageSnapshot(body2), 1L));
         assertTrue(cache.hasValid("s1", 1L));
@@ -152,7 +157,7 @@ class SessionThreadCacheTest {
     @Test
     void skipsOversizedSnapshotAndEvictsStaleEntryForSameSession() {
         AtomicLong clock = new AtomicLong(10L);
-        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, 500L, 200);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 10, 500L, 200, Runnable::run);
 
         assertTrue(cache.put("s1", singleMessageSnapshot("small"), 1L));
         assertTrue(cache.hasValid("s1", 1L));
@@ -163,6 +168,52 @@ class SessionThreadCacheTest {
         assertFalse(cache.hasValid("s1", 1L),
                 "stale entry for same session must be evicted when replacement is oversized");
         assertEquals(0L, cache.totalCompressedBytes());
+    }
+
+    @Test
+    void putCompressesOffCallingThreadAndTakeBeforeCompletionReturnsPendingSnapshot() throws Exception {
+        AtomicLong clock = new AtomicLong(10L);
+        Queue<Runnable> queued = new ArrayDeque<>();
+        SessionThreadCache cache = new SessionThreadCache(
+                clock::get, 60_000L, 5,
+                SessionThreadCache.MAX_TOTAL_BYTES, SessionThreadCache.MAX_ENTRY_BYTES, queued::add);
+
+        SessionThreadCache.ThreadSnapshot snap1 = singleMessageSnapshot("fast switch");
+        SessionThreadCache.ThreadSnapshot snap2 = singleMessageSnapshot("compressed later");
+
+        assertTrue(cache.put("s1", snap1, 1L));
+        assertTrue(cache.put("s2", snap2, 1L));
+        assertEquals(2, queued.size(), "compression must be deferred to worker executor");
+        assertEquals(-1, cache.compressedBytesForTest("s1"), "s1 must not be compressed synchronously");
+
+        // Taking s1 before worker runs returns the pending snapshot directly.
+        SessionThreadCache.TakenEntry takenPending = cache.takeRaw("s1", 1L);
+        assertNotNull(takenPending);
+        assertNotNull(takenPending.pendingSnapshot());
+        assertNull(takenPending.compressedPayload());
+        assertEquals("fast switch", takenPending.pendingSnapshot().entries().get(0).text());
+
+        // Drain worker tasks: s1's stale task is ignored; s2 is compressed and drops pending reference.
+        while (!queued.isEmpty()) {
+            queued.poll().run();
+        }
+        assertFalse(cache.hasValid("s1", 1L));
+        assertTrue(cache.compressedBytesForTest("s2") > 0);
+
+        SessionThreadCache.TakenEntry takenCompressed = cache.takeRaw("s2", 1L);
+        assertNotNull(takenCompressed);
+        assertNull(takenCompressed.pendingSnapshot());
+        assertNotNull(takenCompressed.compressedPayload());
+
+        java.util.concurrent.CompletableFuture<SessionThreadCache.ThreadSnapshot> decodeFuture =
+                cache.decodeAsync(takenCompressed.compressedPayload());
+        assertFalse(decodeFuture.isDone(), "decode must run on the worker executor");
+        while (!queued.isEmpty()) {
+            queued.poll().run();
+        }
+        SessionThreadCache.ThreadSnapshot decoded = decodeFuture.get(2, TimeUnit.SECONDS);
+        assertNotNull(decoded);
+        assertEquals("compressed later", decoded.entries().get(0).text());
     }
 
     private static String distinctPayload(int seed, int tokens) {

@@ -107,7 +107,7 @@ class ChatThreadPanelSessionCacheTest {
             assertTrue(panel.hasCachedThread("s1", 1L));
             restored.set(panel.restoreCachedThread("s1", 1L));
         });
-        flushEdt(6);
+        awaitRestoreDone();
 
         assertTrue(restored.get());
         SwingUtilities.invokeAndWait(() -> {
@@ -212,8 +212,9 @@ class ChatThreadPanelSessionCacheTest {
         MessageFilterManager.setTypeHidden("tool", true);
         await().atMost(2, TimeUnit.SECONDS).until(() -> MessageFilterManager.isTypeHidden("tool"));
 
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.restoreCachedThread("s1", 1L)));
+        awaitRestoreDone();
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(panel.restoreCachedThread("s1", 1L));
             deferredPendingAfterRestore.set(panel.viewportBubbleFinalizerForTest().pendingCount());
             for (Component c : panel.getMessagesContainer().getComponents()) {
                 if (c instanceof MessageBubble b && "tool".equals(b.getRole())) {
@@ -249,10 +250,11 @@ class ChatThreadPanelSessionCacheTest {
         flushEdt(3);
 
         PinnedMessageControl pinStore = mock(PinnedMessageControl.class);
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.restoreCachedThread("s1", 1L)));
+        awaitRestoreDone();
         SwingUtilities.invokeAndWait(() -> {
             try (MockedStatic<PlatformBridge> bridge = mockStatic(PlatformBridge.class)) {
                 bridge.when(() -> PlatformBridge.serviceSafe(PinnedMessageControl.class)).thenReturn(pinStore);
-                assertTrue(panel.restoreCachedThread("s1", 1L));
                 panel.flushSessionBuffer();
             }
         });
@@ -290,8 +292,9 @@ class ChatThreadPanelSessionCacheTest {
         flushEdt(3);
 
         AtomicInteger restoredSegmentCount = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.restoreCachedThread("s1", 1L)));
+        awaitRestoreDone();
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(panel.restoreCachedThread("s1", 1L));
             for (Component c : panel.getMessagesContainer().getComponents()) {
                 if (c instanceof MessageBubble b
                         && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
@@ -341,8 +344,9 @@ class ChatThreadPanelSessionCacheTest {
                 () -> MessageFilterManager.isTypeHidden("tool") && MessageFilterManager.isTypeHidden("thought"));
 
         AtomicReference<MessageBubble> combinedRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.restoreCachedThread("s1", 1L)));
+        awaitRestoreDone();
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(panel.restoreCachedThread("s1", 1L));
             for (Component c : panel.getMessagesContainer().getComponents()) {
                 if (c instanceof MessageBubble b
                         && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
@@ -407,6 +411,48 @@ class ChatThreadPanelSessionCacheTest {
             assertFalse(panel.hasCachedThread("s1", 1L),
                     "removeNotify must clear cached thread snapshots");
         });
+    }
+
+    @Test
+    void restoreRendersLargeSnapshotInChunksAndCancelsOnClearMessages() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            for (int i = 0; i < 12; i++) {
+                panel.addMessage(msg(MessageType.user_message_chunk, "Chunked message " + i, "u-" + i));
+            }
+        });
+        flushEdt(15);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(3);
+
+        // Start restore and immediately cancel with clearMessages() on the same EDT tick.
+        AtomicBoolean inProgressRightAfterStart = new AtomicBoolean();
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.restoreCachedThread("s1", 1L));
+            inProgressRightAfterStart.set(panel.isLoadRenderInProgressForTest());
+            panel.clearMessages();
+        });
+        flushEdt(10);
+
+        assertTrue(inProgressRightAfterStart.get(),
+                "large cached restore must yield across EDT ticks via chunked rendering");
+        AtomicInteger countAfterCancel = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.isLoadRenderInProgressForTest());
+            countAfterCancel.set(panel.getMessagesContainer().getComponentCount());
+        });
+        assertEquals(0, countAfterCancel.get(),
+                "clearMessages during chunked restore must cancel remaining chunks cleanly");
+    }
+
+    private void awaitRestoreDone() throws Exception {
+        await().atMost(5, TimeUnit.SECONDS).until(() -> !panel.isLoadRenderInProgressForTest());
+        flushEdt(4);
     }
 
     private static ProcessedMessage msg(MessageType type, String text, String id) {
