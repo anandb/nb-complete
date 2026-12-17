@@ -1079,6 +1079,11 @@ public class SessionManager implements SessionQuery, SessionControl,
                     if (ex == null) {
                         return res;
                     }
+                    if (forceResume) {
+                        LOG.fine("{0}: failure stack", operation, ex);
+                        LOG.warn("{0}: error for cached session {1}: {2}", operation, sessionId, rootMessage(ex));
+                        throw (ex instanceof RuntimeException runtime) ? runtime : new CompletionException(ex);
+                    }
                     if (!resume && isMethodNotFound(ex)) {
                         processManager.markSessionLoadUnsupported();
                         LOG.warn("Harness does not implement session/load; session reload/restore disabled "
@@ -1839,15 +1844,19 @@ public class SessionManager implements SessionQuery, SessionControl,
                         }
                     })
                     .exceptionally(ex -> {
-                        LOG.severe("Failed to resume cached session async: {0}",
-                                ExceptionUtils.getMessage(ex), ex);
+                        LOG.warn("Cached session/resume failed for {0} ({1}); falling back to full session/load",
+                                sessionId, rootMessage(ex));
+                        forgetLoadedSession(sessionId);
+                        events.sessionEvicted(sessionId);
                         if (sessionId.equals(this.currentSessionId)) {
                             this.currentSessionId = null;
                             TempImageDir.setSession(null);
                             stateMachine.transitionTo(SessionState.IDLE);
-                            events.sessionError(NbBundle.getMessage(SessionManager.class,
-                                    "ERR_LoadSessionFailed", rootMessage(ex)));
-                            refreshSessions();
+                            if (!loadSession(sessionId)) {
+                                events.sessionError(NbBundle.getMessage(SessionManager.class,
+                                        "ERR_LoadSessionFailed", rootMessage(ex)));
+                                refreshSessions();
+                            }
                         }
                         return null;
                     })
@@ -1855,6 +1864,8 @@ public class SessionManager implements SessionQuery, SessionControl,
         } catch (Exception ex) {
             explicitSessionOps.decrementAndGet();
             LOG.severe("Failed to resume cached session", ex);
+            forgetLoadedSession(sessionId);
+            events.sessionEvicted(sessionId);
             this.currentSessionId = null;
             TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);

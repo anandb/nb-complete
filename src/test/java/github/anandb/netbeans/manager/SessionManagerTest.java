@@ -3111,4 +3111,39 @@ class SessionManagerTest {
         sessionManager.closeSession();
         verify(listener).onSessionEvicted("s1");
     }
+
+    @Test
+    void activateCachedSessionFallsBackToFullLoadWhenResumeFails() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionResumeSupported()).thenReturn(true);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        // Load s1, then switch to s2 so s1 is in loadedSessionIds.
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        // Next resume fails on the server; fallback session/load succeeds.
+        org.mockito.Mockito.clearInvocations(listener);
+        lastLoadedSessionId = null;
+        when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.failedFuture(new AcpRpcException(-32603, "session evicted")));
+        stubSessionLoad(toJsonNode(obj()));
+
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+
+        verify(listener).onSessionEvicted("s1");
+        verify(listener, never()).onSessionLoadFailed(eq("s1"), any());
+        verify(listener).onSessionStarted("s1");
+        verify(processManager).sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES));
+        // session/load ran 3 times total: initial s1, s2, and fallback s1.
+        verify(processManager, times(3)).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
+    }
 }
