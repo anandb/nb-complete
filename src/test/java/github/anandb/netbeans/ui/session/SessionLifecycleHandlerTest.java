@@ -888,4 +888,23 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel).evictCachedThread("s1");
     }
 
+    @Test
+    void onSessionStartedEvictsOutgoingWhenSessionControlTurnIsActive() throws Exception {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(1L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(sessionControl.isTurnActive()).thenReturn(true);
+
+        SessionLifecycleHandler handler = newHandler();
+        handler.onSessionStarted("s2");
+        flushEdt();
+
+        verify(chatPanel).evictCachedThread("s1");
+        verify(chatPanel).evictCachedThread("s2");
+        verify(chatPanel, never()).cacheCurrentThread(1L);
+    }
+
 }

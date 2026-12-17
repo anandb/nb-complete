@@ -829,10 +829,11 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onSessionStarted(String sessionId) {
-        lastAutoLoadSessionId = null;
-        showingWelcomeScreen = false;
-        boolean outgoingTurnActive = userPromptInFlight;
+        SessionControl sc = sessionService != null ? sessionService.get() : null;
+        boolean outgoingTurnActive = (sc != null && sc.isTurnActive()) || userPromptInFlight;
         SwingUtilities.invokeLater(() -> {
+            lastAutoLoadSessionId = null;
+            showingWelcomeScreen = false;
             long generation = currentServerGeneration();
             if (sessionId != null) {
                 // Full load / explicit reload invalidates any stale cache entry for the target.
@@ -929,8 +930,8 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onSessionLoaded(String sessionId, List<SessionConfigOption> configOptions, boolean isStartup) {
-        lastAutoLoadSessionId = null;
         SwingUtilities.invokeLater(() -> {
+            lastAutoLoadSessionId = null;
             handledOutgoingSessionId = null;
             chatPanel.setSessionId(sessionId);
             // Prime the pinned-message cache so bubble constructors see stored pins.
