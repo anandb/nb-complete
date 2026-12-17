@@ -1408,7 +1408,8 @@ public class ChatThreadPanel extends JPanel {
      * @return {@code true} if the current thread was cached
      */
     public boolean cacheCurrentThread(long serverGeneration) {
-        if (currentSessionId == null || sessionLoading || loadRenderInProgress) {
+        if (currentSessionId == null || sessionLoading || loadRenderInProgress
+                || !queuedBubbles.isEmpty() || !queuedMessageIds.isEmpty()) {
             return false;
         }
         if (Boolean.TRUE.equals(messagesContainer.getClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER))) {
@@ -1624,16 +1625,16 @@ public class ChatThreadPanel extends JPanel {
         threadCacheSweepTimer.stop();
     }
 
-    private static boolean hasCacheableChatContent(Component[] components) {
+    static boolean hasCacheableChatContent(Component[] components) {
         if (components == null || components.length == 0) {
             return false;
         }
         boolean hasBubble = false;
         for (Component c : components) {
-            if (c instanceof OnboardingBubble) {
+            if (c instanceof OnboardingBubble || c instanceof PermissionBubble) {
                 return false;
             }
-            if (c instanceof MessageBubble || c instanceof PermissionBubble || c instanceof StartupInfoBubble) {
+            if (c instanceof MessageBubble || c instanceof StartupInfoBubble) {
                 hasBubble = true;
             }
         }

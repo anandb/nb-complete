@@ -36,6 +36,7 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.ui.TestUiUtils;
+import github.anandb.netbeans.ui.permission.PermissionBubble;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 class ChatThreadPanelSessionCacheTest {
@@ -366,6 +367,28 @@ class ChatThreadPanelSessionCacheTest {
         });
         assertTrue(visibleAfterUnhide.get(), "un-hiding filters must reveal the restored combined activity bubble");
         assertEquals(2, paneCount.get());
+    }
+
+    @Test
+    void doesNotCacheWhenPendingPermissionBubbleOrQueuedMessageExists() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Run tool", "u-1"));
+        });
+        flushEdt(4);
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setMessageQueued("u-1", true);
+            assertFalse(panel.cacheCurrentThread(1L), "queued messages must prevent caching");
+            panel.setMessageQueued("u-1", false);
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.evictCachedThread("s1");
+
+            PermissionBubble perm = mock(PermissionBubble.class);
+            Component[] withPerm = new Component[]{panel.getMessagesContainer().getComponent(0), perm};
+            assertFalse(ChatThreadPanel.hasCacheableChatContent(withPerm),
+                    "active PermissionBubble must prevent caching");
+        });
     }
 
     private static ProcessedMessage msg(MessageType type, String text, String id) {
