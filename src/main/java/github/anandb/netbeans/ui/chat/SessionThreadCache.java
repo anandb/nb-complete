@@ -40,7 +40,8 @@ final class SessionThreadCache {
     enum EntryKind {
         MESSAGE,
         PERMISSION,
-        STARTUP_CARD
+        STARTUP_CARD,
+        COMBINED_ACTIVITY
     }
 
     record CachedEntry(
@@ -53,7 +54,8 @@ final class SessionThreadCache {
             String severity,
             boolean permissionAllowed,
             int permissionCount,
-            StartupInfoBubble.Snapshot startupCard) {
+            StartupInfoBubble.Snapshot startupCard,
+            List<CollapsibleToolPane.ToolSegment> segments) {
 
         static CachedEntry message(MessageType type, String text, String messageId,
                                    boolean generatedMessageId, String toolTitle, Level severity) {
@@ -67,6 +69,7 @@ final class SessionThreadCache {
                     severity != null ? severity.getName() : null,
                     false,
                     0,
+                    null,
                     null);
         }
 
@@ -81,6 +84,7 @@ final class SessionThreadCache {
                     null,
                     allowed,
                     Math.max(1, count),
+                    null,
                     null);
         }
 
@@ -95,7 +99,23 @@ final class SessionThreadCache {
                     null,
                     false,
                     0,
-                    snapshot);
+                    snapshot,
+                    null);
+        }
+
+        static CachedEntry combinedActivity(List<CollapsibleToolPane.ToolSegment> segments) {
+            return new CachedEntry(
+                    EntryKind.COMBINED_ACTIVITY,
+                    null,
+                    null,
+                    null,
+                    false,
+                    null,
+                    null,
+                    false,
+                    0,
+                    null,
+                    segments == null ? List.of() : List.copyOf(segments));
         }
     }
 

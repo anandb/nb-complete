@@ -1523,12 +1523,7 @@ public class ChatThreadPanel extends JPanel {
                 List<CollapsibleToolPane.ToolSegment> segments =
                         (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
                 if (segments != null && !segments.isEmpty()) {
-                    for (CollapsibleToolPane.ToolSegment seg : segments) {
-                        MessageType segType = seg.isThought()
-                                ? MessageType.agent_thought_chunk : MessageType.tool_call;
-                        entries.add(SessionThreadCache.CachedEntry.message(
-                                segType, seg.text(), null, false, seg.title(), null));
-                    }
+                    entries.add(SessionThreadCache.CachedEntry.combinedActivity(segments));
                 } else {
                     entries.add(SessionThreadCache.CachedEntry.message(
                             bubble.getMessageType(),
@@ -1565,6 +1560,12 @@ public class ChatThreadPanel extends JPanel {
             }
             case PERMISSION -> appendPermissionResultBubble(
                     defaultString(entry.text()), entry.permissionAllowed(), entry.permissionCount());
+            case COMBINED_ACTIVITY -> {
+                MessageBubble combined = ToolThoughtCombiner.buildCombinedBubble(entry.segments(), false);
+                if (combined != null) {
+                    addBubbleWithGap(combined, combined.isVisible());
+                }
+            }
             case MESSAGE -> {
                 MessageType type = parseMessageType(entry.messageType());
                 Level severity = parseSeverity(entry.severity());

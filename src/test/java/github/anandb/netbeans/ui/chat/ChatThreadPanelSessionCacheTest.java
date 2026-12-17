@@ -259,6 +259,53 @@ class ChatThreadPanelSessionCacheTest {
         verify(pinStore, never()).retainPinned(eq("s1"), any());
     }
 
+    @Test
+    void restorePreservesEmptyBodyReadSegmentsInCombinedActivity() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.tool_call)
+                    .text("file contents")
+                    .rawText("file contents")
+                    .messageId("t-read")
+                    .toolTitle("read /tmp/example.java")
+                    .build());
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.tool_call)
+                    .text("search hit")
+                    .rawText("search hit")
+                    .messageId("t-search")
+                    .toolTitle("Search symbol")
+                    .build());
+            panel.addMessage(msg(MessageType.agent_message_chunk, "Done.", "a-1"));
+        });
+        flushEdt(8);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(3);
+
+        AtomicInteger restoredSegmentCount = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.restoreCachedThread("s1", 1L));
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b
+                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                    @SuppressWarnings("unchecked")
+                    List<CollapsibleToolPane.ToolSegment> segs =
+                            (List<CollapsibleToolPane.ToolSegment>) b.getClientProperty("nb-complete.segments");
+                    restoredSegmentCount.set(segs != null ? segs.size() : 0);
+                }
+            }
+        });
+
+        assertEquals(2, restoredSegmentCount.get(),
+                "header-only read segment with empty body must survive cached restore alongside other segments");
+    }
+
     private static ProcessedMessage msg(MessageType type, String text, String id) {
         return new ProcessedMessage.Builder()
                 .messageType(type)

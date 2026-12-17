@@ -247,4 +247,38 @@ public final class ToolThoughtCombiner {
         messagesContainer.add(strut, safeIdx + 1);
         messagesContainer.revalidate();
     }
+
+    /**
+     * Reconstructs a combined activity bubble directly from saved {@link CollapsibleToolPane.ToolSegment}s
+     * without re-running {@link #combine}, preserving header-only segments (such as {@code read} tools
+     * whose body text is intentionally empty) and unfiltered segment metadata.
+     */
+    static MessageBubble buildCombinedBubble(List<CollapsibleToolPane.ToolSegment> segments, boolean expanded) {
+        if (segments == null || segments.isEmpty()) {
+            return null;
+        }
+        List<BaseCollapsiblePane> panes = new ArrayList<>(segments.size());
+        for (CollapsibleToolPane.ToolSegment seg : segments) {
+            String title = seg.title();
+            if (title == null || title.isEmpty()) {
+                title = seg.isThought()
+                        ? NbBundle.getMessage(UIBundle.class, "LBL_ThinkingProcess")
+                        : NbBundle.getMessage(UIBundle.class, "LBL_ToolFallback");
+            }
+            CollapsibleActivityPane pane = new CollapsibleActivityPane(
+                    title, seg.text() != null ? seg.text() : "", false);
+            pane.putClientProperty("nb-complete.segment", seg);
+            panes.add(pane);
+        }
+        String title = MessageBubble.executionStepsTitle(panes.size());
+        MessageBubble combined = new MessageBubble(
+                MessageType.tool_call, "", null, title, MessageBubble.AvatarPosition.NONE);
+        combined.adoptPanes(panes);
+        combined.setExpanded(expanded);
+        combined.putClientProperty("nb-complete.combined", Boolean.TRUE);
+        combined.putClientProperty("nb-complete.segments", List.copyOf(segments));
+        int shown = combined.applyCompositeFilter();
+        combined.setVisible(shown > 0);
+        return combined;
+    }
 }
