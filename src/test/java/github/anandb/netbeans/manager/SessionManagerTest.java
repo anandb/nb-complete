@@ -3209,4 +3209,56 @@ class SessionManagerTest {
         assertFalse(sessionManager.canActivateCachedSession("s1"),
                 "closed session whose reload failed must not remain marked loaded");
     }
+
+    @Test
+    void cachedOptionsReflectModelModeAndConfigMutations() throws Exception {
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        JsonNode s1Response = mapper.readTree("{\"configOptions\":["
+                + "{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\",\"currentValue\":\"gpt-4\","
+                + "\"options\":[{\"value\":\"gpt-4\",\"name\":\"GPT-4\"},{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]},"
+                + "{\"id\":\"mode\",\"name\":\"Mode\",\"category\":\"mode\",\"currentValue\":\"ask\","
+                + "\"options\":[{\"value\":\"ask\",\"name\":\"Ask\"},{\"value\":\"code\",\"name\":\"Code\"}]},"
+                + "{\"id\":\"effort\",\"name\":\"Effort\",\"category\":\"thought_level\",\"currentValue\":\"low\","
+                + "\"options\":[{\"value\":\"low\",\"name\":\"Low\"},{\"value\":\"high\",\"name\":\"High\"}]},"
+                + "{\"id\":\"auto\",\"name\":\"Auto\",\"type\":\"boolean\",\"currentValue\":\"false\"}"
+                + "]}");
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(s1Response))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        when(processManager.sendRequest(eq("session/set_model"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        when(processManager.sendRequest(eq("session/set_mode"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        sessionManager.setSessionModel("s1", "gpt-5").get(5, TimeUnit.SECONDS);
+        sessionManager.setSessionMode("s1", "code").get(5, TimeUnit.SECONDS);
+        sessionManager.setSessionConfigOption("s1", "effort", "high").get(5, TimeUnit.SECONDS);
+        sessionManager.setSessionConfigOption("s1", "auto", true).get(5, TimeUnit.SECONDS);
+
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+
+        assertNotNull(lastLoadedOptions);
+        Map<String, String> valuesById = lastLoadedOptions.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        SessionConfigOption::id, SessionConfigOption::currentValue));
+        assertEquals("gpt-5", valuesById.get("model"));
+        assertEquals("code", valuesById.get("mode"));
+        assertEquals("high", valuesById.get("effort"));
+        assertEquals("true", valuesById.get("auto"));
+    }
 }

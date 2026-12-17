@@ -1191,6 +1191,39 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
     }
 
+    private void updateCachedOptionValue(String sessionId, String optionId, String category, String newValue) {
+        if (sessionId == null || newValue == null || (optionId == null && category == null)) {
+            return;
+        }
+        long gen = processManager.serverGeneration();
+        synchronized (loadedSessionsLock) {
+            if (loadedSessionGeneration != gen) {
+                return;
+            }
+            LoadedOptions existing = lastOptionsBySession.get(sessionId);
+            if (existing == null || existing.options() == null || existing.options().isEmpty()) {
+                return;
+            }
+            boolean changed = false;
+            List<SessionConfigOption> updated = new ArrayList<>(existing.options().size());
+            for (SessionConfigOption opt : existing.options()) {
+                if (opt != null && ((optionId != null && optionId.equals(opt.id()))
+                        || (category != null && category.equals(opt.category())))) {
+                    updated.add(new SessionConfigOption(
+                            opt.id(), opt.name(), opt.description(), opt.category(),
+                            opt.type(), newValue, opt.options()));
+                    changed = true;
+                } else {
+                    updated.add(opt);
+                }
+            }
+            if (changed) {
+                lastOptionsBySession.put(sessionId,
+                        new LoadedOptions(List.copyOf(updated), existing.configOptionsOnWire()));
+            }
+        }
+    }
+
     /**
      * True when {@code sessionId} was opened by the current server process.
      * Only then does cancel/close-before-load make sense; for any other
@@ -1551,7 +1584,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.completedFuture(null);
         }
         return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, res))
+                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, value, res))
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         // A rejected config value is an expected, recoverable outcome
@@ -1575,7 +1608,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.completedFuture(null);
         }
         return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, res))
+                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, Boolean.toString(value), res))
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         LOG.warn("Failed to set config {0}: {1}", configId, rootMessage(ex));
@@ -1584,17 +1617,20 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     /** Applies the config snapshot a {@code session/set_config_option} response carries. */
-    private Void applyConfigOptionResponse(String sessionId, JsonNode res) {
+    private Void applyConfigOptionResponse(String sessionId, String configId, String value, JsonNode res) {
         if (res != null && res.has("configOptions")) {
             try {
                 List<SessionConfigOption> configOptions = MAPPER.convertValue(
                         res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
+                rememberSessionOptions(sessionId, configOptions, true);
                 if (sessionId.equals(currentSessionId)) {
                     notifySessionLoaded(sessionId, configOptions, false, true);
                 }
             } catch (Exception e) {
                 LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
             }
+        } else {
+            updateCachedOptionValue(sessionId, configId, null, value);
         }
         return null;
     }
@@ -1602,7 +1638,12 @@ public class SessionManager implements SessionQuery, SessionControl,
     @Override
     public CompletableFuture<Void> setSessionMode(String sessionId, String modeId) {
         return rpcClient.setSessionMode(sessionId, modeId)
-                .thenApply(res -> (Void) null)
+                .thenApply(res -> {
+                    if (!isBlank(modeId)) {
+                        updateCachedOptionValue(sessionId, "mode", "mode", modeId);
+                    }
+                    return (Void) null;
+                })
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         LOG.warn("Failed to set mode {0}: {1}", modeId, ExceptionUtils.getMessage(ex));
@@ -1613,15 +1654,19 @@ public class SessionManager implements SessionQuery, SessionControl,
     @Override
     public CompletableFuture<Void> setSessionModel(String sessionId, String modelId) {
         return rpcClient.setSessionModel(sessionId, modelId)
-                .thenApply(res -> (Void) null)
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        LOG.warn("Failed to set model {0}: {1}", modelId, ExceptionUtils.getMessage(ex));
-                    } else if (!isBlank(modelId)) {
+                .thenApply(res -> {
+                    if (!isBlank(modelId)) {
                         // Record only on success, so a rejected switch does not
                         // misattribute usage; the session snapshot stays stale.
                         // Stored canonically, matching what the store writes.
                         modelBySession.put(sessionId, ModelIdNormalizer.normalize(modelId));
+                        updateCachedOptionValue(sessionId, "model", "model", modelId);
+                    }
+                    return (Void) null;
+                })
+                .whenComplete((res, ex) -> {
+                    if (ex != null) {
+                        LOG.warn("Failed to set model {0}: {1}", modelId, ExceptionUtils.getMessage(ex));
                     }
                 });
     }
