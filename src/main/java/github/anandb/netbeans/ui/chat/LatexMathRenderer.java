@@ -1,7 +1,6 @@
 package github.anandb.netbeans.ui.chat;
 
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +25,7 @@ import net.openhft.hashing.LongHashFunction;
 
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.TempImageDir;
 
 /**
  * Renders {@code $...$} and {@code $$...$$} formulas to PNG files with the user's
@@ -53,8 +53,8 @@ final class LatexMathRenderer {
     private static final LongHashFunction HASHER = LongHashFunction.xx();
     private static volatile Boolean available;
 
-    /** Images rendered this session, by cache name; read on the EDT, written on the worker. */
-    private static final Map<String, Dimension> READY = new ConcurrentHashMap<>();
+    /** Images rendered this session, by cache name -> on-disk PNG path; read on the EDT, written on the worker. */
+    private static final Map<String, Path> READY = new ConcurrentHashMap<>();
     private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
     /** Bubbles waiting for one formula; every one of them re-renders when it is ready. */
     private static final Map<String, Set<Runnable>> WAITERS = new ConcurrentHashMap<>();
@@ -84,9 +84,9 @@ final class LatexMathRenderer {
             return literal(latex, display);
         }
         String name = cacheName(latex, display, fontSize, color);
-        Dimension size = READY.get(name);
-        if (size != null) {
-            return image(name, display);
+        Path readyFile = READY.get(name);
+        if (readyFile != null && Files.isRegularFile(readyFile)) {
+            return image(readyFile, display);
         }
         if (!FAILED.contains(name)) {
             if (onReady != null) {
@@ -105,9 +105,10 @@ final class LatexMathRenderer {
         LOG.info("LaTeX: render start {0}", name);
         boolean ok = false;
         try {
-            BufferedImage image = renderImage(latex, display, fontSize, color);
+            Path target = TempImageDir.path().resolve(name);
+            BufferedImage image = renderImage(latex, display, fontSize, color, target);
             if (image != null) {
-                READY.put(name, new Dimension(image.getWidth(), image.getHeight()));
+                READY.put(name, target);
                 ok = true;
             }
         } catch (RuntimeException e) {
@@ -137,8 +138,7 @@ final class LatexMathRenderer {
         return display ? "$$" + content + "$$" : "$" + content + "$";
     }
 
-    private static String image(String name, boolean display) {
-        Path file = Path.of(System.getProperty("java.io.tmpdir"), name);
+    private static String image(Path file, boolean display) {
         String tag = "<img src='" + file.toUri() + "' align='middle'>";
         return display ? "<p align='center'>" + tag + "</p>" : tag;
     }
@@ -151,8 +151,15 @@ final class LatexMathRenderer {
         if (latex == null || latex.isBlank() || color == null) {
             return null;
         }
-        Path cached = Path.of(System.getProperty("java.io.tmpdir"),
-                cacheName(latex, display, fontSize, color));
+        Path cached = TempImageDir.path().resolve(cacheName(latex, display, fontSize, color));
+        return renderImage(latex, display, fontSize, color, cached);
+    }
+
+    private static BufferedImage renderImage(String latex, boolean display, int fontSize,
+                                             Color color, Path cached) {
+        if (latex == null || latex.isBlank() || color == null) {
+            return null;
+        }
         try {
             if (Files.isRegularFile(cached)) {
                 BufferedImage image = ImageIO.read(cached.toFile());
@@ -179,7 +186,9 @@ final class LatexMathRenderer {
         if (latexTool == null || dvipng == null) {
             return null;
         }
-        Path dir = Files.createTempDirectory("beanbot-math-");
+        Path imageDir = cached.getParent() != null ? cached.getParent() : TempImageDir.path();
+        Files.createDirectories(imageDir);
+        Path dir = Files.createTempDirectory(imageDir, "beanbot-math-");
         try {
             Files.writeString(dir.resolve("eq.tex"), document(latex, display), StandardCharsets.UTF_8);
             if (!run(dir, List.of(latexTool, "-interaction=nonstopmode", "-halt-on-error",

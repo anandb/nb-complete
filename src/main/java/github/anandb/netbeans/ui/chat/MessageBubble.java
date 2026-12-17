@@ -66,6 +66,8 @@ public class MessageBubble extends JPanel implements Scrollable {
     /** True when {@link #messageId} is our content hash, not a harness id: two
      *  messages with equal text share it, so it must never drive merging. */
     private boolean generatedMessageId;
+    private final MessageType messageType;
+    private final Level severity;
     private final String role;
     private final StringBuilder text;
     private final transient BubbleAccordionManager accordionManager;
@@ -171,6 +173,8 @@ public class MessageBubble extends JPanel implements Scrollable {
     MessageBubble(MessageType type, String text, String messageId,
             String toolTitle, AvatarPosition avatarPosition,
             boolean streaming, String sessionId, Level severity, boolean deferHtml) {
+        this.messageType = type;
+        this.severity = severity;
         this.role = type.roleName();
         this.messageId = messageId;
         // User bubbles may carry <metadata> context blocks and harness-injected
@@ -513,6 +517,14 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     public String getRole() {
         return role;
+    }
+
+    MessageType getMessageType() {
+        return messageType;
+    }
+
+    Level getSeverity() {
+        return severity;
     }
 
     public String getMessageId() {

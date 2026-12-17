@@ -28,6 +28,7 @@ import javax.swing.SwingUtilities;
 
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.ImagePasteIoProcessor;
+import github.anandb.netbeans.support.TempImageDir;
 import github.anandb.netbeans.ui.UIBundle;
 
 // DSL-CONTROLLER: not a view — image paste background I/O thread pool + EDT
@@ -242,7 +243,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
 
         String filename = "paste_" + UUID.randomUUID().toString() + ".png";
-        Path tempDir = Path.of(System.getProperty("java.io.tmpdir"));
+        Path tempDir = TempImageDir.ensureCreated();
         Path tempFile = tempDir.resolve(filename);
 
         boolean success = ImageIO.write(bufferedImage, "png", tempFile.toFile());
@@ -318,7 +319,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                     return null;
                 }
 
-                Path tempFile = Path.of(System.getProperty("java.io.tmpdir"),
+                Path tempFile = TempImageDir.ensureCreated().resolve(
                         "paste_" + UUID.randomUUID().toString() + ".png");
                 Files.write(tempFile, data);
                 return new AttachedFile(tempFile.toFile());
@@ -352,7 +353,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
             String tempFilename = "paste_" + UUID.randomUUID().toString() + "_" + baseName + extension;
 
-            Path tempDir = Path.of(System.getProperty("java.io.tmpdir"));
+            Path tempDir = TempImageDir.ensureCreated();
             Path tempFile = tempDir.resolve(tempFilename);
 
             Files.copy(file.toPath(), tempFile, StandardCopyOption.REPLACE_EXISTING);

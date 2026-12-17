@@ -309,7 +309,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             applyHarnessCapabilities(pc.getCapabilities());
         }
 
-        sessionDropdownHandler = new SessionDropdownHandler(sessionDropdown, inputArea);
         sessionLifecycleHandler = new SessionLifecycleHandler(
             chatPanel, sessionDropdown, hideBtn, newSessionBtn, renameSessionBtn,
             configPanelController, inputArea, statusController, planPanel,
@@ -318,6 +317,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             this::setOptionsPanelVisible,
             this::dismissPendingPermissionUi
         );
+        sessionDropdownHandler = new SessionDropdownHandler(
+            sessionDropdown, inputArea, sessionLifecycleHandler::switchToSession);
         // Track project open/close to disable new-session button when no projects are open
         projectContext.addProjectChangeListener(this::updateNewSessionBtnState);
         updateNewSessionBtnState();

@@ -92,9 +92,19 @@ public class StartupInfoBubble extends JPanel {
         }
     }
 
+    /** Serializable snapshot of a startup card's state, used by the compressed session thread cache. */
+    public record Snapshot(
+            Phase phase,
+            String bannerText,
+            McpCardView mcp,
+            Selection selection,
+            boolean promptSent) {
+    }
+
     private final RoundedPanel cardFrame;
     private final JPanel card;
     private Phase phase;
+    private String rawBannerText;
     private String bannerLabel;
     private List<String> contextFiles = List.of();
     private List<String[]> extensions = List.of();
@@ -156,6 +166,7 @@ public class StartupInfoBubble extends JPanel {
 
     /** Adds or replaces what the agent said about itself. */
     public void setBanner(String bannerText) {
+        rawBannerText = bannerText;
         bannerLabel = extractBannerLabel(bannerText);
         contextFiles = extractContextFiles(bannerText);
         extensions = extractExtensions(bannerText);
@@ -192,6 +203,30 @@ public class StartupInfoBubble extends JPanel {
 
     public Phase phase() {
         return phase;
+    }
+
+    /** Captures a plain-data snapshot of this card for compressed caching. */
+    public Snapshot toSnapshot() {
+        return new Snapshot(phase, rawBannerText, mcp, selection, promptSent);
+    }
+
+    /** Rebuilds a startup card from a cached {@link Snapshot}. */
+    public static StartupInfoBubble fromSnapshot(Snapshot snapshot) {
+        Phase phase = snapshot.phase() != null ? snapshot.phase() : Phase.NONE;
+        StartupInfoBubble card = new StartupInfoBubble(phase);
+        if (snapshot.bannerText() != null) {
+            card.setBanner(snapshot.bannerText());
+        }
+        if (snapshot.mcp() != null) {
+            card.setMcp(snapshot.mcp());
+        }
+        if (snapshot.selection() != null) {
+            card.setSelection(snapshot.selection());
+        }
+        if (snapshot.promptSent()) {
+            card.markPromptSent();
+        }
+        return card;
     }
 
     @Override

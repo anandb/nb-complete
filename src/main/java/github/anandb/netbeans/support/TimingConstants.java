@@ -41,4 +41,9 @@ public final class TimingConstants {
      *  such as Dirac take a few seconds) may not have attached its stdio yet. The
      *  reader starts immediately, so responses are never missed. */
     public static final int PROCESS_STARTUP_GRACE_MS = 5000;
+
+    /** How long a switched-away session's rendered chat panel stays cached in memory
+     *  (milliseconds). Returning within this window restores bubbles from cache without
+     *  issuing a full {@code session/load} replay. */
+    public static final long SESSION_PANEL_CACHE_TTL_MS = 4 * 60 * 1000L;
 }

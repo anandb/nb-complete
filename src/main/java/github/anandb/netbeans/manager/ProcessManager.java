@@ -690,6 +690,7 @@ public class ProcessManager implements ProcessControl {
     }
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */
+    @Override
     public long serverGeneration() {
         return serverLifecycle.generation();
     }

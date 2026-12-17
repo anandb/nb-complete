@@ -94,6 +94,10 @@ final class SessionEventBus {
         snapshot().forEach(listener -> listener.onInternalMessageDone(sessionId));
     }
 
+    void serverRestarted() {
+        snapshot().forEach(SessionListener::onServerRestarted);
+    }
+
     /** A copy keeps a listener that mutates the registry from causing a CME mid-fan-out. */
     private List<SessionListener> snapshot() {
         return new ArrayList<>(listeners);

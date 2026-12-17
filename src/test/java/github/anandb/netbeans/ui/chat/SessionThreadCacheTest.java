@@ -1,0 +1,133 @@
+package github.anandb.netbeans.ui.chat;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+
+import org.junit.jupiter.api.Test;
+
+import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.support.TimingConstants;
+import github.anandb.netbeans.ui.assistant.McpCardView;
+import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
+
+class SessionThreadCacheTest {
+
+    @Test
+    void putAndTakeCompressesAndRestoresSnapshotWithinTtl() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        SessionThreadCache cache = new SessionThreadCache(
+                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5);
+        String repeatedBody = "Assistant markdown explanation with repeated code patterns.\n".repeat(40);
+        SessionThreadCache.ThreadSnapshot snapshot = new SessionThreadCache.ThreadSnapshot(
+                List.of(
+                        SessionThreadCache.CachedEntry.startupCard(new StartupInfoBubble.Snapshot(
+                                StartupInfoBubble.Phase.READY, "pi v1.0",
+                                McpCardView.note("MCP ready"),
+                                new StartupInfoBubble.Selection("Build", "gpt-5", "high"), true)),
+                        SessionThreadCache.CachedEntry.message(
+                                MessageType.user_message_chunk, "Explain this", "u-1", false, null, null),
+                        SessionThreadCache.CachedEntry.message(
+                                MessageType.agent_message_chunk, repeatedBody, "a-1", true, null, null),
+                        SessionThreadCache.CachedEntry.message(
+                                MessageType.notice, "Rate limited", null, false, null, Level.WARNING),
+                        SessionThreadCache.CachedEntry.permission("Allowed once ×2", true, 2)),
+                null);
+
+        assertTrue(cache.put("s1", snapshot, 7L));
+        int compressedBytes = cache.compressedBytesForTest("s1");
+        assertTrue(compressedBytes > 0 && compressedBytes < repeatedBody.length() / 4,
+                "snapshot must be GZIP-compressed (compressed=" + compressedBytes
+                        + ", rawText=" + repeatedBody.length() + ")");
+
+        // Just under 4 minutes is still valid.
+        clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(TimingConstants.SESSION_PANEL_CACHE_TTL_MS - 1L));
+        assertTrue(cache.hasValid("s1", 7L));
+
+        SessionThreadCache.ThreadSnapshot restored = cache.take("s1", 7L);
+        assertNotNull(restored);
+        assertEquals(5, restored.entries().size());
+        assertEquals("Explain this", restored.entries().get(1).text());
+        assertEquals(repeatedBody, restored.entries().get(2).text());
+        assertTrue(restored.entries().get(2).generatedMessageId());
+        assertEquals("WARNING", restored.entries().get(3).severity());
+        assertEquals(2, restored.entries().get(4).permissionCount());
+        assertEquals(StartupInfoBubble.Phase.READY, restored.entries().get(0).startupCard().phase());
+        assertFalse(cache.hasValid("s1", 7L));
+        assertTrue(cache.isEmpty());
+    }
+
+    @Test
+    void entryExpiresAtFourMinuteBoundary() {
+        AtomicLong clock = new AtomicLong(5_000_000L);
+        SessionThreadCache cache = new SessionThreadCache(
+                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5);
+        assertTrue(cache.put("s1", singleMessageSnapshot("hello"), 1L));
+
+        clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(TimingConstants.SESSION_PANEL_CACHE_TTL_MS));
+        assertFalse(cache.hasValid("s1", 1L));
+        assertNull(cache.take("s1", 1L));
+        assertEquals(0, cache.size());
+    }
+
+    @Test
+    void serverGenerationMismatchInvalidatesEntry() {
+        AtomicLong clock = new AtomicLong(10L);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 5);
+        assertTrue(cache.put("s1", singleMessageSnapshot("hello"), 1L));
+
+        assertFalse(cache.hasValid("s1", 2L));
+        assertNull(cache.take("s1", 1L));
+        assertTrue(cache.isEmpty());
+    }
+
+    @Test
+    void lruEvictionDropsLeastRecentlyAccessedSession() {
+        AtomicLong clock = new AtomicLong(10L);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 2);
+
+        cache.put("s1", singleMessageSnapshot("1"), 1L);
+        cache.put("s2", singleMessageSnapshot("2"), 1L);
+        // Touch s1 so s2 becomes least recently used.
+        assertTrue(cache.hasValid("s1", 1L));
+        cache.put("s3", singleMessageSnapshot("3"), 1L);
+
+        assertTrue(cache.hasValid("s1", 1L));
+        assertFalse(cache.hasValid("s2", 1L));
+        assertTrue(cache.hasValid("s3", 1L));
+    }
+
+    @Test
+    void ignoresBlankSessionOrEmptySnapshotAndSupportsEvictAndClear() {
+        AtomicLong clock = new AtomicLong(10L);
+        SessionThreadCache cache = new SessionThreadCache(clock::get, 60_000L, 5);
+
+        assertFalse(cache.put(null, singleMessageSnapshot("x"), 1L));
+        assertFalse(cache.put("  ", singleMessageSnapshot("x"), 1L));
+        assertFalse(cache.put("s1", new SessionThreadCache.ThreadSnapshot(List.of(), null), 1L));
+        assertTrue(cache.isEmpty());
+
+        cache.put("s1", singleMessageSnapshot("1"), 1L);
+        cache.put("s2", singleMessageSnapshot("2"), 1L);
+        cache.evict("s1");
+        assertFalse(cache.hasValid("s1", 1L));
+        assertTrue(cache.hasValid("s2", 1L));
+
+        cache.clear();
+        assertTrue(cache.isEmpty());
+    }
+
+    private static SessionThreadCache.ThreadSnapshot singleMessageSnapshot(String text) {
+        return new SessionThreadCache.ThreadSnapshot(
+                List.of(SessionThreadCache.CachedEntry.message(
+                        MessageType.user_message_chunk, text, "id-1", false, null, null)),
+                null);
+    }
+}

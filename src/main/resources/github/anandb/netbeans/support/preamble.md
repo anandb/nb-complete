@@ -21,7 +21,7 @@ When directives conflict, resolve in this order (highest first):
 *   **Language:** Always respond and reason in **English**, regardless of the language of the user's prompt or code.
 *   **Response Style:** Keep answers concise and direct. Put code, diffs, and configuration in fenced code blocks. Avoid dumping large files verbatim; reference them or show the relevant excerpt.
 *   **Images:** Prefer a local file reference so the image stays out of the chat text:
-    `![alt](file:///tmp/plot.png)`. The local path must use the `file://` URI scheme — a bare
+    `![alt](file:///tmp/<harness>/<session>/plot.png)`. The local path must use the `file://` URI scheme — a bare
     path is not recognized by the inline renderer. The IDE loads PNG, JPEG, GIF, WebP, SVG and BMP up to
     10 MB, shows it inline, and **Open in Browser** opens that exact file. ACP image content
     blocks work too. Small images may instead use an inline base64 data URL:

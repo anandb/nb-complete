@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -34,6 +35,7 @@ import org.mockito.MockedStatic;
 import org.netbeans.api.project.Project;
 import org.openide.util.NbPreferences;
 
+import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.UpdateDispatcher;
 import github.anandb.netbeans.model.McpSessionStatus;
@@ -55,6 +57,7 @@ import github.anandb.netbeans.ui.chat.PlanPanel;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.platform.ProcessService;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.components.UIUtils;
@@ -703,6 +706,99 @@ class SessionLifecycleHandlerTest {
         handler.onSessionListUpdated(list);
         flushEdt();
         verify(sessionControl).loadSession("s1");
+    }
+
+    @Test
+    void switchToSessionCacheHitRestoresBubblesBeforeActivatingSession() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(3L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s2");
+        when(chatPanel.hasCachedThread("s1", 3L)).thenReturn(true);
+        when(chatPanel.restoreCachedThread("s1", 3L)).thenReturn(true);
+        when(sessionControl.canActivateCachedSession("s1")).thenReturn(true);
+        when(sessionControl.activateCachedSession("s1")).thenReturn(true);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertTrue(handler.switchToSession("s1"));
+
+        var order = inOrder(chatPanel, sessionControl);
+        order.verify(chatPanel).cacheCurrentThread(3L);
+        order.verify(chatPanel).restoreCachedThread("s1", 3L);
+        order.verify(sessionControl).activateCachedSession("s1");
+        verify(sessionControl, never()).loadSession("s1");
+    }
+
+    @Test
+    void switchToSessionDoesNotCacheOutgoingWhenTurnIsActive() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(1L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 1L)).thenReturn(false);
+        when(sessionControl.isTurnActive()).thenReturn(true);
+        when(sessionControl.loadSession("s2")).thenReturn(true);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertTrue(handler.switchToSession("s2"));
+
+        verify(chatPanel).evictCachedThread("s1");
+        verify(chatPanel, never()).cacheCurrentThread(1L);
+        verify(sessionControl).loadSession("s2");
+    }
+
+    @Test
+    void switchToSessionCacheMissStashesIdleOutgoingAndEvictsIfLoadRejected() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(1L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 1L)).thenReturn(false);
+        when(chatPanel.cacheCurrentThread(1L)).thenReturn(true);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+        when(sessionControl.loadSession("s2")).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertFalse(handler.switchToSession("s2"));
+
+        verify(chatPanel).cacheCurrentThread(1L);
+        verify(chatPanel).evictCachedThread("s1");
+    }
+
+    @Test
+    void onSessionStartedEvictsTargetAndDoesNotRecacheReloadedSameSession() throws Exception {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(1L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+
+        SessionLifecycleHandler handler = newHandler();
+        handler.onSessionStarted("s1");
+        flushEdt();
+
+        verify(chatPanel).evictCachedThread("s1");
+        verify(chatPanel, never()).cacheCurrentThread(1L);
+        verify(chatPanel).clearMessages();
+    }
+
+    @Test
+    void onServerRestartedFlushesChatThreadCache() throws Exception {
+        setUpMocks(false);
+        SessionLifecycleHandler handler = newHandler();
+
+        handler.onServerRestarted();
+        flushEdt();
+
+        verify(chatPanel).clearCachedThreads();
     }
 
 }

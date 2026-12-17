@@ -17,6 +17,7 @@ import javax.imageio.ImageIO;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.TempImageDir;
 
 /**
  * Rasterizes payloads the JDK cannot decode — SVG, WebP, Graphviz DOT and gnuplot scripts —
@@ -409,8 +410,9 @@ final class ExternalRasterizer {
         Path input = null;
         Path output = null;
         try {
-            input = Files.createTempFile("beanbot-image-", suffix);
-            output = Files.createTempFile("beanbot-image-", ".png");
+            Path imageDir = TempImageDir.ensureCreated();
+            input = Files.createTempFile(imageDir, "beanbot-image-", suffix);
+            output = Files.createTempFile(imageDir, "beanbot-image-", ".png");
             Files.write(input, payload);
             Outcome outcome = conversion.convert(input, output);
             if (outcome == Outcome.TOOL_MISSING) {

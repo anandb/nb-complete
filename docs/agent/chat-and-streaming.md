@@ -89,12 +89,12 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   Browser**: formats a browser renders (PNG, JPEG,
   GIF, WebP, SVG) are written from the original payload, so SVG stays vector and raster keeps
   full resolution; DOT/gnuplot write the converted PNG. The bytes are cached under
-  `beanbot-image-<xxHash64>` in the temp directory and reused across clicks and sessions (the
-  user or the OS clears them), and the write plus `Desktop.browse` run on the image
+  `<tmpdir>/<harness>/<session>/beanbot-image-<xxHash64>` and reused across clicks and sessions
+  (the user or the OS clears them), and the write plus `Desktop.browse` run on the image
   `RequestProcessor`, never the EDT.
   User bubbles keep the `imageAttachmentMetadata` form because they are plain text areas.
 - A markdown image may reference a local file instead of embedding bytes:
-  `![alt](file:///tmp/plot.png)` with a png/jpg/jpeg/gif/webp/svg/bmp suffix. `EmbeddedImagePane`
+  `![alt](file:///tmp/<harness>/<session>/plot.png)` with a png/jpg/jpeg/gif/webp/svg/bmp suffix. `EmbeddedImagePane`
   reads it on `DECODE_RP` (regular file, 10 MB and 40 MP guards), and **Open in Browser** opens
   that file directly. This keeps large images out of the conversation text; `imageAttachmentMetadata`
   shows the file name for user bubbles, and every other data-URL rule (SVG/WebP conversion,
@@ -119,7 +119,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   required. `BubbleContentRenderer.mathMarkdown` substitutes a rendered formula with an
   inline `<img align='middle'>` (`<p align='center'>` for display), so it stays inside its
   paragraph; a pending formula keeps its literal text and a finished render re-runs the
-  bubble. The PNG is cached under `beanbot-math-<xxHash64>` in the temp directory, keyed by
+  bubble. The PNG is cached under `<tmpdir>/<harness>/<session>/beanbot-math-<xxHash64>`, keyed by
   formula, style, size, colour, display mode and template version; a formula TeX
   rejects is never retried.
   Inline math renders at body size (display math keeps its slightly larger 1.1× dpi

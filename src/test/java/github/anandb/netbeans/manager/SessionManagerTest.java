@@ -2960,4 +2960,130 @@ class SessionManagerTest {
         assertNull(sessionManager.getLastViewedSessionId(),
                 "explicitly deleting the last viewed session must clear it");
     }
+
+    @Test
+    void activateCachedSessionSkipsServerLoadAndRestoresOptionsWhenResumeUnsupported() throws Exception {
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        JsonNode s1Response = mapper.readTree(
+                "{\"configOptions\":[{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\","
+                + "\"currentValue\":\"gpt-5\",\"options\":[{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]}]}");
+        JsonNode s2Response = mapper.readTree(
+                "{\"configOptions\":[{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\","
+                + "\"currentValue\":\"claude\",\"options\":[{\"value\":\"claude\",\"name\":\"Claude\"}]}]}");
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(s1Response))
+                .thenReturn(CompletableFuture.completedFuture(s2Response));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+        clearInvocations(processManager, listener);
+
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+        assertTrue(sessionManager.activateCachedSession("s1"));
+
+        assertEquals("s1", sessionManager.getCurrentSessionId());
+        assertEquals(SessionState.STREAMING, sessionManager.getCurrentState());
+        verify(processManager, never()).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
+        verify(processManager, never()).sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES));
+        verify(listener, never()).onSessionStarted("s1");
+        assertNotNull(lastLoadedOptions, "cached session options must be restored on cache-only switch");
+        assertEquals("gpt-5", lastLoadedOptions.get(0).currentValue());
+    }
+
+    @Test
+    void activateCachedSessionCallsResumeWithoutLoadOrClearWhenResumeSupported() throws Exception {
+        when(processManager.isSessionResumeSupported()).thenReturn(true);
+        when(processManager.isSessionCloseSupported()).thenReturn(true);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        JsonNode s1Response = mapper.readTree(
+                "{\"configOptions\":[{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\","
+                + "\"currentValue\":\"gpt-5\",\"options\":[{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]}]}");
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(s1Response))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        // Empty resume response should fall back to s1's previously cached options.
+        when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+        clearInvocations(processManager, listener);
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+
+        verify(processManager).sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES));
+        verify(processManager, never()).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
+        verify(processManager, never()).sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS));
+        verify(listener, never()).onSessionStarted("s1");
+        assertNotNull(lastLoadedOptions, "empty session/resume reply must retain cached options");
+        assertEquals("gpt-5", lastLoadedOptions.get(0).currentValue());
+    }
+
+    @Test
+    void canActivateCachedSessionRejectsUnknownRestartedOrDeletedSessions() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionDeleteSupported()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/delete"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertFalse(sessionManager.canActivateCachedSession("s1"), "never-loaded session cannot activate from cache");
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+
+        // Server restart bumps generation: cached session is no longer live.
+        when(processManager.serverGeneration()).thenReturn(2L);
+        assertFalse(sessionManager.canActivateCachedSession("s1"));
+
+        // Re-load on generation 2, then delete: cache activation must be rejected.
+        lastLoadedSessionId = null;
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+        assertTrue(sessionManager.deleteSession("s1").get(5, TimeUnit.SECONDS));
+        assertFalse(sessionManager.canActivateCachedSession("s1"));
+    }
+
+    @Test
+    void resetForServerRestartFlushesSessionCachesAndNotifiesListeners() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+
+        sessionManager.resetForServerRestart();
+
+        assertFalse(sessionManager.canActivateCachedSession("s1"),
+                "server restart must flush loaded session caches");
+        verify(listener).onServerRestarted();
+    }
 }

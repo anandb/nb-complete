@@ -48,6 +48,28 @@ public interface SessionControl extends SessionQuery {
         return loadSession(sessionId);
     }
 
+    /**
+     * Whether {@code sessionId} can be switched to from a local UI thread cache without
+     * a full {@code session/load} replay: live on the current server generation, not
+     * blocked by a pending server cwd restart, and allowed by the session state machine.
+     */
+    default boolean canActivateCachedSession(String sessionId) {
+        return false;
+    }
+
+    /**
+     * Activates {@code sessionId} after the UI has already refreshed its bubbles from the
+     * thread cache. Avoids {@code session/load}; when the agent advertises
+     * {@code session/resume}, issues {@code session/resume} afterward to reattach and
+     * refresh config options.
+     *
+     * @return {@code true} if the cached switch was accepted, {@code false} if the caller
+     *         should fall back to {@link #loadSession(String)}
+     */
+    default boolean activateCachedSession(String sessionId) {
+        return loadSession(sessionId);
+    }
+
     /** Sets a configuration option for a session. */
     CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, String value);
 

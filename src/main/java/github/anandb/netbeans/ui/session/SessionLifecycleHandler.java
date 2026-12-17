@@ -114,6 +114,10 @@ public class SessionLifecycleHandler implements SessionListener {
      *  fallback skip condition breaks that loop. Reset when a load succeeds. */
     private String lastAutoLoadSessionId;
 
+    /** Outgoing session already stashed or skipped by {@link #switchToSession(String)},
+     *  so the subsequent {@link #onSessionStarted(String)} does not reverse the decision. */
+    private String handledOutgoingSessionId;
+
     public SessionLifecycleHandler(
             ChatThreadPanel chatPanel,
             JComboBox<SessionItem> sessionDropdown,
@@ -315,6 +319,74 @@ public class SessionLifecycleHandler implements SessionListener {
 
     void setSwitchingSessionDropdown(boolean switching) {
         isSwitchingSessionDropdown = switching;
+    }
+
+    /**
+     * Switches to {@code sessionId}. When the chat panel holds an unexpired (4-minute)
+     * cached snapshot for the current server generation and the session is still live,
+     * refreshes the bubbles from cache and scrolls to the bottom first, then activates
+     * the session (issuing {@code session/resume} afterward if supported). Otherwise
+     * falls back to a full {@code session/load}. Must be called on the EDT.
+     */
+    public boolean switchToSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return false;
+        }
+        SessionControl sc = sessionService.get();
+        String outgoingId = chatPanel.getCurrentSessionId();
+        boolean sameDisplayedSession = !showingWelcomeScreen && sessionId.equals(outgoingId);
+        // Capture turn activity BEFORE loadSession/activateCachedSession clears turn state.
+        boolean outgoingTurnActive = sc.isTurnActive() || userPromptInFlight;
+        long generation = currentServerGeneration();
+
+        if (!sameDisplayedSession && chatPanel.hasCachedThread(sessionId, generation)
+                && sc.canActivateCachedSession(sessionId)) {
+            stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+            // Prime stored pins BEFORE restoring bubbles so recreated bubbles show pin state.
+            PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
+            if (pinStore != null) {
+                pinStore.loadSession(sessionId);
+            }
+            if (chatPanel.restoreCachedThread(sessionId, generation)) {
+                lastAutoLoadSessionId = null;
+                showingWelcomeScreen = false;
+                if (sc.activateCachedSession(sessionId)) {
+                    return true;
+                }
+                // Activation was declined (e.g. concurrent state change); fall back to full load.
+                return sc.loadSession(sessionId);
+            }
+        }
+
+        boolean stashedOutgoing = false;
+        if (!sameDisplayedSession && outgoingId != null) {
+            handledOutgoingSessionId = outgoingId;
+            stashedOutgoing = stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+        }
+        boolean started = sc.loadSession(sessionId);
+        if (!started) {
+            handledOutgoingSessionId = null;
+            if (stashedOutgoing) {
+                chatPanel.evictCachedThread(outgoingId);
+            }
+        }
+        return started;
+    }
+
+    private boolean stashOrEvictOutgoing(String outgoingId, boolean outgoingTurnActive, long generation) {
+        if (outgoingId == null) {
+            return false;
+        }
+        if (outgoingTurnActive) {
+            chatPanel.evictCachedThread(outgoingId);
+            return false;
+        }
+        return chatPanel.cacheCurrentThread(generation);
+    }
+
+    private long currentServerGeneration() {
+        ProcessControl proc = processService != null ? processService.get() : null;
+        return proc != null ? proc.serverGeneration() : 0L;
     }
 
     // ---------------------------------------------------------------
@@ -606,7 +678,7 @@ public class SessionLifecycleHandler implements SessionListener {
                         if (showingWelcomeScreen) {
                             showingWelcomeScreen = false;
                             if (sessionService.get().canLoadSessions()) {
-                                sessionService.get().loadSession(currentId);
+                                switchToSession(currentId);
                             }
                         }
                     } else {
@@ -664,7 +736,7 @@ public class SessionLifecycleHandler implements SessionListener {
                             statusController.setInputEnabled(false);
                             lastAutoLoadSessionId = fallback.session().id();
                             sessionDropdown.setSelectedItem(fallback);
-                            sessionService.get().loadSession(fallback.session().id());
+                            switchToSession(fallback.session().id());
                         } else {
                             // No replacement session available. The current session is
                             // gone (archived), which counts as a close: nullify the
@@ -678,7 +750,7 @@ public class SessionLifecycleHandler implements SessionListener {
                             statusController.clearContextUsage();
                             showingWelcomeScreen = true;
                             chatPanel.setSessionList(sessions,
-                                id -> sessionService.get().loadSession(id),
+                                this::switchToSession,
                                 this::startNewChat, this::startNewChatWithPrompt);
                             sessionDropdown.setSelectedIndex(-1);
                             statusController.setInputEnabled(false);
@@ -706,7 +778,7 @@ public class SessionLifecycleHandler implements SessionListener {
                         : sessions.stream()
                             .filter(s -> !hiddenById.getOrDefault(s.id(), false))
                             .toList();
-                    chatPanel.setSessionList(visibleSessions, id -> sessionService.get().loadSession(id),
+                    chatPanel.setSessionList(visibleSessions, this::switchToSession,
                         this::startNewChat, this::startNewChatWithPrompt);
                     sessionDropdown.setSelectedIndex(-1);
                     if (!hasProjects) {
@@ -730,7 +802,20 @@ public class SessionLifecycleHandler implements SessionListener {
     public void onSessionStarted(String sessionId) {
         lastAutoLoadSessionId = null;
         showingWelcomeScreen = false;
+        boolean outgoingTurnActive = userPromptInFlight;
         SwingUtilities.invokeLater(() -> {
+            long generation = currentServerGeneration();
+            if (sessionId != null) {
+                // Full load / explicit reload invalidates any stale cache entry for the target.
+                chatPanel.evictCachedThread(sessionId);
+            }
+            String outgoingId = chatPanel.getCurrentSessionId();
+            String alreadyHandled = handledOutgoingSessionId;
+            handledOutgoingSessionId = null;
+            if (outgoingId != null && !outgoingId.equals(sessionId)
+                    && !outgoingId.equals(alreadyHandled)) {
+                stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
+            }
             planPanel.clear();
             chatPanel.setSessionId(sessionId);
             // Prime the pinned-message cache before any bubbles are created.
@@ -977,6 +1062,11 @@ public class SessionLifecycleHandler implements SessionListener {
             chatPanel.setSessionLoading(false);
             chatPanel.addMessage(ProcessedMessage.createInfo(text));
         });
+    }
+
+    @Override
+    public void onServerRestarted() {
+        SwingUtilities.invokeLater(chatPanel::clearCachedThreads);
     }
 
     @Override

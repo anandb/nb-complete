@@ -39,6 +39,7 @@ import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.TempImageDir;
 import github.anandb.netbeans.ui.UIBundle;
 
 /**
@@ -547,7 +548,7 @@ final class EmbeddedImagePane extends JPanel {
      */
     static Path cachedImageFile(byte[] bytes, String extension) throws IOException {
         String name = "beanbot-image-" + Long.toHexString(HASHER.hashBytes(bytes)) + extension;
-        Path file = Path.of(System.getProperty("java.io.tmpdir"), name);
+        Path file = TempImageDir.ensureCreated().resolve(name);
         if (Files.exists(file)) {
             LOG.info("Image: browser file reused {0} ({1} bytes)", file, Files.size(file));
         } else {

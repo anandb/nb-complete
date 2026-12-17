@@ -193,6 +193,9 @@ class EmbeddedImagePaneTest {
         Path second = EmbeddedImagePane.cachedImageFile(new byte[]{1, 2, 3, 4}, ".png");
 
         assertEquals(first, second);
+        assertEquals(github.anandb.netbeans.support.TempImageDir.path().toAbsolutePath().normalize(),
+                first.getParent().toAbsolutePath().normalize(),
+                "browser image files must be stored in the beanbot/images temp subdirectory");
         assertTrue(first.getFileName().toString().startsWith("beanbot-image-"));
         assertArrayEquals(bytes, Files.readAllBytes(first));
         assertTrue(EmbeddedImagePane.cachedImageFile(bytes, ".webp").getFileName().toString().endsWith(".webp"));

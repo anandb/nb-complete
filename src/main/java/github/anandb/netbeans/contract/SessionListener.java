@@ -87,4 +87,10 @@ public interface SessionListener {
      * an empty list. The UI renders it as one info bubble.
      */
     default void onMcpServersStatus(McpSessionStatus status) {}
+
+    /**
+     * Fired when the ACP server process restarts or disconnects so UI-side session caches
+     * (such as compressed chat thread snapshots) are flushed immediately.
+     */
+    default void onServerRestarted() {}
 }

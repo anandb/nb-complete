@@ -113,6 +113,9 @@ public class ChatThreadPanel extends JPanel {
      *  removed when the message is actually posted or the queue is cancelled. */
     private final Map<String, MessageBubble> queuedBubbles = new ConcurrentHashMap<>();
 
+    /** Sweep cadence for releasing expired cached session snapshots. */
+    private static final int THREAD_CACHE_SWEEP_MS = 60_000;
+
     /** Applies scroll-speed changes to the open thread without a reload. */
     private final PreferenceChangeListener scrollSpeedListener = evt -> {
         if (PreferenceKeys.CHAT_SCROLL_SPEED.equals(evt.getKey())) {
@@ -150,6 +153,10 @@ public class ChatThreadPanel extends JPanel {
     private final transient Map<String, SessionLoadBuffer> pendingBuffersBySession = new ConcurrentHashMap<>();
     /** Seen message IDs during loading, for stale-pin cleanup in flushSessionBuffer(). */
     private final transient Map<String, Set<String>> seenMessageIdsBySession = new ConcurrentHashMap<>();
+    /** Short-lived (4-minute) cache of detached chat components for switched-away sessions (EDT only). */
+    private transient SessionThreadCache threadCache = new SessionThreadCache();
+    /** Periodic EDT sweep that drops expired thread cache entries so detached bubbles can be GC'd. */
+    private final Timer threadCacheSweepTimer;
 
     // --- Message spacing ---
     /** Tight within one speaker's run, open across a speaker change. */
@@ -280,6 +287,14 @@ public class ChatThreadPanel extends JPanel {
             }
         });
         flushTimer.setRepeats(false);
+
+        threadCacheSweepTimer = new Timer(THREAD_CACHE_SWEEP_MS, e -> {
+            threadCache.evictExpired();
+            if (threadCache.isEmpty()) {
+                ((Timer) e.getSource()).stop();
+            }
+        });
+        threadCacheSweepTimer.setRepeats(true);
     }
 
     public void setScrollBlocker(BooleanSupplier scrollBlocker) {
@@ -1102,37 +1117,46 @@ public class ChatThreadPanel extends JPanel {
                 return;
             }
 
-            JLabel lbl = new JLabel(displayStatusText,
-                    ThemeManager.getIcon(allowed ? "check.svg" : "x.svg", 16),
-                    SwingConstants.LEFT);
-            lbl.setIconTextGap(8);
-            lbl.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN,
-                    ThemeManager.getFont().getSize() - 1f));
-            lbl.setForeground(fg);
-            lbl.setOpaque(true);
-            lbl.setBackground(bg);
-
-            lbl.putClientProperty(PERM_ALLOWED_KEY, allowed);
-            lbl.putClientProperty(PERM_COUNT_KEY, 1);
-
-            RoundedPanel rp = new RoundedPanel(12);
-            rp.setLayout(new BorderLayout());
-            rp.setBackground(bg);
-            rp.setBorder(BorderFactory.createEmptyBorder(5, 4, 5, 10));
-            rp.add(lbl, BorderLayout.CENTER);
-
-            JPanel wrapper = new JPanel(new BorderLayout());
-            wrapper.setOpaque(false);
-            wrapper.setBorder(BorderFactory.createEmptyBorder(4, 20, 4, 20));
-            wrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
-            wrapper.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-            wrapper.add(rp, BorderLayout.CENTER);
-
-            messagesContainer.add(wrapper);
-            messagesContainer.add(Box.createVerticalStrut(4));
+            appendPermissionResultBubble(displayStatusText, allowed, 1);
             messagesContainer.revalidate();
             scrollController.scrollToBottom(true);
         });
+    }
+
+    /** Appends a permission-result bubble synchronously on the EDT without revalidating or scrolling. */
+    private void appendPermissionResultBubble(String displayStatusText, boolean allowed, int count) {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        Color bg = theme.sunkenBackground();
+        Color fg = theme.secondary2();
+
+        JLabel lbl = new JLabel(displayStatusText,
+                ThemeManager.getIcon(allowed ? "check.svg" : "x.svg", 16),
+                SwingConstants.LEFT);
+        lbl.setIconTextGap(8);
+        lbl.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN,
+                ThemeManager.getFont().getSize() - 1f));
+        lbl.setForeground(fg);
+        lbl.setOpaque(true);
+        lbl.setBackground(bg);
+
+        lbl.putClientProperty(PERM_ALLOWED_KEY, allowed);
+        lbl.putClientProperty(PERM_COUNT_KEY, Math.max(1, count));
+
+        RoundedPanel rp = new RoundedPanel(12);
+        rp.setLayout(new BorderLayout());
+        rp.setBackground(bg);
+        rp.setBorder(BorderFactory.createEmptyBorder(5, 4, 5, 10));
+        rp.add(lbl, BorderLayout.CENTER);
+
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.setOpaque(false);
+        wrapper.setBorder(BorderFactory.createEmptyBorder(4, 20, 4, 20));
+        wrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
+        wrapper.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        wrapper.add(rp, BorderLayout.CENTER);
+
+        messagesContainer.add(wrapper);
+        messagesContainer.add(Box.createVerticalStrut(4));
     }
 
     /**
@@ -1291,6 +1315,9 @@ public class ChatThreadPanel extends JPanel {
         // Force full re-layout after a hide/show cycle; the component hierarchy
         // may be stale because removeNotify() tears down listeners and timers,
         // leaving the panel blank until the user manually resizes or reopens.
+        if (!threadCache.isEmpty() && !threadCacheSweepTimer.isRunning()) {
+            threadCacheSweepTimer.start();
+        }
         revalidate();
         repaint();
         SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
@@ -1300,6 +1327,7 @@ public class ChatThreadPanel extends JPanel {
     public void removeNotify() {
         PlatformBridge.prefStoreSafe().removeChangeListener(scrollSpeedListener);
         viewportBubbleFinalizer.stopTimer();
+        threadCacheSweepTimer.stop();
         // Finalize ALL in-flight streaming bubbles before tearing down —
         // otherwise non-active streaming bubbles (interrupted by tool/thought
         // chunks that reset activeStreamBubble, or late SSE deltas) stay as
@@ -1365,6 +1393,246 @@ public class ChatThreadPanel extends JPanel {
     /** Sets the current session ID. Called by SessionLifecycleHandler on session start. */
     public void setSessionId(String sessionId) {
         this.currentSessionId = sessionId;
+    }
+
+    /** Returns the session ID currently displayed in this panel, or {@code null}. */
+    public String getCurrentSessionId() {
+        return currentSessionId;
+    }
+
+    /**
+     * Captures and GZIP-compresses the current session's messages into the 4-minute thread
+     * cache so switching back avoids a full {@code session/load} replay without retaining
+     * Swing components or decoded image rasters in memory. EDT only.
+     *
+     * @return {@code true} if the current thread was cached
+     */
+    public boolean cacheCurrentThread(long serverGeneration) {
+        if (currentSessionId == null || sessionLoading || loadRenderInProgress) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(messagesContainer.getClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER))) {
+            return false;
+        }
+        Component[] initial = messagesContainer.getComponents();
+        if (!hasCacheableChatContent(initial)) {
+            return false;
+        }
+        stopStreaming();
+        streamingCoordinator.cleanup();
+        flushTimer.stop();
+        Component[] content = messagesContainer.getComponents();
+        if (!hasCacheableChatContent(content)) {
+            return false;
+        }
+        List<SessionThreadCache.CachedEntry> entries = captureThreadEntries(content);
+        if (entries.isEmpty()) {
+            return false;
+        }
+        boolean stored = threadCache.put(currentSessionId,
+                new SessionThreadCache.ThreadSnapshot(entries, cachedMessages), serverGeneration);
+        if (stored && isDisplayable() && !threadCacheSweepTimer.isRunning()) {
+            threadCacheSweepTimer.start();
+        }
+        return stored;
+    }
+
+    /** Returns {@code true} when an unexpired cached thread exists for {@code sessionId} and {@code serverGeneration}. */
+    public boolean hasCachedThread(String sessionId, long serverGeneration) {
+        boolean valid = threadCache.hasValid(sessionId, serverGeneration);
+        if (threadCache.isEmpty()) {
+            threadCacheSweepTimer.stop();
+        }
+        return valid;
+    }
+
+    /**
+     * Decompresses a cached session's message snapshot, rebuilds its bubbles with deferred
+     * assistant HTML rendering, and scrolls to the bottom of the thread. EDT only.
+     *
+     * @return {@code true} if the session was restored from cache
+     */
+    public boolean restoreCachedThread(String sessionId, long serverGeneration) {
+        SessionThreadCache.ThreadSnapshot snapshot = threadCache.take(sessionId, serverGeneration);
+        if (snapshot == null) {
+            if (threadCache.isEmpty()) {
+                threadCacheSweepTimer.stop();
+            }
+            return false;
+        }
+        if (threadCache.isEmpty()) {
+            threadCacheSweepTimer.stop();
+        }
+
+        flushTimer.stop();
+        streamingCoordinator.cleanup();
+        messageQueue.clear();
+        pendingBuffersBySession.clear();
+        seenMessageIdsBySession.clear();
+        viewportBubbleFinalizer.clear();
+        stopStreaming();
+
+        loadRenderInProgress = false;
+        sessionLoading = false;
+        followStreamBottom = false;
+        onboardingStash = null;
+        queuedBubbles.clear();
+        queuedMessageIds.clear();
+        lastUserTimestamp = -1L;
+
+        messagesContainer.removeAll();
+        messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
+        scrollController.unfixAllMouseWheel();
+
+        currentSessionId = sessionId;
+        sessionStartCard = null;
+        cachedMessages = snapshot.cachedMessages() == null ? null : new ArrayList<>(snapshot.cachedMessages());
+
+        isBatchMode = true;
+        try {
+            for (SessionThreadCache.CachedEntry entry : snapshot.entries()) {
+                restoreCachedEntry(entry);
+            }
+            TypeFilterApplier.applyVisibilityNow(messagesContainer);
+        } finally {
+            isBatchMode = false;
+        }
+
+        if (!keepOlderMessages) {
+            trimMessages();
+        }
+        loadingBar.hideBar();
+        messagesContainer.revalidate();
+        messagesContainer.repaint();
+        scrollController.scrollToBottom(true);
+        SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
+        return true;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<SessionThreadCache.CachedEntry> captureThreadEntries(Component[] components) {
+        List<SessionThreadCache.CachedEntry> entries = new ArrayList<>(components.length);
+        for (Component c : components) {
+            if (c instanceof StartupInfoBubble card) {
+                entries.add(SessionThreadCache.CachedEntry.startupCard(card.toSnapshot()));
+            } else if (c instanceof MessageBubble bubble) {
+                List<CollapsibleToolPane.ToolSegment> segments =
+                        (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
+                if (segments != null && !segments.isEmpty()) {
+                    for (CollapsibleToolPane.ToolSegment seg : segments) {
+                        MessageType segType = seg.isThought()
+                                ? MessageType.agent_thought_chunk : MessageType.tool_call;
+                        entries.add(SessionThreadCache.CachedEntry.message(
+                                segType, seg.text(), null, false, seg.title(), null));
+                    }
+                } else {
+                    entries.add(SessionThreadCache.CachedEntry.message(
+                            bubble.getMessageType(),
+                            bubble.getRawText(),
+                            bubble.getMessageId(),
+                            bubble.isGeneratedMessageId(),
+                            bubble.getToolTitle(),
+                            bubble.getSeverity()));
+                }
+            } else {
+                JLabel permLabel = findPermissionLabel(c);
+                if (permLabel != null) {
+                    Boolean allowed = (Boolean) permLabel.getClientProperty(PERM_ALLOWED_KEY);
+                    Integer count = (Integer) permLabel.getClientProperty(PERM_COUNT_KEY);
+                    entries.add(SessionThreadCache.CachedEntry.permission(
+                            permLabel.getText(), Boolean.TRUE.equals(allowed), count != null ? count : 1));
+                }
+            }
+        }
+        return entries;
+    }
+
+    private void restoreCachedEntry(SessionThreadCache.CachedEntry entry) {
+        if (entry == null || entry.kind() == null) {
+            return;
+        }
+        switch (entry.kind()) {
+            case STARTUP_CARD -> {
+                if (entry.startupCard() != null) {
+                    StartupInfoBubble card = StartupInfoBubble.fromSnapshot(entry.startupCard());
+                    card.setVisible(!MessageFilterManager.isTypeHidden("assistant"));
+                    placeStartupCard(card, false);
+                }
+            }
+            case PERMISSION -> appendPermissionResultBubble(
+                    defaultString(entry.text()), entry.permissionAllowed(), entry.permissionCount());
+            case MESSAGE -> {
+                MessageType type = parseMessageType(entry.messageType());
+                Level severity = parseSeverity(entry.severity());
+                String text = defaultString(entry.text());
+                if (type.isCompaction()) {
+                    renderCompactionEntry(new ProcessedMessage.Builder()
+                            .messageType(type)
+                            .text(text)
+                            .messageId(entry.messageId())
+                            .toolTitle(entry.toolTitle())
+                            .rawText(text)
+                            .build());
+                } else {
+                    // For generated assistant IDs, pass null so addSingleBubble re-derives the
+                    // deterministic hash and marks generatedMessageId=true identically.
+                    String msgId = entry.generatedMessageId() ? null : entry.messageId();
+                    addSingleBubble(type, text, msgId, entry.toolTitle(), false, false, severity);
+                }
+            }
+        }
+    }
+
+    private static MessageType parseMessageType(String name) {
+        if (name == null || name.isBlank()) {
+            return MessageType.agent_message_chunk;
+        }
+        try {
+            return MessageType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            return MessageType.agent_message_chunk;
+        }
+    }
+
+    private static Level parseSeverity(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        try {
+            return Level.parse(name);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** Evicts a single session from the thread cache (e.g. on explicit reload). EDT only. */
+    public void evictCachedThread(String sessionId) {
+        threadCache.evict(sessionId);
+        if (threadCache.isEmpty()) {
+            threadCacheSweepTimer.stop();
+        }
+    }
+
+    /** Clears all cached session threads. EDT only. */
+    public void clearCachedThreads() {
+        threadCache.clear();
+        threadCacheSweepTimer.stop();
+    }
+
+    private static boolean hasCacheableChatContent(Component[] components) {
+        if (components == null || components.length == 0) {
+            return false;
+        }
+        boolean hasBubble = false;
+        for (Component c : components) {
+            if (c instanceof OnboardingBubble) {
+                return false;
+            }
+            if (c instanceof MessageBubble || c instanceof PermissionBubble || c instanceof StartupInfoBubble) {
+                hasBubble = true;
+            }
+        }
+        return hasBubble;
     }
 
     public void setKeepOlderMessages(boolean keep) {
@@ -1905,6 +2173,11 @@ public class ChatThreadPanel extends JPanel {
     /** Test seam: inspects the deferred viewport-visibility assistant bubble finalizer. */
     ViewportBubbleFinalizer viewportBubbleFinalizerForTest() {
         return viewportBubbleFinalizer;
+    }
+
+    /** Test seam: replaces the session thread cache (e.g. with a fake-clock cache). */
+    void setThreadCacheForTest(SessionThreadCache cache) {
+        this.threadCache = cache;
     }
 
     /** True when a loaded history must draw every {@code agent_message_chunk} in its

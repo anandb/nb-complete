@@ -28,31 +28,36 @@ public final class TypeFilterApplier {
             setMessages.accept(cachedMessages);
             return;
         }
-        SwingUtilities.invokeLater(() -> {
-            Component[] comps = messagesContainer.getComponents();
-            for (int i = 0; i < comps.length; i++) {
-                if (comps[i] instanceof MessageBubble bubble) {
-                    if (Boolean.TRUE.equals(bubble.getClientProperty("nb-complete.combined"))) {
-                        int shown = bubble.applyCompositeFilter();
-                        bubble.setVisible(shown > 0);
-                        if (i + 1 < comps.length) comps[i + 1].setVisible(shown > 0);
-                        if (shown > 0) {
-                            bubble.revalidate();
-                        }
-                        continue;
-                    }
-                    boolean visible = !MessageFilterManager.isTypeHidden(bubble.getRole());
-                    boolean wasHidden = !comps[i].isVisible();
-                    comps[i].setVisible(visible);
+        SwingUtilities.invokeLater(() -> applyVisibilityNow(messagesContainer));
+    }
+
+    /** Applies the current {@link MessageFilterManager} visibility flags synchronously on the EDT. */
+    static void applyVisibilityNow(JPanel messagesContainer) {
+        Component[] comps = messagesContainer.getComponents();
+        for (int i = 0; i < comps.length; i++) {
+            if (comps[i] instanceof MessageBubble bubble) {
+                if (Boolean.TRUE.equals(bubble.getClientProperty("nb-complete.combined"))) {
+                    int shown = bubble.applyCompositeFilter();
+                    bubble.setVisible(shown > 0);
                     if (i + 1 < comps.length) {
-                        comps[i + 1].setVisible(visible);
+                        comps[i + 1].setVisible(shown > 0);
                     }
-                    if (wasHidden && visible) {
-                        comps[i].revalidate();
+                    if (shown > 0) {
+                        bubble.revalidate();
                     }
+                    continue;
+                }
+                boolean visible = !MessageFilterManager.isTypeHidden(bubble.getRole());
+                boolean wasHidden = !comps[i].isVisible();
+                comps[i].setVisible(visible);
+                if (i + 1 < comps.length) {
+                    comps[i + 1].setVisible(visible);
+                }
+                if (wasHidden && visible) {
+                    comps[i].revalidate();
                 }
             }
-            messagesContainer.revalidate();
-        });
+        }
+        messagesContainer.revalidate();
     }
 }

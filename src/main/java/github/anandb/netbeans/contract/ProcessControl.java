@@ -167,4 +167,9 @@ public interface ProcessControl {
      */
     default void recordFileAccessPending(String sessionId, String path, boolean write) {
     }
+
+    /** Generation of the current (or most recent) server process; 0 before the first start. */
+    default long serverGeneration() {
+        return 0L;
+    }
 }

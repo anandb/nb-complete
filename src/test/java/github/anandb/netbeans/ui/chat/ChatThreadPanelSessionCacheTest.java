@@ -1,0 +1,252 @@
+package github.anandb.netbeans.ui.chat;
+
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Component;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.support.TimingConstants;
+import github.anandb.netbeans.ui.TestUiUtils;
+
+class ChatThreadPanelSessionCacheTest {
+
+    private ChatThreadPanel panel;
+    private AtomicLong clock;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        TestUiUtils.setupTestUIManager();
+        MessageFilterManager.setTypeHidden("tool", false);
+        MessageFilterManager.setTypeHidden("thought", false);
+        clock = new AtomicLong(1_000_000L);
+        SwingUtilities.invokeAndWait(() -> {
+            panel = new ChatThreadPanel();
+            panel.setSize(600, 300);
+            panel.doLayout();
+            panel.setThreadCacheForTest(new SessionThreadCache(
+                    clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5));
+        });
+    }
+
+    @AfterEach
+    void tearDown() {
+        MessageFilterManager.setTypeHidden("tool", false);
+        MessageFilterManager.setTypeHidden("thought", false);
+        await().atMost(2, TimeUnit.SECONDS).until(() -> !MessageFilterManager.isTypeHidden("tool"));
+    }
+
+    @Test
+    void cacheAndRestoreRebuildsMessagesFromCompressedCacheAndScrollsToBottom() throws Exception {
+        AtomicReference<MessageBubble> originalFirstBubble = new AtomicReference<>();
+        AtomicBoolean cached = new AtomicBoolean();
+        AtomicBoolean restored = new AtomicBoolean();
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            for (int i = 0; i < 15; i++) {
+                panel.addMessage(msg(MessageType.agent_message_chunk, "Message " + i + "\n\nLine two", "m-" + i));
+            }
+            panel.addPermissionResult("Allowed once", true, "allow_once");
+        });
+        flushEdt(20);
+
+        SwingUtilities.invokeAndWait(() -> {
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b) {
+                    originalFirstBubble.set(b);
+                    break;
+                }
+            }
+            cached.set(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(4);
+
+        assertTrue(cached.get(), "non-empty settled thread should be cached");
+        assertTrue(originalFirstBubble.get() != null);
+
+        SwingUtilities.invokeAndWait(() -> panel.addMessage(
+                msg(MessageType.user_message_chunk, "Session 2 message", "u-2")));
+        flushEdt(4);
+
+        // Advance 2 minutes (still within 4-minute TTL) and restore s1.
+        clock.addAndGet(TimeUnit.MINUTES.toNanos(2));
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.hasCachedThread("s1", 1L));
+            restored.set(panel.restoreCachedThread("s1", 1L));
+        });
+        flushEdt(6);
+
+        assertTrue(restored.get());
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("s1", panel.getCurrentSessionId());
+            List<MessageBubble> bubbles = new ArrayList<>();
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b) {
+                    bubbles.add(b);
+                }
+            }
+            assertEquals(15, bubbles.size(), "all cached messages must be restored");
+            assertNotSame(originalFirstBubble.get(), bubbles.get(0),
+                    "cache must store compressed message data rather than retaining Swing component instances");
+            assertEquals("Message 0\n\nLine two", bubbles.get(0).getRawText());
+            assertEquals("Message 14\n\nLine two", bubbles.get(14).getRawText());
+            assertTrue(panel.viewportBubbleFinalizerForTest().pendingCount() > 0,
+                    "restored assistant bubbles must defer HTML rendering until viewport dwell");
+            JScrollPane scrollPane = findScrollPane(panel);
+            int max = scrollPane.getVerticalScrollBar().getMaximum();
+            int extent = scrollPane.getVerticalScrollBar().getModel().getExtent();
+            int val = scrollPane.getVerticalScrollBar().getValue();
+            assertTrue(val + extent >= max - 5,
+                    "restored thread must scroll to bottom (val=" + val + ", extent=" + extent + ", max=" + max + ")");
+        });
+    }
+
+    @Test
+    void expiredOrDifferentGenerationCacheIsNotRestored() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Hello", "u-1"));
+        });
+        flushEdt(4);
+
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.cacheCurrentThread(1L)));
+
+        // Wrong server generation misses.
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.hasCachedThread("s1", 2L));
+            assertFalse(panel.restoreCachedThread("s1", 2L));
+        });
+
+        // Re-cache and expire after 4 minutes.
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.cacheCurrentThread(1L)));
+        clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(TimingConstants.SESSION_PANEL_CACHE_TTL_MS));
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.hasCachedThread("s1", 1L));
+            assertFalse(panel.restoreCachedThread("s1", 1L));
+        });
+    }
+
+    @Test
+    void doesNotCacheWhileLoadingEmptyOrShowingOnboardingOrWelcome() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            // Empty panel is not cached.
+            assertFalse(panel.cacheCurrentThread(1L));
+
+            panel.addMessage(msg(MessageType.user_message_chunk, "Hello", "u-1"));
+        });
+        flushEdt(4);
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionLoading(true);
+            assertFalse(panel.cacheCurrentThread(1L), "loading thread must not be cached");
+            panel.setSessionLoading(false);
+        });
+
+        SwingUtilities.invokeAndWait(() -> panel.addOnboardingBubble(List.of(), (id, p) -> { }, null));
+        flushEdt(3);
+        SwingUtilities.invokeAndWait(() -> assertFalse(panel.cacheCurrentThread(1L),
+                "onboarding bubble must not be cached"));
+
+        SwingUtilities.invokeAndWait(() -> panel.setSessionList(List.of(), id -> { }, () -> { }));
+        flushEdt(3);
+        SwingUtilities.invokeAndWait(() -> assertFalse(panel.cacheCurrentThread(1L),
+                "welcome screen must not be cached"));
+    }
+
+    @Test
+    void restoreAppliesMessageTypeFiltersAndDefersAssistantHtml() throws Exception {
+        AtomicInteger deferredPendingAfterRestore = new AtomicInteger();
+        AtomicInteger restoredToolCount = new AtomicInteger();
+        AtomicBoolean anyVisibleTool = new AtomicBoolean(false);
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            MessageBubble assistant = BubbleFactory.createRoleBubble(
+                    MessageType.agent_message_chunk, "Deferred **markdown**", "a-1", null, false, "s1", null, true);
+            MessageBubble toolBubble = BubbleFactory.createToolThoughtBubble(
+                    MessageType.tool_call, "read file", "t-1", "read_file", false);
+            panel.getMessagesContainer().add(assistant);
+            panel.getMessagesContainer().add(toolBubble);
+            panel.viewportBubbleFinalizerForTest().track(assistant);
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(3);
+
+        // User hides tool bubbles while viewing another session.
+        MessageFilterManager.setTypeHidden("tool", true);
+        await().atMost(2, TimeUnit.SECONDS).until(() -> MessageFilterManager.isTypeHidden("tool"));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.restoreCachedThread("s1", 1L));
+            deferredPendingAfterRestore.set(panel.viewportBubbleFinalizerForTest().pendingCount());
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b && "tool".equals(b.getRole())) {
+                    restoredToolCount.incrementAndGet();
+                    if (b.isVisible()) {
+                        anyVisibleTool.set(true);
+                    }
+                }
+            }
+        });
+
+        assertEquals(1, deferredPendingAfterRestore.get(),
+                "restored assistant bubble must defer HTML rendering and register with ViewportBubbleFinalizer");
+        assertEquals(1, restoredToolCount.get(), "tool bubble must remain in container for later filter un-hide");
+        assertFalse(anyVisibleTool.get(),
+                "active message-type filter must be applied when restoring cached bubbles");
+    }
+
+    private static ProcessedMessage msg(MessageType type, String text, String id) {
+        return new ProcessedMessage.Builder()
+                .messageType(type)
+                .text(text)
+                .messageId(id)
+                .rawText(text)
+                .build();
+    }
+
+    private static JScrollPane findScrollPane(Component root) {
+        if (root instanceof JScrollPane sp) {
+            return sp;
+        }
+        if (root instanceof java.awt.Container c) {
+            for (Component child : c.getComponents()) {
+                JScrollPane found = findScrollPane(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void flushEdt(int rounds) throws Exception {
+        for (int i = 0; i < rounds; i++) {
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+}

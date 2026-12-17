@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.session;
 
+import java.util.function.Predicate;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
@@ -22,10 +23,24 @@ public class SessionDropdownHandler {
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
 
     private final PlaceholderTextArea inputArea;
+    private final Predicate<String> sessionSwitcher;
 
     public SessionDropdownHandler(JComboBox<SessionItem> sessionDropdown, PlaceholderTextArea inputArea) {
+        this(sessionDropdown, inputArea, null);
+    }
+
+    public SessionDropdownHandler(JComboBox<SessionItem> sessionDropdown, PlaceholderTextArea inputArea,
+                                  Predicate<String> sessionSwitcher) {
         this.inputArea = inputArea;
+        this.sessionSwitcher = sessionSwitcher;
         installListeners(sessionDropdown);
+    }
+
+    private boolean switchTo(String sessionId) {
+        if (sessionSwitcher != null) {
+            return sessionSwitcher.test(sessionId);
+        }
+        return sessionService.get().loadSession(sessionId);
     }
 
     private void installListeners(JComboBox<SessionItem> sessionDropdown) {
@@ -48,7 +63,7 @@ public class SessionDropdownHandler {
                 if (currentId != null && previousId != null && !currentId.equals(previousId)) {
                     if (now - lastSessionSwitch[0] < 500) return;
                     lastSessionSwitch[0] = now;
-                    boolean success = sessionService.get().loadSession(currentId);
+                    boolean success = switchTo(currentId);
                     if (!success) {
                         Logger.from(SessionDropdownHandler.class)
                                 .warn("Failed to load session {0} from dropdown", currentId);
