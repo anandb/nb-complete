@@ -3146,4 +3146,67 @@ class SessionManagerTest {
         // session/load ran 3 times total: initial s1, s2, and fallback s1.
         verify(processManager, times(3)).sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES));
     }
+
+    @Test
+    void canActivateCachedSessionRejectsNullCwdWhenResumeSupported() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionResumeSupported()).thenReturn(true);
+        seedCachedSession("s1", null);
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        assertFalse(sessionManager.canActivateCachedSession("s1"),
+                "session/resume requires a cwd, so cached activation must be rejected when cwd is null");
+    }
+
+    @Test
+    void activateCachedSessionWithoutResumeHonorsManualReconnectPending() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.sendRequest(eq("session/prompt"), any()))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        sessionManager.scheduleManualReconnectPrompt();
+        lastLoadedSessionId = null;
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+
+        verify(processManager).sendRequest(eq("session/prompt"), any());
+    }
+
+    @Test
+    void closeBeforeLoadForgetsSessionWhenSubsequentLoadFails() throws Exception {
+        when(processManager.serverGeneration()).thenReturn(1L);
+        when(processManager.isSessionCloseSupported()).thenReturn(true);
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+
+        // Force a reload whose closeBeforeLoad succeeds, then session/load fails.
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.failedFuture(new AcpRpcException(-32603, "load failed")));
+        lastLoadedSessionId = null;
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        verify(processManager).sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS));
+        assertFalse(sessionManager.canActivateCachedSession("s1"),
+                "closed session whose reload failed must not remain marked loaded");
+    }
 }

@@ -1227,10 +1227,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                 // Only close a session this server generation already loaded:
                 // cancelling or closing an unknown session can cancel the load
                 // that follows.
-                .thenCompose(v -> !resumeExisting && !readOnlyRetry && allowClose
-                        && shouldCloseBeforeLoad(sessionId)
-                        ? rpcClient.closeBeforeLoad(sessionId)
-                        : CompletableFuture.completedFuture(null))
+                .thenCompose(v -> {
+                    if (!resumeExisting && !readOnlyRetry && allowClose && shouldCloseBeforeLoad(sessionId)) {
+                        forgetLoadedSession(sessionId);
+                        return rpcClient.closeBeforeLoad(sessionId);
+                    }
+                    return CompletableFuture.completedFuture(null);
+                })
                 .thenCompose(v -> {
                     CompletableFuture<JsonNode> request = resumeExisting
                             ? rpcClient.resumeSession(sessionId, cwd, !readOnlyRetry)
@@ -1776,7 +1779,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return false;
         }
         String workingCwd = resolveWorkingCwd(sessionId, false);
-        if (workingCwd == null && tracksSessionsLocally()) {
+        if (workingCwd == null && (tracksSessionsLocally() || processManager.isSessionResumeSupported())) {
             return false;
         }
         if (requiresServerRestartForCwd(workingCwd)) {
@@ -1817,6 +1820,11 @@ public class SessionManager implements SessionQuery, SessionControl,
             notifySessionLoaded(sessionId,
                     cached == null ? null : cached.options(), false,
                     cached != null && cached.configOptionsOnWire());
+            if (manualReconnectPending) {
+                manualReconnectPending = false;
+                sendAssistantPrompt(sessionId, NbBundle.getMessage(SessionManager.class,
+                        "MSG_ReconnectPrompt"), "reconnect prompt");
+            }
             return true;
         }
 
