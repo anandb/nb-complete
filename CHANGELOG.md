@@ -97,6 +97,10 @@
   *Guidance delivered*) instead of logging only at `FINE`.
 
 ### Fixes
+- **Leftover project wizard entry after uninstall**: the module's `@OnStop` hook now removes the
+  Markdown Project template entry (and its empty category) from the user layer, so uninstalling
+  the plugin no longer leaves a `Templates/Project/Coding Assistant` entry whose
+  `MdProjectWizardIterator` class the New Project wizard cannot load (`ClassNotFoundException`).
 - **Mini assistant input height**: the composer reopened a few pixels tall whenever the saved
   input height was tiny or absent; the divider now keeps at least the height its overlay hint
   needs, so the placeholder line is visible on open.

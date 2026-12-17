@@ -146,13 +146,37 @@ public final class MarkdownProjectTemplate implements Runnable {
         if (folder == null) {
             return;
         }
-        FileObject entry = folder.getFileObject(ENTRY);
-        if (entry == null) {
+        if (folder.getFileObject(ENTRY) == null) {
             return;
         }
+        deleteTemplate(folder);
+    }
+
+    /**
+     * Removes the wizard entry and an empty category when the module stops. Without this the
+     * user-layer files outlive an uninstalled module and the New Project wizard reports
+     * {@code ClassNotFoundException} for the missing iterator class.
+     */
+    static void cleanup() {
+        synchronized (LOCK) {
+            FileObject folder = FileUtil.getConfigFile(CATEGORY);
+            if (folder == null) {
+                return;
+            }
+            if (folder.getFileObject(ENTRY) == null && folder.getChildren().length != 0) {
+                return;
+            }
+            deleteTemplate(folder);
+        }
+    }
+
+    private static void deleteTemplate(FileObject folder) {
         try {
             // Only our entry: the category folder may carry other templates one day.
-            entry.delete();
+            FileObject entry = folder.getFileObject(ENTRY);
+            if (entry != null) {
+                entry.delete();
+            }
             // ...but a category with nothing left in it must not linger in the wizard.
             if (folder.getChildren().length == 0) {
                 folder.delete();
