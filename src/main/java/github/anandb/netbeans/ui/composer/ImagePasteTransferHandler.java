@@ -92,8 +92,9 @@ public class ImagePasteTransferHandler extends TransferHandler {
             if (hasImage) {
                 Image image = (Image) support.getTransferable().getTransferData(DataFlavor.imageFlavor);
                 if (image != null) {
-                    // Do I/O on background thread, report via callback
-                    ImagePasteIoProcessor.get().post(() -> processImageAsync(image));
+                    // Capture target directory on EDT before async work so a session switch cannot redirect it.
+                    Path targetDir = TempImageDir.path();
+                    ImagePasteIoProcessor.get().post(() -> processImageAsync(image, targetDir));
                     return true;
                 }
             }
@@ -104,7 +105,8 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 if (files != null && !files.isEmpty()) {
                     File file = files.get(0);
                     if (file != null) {
-                        ImagePasteIoProcessor.get().post(() -> processFileAsync(file));
+                        Path targetDir = TempImageDir.path();
+                        ImagePasteIoProcessor.get().post(() -> processFileAsync(file, targetDir));
                         return true;
                     }
                 }
@@ -129,15 +131,16 @@ public class ImagePasteTransferHandler extends TransferHandler {
         // EDT to avoid blocking the UI for hundreds of ms. Optimistically return
         // true (matching the image/file async paths) and report via the callback.
         if (isWayland() && callback != null && callback.canAddAttachment()) {
-            ImagePasteIoProcessor.get().post(this::processWaylandClipboardAsync);
+            Path targetDir = TempImageDir.path();
+            ImagePasteIoProcessor.get().post(() -> processWaylandClipboardAsync(targetDir));
             return true;
         }
         return false;
     }
 
-    private void processImageAsync(Image image) {
+    private void processImageAsync(Image image, Path targetDir) {
         try {
-            AttachedFile attachedFile = createAttachedFileFromImage(image);
+            AttachedFile attachedFile = createAttachedFileFromImage(image, targetDir);
             if (attachedFile != null && callback != null) {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
@@ -146,9 +149,9 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private void processFileAsync(File file) {
+    private void processFileAsync(File file, Path targetDir) {
         try {
-            AttachedFile attachedFile = createAttachedFileFromFile(file);
+            AttachedFile attachedFile = createAttachedFileFromFile(file, targetDir);
             if (attachedFile != null && callback != null) {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
@@ -157,13 +160,13 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private void processWaylandClipboardAsync() {
+    private void processWaylandClipboardAsync(Path targetDir) {
         try {
             if (!isWlPasteAvailable()) {
                 reportError(NbBundle.getMessage(UIBundle.class, "ERR_WlPasteNotFound"));
                 return;
             }
-            AttachedFile attachedFile = fetchWaylandClipboardImageWithRetry();
+            AttachedFile attachedFile = fetchWaylandClipboardImageWithRetry(targetDir);
             if (attachedFile != null) {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
@@ -172,11 +175,11 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private AttachedFile fetchWaylandClipboardImageWithRetry() throws Exception {
+    private AttachedFile fetchWaylandClipboardImageWithRetry(Path targetDir) throws Exception {
         Exception lastFailure = null;
         for (int attempt = 1; attempt <= WAYLAND_CLIPBOARD_ATTEMPTS; attempt++) {
             try {
-                AttachedFile attachedFile = fetchWaylandClipboardImage();
+                AttachedFile attachedFile = fetchWaylandClipboardImage(targetDir);
                 if (attachedFile != null) {
                     return attachedFile;
                 }
@@ -199,7 +202,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private AttachedFile createAttachedFileFromImage(Image image) {
+    private AttachedFile createAttachedFileFromImage(Image image, Path targetDir) {
         try {
             BufferedImage bufferedImage = null;
             if (image instanceof BufferedImage) {
@@ -218,7 +221,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
             }
 
             if (bufferedImage != null) {
-                return attachImage(bufferedImage, image);
+                return attachImage(bufferedImage, image, targetDir);
             }
         } catch (IOException | RuntimeException e) {
             if (callback != null) {
@@ -229,7 +232,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         return null;
     }
 
-    private AttachedFile attachImage(BufferedImage bufferedImage, Image image) throws IOException {
+    private AttachedFile attachImage(BufferedImage bufferedImage, Image image, Path targetDir) throws IOException {
         Graphics2D g2d = bufferedImage.createGraphics();
         g2d.drawImage(image, 0, 0, null);
         g2d.dispose();
@@ -243,7 +246,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
 
         String filename = "paste_" + UUID.randomUUID().toString() + ".png";
-        Path tempDir = TempImageDir.ensureCreated();
+        Path tempDir = TempImageDir.ensureCreated(targetDir);
         Path tempFile = TempImageDir.rejectSymlinkTarget(tempDir.resolve(filename));
 
         boolean success = ImageIO.write(bufferedImage, "png", tempFile.toFile());
@@ -284,7 +287,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private AttachedFile fetchWaylandClipboardImage() throws Exception {
+    private AttachedFile fetchWaylandClipboardImage(Path targetDir) throws Exception {
         // Probe actual MIME types on clipboard
         Process listProc = null;
         try {
@@ -319,7 +322,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                     return null;
                 }
 
-                Path tempFile = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated().resolve(
+                Path tempFile = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated(targetDir).resolve(
                         "paste_" + UUID.randomUUID().toString() + ".png"));
                 Files.write(tempFile, data);
                 return new AttachedFile(tempFile.toFile());
@@ -331,7 +334,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private AttachedFile createAttachedFileFromFile(File file) {
+    private AttachedFile createAttachedFileFromFile(File file, Path targetDir) {
         try {
             if (file.length() > MAX_FILE_SIZE) {
                 if (callback != null) {
@@ -353,7 +356,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
             String tempFilename = "paste_" + UUID.randomUUID().toString() + "_" + baseName + extension;
 
-            Path tempDir = TempImageDir.ensureCreated();
+            Path tempDir = TempImageDir.ensureCreated(targetDir);
             Path tempFile = TempImageDir.rejectSymlinkTarget(tempDir.resolve(tempFilename));
 
             Files.copy(file.toPath(), tempFile, StandardCopyOption.REPLACE_EXISTING);

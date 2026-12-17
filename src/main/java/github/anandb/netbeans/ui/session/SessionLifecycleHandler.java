@@ -33,6 +33,7 @@ import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.TurnEndDecision;
 import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.TempImageDir;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
@@ -342,7 +343,8 @@ public class SessionLifecycleHandler implements SessionListener {
         if (!sameDisplayedSession && chatPanel.hasCachedThread(sessionId, generation)
                 && sc.canActivateCachedSession(sessionId)) {
             stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
-            // Prime stored pins BEFORE restoring bubbles so recreated bubbles show pin state.
+            // Prime stored pins and temp image session dir BEFORE restoring bubbles.
+            TempImageDir.setSession(sessionId);
             PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
             if (pinStore != null) {
                 pinStore.loadSession(sessionId);

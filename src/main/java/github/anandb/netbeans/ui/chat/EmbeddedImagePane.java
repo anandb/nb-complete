@@ -528,12 +528,13 @@ final class EmbeddedImagePane extends JPanel {
         String mime = mimeType;
         String payload = data;
         byte[] rawBytes = externalBytes;
+        Path targetDir = TempImageDir.path();
         DECODE_RP.post(() -> {
             try {
                 Path file = isBrowserImage(mime)
-                        ? cachedImageFile(rawBytes != null ? rawBytes
+                        ? cachedImageFile(targetDir, rawBytes != null ? rawBytes
                                 : Base64.getMimeDecoder().decode(payload), extensionFor(mime))
-                        : cachedImageFile(pngBytes(image), ".png");
+                        : cachedImageFile(targetDir, pngBytes(image), ".png");
                 browse(file, clickNanos);
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Couldn't open the image in the browser", e);
@@ -547,8 +548,12 @@ final class EmbeddedImagePane extends JPanel {
      * left in the temp dir for the user or the OS to clear.
      */
     static Path cachedImageFile(byte[] bytes, String extension) throws IOException {
+        return cachedImageFile(TempImageDir.path(), bytes, extension);
+    }
+
+    static Path cachedImageFile(Path targetDir, byte[] bytes, String extension) throws IOException {
         String name = "beanbot-image-" + Long.toHexString(HASHER.hashBytes(bytes)) + extension;
-        Path file = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated().resolve(name));
+        Path file = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated(targetDir).resolve(name));
         if (Files.exists(file)) {
             LOG.info("Image: browser file reused {0} ({1} bytes)", file, Files.size(file));
         } else {

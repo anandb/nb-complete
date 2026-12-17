@@ -69,4 +69,21 @@ class TempImageDirTest {
         }
         assertThrows(IOException.class, () -> TempImageDir.rejectSymlinkTarget(link));
     }
+
+    @Test
+    void setContextUpdatesHarnessAndSessionAtomicallyAndSettersPreserveSibling() {
+        Path scopedRoot = TempImageDir.rootPath().toAbsolutePath().normalize();
+
+        TempImageDir.setContext("Claude", "s-1");
+        assertEquals(scopedRoot.resolve("claude").resolve("s-1"), TempImageDir.path().toAbsolutePath().normalize());
+
+        TempImageDir.setSession("s-2");
+        assertEquals(scopedRoot.resolve("claude").resolve("s-2"), TempImageDir.path().toAbsolutePath().normalize());
+
+        TempImageDir.setHarness("Goose");
+        assertEquals(scopedRoot.resolve("goose").resolve("s-2"), TempImageDir.path().toAbsolutePath().normalize());
+
+        TempImageDir.setSession(null);
+        assertEquals(scopedRoot.resolve("goose").resolve("shared"), TempImageDir.path().toAbsolutePath().normalize());
+    }
 }

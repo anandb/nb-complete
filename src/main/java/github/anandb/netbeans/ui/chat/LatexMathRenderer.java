@@ -104,7 +104,8 @@ final class LatexMathRenderer {
                 registerWaiter(name, onReady);
             }
             if (IN_FLIGHT.add(name)) {
-                RENDER_RP.post(() -> render(name, latex, display, fontSize, color));
+                Path targetDir = TempImageDir.path();
+                RENDER_RP.post(() -> render(name, latex, display, fontSize, color, targetDir));
             }
         }
         return literal(latex, display);
@@ -123,12 +124,12 @@ final class LatexMathRenderer {
     }
 
     private static void render(String name, String latex, boolean display, int fontSize,
-                               Color color) {
+                               Color color, Path targetDir) {
         long start = System.nanoTime();
         LOG.info("LaTeX: render start {0}", name);
         boolean ok = false;
         try {
-            Path target = TempImageDir.path().resolve(name);
+            Path target = targetDir.resolve(name);
             BufferedImage image = renderImage(latex, display, fontSize, color, target);
             if (image != null) {
                 READY.put(name, target);

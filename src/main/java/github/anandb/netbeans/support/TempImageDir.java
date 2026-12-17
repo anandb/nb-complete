@@ -30,32 +30,36 @@ public final class TempImageDir {
             PosixFilePermission.OWNER_WRITE,
             PosixFilePermission.OWNER_EXECUTE);
 
-    private static volatile String currentHarness = DEFAULT_HARNESS;
-    private static volatile String currentSession = DEFAULT_SESSION;
+    private record Context(String harness, String session) { }
+
+    private static final Context DEFAULT_CONTEXT = new Context(DEFAULT_HARNESS, DEFAULT_SESSION);
+    private static volatile Context context = DEFAULT_CONTEXT;
 
     private TempImageDir() {
     }
 
-    /** Updates the active harness and session segments used by {@link #path()} and {@link #ensureCreated()}. */
+    /** Updates the active harness and session segments atomically. */
     public static void setContext(String harnessId, String sessionId) {
-        currentHarness = sanitizeSegment(harnessId, DEFAULT_HARNESS, true);
-        currentSession = sanitizeSegment(sessionId, DEFAULT_SESSION, false);
+        context = new Context(
+                sanitizeSegment(harnessId, DEFAULT_HARNESS, true),
+                sanitizeSegment(sessionId, DEFAULT_SESSION, false));
     }
 
     /** Updates the active harness segment while preserving the current session segment. */
     public static void setHarness(String harnessId) {
-        currentHarness = sanitizeSegment(harnessId, DEFAULT_HARNESS, true);
+        Context current = context;
+        context = new Context(sanitizeSegment(harnessId, DEFAULT_HARNESS, true), current.session());
     }
 
     /** Updates the active session segment while preserving the current harness segment. */
     public static void setSession(String sessionId) {
-        currentSession = sanitizeSegment(sessionId, DEFAULT_SESSION, false);
+        Context current = context;
+        context = new Context(current.harness(), sanitizeSegment(sessionId, DEFAULT_SESSION, false));
     }
 
     /** Resets both segments back to their defaults (primarily for tests). */
     public static void resetContext() {
-        currentHarness = DEFAULT_HARNESS;
-        currentSession = DEFAULT_SESSION;
+        context = DEFAULT_CONTEXT;
     }
 
     /** Returns the user-scoped root {@code <java.io.tmpdir>/beanbot-<user>}. */
@@ -66,7 +70,8 @@ public final class TempImageDir {
 
     /** Returns {@code <java.io.tmpdir>/beanbot-<user>/<harness>/<session>} for the current context. */
     public static Path path() {
-        return rootPath().resolve(currentHarness).resolve(currentSession);
+        Context current = context;
+        return rootPath().resolve(current.harness()).resolve(current.session());
     }
 
     /** Returns {@code <java.io.tmpdir>/beanbot-<user>/<harness>/<session>} for an explicit harness and session. */

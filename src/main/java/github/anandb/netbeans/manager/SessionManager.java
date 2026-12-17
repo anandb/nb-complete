@@ -1843,6 +1843,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 ExceptionUtils.getMessage(ex), ex);
                         if (sessionId.equals(this.currentSessionId)) {
                             this.currentSessionId = null;
+                            TempImageDir.setSession(null);
                             stateMachine.transitionTo(SessionState.IDLE);
                             events.sessionError(NbBundle.getMessage(SessionManager.class,
                                     "ERR_LoadSessionFailed", rootMessage(ex)));
@@ -1855,6 +1856,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             explicitSessionOps.decrementAndGet();
             LOG.severe("Failed to resume cached session", ex);
             this.currentSessionId = null;
+            TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
             events.sessionError(NbBundle.getMessage(SessionManager.class,
                     "ERR_LoadSessionFailed", rootMessage(ex)));
@@ -1944,6 +1946,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         if (workingCwd == null && tracksSessionsLocally()) {
             this.currentSessionId = null;
+            TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
             events.sessionError(NbBundle.getMessage(SessionManager.class,
                     "ERR_LoadSessionNoCwd", sessionId));
@@ -1991,6 +1994,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             // The session never became active — clear the pointer
                             // so SSE routing and the UI don't treat it as current.
                             this.currentSessionId = null;
+                            TempImageDir.setSession(null);
                             stateMachine.transitionTo(SessionState.IDLE);
                             if (unsupported) {
                                 notifyLoadUnsupportedOnce();
@@ -2009,6 +2013,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             explicitSessionOps.decrementAndGet();
             LOG.severe("Failed to load session", ex);
             this.currentSessionId = null;
+            TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
             events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed", rootMessage(ex)));
             refreshSessions();
