@@ -150,6 +150,14 @@ public class SessionLifecycleHandler implements SessionListener {
         this.sessionStateHandler = sessionStateHandler;
         this.optionsPanelToggler = optionsPanelToggler;
         this.pendingUiCleanup = pendingUiCleanup;
+        if (chatPanel != null) {
+            chatPanel.setCachedRestoreFailureHandler(failedId -> {
+                if (failedId != null && failedId.equals(chatPanel.getCurrentSessionId())
+                        && sessionService != null && sessionService.get() != null) {
+                    sessionService.get().loadSession(failedId);
+                }
+            });
+        }
     }
 
     /**
@@ -375,6 +383,7 @@ public class SessionLifecycleHandler implements SessionListener {
                     pinStore.loadSession(outgoingId);
                 }
                 if (!stashedOutgoing || !chatPanel.restoreCachedThread(outgoingId, generation)) {
+                    chatPanel.clearMessages();
                     chatPanel.setSessionId(outgoingId);
                 }
                 return false;

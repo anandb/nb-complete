@@ -3285,4 +3285,188 @@ class SessionManagerTest {
                 "server stop hook must flush loaded session caches");
         verify(listener).onServerRestarted();
     }
+
+    @Test
+    void configOptionUpdateSseMergesIntoCachedOptionsAndDoesNotSeedPartialSnapshot() throws Exception {
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(sse.capture());
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        JsonNode s1Response = mapper.readTree("{\"configOptions\":["
+                + "{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\",\"currentValue\":\"gpt-4\","
+                + "\"options\":[{\"value\":\"gpt-4\",\"name\":\"GPT-4\"},{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]},"
+                + "{\"id\":\"effort\",\"name\":\"Effort\",\"category\":\"thought_level\",\"currentValue\":\"low\","
+                + "\"options\":[{\"value\":\"low\",\"name\":\"Low\"},{\"value\":\"high\",\"name\":\"High\"}]}"
+                + "]}");
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(s1Response))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        // Harness pushes partial config_option_update for s1 (which has full snapshot) and s2 (no snapshot).
+        SessionUpdate s1Push = mapper.readValue("{\"jsonrpc\":\"2.0\",\"method\":\"session/update\","
+                + "\"params\":{\"sessionId\":\"s1\",\"update\":{\"sessionUpdate\":\"config_option_update\","
+                + "\"configOptions\":[{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\","
+                + "\"currentValue\":\"gpt-5\",\"options\":[{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]}]}}}",
+                SessionUpdate.class);
+        SessionUpdate s2Push = mapper.readValue("{\"jsonrpc\":\"2.0\",\"method\":\"session/update\","
+                + "\"params\":{\"sessionId\":\"s2\",\"update\":{\"sessionUpdate\":\"config_option_update\","
+                + "\"configOptions\":[{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\","
+                + "\"currentValue\":\"gpt-5\",\"options\":[{\"value\":\"gpt-5\",\"name\":\"GPT-5\"}]}]}}}",
+                SessionUpdate.class);
+        sse.getValue().accept(s1Push);
+        sse.getValue().accept(s2Push);
+
+        // Cached switch back to s1 must carry merged model=gpt-5 AND retained effort=low.
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+        assertNotNull(lastLoadedOptions);
+        Map<String, String> s1Values = lastLoadedOptions.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        SessionConfigOption::id, SessionConfigOption::currentValue));
+        assertEquals("gpt-5", s1Values.get("model"));
+        assertEquals("low", s1Values.get("effort"));
+
+        // Cached switch back to s2 must NOT have been seeded with a partial snapshot.
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+        assertTrue(sessionManager.activateCachedSession("s2"));
+        awaitLoaded("s2");
+        assertNull(lastLoadedOptions, "partial config_option_update must not seed cache when no full snapshot exists");
+    }
+
+    @Test
+    void updateCachedOptionValuePreservesCategorySiblingsAndSupportsNameMatchedModel() throws Exception {
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        JsonNode s1Response = mapper.readTree("{\"configOptions\":["
+                + "{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\",\"currentValue\":\"gpt-4\"},"
+                + "{\"id\":\"temperature\",\"name\":\"Temperature\",\"category\":\"model\",\"currentValue\":\"0.2\"}"
+                + "]}");
+        JsonNode s2Response = mapper.readTree("{\"configOptions\":["
+                + "{\"id\":\"llm_choice\",\"name\":\"Model\",\"currentValue\":\"claude-3\"}"
+                + "]}");
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(s1Response))
+                .thenReturn(CompletableFuture.completedFuture(s2Response));
+        when(processManager.sendRequest(eq("session/set_model"), any(), eq(30L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        sessionManager.setSessionModel("s1", "gpt-5").get(5, TimeUnit.SECONDS);
+
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+        sessionManager.setSessionModel("s2", "claude-4").get(5, TimeUnit.SECONDS);
+
+        // s1: exact id 'model' updated; sibling 'temperature' under category 'model' untouched.
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        awaitLoaded("s1");
+        Map<String, String> s1Values = lastLoadedOptions.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        SessionConfigOption::id, SessionConfigOption::currentValue));
+        assertEquals("gpt-5", s1Values.get("model"));
+        assertEquals("0.2", s1Values.get("temperature"),
+                "sibling option sharing category must not be overwritten with model id");
+
+        // s2: name-matched "Model" option updated when no 'model' id exists.
+        lastLoadedSessionId = null;
+        lastLoadedOptions = null;
+        assertTrue(sessionManager.activateCachedSession("s2"));
+        awaitLoaded("s2");
+        assertEquals("claude-4", lastLoadedOptions.get(0).currentValue());
+    }
+
+    @Test
+    void canActivateCachedSessionRejectsDifferingDirectoryWithoutWorkingDirUpdate() throws Exception {
+        PluginSettings.setProjectSwitchRestartForTest(false);
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        Harness noDirUpdate = mock(Harness.class);
+        when(noDirUpdate.supportsWorkingDirUpdate()).thenReturn(false);
+        when(noDirUpdate.id()).thenReturn("claude");
+        when(processManager.getCapabilities()).thenReturn(noDirUpdate);
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        assertFalse(sessionManager.canActivateCachedSession("s1"),
+                "non-resume session whose directory is not confirmed to match workingCwd must fall back to load");
+    }
+
+    @Test
+    void activateCachedSessionReturnsFalseWhenResumeSetupThrowsSynchronously() throws Exception {
+        PluginSettings.setProjectSwitchRestartForTest(false);
+        when(processManager.isSessionResumeSupported()).thenReturn(true);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+
+        when(processManager.getCapabilities()).thenThrow(new RuntimeException("boom"));
+        assertFalse(sessionManager.activateCachedSession("s1"),
+                "synchronous failure in activateCachedSession must return false so caller falls back to loadSession");
+        assertEquals(SessionState.IDLE, sessionManager.getCurrentState());
+        assertNull(sessionManager.getCurrentSessionId());
+    }
+
+    @Test
+    void recoverProvisionalSessionReloadsCacheOnlySwitchUntilLiveUpdateArrives() throws Exception {
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
+        verify(processManager).addSseListener(sse.capture());
+        when(processManager.isSessionResumeSupported()).thenReturn(false);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        seedCachedSession("s2", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+
+        // Cache-only switch to s1 marks it provisional.
+        org.mockito.Mockito.clearInvocations(listener);
+        assertTrue(sessionManager.activateCachedSession("s1"));
+        lastLoadedSessionId = null;
+        assertTrue(sessionManager.recoverProvisionalSession("s1"),
+                "provisional cache-only session must recover via full session/load on first failure");
+        awaitLoaded("s1");
+        verify(listener).onSessionEvicted("s1");
+        verify(listener).onSessionStarted("s1");
+
+        // Second cache-only switch cleared once a live SSE update arrives.
+        assertTrue(sessionManager.activateCachedSession("s2"));
+        sse.getValue().accept(update("s2", chunk(MessageType.agent_message_chunk, "live", "m-1")));
+        assertFalse(sessionManager.recoverProvisionalSession("s2"),
+                "live SSE update proves server holds the session; no provisional reload needed");
+    }
 }

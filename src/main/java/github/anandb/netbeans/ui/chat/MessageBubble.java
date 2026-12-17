@@ -348,6 +348,8 @@ public class MessageBubble extends JPanel implements Scrollable {
         // A bubble can be added under a stationary pointer (history restore,
         // a new turn) — no mouseEntered fires for it. Check once.
         actionBar.checkHover();
+        // Replay any LaTeX formula refresh that completed while detached.
+        contentRenderer.flushPendingMathRefresh();
         // Parent container's revalidate handles layout; no per-bubble
         // revalidate/repaint needed here.
     }
@@ -613,8 +615,8 @@ public class MessageBubble extends JPanel implements Scrollable {
         actionBar.setMessageId(messageId);
     }
 
-    /** Marks {@link #messageId} as a locally generated content hash (see {@link
-     *  github.anandb.netbeans.support.MessageIdGenerator}). Such an id is stable for
+    /** Marks {@link #messageId} as a locally generated content hash (see {@code
+     *  MessageIdGenerator}). Such an id is stable for
      *  a given text, so it identifies a pinned message — never a harness message. */
     public void setGeneratedMessageId(boolean generated) {
         this.generatedMessageId = generated;
@@ -693,6 +695,10 @@ public class MessageBubble extends JPanel implements Scrollable {
     public void setCompositeExpanded(boolean expanded) {
         compositeExpanded = expanded;
         applyCompositeFilter();
+    }
+
+    public boolean isCompositeExpanded() {
+        return compositeExpanded;
     }
 
     /** Hides or shows adopted panes by group state and type filter. */

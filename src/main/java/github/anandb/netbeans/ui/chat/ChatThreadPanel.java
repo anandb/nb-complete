@@ -143,6 +143,8 @@ public class ChatThreadPanel extends JPanel {
     private volatile boolean sessionLoading = false;
     private long cachedRestoreGeneration;
     private boolean cachedRestoreInFlight;
+    /** Invoked on the EDT when off-EDT cached snapshot decode fails so the caller can fall back to full load. */
+    private transient Consumer<String> cachedRestoreFailureHandler;
     /** Thread content the dismissable harness chooser replaced; Close puts it back. */
     private transient Component[] onboardingStash;
 
@@ -1404,6 +1406,10 @@ public class ChatThreadPanel extends JPanel {
         return currentSessionId;
     }
 
+    public void setCachedRestoreFailureHandler(Consumer<String> handler) {
+        this.cachedRestoreFailureHandler = handler;
+    }
+
     /**
      * Captures and GZIP-compresses the current session's messages into the 4-minute thread
      * cache so switching back avoids a full {@code session/load} replay without retaining
@@ -1413,6 +1419,7 @@ public class ChatThreadPanel extends JPanel {
      */
     public boolean cacheCurrentThread(long serverGeneration) {
         if (currentSessionId == null || sessionLoading || loadRenderInProgress
+                || !messageQueue.isEmpty() || !pendingBuffersBySession.isEmpty()
                 || !queuedBubbles.isEmpty() || !queuedMessageIds.isEmpty()) {
             return false;
         }
@@ -1472,16 +1479,46 @@ public class ChatThreadPanel extends JPanel {
         flushTimer.stop();
         streamingCoordinator.cleanup();
         messageQueue.clear();
-        pendingBuffersBySession.clear();
-        seenMessageIdsBySession.clear();
-        viewportBubbleFinalizer.clear();
         stopStreaming();
 
         final long restoreGen = ++cachedRestoreGeneration;
         cachedRestoreInFlight = true;
         loadRenderInProgress = true;
-        isBatchMode = true;
         sessionLoading = false;
+        currentSessionId = sessionId;
+
+        if (taken.pendingSnapshot() != null) {
+            swapContainerForCachedRestore();
+            renderRestoredInChunks(taken.pendingSnapshot().entries(), sessionId, restoreGen);
+        } else {
+            threadCache.decodeAsync(taken.compressedPayload()).whenComplete((snapshot, ex) ->
+                    SwingUtilities.invokeLater(() -> {
+                        if (restoreGen != cachedRestoreGeneration) {
+                            return;
+                        }
+                        if (ex != null || snapshot == null) {
+                            cachedRestoreInFlight = false;
+                            isBatchMode = false;
+                            loadRenderInProgress = false;
+                            loadingBar.hideBar();
+                            Consumer<String> failureHandler = cachedRestoreFailureHandler;
+                            if (failureHandler != null) {
+                                failureHandler.accept(sessionId);
+                            }
+                            return;
+                        }
+                        swapContainerForCachedRestore();
+                        renderRestoredInChunks(snapshot.entries(), sessionId, restoreGen);
+                    }));
+        }
+        return true;
+    }
+
+    private void swapContainerForCachedRestore() {
+        pendingBuffersBySession.clear();
+        seenMessageIdsBySession.clear();
+        viewportBubbleFinalizer.clear();
+        isBatchMode = true;
         followStreamBottom = false;
         onboardingStash = null;
         queuedBubbles.clear();
@@ -1492,26 +1529,8 @@ public class ChatThreadPanel extends JPanel {
         messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
         scrollController.unfixAllMouseWheel();
 
-        currentSessionId = sessionId;
         sessionStartCard = null;
         cachedMessages = null;
-
-        if (taken.pendingSnapshot() != null) {
-            renderRestoredInChunks(taken.pendingSnapshot().entries(), sessionId, restoreGen);
-        } else {
-            threadCache.decodeAsync(taken.compressedPayload()).whenComplete((snapshot, ex) ->
-                    SwingUtilities.invokeLater(() -> {
-                        if (restoreGen != cachedRestoreGeneration) {
-                            return;
-                        }
-                        if (ex != null || snapshot == null) {
-                            finishCachedRestore(sessionId);
-                            return;
-                        }
-                        renderRestoredInChunks(snapshot.entries(), sessionId, restoreGen);
-                    }));
-        }
-        return true;
     }
 
     private void renderRestoredInChunks(List<SessionThreadCache.CachedEntry> entries,
@@ -1588,7 +1607,8 @@ public class ChatThreadPanel extends JPanel {
                 List<CollapsibleToolPane.ToolSegment> segments =
                         (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
                 if (segments != null && !segments.isEmpty()) {
-                    entries.add(SessionThreadCache.CachedEntry.combinedActivity(segments));
+                    entries.add(SessionThreadCache.CachedEntry.combinedActivity(
+                            segments, bubble.isCompositeExpanded()));
                 } else {
                     entries.add(SessionThreadCache.CachedEntry.message(
                             bubble.getMessageType(),
@@ -1626,7 +1646,8 @@ public class ChatThreadPanel extends JPanel {
             case PERMISSION -> appendPermissionResultBubble(
                     defaultString(entry.text()), entry.permissionAllowed(), entry.permissionCount());
             case COMBINED_ACTIVITY -> {
-                MessageBubble combined = ToolThoughtCombiner.buildCombinedBubble(entry.segments(), false);
+                MessageBubble combined = ToolThoughtCombiner.buildCombinedBubble(
+                        entry.segments(), entry.expanded());
                 if (combined != null) {
                     addBubbleWithGap(combined, combined.isVisible());
                 }

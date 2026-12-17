@@ -1,6 +1,7 @@
 package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -85,5 +89,24 @@ class TempImageDirTest {
 
         TempImageDir.setSession(null);
         assertEquals(scopedRoot.resolve("goose").resolve("shared"), TempImageDir.path().toAbsolutePath().normalize());
+    }
+
+    @Test
+    void ensureCreatedTightensPermissionsOnPreExistingRootAndMatchesOwnerNames() throws Exception {
+        Path scopedRoot = TempImageDir.rootPath();
+        Files.createDirectories(scopedRoot);
+        try {
+            Files.setPosixFilePermissions(scopedRoot, PosixFilePermissions.fromString("rwxrwxrwx"));
+        } catch (UnsupportedOperationException e) {
+            return;
+        }
+        TempImageDir.ensureCreated("copilot", "s-perm");
+        Set<PosixFilePermission> perms = Files.getPosixFilePermissions(scopedRoot);
+        assertEquals(PosixFilePermissions.fromString("rwx------"), perms,
+                "pre-existing temp root must be tightened to owner-only 0700 permissions");
+
+        assertTrue(TempImageDir.matchesUser("alice", "alice"));
+        assertTrue(TempImageDir.matchesUser("CORP\\alice", "alice"));
+        assertFalse(TempImageDir.matchesUser("mallory", "alice"));
     }
 }

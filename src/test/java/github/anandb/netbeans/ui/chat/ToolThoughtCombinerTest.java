@@ -168,6 +168,47 @@ class ToolThoughtCombinerTest {
         });
     }
 
+    @Test
+    void combineUnderHiddenFiltersKeepsHiddenCompositeAndRevealsOnUnhide() {
+        MessageFilterManager.setTypeHidden("tool", true);
+        MessageFilterManager.setTypeHidden("thought", true);
+        try {
+            JPanel container = new JPanel();
+            container.add(toolBubble("output", "Search"));
+            container.add(Box.createVerticalStrut(4));
+            container.add(thoughtBubble("thinking"));
+            container.add(Box.createVerticalStrut(4));
+
+            ToolThoughtCombiner.combine(container, true, null);
+
+            assertEquals(2, container.getComponentCount(),
+                    "combined bubble and trailing strut must stay in container when all segments are filtered");
+            assertTrue(container.getComponent(0) instanceof MessageBubble);
+            MessageBubble combined = (MessageBubble) container.getComponent(0);
+            assertEquals(Boolean.TRUE, combined.getClientProperty("nb-complete.combined"));
+            @SuppressWarnings("unchecked")
+            List<CollapsibleToolPane.ToolSegment> segments =
+                    (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("nb-complete.segments");
+            assertNotNull(segments);
+            assertEquals(2, segments.size());
+            assertFalse(combined.isVisible(), "composite bubble must be hidden while all segment types are filtered");
+            assertFalse(container.getComponent(1).isVisible(), "trailing strut must also be hidden");
+
+            MessageFilterManager.setTypeHidden("tool", false);
+            MessageFilterManager.setTypeHidden("thought", false);
+            TypeFilterApplier.applyVisibilityNow(container);
+
+            assertTrue(combined.isVisible(), "composite bubble must reappear when filters are un-hidden");
+            assertEquals(2, combined.childPanes().size());
+            for (BaseCollapsiblePane pane : combined.childPanes()) {
+                assertTrue(pane.isVisible(), "child pane must be visible after un-hiding filters");
+            }
+        } finally {
+            MessageFilterManager.setTypeHidden("tool", false);
+            MessageFilterManager.setTypeHidden("thought", false);
+        }
+    }
+
     private static void layoutTree(Container root) {
         root.doLayout();
         for (Component c : root.getComponents()) {

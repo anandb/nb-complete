@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
+import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
@@ -36,6 +38,7 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.ui.TestUiUtils;
+import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
 import github.anandb.netbeans.ui.permission.PermissionBubble;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
@@ -448,6 +451,151 @@ class ChatThreadPanelSessionCacheTest {
         });
         assertEquals(0, countAfterCancel.get(),
                 "clearMessages during chunked restore must cancel remaining chunks cleanly");
+    }
+
+    @Test
+    void cacheAndRestorePreservesStartupCardPermissionLabelAndExpandedCombinedActivity() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.startupCard().setBanner("pi v1.0");
+            panel.settleStartupCard();
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.tool_call)
+                    .text("tool body")
+                    .rawText("tool body")
+                    .messageId("t-1")
+                    .toolTitle("Search files")
+                    .build());
+            panel.addMessage(new ProcessedMessage.Builder()
+                    .messageType(MessageType.agent_thought_chunk)
+                    .text("thought body")
+                    .rawText("thought body")
+                    .toolTitle("Thinking")
+                    .build());
+            panel.addMessage(msg(MessageType.agent_message_chunk, "Final answer", "a-1"));
+            panel.addPermissionResult("Allowed once", true, null);
+        });
+        flushEdt(10);
+
+        SwingUtilities.invokeAndWait(() -> {
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof MessageBubble b && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                    b.setCompositeExpanded(true);
+                }
+            }
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(4);
+
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.restoreCachedThread("s1", 1L)));
+        awaitRestoreDone();
+
+        AtomicBoolean foundStartupBanner = new AtomicBoolean(false);
+        AtomicBoolean foundPermissionLabel = new AtomicBoolean(false);
+        AtomicBoolean combinedExpanded = new AtomicBoolean(false);
+        SwingUtilities.invokeAndWait(() -> {
+            for (Component c : panel.getMessagesContainer().getComponents()) {
+                if (c instanceof StartupInfoBubble card) {
+                    if (collectLabelTexts(card).stream().anyMatch(t -> t.contains("pi v1.0"))) {
+                        foundStartupBanner.set(true);
+                    }
+                } else if (c instanceof MessageBubble b
+                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                    combinedExpanded.set(b.isCompositeExpanded());
+                } else if (c instanceof Container container) {
+                    JLabel perm = findPermissionLabel(container);
+                    if (perm != null && Boolean.TRUE.equals(perm.getClientProperty("permission.allowed"))
+                            && "Allowed once".equals(perm.getText())) {
+                        foundPermissionLabel.set(true);
+                    }
+                }
+            }
+        });
+
+        assertTrue(foundStartupBanner.get(), "StartupInfoBubble banner must survive cached round-trip");
+        assertTrue(foundPermissionLabel.get(), "permission result label must survive cached round-trip");
+        assertTrue(combinedExpanded.get(), "expanded combined activity state must survive cached round-trip");
+    }
+
+    @Test
+    void doesNotCacheWhenPendingLoadBufferOrMessageQueueIsNonEmpty() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Settled message", "u-1"));
+        });
+        flushEdt(6);
+
+        SwingUtilities.invokeAndWait(() -> {
+            // Enqueue a live message that has not drained yet.
+            panel.addMessage(msg(MessageType.agent_message_chunk, "Not yet drained", "a-2"));
+            assertFalse(panel.cacheCurrentThread(1L),
+                    "non-empty messageQueue must prevent caching incomplete thread");
+        });
+        flushEdt(6);
+
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.cacheCurrentThread(1L),
+                "once queue drains, caching must succeed"));
+    }
+
+    @Test
+    void corruptCompressedPayloadDoesNotBlankContainerAndFiresFailureHandler() throws Exception {
+        SessionThreadCache cache = new SessionThreadCache(
+                clock::get, TimingConstants.SESSION_PANEL_CACHE_TTL_MS, 5);
+        cache.putCompressedForTest("s1", new byte[]{1, 2, 3, 4}, 1L);
+        AtomicReference<String> failedSession = new AtomicReference<>();
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setThreadCacheForTest(cache);
+            panel.setCachedRestoreFailureHandler(failedSession::set);
+            panel.setSessionId("s2");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Keep visible until decode succeeds", "u-2"));
+        });
+        flushEdt(6);
+
+        AtomicInteger countBefore = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> {
+            countBefore.set(panel.getMessagesContainer().getComponentCount());
+            assertTrue(panel.restoreCachedThread("s1", 1L));
+        });
+        await().atMost(5, TimeUnit.SECONDS).until(() -> "s1".equals(failedSession.get()));
+        flushEdt(4);
+
+        AtomicInteger countAfter = new AtomicInteger();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.isLoadRenderInProgressForTest());
+            countAfter.set(panel.getMessagesContainer().getComponentCount());
+        });
+        assertTrue(countBefore.get() > 0);
+        assertEquals(countBefore.get(), countAfter.get(),
+                "failed async decode must not wipe container before fallback load runs");
+    }
+
+    private static List<String> collectLabelTexts(Container root) {
+        List<String> out = new ArrayList<>();
+        for (Component c : root.getComponents()) {
+            if (c instanceof JLabel lbl && lbl.getText() != null) {
+                out.add(lbl.getText());
+            } else if (c instanceof Container child) {
+                out.addAll(collectLabelTexts(child));
+            }
+        }
+        return out;
+    }
+
+    private static JLabel findPermissionLabel(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JLabel lbl && lbl.getClientProperty("permission.allowed") != null) {
+                return lbl;
+            } else if (c instanceof Container child) {
+                JLabel found = findPermissionLabel(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private void awaitRestoreDone() throws Exception {

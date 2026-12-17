@@ -241,8 +241,18 @@ public class StartupInfoBubble extends JPanel {
     }
 
     @Override
+    public void addNotify() {
+        super.addNotify();
+        if (phase == Phase.STARTING && spinner != null) {
+            spinner.setIndeterminate(true);
+        }
+    }
+
+    @Override
     public void removeNotify() {
-        stopSpinner();
+        if (spinner != null) {
+            spinner.setIndeterminate(false);
+        }
         super.removeNotify();
     }
 

@@ -177,4 +177,23 @@ class ProcessManagerTest {
         if (processManager == null) return;
         assertNotNull(processManager.getCapabilities());
     }
+
+    @Test
+    void serverStopHandlerRunsOnShutdownAndSwallowsHandlerException() {
+        ProcessManager pm = new ProcessManager();
+        AtomicBoolean ran = new AtomicBoolean(false);
+        pm.setServerStopHandler(() -> ran.set(true));
+
+        pm.shutdown();
+        assertTrue(ran.get(), "ProcessManager.shutdown must invoke registered serverStopHandler");
+
+        ProcessManager throwingPm = new ProcessManager();
+        AtomicBoolean threwAttempted = new AtomicBoolean(false);
+        throwingPm.setServerStopHandler(() -> {
+            threwAttempted.set(true);
+            throw new RuntimeException("boom");
+        });
+        throwingPm.shutdown();
+        assertTrue(threwAttempted.get(), "throwing serverStopHandler must be invoked and caught cleanly");
+    }
 }

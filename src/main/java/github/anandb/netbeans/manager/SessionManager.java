@@ -240,6 +240,8 @@ public class SessionManager implements SessionQuery, SessionControl,
     private volatile long loadedSessionGeneration = -1;
     /** Last resolved config options per session for the current server generation. */
     private final Map<String, LoadedOptions> lastOptionsBySession = new ConcurrentHashMap<>();
+    /** Sessions activated from the UI cache without a {@code session/resume} round-trip. */
+    private final Set<String> provisionalCachedSessionIds = ConcurrentHashMap.newKeySet();
 
     /**
      * Active background transcript capture, or null. While set, replayed
@@ -545,6 +547,9 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
 
         String updateSessionId = update.params() != null ? update.params().sessionId() : null;
+        if (updateSessionId != null) {
+            provisionalCachedSessionIds.remove(updateSessionId);
+        }
         applySessionTitle(update, updateSessionId);
         mergeConfigOptionUpdate(update, updateSessionId);
 
@@ -616,12 +621,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                 return;
             }
             LoadedOptions existing = lastOptionsBySession.get(sessionId);
+            if (existing == null || existing.options() == null) {
+                return;
+            }
             Map<String, SessionConfigOption> merged = new LinkedHashMap<>();
-            if (existing != null && existing.options() != null) {
-                for (SessionConfigOption opt : existing.options()) {
-                    if (opt != null && opt.id() != null) {
-                        merged.put(opt.id(), opt);
-                    }
+            for (SessionConfigOption opt : existing.options()) {
+                if (opt != null && opt.id() != null) {
+                    merged.put(opt.id(), opt);
                 }
             }
             for (SessionConfigOption opt : data.configOptions()) {
@@ -629,7 +635,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                     merged.put(opt.id(), opt);
                 }
             }
-            lastOptionsBySession.put(sessionId, new LoadedOptions(List.copyOf(merged.values()), true));
+            lastOptionsBySession.put(sessionId,
+                    new LoadedOptions(List.copyOf(merged.values()), existing.configOptionsOnWire()));
         }
     }
 
@@ -1117,11 +1124,13 @@ public class SessionManager implements SessionQuery, SessionControl,
             if (loadedSessionGeneration != gen) {
                 loadedSessionIds.clear();
                 lastOptionsBySession.clear();
+                provisionalCachedSessionIds.clear();
                 loadedSessionGeneration = gen;
             }
             loadedSessionId = sessionId;
             if (sessionId != null) {
                 loadedSessionIds.add(sessionId);
+                provisionalCachedSessionIds.remove(sessionId);
             }
         }
     }
@@ -1142,6 +1151,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         synchronized (loadedSessionsLock) {
             loadedSessionIds.remove(sessionId);
+            provisionalCachedSessionIds.remove(sessionId);
             if (sessionId.equals(loadedSessionId)) {
                 loadedSessionId = null;
             }
@@ -1154,6 +1164,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             loadedSessionId = null;
             loadedSessionIds.clear();
             lastOptionsBySession.clear();
+            provisionalCachedSessionIds.clear();
             loadedSessionGeneration = -1;
         }
     }
@@ -1166,6 +1177,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 loadedSessionId = null;
                 loadedSessionIds.clear();
                 lastOptionsBySession.clear();
+                provisionalCachedSessionIds.clear();
                 loadedSessionGeneration = -1;
                 return true;
             }
@@ -1183,6 +1195,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             if (loadedSessionGeneration != gen) {
                 loadedSessionIds.clear();
                 lastOptionsBySession.clear();
+                provisionalCachedSessionIds.clear();
                 loadedSessionGeneration = gen;
             }
             lastOptionsBySession.put(sessionId, new LoadedOptions(List.copyOf(options), configOptionsOnWire));
@@ -1212,11 +1225,26 @@ public class SessionManager implements SessionQuery, SessionControl,
             if (existing == null || existing.options() == null || existing.options().isEmpty()) {
                 return;
             }
+            boolean hasExactId = optionId != null && existing.options().stream()
+                    .anyMatch(o -> o != null && optionId.equals(o.id()));
             boolean changed = false;
+            boolean fallbackMatched = false;
             List<SessionConfigOption> updated = new ArrayList<>(existing.options().size());
             for (SessionConfigOption opt : existing.options()) {
-                if (opt != null && ((optionId != null && optionId.equals(opt.id()))
-                        || (category != null && category.equals(opt.category())))) {
+                boolean match;
+                if (opt == null) {
+                    match = false;
+                } else if (hasExactId) {
+                    match = optionId.equals(opt.id());
+                } else {
+                    match = !fallbackMatched
+                            && ((category != null && category.equals(opt.category()))
+                            || ("model".equals(category) && "Model".equalsIgnoreCase(opt.name())));
+                    if (match) {
+                        fallbackMatched = true;
+                    }
+                }
+                if (match) {
                     updated.add(new SessionConfigOption(
                             opt.id(), opt.name(), opt.description(), opt.category(),
                             opt.type(), newValue, opt.options()));
@@ -1248,11 +1276,13 @@ public class SessionManager implements SessionQuery, SessionControl,
      * would replay every message and clear/rebuild the thread.
      */
     private boolean shouldResumeExisting(String sessionId, String cwd) {
-        return cwd != null
-                && sessionId != null
-                && processManager.isSessionResumeSupported()
-                && sessionId.equals(loadedSessionId)
-                && loadedSessionGeneration == processManager.serverGeneration();
+        if (cwd == null || sessionId == null || !processManager.isSessionResumeSupported()) {
+            return false;
+        }
+        long gen = processManager.serverGeneration();
+        synchronized (loadedSessionsLock) {
+            return sessionId.equals(loadedSessionId) && loadedSessionGeneration == gen;
+        }
     }
 
     private CompletableFuture<LoadedOptions> sendLoadSessionRequest(
@@ -1840,11 +1870,23 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         if (!processManager.isSessionResumeSupported()
                 && workingCwd != null
-                && processManager.getCapabilities().supportsWorkingDirUpdate()
                 && !isAlreadyInSessionDirectory(sessionId, workingCwd)) {
             return false;
         }
         return true;
+    }
+
+    @Override
+    public boolean recoverProvisionalSession(String sessionId) {
+        if (isBlank(sessionId) || !provisionalCachedSessionIds.remove(sessionId)) {
+            return false;
+        }
+        forgetLoadedSession(sessionId);
+        events.sessionEvicted(sessionId);
+        if (sessionId.equals(this.currentSessionId)) {
+            return loadSession(sessionId);
+        }
+        return false;
     }
 
     @Override
@@ -1868,6 +1910,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         boolean resumeSupported = workingCwd != null && processManager.isSessionResumeSupported();
         if (!resumeSupported) {
             recordLoadedSession(sessionId);
+            provisionalCachedSessionIds.add(sessionId);
             LoadedOptions cached = cachedOptionsFor(sessionId);
             stateMachine.transitionTo(SessionState.STREAMING);
             notifySessionLoaded(sessionId,
@@ -1924,15 +1967,14 @@ public class SessionManager implements SessionQuery, SessionControl,
                     .whenComplete((v, ex) -> explicitSessionOps.decrementAndGet());
         } catch (Exception ex) {
             explicitSessionOps.decrementAndGet();
-            LOG.severe("Failed to resume cached session", ex);
+            LOG.warn("Failed to initiate cached session/resume for {0}: {1}",
+                    sessionId, rootMessage(ex));
             forgetLoadedSession(sessionId);
             events.sessionEvicted(sessionId);
             this.currentSessionId = null;
             TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(NbBundle.getMessage(SessionManager.class,
-                    "ERR_LoadSessionFailed", rootMessage(ex)));
-            refreshSessions();
+            return false;
         }
         return true;
     }

@@ -48,6 +48,9 @@ final class SessionThreadCache {
     /** Maximum compressed bytes permitted for any single cached session snapshot. */
     static final int MAX_ENTRY_BYTES = 4 * 1024 * 1024;
 
+    /** Maximum number of uncompressed snapshots allowed in flight awaiting compression. */
+    static final int MAX_PENDING_ENTRIES = 2;
+
     enum EntryKind {
         MESSAGE,
         PERMISSION,
@@ -66,7 +69,8 @@ final class SessionThreadCache {
             boolean permissionAllowed,
             int permissionCount,
             StartupInfoBubble.Snapshot startupCard,
-            List<CollapsibleToolPane.ToolSegment> segments) {
+            List<CollapsibleToolPane.ToolSegment> segments,
+            boolean expanded) {
 
         static CachedEntry message(MessageType type, String text, String messageId,
                                    boolean generatedMessageId, String toolTitle, Level severity) {
@@ -81,7 +85,8 @@ final class SessionThreadCache {
                     false,
                     0,
                     null,
-                    null);
+                    null,
+                    false);
         }
 
         static CachedEntry permission(String text, boolean allowed, int count) {
@@ -96,7 +101,8 @@ final class SessionThreadCache {
                     allowed,
                     Math.max(1, count),
                     null,
-                    null);
+                    null,
+                    false);
         }
 
         static CachedEntry startupCard(StartupInfoBubble.Snapshot snapshot) {
@@ -111,10 +117,15 @@ final class SessionThreadCache {
                     false,
                     0,
                     snapshot,
-                    null);
+                    null,
+                    false);
         }
 
         static CachedEntry combinedActivity(List<CollapsibleToolPane.ToolSegment> segments) {
+            return combinedActivity(segments, false);
+        }
+
+        static CachedEntry combinedActivity(List<CollapsibleToolPane.ToolSegment> segments, boolean expanded) {
             return new CachedEntry(
                     EntryKind.COMBINED_ACTIVITY,
                     null,
@@ -126,7 +137,8 @@ final class SessionThreadCache {
                     false,
                     0,
                     null,
-                    segments == null ? List.of() : List.copyOf(segments));
+                    segments == null ? List.of() : List.copyOf(segments),
+                    expanded);
         }
     }
 
@@ -145,13 +157,20 @@ final class SessionThreadCache {
         private final long cachedAtNanos;
         private final long serverGeneration;
         private ThreadSnapshot pendingSnapshot;
+        private long pendingBytes;
         private byte[] compressedPayload;
 
-        StoredEntry(long token, ThreadSnapshot pendingSnapshot, long cachedAtNanos, long serverGeneration) {
+        StoredEntry(long token, ThreadSnapshot pendingSnapshot, long pendingBytes,
+                    long cachedAtNanos, long serverGeneration) {
             this.token = token;
             this.pendingSnapshot = pendingSnapshot;
+            this.pendingBytes = pendingBytes;
             this.cachedAtNanos = cachedAtNanos;
             this.serverGeneration = serverGeneration;
+        }
+
+        boolean isPending() {
+            return pendingSnapshot != null;
         }
 
         int compressedLength() {
@@ -168,6 +187,8 @@ final class SessionThreadCache {
     private final Executor worker;
     private final LinkedHashMap<String, StoredEntry> entries;
     private long totalBytes;
+    private long totalPendingBytes;
+    private int pendingCount;
     private long nextToken;
 
     SessionThreadCache() {
@@ -201,15 +222,25 @@ final class SessionThreadCache {
                 || snapshot == null || snapshot.entries().isEmpty()) {
             return false;
         }
+        long estimatedPendingBytes = estimateSnapshotBytes(snapshot);
         final long token;
         synchronized (lock) {
             evictExpiredLocked();
             StoredEntry previous = entries.remove(sessionId);
             if (previous != null) {
-                totalBytes = Math.max(0L, totalBytes - previous.compressedLength());
+                subtractEntryLocked(previous);
+            }
+            if (estimatedPendingBytes > maxPendingBudget()) {
+                LOG.fine("Skipped caching oversized pending session {0}: ~{1} B exceeds pending budget",
+                        sessionId, estimatedPendingBytes);
+                return false;
             }
             token = ++nextToken;
-            entries.put(sessionId, new StoredEntry(token, snapshot, nanoClock.getAsLong(), serverGeneration));
+            entries.put(sessionId, new StoredEntry(
+                    token, snapshot, estimatedPendingBytes, nanoClock.getAsLong(), serverGeneration));
+            totalPendingBytes += estimatedPendingBytes;
+            pendingCount++;
+            evictExcessPendingLocked(token);
             evictExcessLocked();
         }
         worker.execute(() -> compressAndCommit(sessionId, token, snapshot));
@@ -231,6 +262,7 @@ final class SessionThreadCache {
                 StoredEntry current = entries.get(sessionId);
                 if (current != null && current.token == token) {
                     entries.remove(sessionId);
+                    subtractEntryLocked(current);
                 }
             }
             return;
@@ -240,6 +272,12 @@ final class SessionThreadCache {
             if (current == null || current.token != token) {
                 return;
             }
+            if (current.isPending()) {
+                totalPendingBytes = Math.max(0L, totalPendingBytes - current.pendingBytes);
+                pendingCount = Math.max(0, pendingCount - 1);
+                current.pendingSnapshot = null;
+                current.pendingBytes = 0L;
+            }
             if (compressed.length > maxEntryBytes || compressed.length > maxTotalBytes) {
                 entries.remove(sessionId);
                 LOG.fine("Skipped caching oversized session {0}: {1} B gzip exceeds budget",
@@ -247,7 +285,6 @@ final class SessionThreadCache {
                 return;
             }
             current.compressedPayload = compressed;
-            current.pendingSnapshot = null;
             totalBytes += compressed.length;
             evictExcessLocked();
             LOG.fine("Cached session {0}: {1} entries ({2} B -> {3} B gzip, total {4} B)",
@@ -288,7 +325,7 @@ final class SessionThreadCache {
             if (entry == null) {
                 return null;
             }
-            totalBytes = Math.max(0L, totalBytes - entry.compressedLength());
+            subtractEntryLocked(entry);
             if (entry.serverGeneration != serverGeneration) {
                 return null;
             }
@@ -341,7 +378,7 @@ final class SessionThreadCache {
     private void evictLocked(String sessionId) {
         StoredEntry removed = entries.remove(sessionId);
         if (removed != null) {
-            totalBytes = Math.max(0L, totalBytes - removed.compressedLength());
+            subtractEntryLocked(removed);
         }
     }
 
@@ -363,7 +400,7 @@ final class SessionThreadCache {
             StoredEntry entry = it.next().getValue();
             if (now - entry.cachedAtNanos >= ttlNanos) {
                 it.remove();
-                totalBytes = Math.max(0L, totalBytes - entry.compressedLength());
+                subtractEntryLocked(entry);
                 removed++;
             }
         }
@@ -375,6 +412,8 @@ final class SessionThreadCache {
         synchronized (lock) {
             entries.clear();
             totalBytes = 0L;
+            totalPendingBytes = 0L;
+            pendingCount = 0;
         }
     }
 
@@ -402,12 +441,90 @@ final class SessionThreadCache {
         }
     }
 
+    /** Returns the estimated uncompressed bytes currently awaiting off-EDT compression. */
+    long totalPendingBytes() {
+        synchronized (lock) {
+            evictExpiredLocked();
+            return totalPendingBytes;
+        }
+    }
+
+    private long maxPendingBudget() {
+        return Math.max(maxTotalBytes, (long) maxEntryBytes * 2L);
+    }
+
+    private void evictExcessPendingLocked(long keepToken) {
+        long pendingBudget = maxPendingBudget();
+        Iterator<Map.Entry<String, StoredEntry>> it = entries.entrySet().iterator();
+        while (it.hasNext() && (pendingCount > MAX_PENDING_ENTRIES || totalPendingBytes > pendingBudget)) {
+            StoredEntry candidate = it.next().getValue();
+            if (!candidate.isPending() || candidate.token == keepToken) {
+                continue;
+            }
+            it.remove();
+            subtractEntryLocked(candidate);
+        }
+    }
+
     private void evictExcessLocked() {
         Iterator<Map.Entry<String, StoredEntry>> it = entries.entrySet().iterator();
         while (it.hasNext() && (entries.size() > maxEntries || totalBytes > maxTotalBytes)) {
             StoredEntry eldest = it.next().getValue();
             it.remove();
-            totalBytes = Math.max(0L, totalBytes - eldest.compressedLength());
+            subtractEntryLocked(eldest);
+        }
+    }
+
+    private void subtractEntryLocked(StoredEntry entry) {
+        totalBytes = Math.max(0L, totalBytes - entry.compressedLength());
+        if (entry.isPending()) {
+            totalPendingBytes = Math.max(0L, totalPendingBytes - entry.pendingBytes);
+            pendingCount = Math.max(0, pendingCount - 1);
+        }
+    }
+
+    private static long estimateSnapshotBytes(ThreadSnapshot snapshot) {
+        long bytes = 0L;
+        for (CachedEntry entry : snapshot.entries()) {
+            bytes += 64L;
+            if (entry.text() != null) {
+                bytes += entry.text().length();
+            }
+            if (entry.toolTitle() != null) {
+                bytes += entry.toolTitle().length();
+            }
+            if (entry.messageId() != null) {
+                bytes += entry.messageId().length();
+            }
+            if (entry.startupCard() != null && entry.startupCard().bannerText() != null) {
+                bytes += entry.startupCard().bannerText().length();
+            }
+            if (entry.segments() != null) {
+                for (CollapsibleToolPane.ToolSegment seg : entry.segments()) {
+                    bytes += 32L;
+                    if (seg.title() != null) {
+                        bytes += seg.title().length();
+                    }
+                    if (seg.text() != null) {
+                        bytes += seg.text().length();
+                    }
+                }
+            }
+        }
+        return bytes;
+    }
+
+    /** Test seam: inserts a pre-compressed (or intentionally corrupt) payload directly. */
+    void putCompressedForTest(String sessionId, byte[] compressedPayload, long serverGeneration) {
+        synchronized (lock) {
+            StoredEntry previous = entries.remove(sessionId);
+            if (previous != null) {
+                subtractEntryLocked(previous);
+            }
+            StoredEntry entry = new StoredEntry(++nextToken, null, 0L, nanoClock.getAsLong(), serverGeneration);
+            entry.compressedPayload = compressedPayload;
+            entries.put(sessionId, entry);
+            totalBytes += entry.compressedLength();
         }
     }
 

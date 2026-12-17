@@ -907,4 +907,49 @@ class SessionLifecycleHandlerTest {
         verify(chatPanel, never()).cacheCurrentThread(1L);
     }
 
+    @Test
+    void switchToSessionRollbackClearsPanelBeforeRelabellingWhenOutgoingNotStashed() {
+        setUpMocks(false);
+        ProcessControl processControl = mock(ProcessControl.class);
+        when(processControl.serverGeneration()).thenReturn(2L);
+        platformBridgeMock.when(PlatformBridge::processServiceSafe)
+                .thenReturn((ProcessService) () -> processControl);
+        when(chatPanel.getCurrentSessionId()).thenReturn("s1");
+        when(chatPanel.hasCachedThread("s2", 2L)).thenReturn(true);
+        // Outgoing thread could not be stashed (e.g. empty or queued message).
+        when(chatPanel.cacheCurrentThread(2L)).thenReturn(false);
+        when(chatPanel.restoreCachedThread("s2", 2L)).thenReturn(true);
+        when(sessionControl.canActivateCachedSession("s2")).thenReturn(true);
+        when(sessionControl.activateCachedSession("s2")).thenReturn(false);
+        when(sessionControl.loadSession("s2")).thenReturn(false);
+        when(sessionControl.isTurnActive()).thenReturn(false);
+
+        SessionLifecycleHandler handler = newHandler();
+        assertFalse(handler.switchToSession("s2"));
+
+        var order = inOrder(chatPanel);
+        order.verify(chatPanel).restoreCachedThread("s2", 2L);
+        order.verify(chatPanel).clearMessages();
+        order.verify(chatPanel).setSessionId("s1");
+    }
+
+    @Test
+    void cachedRestoreFailureHandlerFallsBackToFullLoadForActiveSession() {
+        setUpMocks(false);
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<Consumer<String>> handlerCaptor =
+                org.mockito.ArgumentCaptor.forClass(Consumer.class);
+
+        newHandler();
+        verify(chatPanel).setCachedRestoreFailureHandler(handlerCaptor.capture());
+
+        when(chatPanel.getCurrentSessionId()).thenReturn("s2");
+        handlerCaptor.getValue().accept("s2");
+        verify(sessionControl).loadSession("s2");
+
+        // Stale failure for another session must be ignored.
+        handlerCaptor.getValue().accept("s1");
+        verify(sessionControl, never()).loadSession("s1");
+    }
+
 }

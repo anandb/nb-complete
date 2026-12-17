@@ -202,4 +202,13 @@ public interface SessionControl extends SessionQuery {
 
     /** Schedules a manual reconnect prompt to be sent on next session load. */
     void scheduleManualReconnectPrompt();
+
+    /**
+     * Recovers a session that was provisionally activated from the UI cache without a
+     * {@code session/resume} round-trip when its first prompt fails, falling back to a full
+     * {@code session/load}. Returns {@code true} if recovery was triggered.
+     */
+    default boolean recoverProvisionalSession(String sessionId) {
+        return false;
+    }
 }

@@ -216,6 +216,33 @@ class SessionThreadCacheTest {
         assertEquals("compressed later", decoded.entries().get(0).text());
     }
 
+    @Test
+    void boundsPendingUncompressedSnapshotsAtInsertTime() {
+        AtomicLong clock = new AtomicLong(10L);
+        Queue<Runnable> queued = new ArrayDeque<>();
+        SessionThreadCache cache = new SessionThreadCache(
+                clock::get, 60_000L, 10, 500L, 200, queued::add);
+
+        // Single oversized pending snapshot is rejected before queueing compression.
+        assertFalse(cache.put("huge", singleMessageSnapshot("x".repeat(2000)), 1L));
+        assertTrue(queued.isEmpty());
+        assertEquals(0L, cache.totalPendingBytes());
+
+        // Rapid burst beyond MAX_PENDING_ENTRIES evicts oldest pending entry immediately.
+        assertTrue(cache.put("s1", singleMessageSnapshot("a".repeat(100)), 1L));
+        assertTrue(cache.put("s2", singleMessageSnapshot("b".repeat(100)), 1L));
+        assertTrue(cache.put("s3", singleMessageSnapshot("c".repeat(100)), 1L));
+        assertFalse(cache.hasValid("s1", 1L), "oldest pending entry must be evicted when pending cap exceeded");
+        assertTrue(cache.hasValid("s2", 1L));
+        assertTrue(cache.hasValid("s3", 1L));
+        assertTrue(cache.totalPendingBytes() <= 500L);
+
+        while (!queued.isEmpty()) {
+            queued.poll().run();
+        }
+        assertEquals(0L, cache.totalPendingBytes(), "pending bytes must drop to zero once compression commits");
+    }
+
     private static String distinctPayload(int seed, int tokens) {
         StringBuilder sb = new StringBuilder(tokens * 12);
         long state = seed * 6364136223846793005L + 1442695040888963407L;

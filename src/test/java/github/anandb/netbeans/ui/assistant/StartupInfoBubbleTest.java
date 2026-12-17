@@ -192,9 +192,13 @@ class StartupInfoBubbleTest {
             assertTrue(labelTexts(restored).contains("pi v1.0"));
             assertTrue(labelTexts(restored).contains("gpt-5"));
 
-            // Detaching a STARTING card must stop the indeterminate progress bar timer.
+            // Detaching a STARTING card must stop the indeterminate progress bar timer,
+            // and re-attaching while still STARTING must restart it.
             starting.removeNotify();
             assertFalse(firstBar.isIndeterminate(), "removeNotify must stop indeterminate spinner");
+            starting.addNotify();
+            assertTrue(firstBar.isIndeterminate(), "addNotify while STARTING must restart indeterminate spinner");
+            starting.removeNotify();
 
             // Rebuilding on markReady must also stop the previous spinner before removing it.
             StartupInfoBubble another = new StartupInfoBubble();

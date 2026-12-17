@@ -64,6 +64,7 @@ class BubbleContentRenderer {
     private ColorTheme lastTheme;
     private boolean lastExpanded;
     private String lastToolTitle;
+    private boolean pendingMathRefresh;
     /** One stable listener per bubble, so a formula's waiter set cannot grow per streaming tick. */
     private final Runnable mathRefresh = this::scheduleMathRefresh;
     /** Sliding task: a burst of finished formulas triggers one refresh after the last one. */
@@ -251,6 +252,7 @@ class BubbleContentRenderer {
         }
         lastRenderedTextLength = currentLen;
         lastRenderedTextHash = currentHash;
+        pendingMathRefresh = false;
 
         Matcher matcher = CodeFencePattern.matcher(text);
 
@@ -516,13 +518,25 @@ class BubbleContentRenderer {
         SwingUtilities.invokeLater(this::refreshMathOnEdt);
     }
 
-    private void refreshMathOnEdt() {
+    void refreshMathOnEdt() {
         ColorTheme theme = lastTheme;
-        if (theme == null || !segments.isDisplayable()) {
+        if (theme == null) {
             return;
         }
+        if (!segments.isDisplayable()) {
+            pendingMathRefresh = true;
+            return;
+        }
+        pendingMathRefresh = false;
         lastRenderedTextHash = 0; // bypass the unchanged-text short circuit
         updateContent(theme, lastExpanded, lastToolTitle);
+    }
+
+    /** Replays a completed LaTeX math refresh that arrived while the bubble was detached. */
+    void flushPendingMathRefresh() {
+        if (pendingMathRefresh) {
+            refreshMathOnEdt();
+        }
     }
 
     /**

@@ -5,9 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import net.openhft.hashing.LongHashFunction;
@@ -33,33 +35,33 @@ public final class TempImageDir {
     private record Context(String harness, String session) { }
 
     private static final Context DEFAULT_CONTEXT = new Context(DEFAULT_HARNESS, DEFAULT_SESSION);
-    private static volatile Context context = DEFAULT_CONTEXT;
+    private static final AtomicReference<Context> CONTEXT = new AtomicReference<>(DEFAULT_CONTEXT);
 
     private TempImageDir() {
     }
 
     /** Updates the active harness and session segments atomically. */
     public static void setContext(String harnessId, String sessionId) {
-        context = new Context(
+        CONTEXT.set(new Context(
                 sanitizeSegment(harnessId, DEFAULT_HARNESS, true),
-                sanitizeSegment(sessionId, DEFAULT_SESSION, false));
+                sanitizeSegment(sessionId, DEFAULT_SESSION, false)));
     }
 
-    /** Updates the active harness segment while preserving the current session segment. */
+    /** Updates the active harness segment atomically while preserving the current session segment. */
     public static void setHarness(String harnessId) {
-        Context current = context;
-        context = new Context(sanitizeSegment(harnessId, DEFAULT_HARNESS, true), current.session());
+        String sanitized = sanitizeSegment(harnessId, DEFAULT_HARNESS, true);
+        CONTEXT.updateAndGet(cur -> new Context(sanitized, cur.session()));
     }
 
-    /** Updates the active session segment while preserving the current harness segment. */
+    /** Updates the active session segment atomically while preserving the current harness segment. */
     public static void setSession(String sessionId) {
-        Context current = context;
-        context = new Context(current.harness(), sanitizeSegment(sessionId, DEFAULT_SESSION, false));
+        String sanitized = sanitizeSegment(sessionId, DEFAULT_SESSION, false);
+        CONTEXT.updateAndGet(cur -> new Context(cur.harness(), sanitized));
     }
 
     /** Resets both segments back to their defaults (primarily for tests). */
     public static void resetContext() {
-        context = DEFAULT_CONTEXT;
+        CONTEXT.set(DEFAULT_CONTEXT);
     }
 
     /** Returns the user-scoped root {@code <java.io.tmpdir>/beanbot-<user>}. */
@@ -70,7 +72,7 @@ public final class TempImageDir {
 
     /** Returns {@code <java.io.tmpdir>/beanbot-<user>/<harness>/<session>} for the current context. */
     public static Path path() {
-        Context current = context;
+        Context current = CONTEXT.get();
         return rootPath().resolve(current.harness()).resolve(current.session());
     }
 
@@ -116,19 +118,46 @@ public final class TempImageDir {
 
     private static void createOwnerOnlyDirectory(Path root) throws IOException {
         rejectSymlink(root);
-        if (Files.isDirectory(root)) {
+        if (!Files.isDirectory(root)) {
+            try {
+                Files.createDirectories(root, PosixFilePermissions.asFileAttribute(OWNER_ONLY_DIR));
+            } catch (UnsupportedOperationException e) {
+                Files.createDirectories(root);
+            }
+        }
+        verifyOwner(root);
+        try {
+            Files.setPosixFilePermissions(root, OWNER_ONLY_DIR);
+        } catch (UnsupportedOperationException ignored) {
+            // Non-POSIX filesystem.
+        }
+    }
+
+    private static void verifyOwner(Path root) throws IOException {
+        String expectedUser = System.getProperty("user.name");
+        if (expectedUser == null || expectedUser.isBlank()) {
             return;
         }
         try {
-            Files.createDirectories(root, PosixFilePermissions.asFileAttribute(OWNER_ONLY_DIR));
-        } catch (UnsupportedOperationException e) {
-            Files.createDirectories(root);
+            UserPrincipal owner = Files.getOwner(root);
+            if (owner != null && !matchesUser(owner.getName(), expectedUser)) {
+                throw new IOException("Refusing to use temp image directory owned by another user ("
+                        + owner.getName() + "): " + root);
+            }
+        } catch (UnsupportedOperationException ignored) {
+            // Filesystem does not expose owner attributes.
         }
-        try {
-            Files.setPosixFilePermissions(root, OWNER_ONLY_DIR);
-        } catch (UnsupportedOperationException | IOException ignored) {
-            // Non-POSIX filesystem or directory already owned with compatible mode.
+    }
+
+    static boolean matchesUser(String ownerName, String expectedUser) {
+        if (ownerName == null || ownerName.isBlank()) {
+            return true;
         }
+        if (ownerName.equals(expectedUser)) {
+            return true;
+        }
+        int sep = ownerName.lastIndexOf('\\');
+        return sep >= 0 && ownerName.substring(sep + 1).equalsIgnoreCase(expectedUser);
     }
 
     private static void rejectSymlink(Path path) throws IOException {

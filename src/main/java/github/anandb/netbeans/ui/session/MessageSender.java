@@ -592,6 +592,11 @@ public class MessageSender {
         if (onTurnEndedCallback != null) {
             onTurnEndedCallback.get();
         }
+        SessionControl control = sessionService != null ? sessionService.get() : null;
+        String currentId = control != null ? control.getCurrentSessionId() : null;
+        if (control != null && currentId != null) {
+            control.recoverProvisionalSession(currentId);
+        }
         inputFocusRequester.run();
     }
     // CPD-ON
