@@ -116,6 +116,9 @@ public class ProcessManager implements ProcessControl {
      *  session state that otherwise survives the restart and wedges the UI
      *  until the whole IDE is restarted. See SessionManager#resetForServerRestart. */
     private volatile Runnable preRestartHandler;
+    /** Runs whenever {@link ServerProcessLifecycle#stopServer()} tears down the active
+     *  server process (including project-switch rebinds that bypass {@code preRestartHandler}). */
+    private volatile Runnable serverStopHandler;
 
     /** Debounce timer for preference-triggered restarts — avoids restarting with
      *  stale values when {@code ACPOptionsPanel.store()} writes multiple
@@ -153,7 +156,17 @@ public class ProcessManager implements ProcessControl {
             requestRouter::handleRequestPermission,
             requestRouter::handleCreateElicitation
         );
-        serverLifecycle.setOnServerStop(fileAccessEscalationCache::clearAll);
+        serverLifecycle.setOnServerStop(() -> {
+            fileAccessEscalationCache.clearAll();
+            Runnable handler = serverStopHandler;
+            if (handler != null) {
+                try {
+                    handler.run();
+                } catch (Exception e) {
+                    LOG.warn("Server stop handler failed", e);
+                }
+            }
+        });
 
         reconnectManager = new AcpReconnectManager(
             serverLifecycle::isClosing,
@@ -331,6 +344,10 @@ public class ProcessManager implements ProcessControl {
 
     public void setPreRestartHandler(Runnable handler) {
         this.preRestartHandler = handler;
+    }
+
+    public void setServerStopHandler(Runnable handler) {
+        this.serverStopHandler = handler;
     }
 
     public void addSseListener(Consumer<SessionUpdate> listener) {

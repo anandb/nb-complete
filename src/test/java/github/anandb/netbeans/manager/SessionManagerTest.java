@@ -3261,4 +3261,28 @@ class SessionManagerTest {
         assertEquals("high", valuesById.get("effort"));
         assertEquals("true", valuesById.get("auto"));
     }
+
+    @Test
+    void serverStopHandlerFlushesSessionCachesAndNotifiesListeners() throws Exception {
+        ArgumentCaptor<Runnable> stopCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(processManager).setServerStopHandler(stopCaptor.capture());
+
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/p");
+        stubSessionLoad(toJsonNode(obj()));
+        SessionListener listener = mock(SessionListener.class);
+        sessionManager.addSessionListener(listener);
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.canActivateCachedSession("s1"));
+
+        // Direct server stop (e.g. project-switch rebind) invokes the stop hook without preRestartHandler.
+        stopCaptor.getValue().run();
+
+        assertFalse(sessionManager.canActivateCachedSession("s1"),
+                "server stop hook must flush loaded session caches");
+        verify(listener).onServerRestarted();
+    }
 }

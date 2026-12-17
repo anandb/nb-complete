@@ -509,6 +509,14 @@ public class SessionManager implements SessionQuery, SessionControl,
         // The crash handler resets state on disconnect; this hook does the same before manual restarts.
         processManager.setPreRestartHandler(this::resetForServerRestart);
 
+        // Flush loaded-session caches and UI thread snapshots whenever the server
+        // process stops directly (including project-switch rebinds that bypass
+        // preRestartHandler and can complete readyFuture before readyHandler runs).
+        processManager.setServerStopHandler(() -> {
+            clearLoadedSessionCaches();
+            events.serverRestarted();
+        });
+
         // Auto-reload last session after successful reconnect
         processManager.setReadyHandler(() -> {
             // A new process (first start, restart, harness switch) has to finish
