@@ -548,7 +548,7 @@ final class EmbeddedImagePane extends JPanel {
      */
     static Path cachedImageFile(byte[] bytes, String extension) throws IOException {
         String name = "beanbot-image-" + Long.toHexString(HASHER.hashBytes(bytes)) + extension;
-        Path file = TempImageDir.ensureCreated().resolve(name);
+        Path file = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated().resolve(name));
         if (Files.exists(file)) {
             LOG.info("Image: browser file reused {0} ({1} bytes)", file, Files.size(file));
         } else {

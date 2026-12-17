@@ -244,7 +244,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
         String filename = "paste_" + UUID.randomUUID().toString() + ".png";
         Path tempDir = TempImageDir.ensureCreated();
-        Path tempFile = tempDir.resolve(filename);
+        Path tempFile = TempImageDir.rejectSymlinkTarget(tempDir.resolve(filename));
 
         boolean success = ImageIO.write(bufferedImage, "png", tempFile.toFile());
         if (!success) {
@@ -319,8 +319,8 @@ public class ImagePasteTransferHandler extends TransferHandler {
                     return null;
                 }
 
-                Path tempFile = TempImageDir.ensureCreated().resolve(
-                        "paste_" + UUID.randomUUID().toString() + ".png");
+                Path tempFile = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated().resolve(
+                        "paste_" + UUID.randomUUID().toString() + ".png"));
                 Files.write(tempFile, data);
                 return new AttachedFile(tempFile.toFile());
             } finally {
@@ -354,7 +354,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
             String tempFilename = "paste_" + UUID.randomUUID().toString() + "_" + baseName + extension;
 
             Path tempDir = TempImageDir.ensureCreated();
-            Path tempFile = tempDir.resolve(tempFilename);
+            Path tempFile = TempImageDir.rejectSymlinkTarget(tempDir.resolve(tempFilename));
 
             Files.copy(file.toPath(), tempFile, StandardCopyOption.REPLACE_EXISTING);
 
