@@ -3,10 +3,12 @@ package github.anandb.netbeans.ui.chat;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +21,8 @@ import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.openide.util.RequestProcessor;
 
 import net.openhft.hashing.LongHashFunction;
@@ -50,16 +54,23 @@ final class LatexMathRenderer {
     /** Bumped when the source template or cache layout changes. */
     private static final String CACHE_VERSION = "2";
 
+    /** Maximum cached rendered and failed formula entries retained in memory. */
+    static final int MAX_CACHE_ENTRIES = 512;
+
     private static final LongHashFunction HASHER = LongHashFunction.xx();
     private static volatile Boolean available;
 
     /** Images rendered this session, by cache name -> on-disk PNG path; read on the EDT, written on the worker. */
-    private static final Map<String, Path> READY = new ConcurrentHashMap<>();
+    private static final Cache<String, Path> READY = Caffeine.newBuilder()
+            .maximumSize(MAX_CACHE_ENTRIES)
+            .build();
     private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
-    /** Bubbles waiting for one formula; every one of them re-renders when it is ready. */
-    private static final Map<String, Set<Runnable>> WAITERS = new ConcurrentHashMap<>();
+    /** Weak waiter references so in-flight renders never pin detached MessageBubble trees. */
+    private static final Map<String, List<WeakReference<Runnable>>> WAITERS = new ConcurrentHashMap<>();
     /** Formulas TeX rejected; retrying them on every repaint would spawn processes forever. */
-    private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();
+    private static final Cache<String, Boolean> FAILED = Caffeine.newBuilder()
+            .maximumSize(MAX_CACHE_ENTRIES)
+            .build();
 
     private LatexMathRenderer() {}
 
@@ -84,19 +95,31 @@ final class LatexMathRenderer {
             return literal(latex, display);
         }
         String name = cacheName(latex, display, fontSize, color);
-        Path readyFile = READY.get(name);
-        if (readyFile != null && Files.isRegularFile(readyFile)) {
+        Path readyFile = READY.getIfPresent(name);
+        if (readyFile != null) {
             return image(readyFile, display);
         }
-        if (!FAILED.contains(name)) {
+        if (FAILED.getIfPresent(name) == null) {
             if (onReady != null) {
-                WAITERS.computeIfAbsent(name, key -> ConcurrentHashMap.newKeySet()).add(onReady);
+                registerWaiter(name, onReady);
             }
             if (IN_FLIGHT.add(name)) {
                 RENDER_RP.post(() -> render(name, latex, display, fontSize, color));
             }
         }
         return literal(latex, display);
+    }
+
+    private static void registerWaiter(String name, Runnable onReady) {
+        WAITERS.compute(name, (key, existing) -> {
+            List<WeakReference<Runnable>> list = existing != null ? existing : new ArrayList<>(2);
+            list.removeIf(ref -> {
+                Runnable r = ref.get();
+                return r == null || r == onReady;
+            });
+            list.add(new WeakReference<>(onReady));
+            return list;
+        });
     }
 
     private static void render(String name, String latex, boolean display, int fontSize,
@@ -116,21 +139,51 @@ final class LatexMathRenderer {
         } finally {
             IN_FLIGHT.remove(name);
             if (ok) {
-                Set<Runnable> waiters = WAITERS.remove(name);
-                int count = waiters == null ? 0 : waiters.size();
-                LOG.info("LaTeX: render ready {0} in {1} ms ({2} waiters)",
-                        name, elapsedMs(start), count);
+                List<WeakReference<Runnable>> waiters = WAITERS.remove(name);
+                int liveCount = 0;
                 if (waiters != null) {
-                    for (Runnable waiter : waiters) {
-                        SwingUtilities.invokeLater(waiter);
+                    for (WeakReference<Runnable> ref : waiters) {
+                        Runnable waiter = ref.get();
+                        if (waiter != null) {
+                            liveCount++;
+                            SwingUtilities.invokeLater(waiter);
+                        }
                     }
                 }
+                LOG.info("LaTeX: render ready {0} in {1} ms ({2} waiters)",
+                        name, elapsedMs(start), liveCount);
             } else {
                 LOG.warn("LaTeX: render failed {0} in {1} ms", name, elapsedMs(start));
-                FAILED.add(name);
+                FAILED.put(name, Boolean.TRUE);
                 WAITERS.remove(name);
             }
         }
+    }
+
+    /** Test seam: inserts a ready entry directly without spawning TeX. */
+    static void putReadyForTest(String name, Path path) {
+        READY.put(name, path);
+    }
+
+    /** Test seam: clears in-memory ready/failed caches and returns clean state. */
+    static void clearCachesForTest() {
+        READY.invalidateAll();
+        READY.cleanUp();
+        FAILED.invalidateAll();
+        FAILED.cleanUp();
+        WAITERS.clear();
+        IN_FLIGHT.clear();
+    }
+
+    /** Test seam: current number of ready cache entries after maintenance. */
+    static long readyCacheSizeForTest() {
+        READY.cleanUp();
+        return READY.estimatedSize();
+    }
+
+    /** Test seam: overrides tool availability (null restores PATH probe). */
+    static void setAvailableForTest(Boolean value) {
+        available = value;
     }
 
     private static String literal(String latex, boolean display) {
@@ -251,7 +304,7 @@ final class LatexMathRenderer {
 
     /** Cache name keyed by formula, style, size, colour, display mode and template version;
      *  CACHE_VERSION must be bumped whenever the inline/display rendering changes. */
-    private static String cacheName(String latex, boolean display, int fontSize, Color color) {
+    static String cacheName(String latex, boolean display, int fontSize, Color color) {
         String key = CACHE_VERSION + '\0' + display + '\0' + fontSize + '\0'
                 + color.getRGB() + '\0' + latex;
         return "beanbot-math-" + Long.toHexString(

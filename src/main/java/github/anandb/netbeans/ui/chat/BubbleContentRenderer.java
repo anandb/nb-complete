@@ -518,7 +518,7 @@ class BubbleContentRenderer {
 
     private void refreshMathOnEdt() {
         ColorTheme theme = lastTheme;
-        if (theme == null) {
+        if (theme == null || !segments.isDisplayable()) {
             return;
         }
         lastRenderedTextHash = 0; // bypass the unchanged-text short circuit

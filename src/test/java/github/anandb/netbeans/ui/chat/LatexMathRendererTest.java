@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -108,6 +109,31 @@ class LatexMathRendererTest {
         assertTrue(markup.startsWith("<img"), markup);
         assertTrue(markup.contains("beanbot-math-"), markup);
         assertTrue(markup.contains("align='middle'"), markup);
+    }
+
+    @Test
+    void markupReturnsReadyEntryWithoutTouchingFilesystemAndBoundsCache() {
+        LatexMathRenderer.clearCachesForTest();
+        LatexMathRenderer.setAvailableForTest(Boolean.TRUE);
+        try {
+            // A non-existent path proves markup() serves READY directly without Files.isRegularFile on EDT.
+            Path phantom = Path.of("/nonexistent-dir-should-not-stat/beanbot-math-phantom.png");
+            String key = LatexMathRenderer.cacheName("x+y", false, 14, Color.BLACK);
+            LatexMathRenderer.putReadyForTest(key, phantom);
+
+            String result = LatexMathRenderer.markup("x+y", false, 14, Color.BLACK, () -> { });
+            assertTrue(result.contains("beanbot-math-phantom.png"),
+                    "READY entry must be served without EDT filesystem stat: " + result);
+
+            for (int i = 0; i < LatexMathRenderer.MAX_CACHE_ENTRIES + 100; i++) {
+                LatexMathRenderer.putReadyForTest("k-" + i, phantom);
+            }
+            assertTrue(LatexMathRenderer.readyCacheSizeForTest() <= LatexMathRenderer.MAX_CACHE_ENTRIES,
+                    "READY cache must remain bounded by MAX_CACHE_ENTRIES");
+        } finally {
+            LatexMathRenderer.clearCachesForTest();
+            LatexMathRenderer.setAvailableForTest(null);
+        }
     }
 
     private static boolean containsRedInk(BufferedImage image) {
