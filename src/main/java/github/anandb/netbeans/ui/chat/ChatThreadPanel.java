@@ -1501,6 +1501,10 @@ public class ChatThreadPanel extends JPanel {
         if (!keepOlderMessages) {
             trimMessages();
         }
+        // Restored snapshots are trimmed/partial views, not a full server replay:
+        // drop generated IDs added during reconstruction so onSessionLoaded ->
+        // flushSessionBuffer -> retainActivePins never prunes stored pins.
+        seenMessageIdsBySession.remove(sessionId);
         loadingBar.hideBar();
         messagesContainer.revalidate();
         messagesContainer.repaint();

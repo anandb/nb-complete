@@ -6,6 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,10 +29,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.mockito.MockedStatic;
+
+import github.anandb.netbeans.contract.PinnedMessageControl;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.ui.TestUiUtils;
+import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 class ChatThreadPanelSessionCacheTest {
 
@@ -218,6 +229,34 @@ class ChatThreadPanelSessionCacheTest {
         assertEquals(1, restoredToolCount.get(), "tool bubble must remain in container for later filter un-hide");
         assertFalse(anyVisibleTool.get(),
                 "active message-type filter must be applied when restoring cached bubbles");
+    }
+
+    @Test
+    void restoreFollowedByFlushSessionBufferDoesNotPruneStoredPins() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionId("s1");
+            panel.addMessage(msg(MessageType.user_message_chunk, "Pinned user message", "u-1"));
+            panel.addMessage(msg(MessageType.agent_message_chunk, "Generated id assistant", null));
+        });
+        flushEdt(6);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.cacheCurrentThread(1L));
+            panel.setSessionId("s2");
+            panel.clearMessages();
+        });
+        flushEdt(3);
+
+        PinnedMessageControl pinStore = mock(PinnedMessageControl.class);
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<PlatformBridge> bridge = mockStatic(PlatformBridge.class)) {
+                bridge.when(() -> PlatformBridge.serviceSafe(PinnedMessageControl.class)).thenReturn(pinStore);
+                assertTrue(panel.restoreCachedThread("s1", 1L));
+                panel.flushSessionBuffer();
+            }
+        });
+
+        verify(pinStore, never()).retainPinned(eq("s1"), any());
     }
 
     private static ProcessedMessage msg(MessageType type, String text, String id) {
