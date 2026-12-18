@@ -152,7 +152,6 @@
 - Test-only: de-flaked the file-cache rebuild race test and compared the Extra MCP
   Servers editor by parsed server content instead of raw text, so the asynchronous
   pretty-printer can no longer fail the suite.
-- Version bumped to 1.36.1.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
