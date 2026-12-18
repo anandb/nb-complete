@@ -1,6 +1,6 @@
 # Release Notes
 
-## v1.36.0-SNAPSHOT (Unreleased)
+## v1.36.0 (Changes since v1.35.1)
 
 ### Features
 - **ACP URL elicitation**: agents can ask you to open a link (sign-in, authorization) with
@@ -147,6 +147,9 @@
   and any legacy `Templates/Project/Coding Assistant` entry written by older releases is cleaned up
   on startup without `_hidden` masks. Uninstalling the plugin no longer leaves a dangling wizard
   template that threw `ClassNotFoundException` when filtering project templates.
+
+### Housekeeping
+- Version bumped to 1.36.0.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
