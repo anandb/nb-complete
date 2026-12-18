@@ -82,6 +82,10 @@ only the ones the task touches.
 - `addPermissionResult` defers via `invokeLater` — flush the EDT queue before asserting component counts.
 - `mcp/` must never write to stdout or stderr; stdout is the MCP JSON-RPC transport.
 - `MessageBubble` extends `JPanel` — count labels by text, not panels, when asserting on the message container.
+- Preference writes deliver their change event asynchronously — a setter must update its volatile
+  snapshot inline (see docs/agent/coding-rules.md), or a write-then-read races the stale cache.
+- Never assert on the output of unawaited async work: await the API's settle hook (`isReady`),
+  or compare content semantics (parsed JSON) rather than text an async formatter may rewrite.
 
 <!-- /bmad:context -->
 

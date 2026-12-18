@@ -25,8 +25,10 @@ the traps that do not fit there. Read this when: writing or editing any Java, Sw
   `preferredID()`. `WindowManager.findTopComponent(...)` instantiates the target and blocks on
   `MediaTracker` loading, so `InspectorContextMenu` and `TestResultsContextMenu` must never call it on
   the EDT.
-- **Preferences**: setters persist before updating the cache; asynchronous listeners re-read the
-  stored value instead of trusting a stale event value.
+- **Preferences**: setters persist before updating the cache — synchronously, in the same method;
+  never rely on the asynchronous preference-change event to reconcile a volatile snapshot (NetBeans
+  delivers those events late, so write-then-read through the echo races). Listeners only reconcile
+  external changes, and they re-read the stored value instead of trusting a stale event value.
 - **Bounded scans**: for patterns in large strings (ASCII-art detection), scan a bounded prefix (first
   512 chars), not the whole string.
 - `ACPProjectManager.getAllOpenProjects()` is the event-maintained cache — do not bypass it.
