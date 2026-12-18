@@ -1,5 +1,13 @@
 # Release Notes
 
+## v1.37.0 (Changes since v1.36.1)
+
+### Features
+- **Configurable process warm-up time**: the wait between spawning the agent server and
+  sending the `initialize` handshake is now configurable in **Settings → Core Service →
+  Assistant → Process WarmUp Time** (0–600 seconds, default 5). Applies to the next server
+  start or restart.
+
 ## v1.36.1 (Changes since v1.35.1)
 
 ### Features

@@ -33,7 +33,6 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.ProcessTerminator;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
-import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.support.KiroSteerRequest;
 import github.anandb.netbeans.support.WhisperRequest;
 import github.anandb.netbeans.model.Harness;
@@ -131,10 +130,11 @@ class ServerProcessLifecycle {
     /**
      * Wait between the process spawn and the first ACP write. A harness that boots
      * its own runtime may need seconds before its stdin is attached; the reader is
-     * already running, so only the handshake is deferred. Test hook: shorten it so
-     * a unit test need not wait five seconds.
+     * already running, so only the handshake is deferred. A negative value follows
+     * the user-configured {@link PluginSettings#getProcessWarmupSeconds()}; the test
+     * hook overrides it so a unit test need not wait five seconds.
      */
-    private volatile long startupGraceMs = TimingConstants.PROCESS_STARTUP_GRACE_MS;
+    private volatile long startupGraceMs = -1L;
 
     ServerProcessLifecycle(AtomicReference<AcpProtocolClient> rpcClient,
                            ToolExecutor toolExecutor,
@@ -675,7 +675,10 @@ class ServerProcessLifecycle {
             generation.completeExceptionally(new IllegalStateException("rpcClient not set"));
             return;
         }
-        int delayMs = AgentUtils.clampMillis(startupGraceMs);
+        long graceMs = startupGraceMs >= 0
+                ? startupGraceMs
+                : TimeUnit.SECONDS.toMillis(PluginSettings.getProcessWarmupSeconds());
+        int delayMs = AgentUtils.clampMillis(graceMs);
         STARTUP_RP.post(() -> initializeProtocol(client, generation), delayMs);
     }
 

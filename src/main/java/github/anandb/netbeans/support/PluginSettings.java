@@ -20,6 +20,8 @@ public final class PluginSettings {
     private static final String KEY_SESSION_IDLE_TIMEOUT = "sessionIdleTimeout";
     private static final String KEY_MAX_MESSAGES = PreferenceKeys.MAX_MESSAGES;
     private static final int DEFAULT_SESSION_IDLE_TIMEOUT = 600;
+    private static final int DEFAULT_PROCESS_WARMUP_SECONDS = 5;
+    private static final int MAX_PROCESS_WARMUP_SECONDS = 600;
     private static final int DEFAULT_MAX_MESSAGES = 100;
     private static final int DEFAULT_TOOLBAR_ICON_SIZE = 24;
     /** Chat wheel speed in px per unit; the platform's units-per-notch multiplies this. */
@@ -35,6 +37,8 @@ public final class PluginSettings {
 
     /** Cached session idle timeout in seconds — volatile for cross-thread visibility. */
     private static volatile int cachedSessionIdleTimeout = DEFAULT_SESSION_IDLE_TIMEOUT;
+    /** Cached post-spawn process warm-up wait in seconds — volatile for cross-thread visibility. */
+    private static volatile int cachedProcessWarmupSeconds = DEFAULT_PROCESS_WARMUP_SECONDS;
     /** Cached max visible message bubbles — volatile for cross-thread visibility. */
     private static volatile int cachedMaxMessages = DEFAULT_MAX_MESSAGES;
     /** Cached toolbar icon size — volatile for cross-thread visibility. */
@@ -123,6 +127,8 @@ public final class PluginSettings {
         // Seed cached value and register listener
         Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
         cachedSessionIdleTimeout = prefs.getInt(KEY_SESSION_IDLE_TIMEOUT, DEFAULT_SESSION_IDLE_TIMEOUT);
+        cachedProcessWarmupSeconds = normalizeProcessWarmupSeconds(
+                intPref(PreferenceKeys.PROCESS_WARMUP_SECONDS, DEFAULT_PROCESS_WARMUP_SECONDS));
         cachedMaxMessages = prefs.getInt(KEY_MAX_MESSAGES, DEFAULT_MAX_MESSAGES);
         cachedToolbarIconSize = prefs.getInt(PreferenceKeys.TOOLBAR_ICON_SIZE, DEFAULT_TOOLBAR_ICON_SIZE);
         cachedChatFontSize = prefs.getInt(PreferenceKeys.CHAT_FONT_SIZE, -1);
@@ -259,6 +265,26 @@ public final class PluginSettings {
         cachedSessionIdleTimeout = seconds;
     }
 
+    /** Seconds to wait after spawning the agent process before the initialize handshake. */
+    public static int getProcessWarmupSeconds() {
+        return cachedProcessWarmupSeconds;
+    }
+
+    public static void setProcessWarmupSeconds(int seconds) {
+        int safe = normalizeProcessWarmupSeconds(seconds);
+        NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+                .putInt(PreferenceKeys.PROCESS_WARMUP_SECONDS, safe);
+        cachedProcessWarmupSeconds = safe;
+    }
+
+    /** Negative values fall back to the default; values above the cap are clamped. */
+    private static int normalizeProcessWarmupSeconds(int value) {
+        if (value < 0) {
+            return DEFAULT_PROCESS_WARMUP_SECONDS;
+        }
+        return Math.min(value, MAX_PROCESS_WARMUP_SECONDS);
+    }
+
     /** Clamp shared by the listener and {@link #setMaxMessages(int)}. */
     private static int normalizeMaxMessages(int value) {
         return value < 0 ? DEFAULT_MAX_MESSAGES : value;
@@ -304,6 +330,9 @@ public final class PluginSettings {
         // can arrive after a newer write and would otherwise revert the cache.
         if (KEY_SESSION_IDLE_TIMEOUT.equals(evt.getKey())) {
             cachedSessionIdleTimeout = intPref(KEY_SESSION_IDLE_TIMEOUT, DEFAULT_SESSION_IDLE_TIMEOUT);
+        } else if (PreferenceKeys.PROCESS_WARMUP_SECONDS.equals(evt.getKey())) {
+            cachedProcessWarmupSeconds = normalizeProcessWarmupSeconds(
+                    intPref(PreferenceKeys.PROCESS_WARMUP_SECONDS, DEFAULT_PROCESS_WARMUP_SECONDS));
         } else if (KEY_MAX_MESSAGES.equals(evt.getKey())) {
             cachedMaxMessages = normalizeMaxMessages(intPref(KEY_MAX_MESSAGES, DEFAULT_MAX_MESSAGES));
         } else if (PreferenceKeys.TOOLBAR_ICON_SIZE.equals(evt.getKey())) {

@@ -220,6 +220,26 @@ class PluginSettingsRoundTripTest {
     }
 
     @Test
+    void processWarmupSecondsRoundTrips() {
+        assertIntRoundTrip(PreferenceKeys.PROCESS_WARMUP_SECONDS,
+                PluginSettings.getProcessWarmupSeconds(), 12,
+                PluginSettings::setProcessWarmupSeconds, PluginSettings::getProcessWarmupSeconds);
+    }
+
+    @Test
+    void processWarmupSecondsNormalizesOutOfRangeValues() {
+        int original = PluginSettings.getProcessWarmupSeconds();
+        try {
+            PluginSettings.setProcessWarmupSeconds(-1);
+            assertEquals(5, PluginSettings.getProcessWarmupSeconds());
+            PluginSettings.setProcessWarmupSeconds(9999);
+            assertEquals(600, PluginSettings.getProcessWarmupSeconds());
+        } finally {
+            PluginSettings.setProcessWarmupSeconds(original);
+        }
+    }
+
+    @Test
     void maxMessagesRoundTrips() {
         assertIntRoundTrip(PreferenceKeys.MAX_MESSAGES, PluginSettings.getMaxMessages(), 7,
                 PluginSettings::setMaxMessages, PluginSettings::getMaxMessages);

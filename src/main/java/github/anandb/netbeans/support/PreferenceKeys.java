@@ -18,6 +18,8 @@ public final class PreferenceKeys {
     // Preference keys (must match what ACPOptionsPanel uses)
     public static final String ACP_EXECUTABLE_PATH = "acpExecutablePath";
     public static final String PROCESS_ARGUMENTS = "processArguments";
+    /** Seconds to wait after spawning the agent process before the initialize handshake. */
+    public static final String PROCESS_WARMUP_SECONDS = "processWarmupSeconds";
     public static final String ACP_HARNESS_ID = "acpHarnessId";
     public static final String ACP_HARNESS_DISPLAY_NAME = "acpHarnessDisplayName";
     /** Max visible message bubbles before older ones are trimmed (0 = unlimited). */

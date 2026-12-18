@@ -150,6 +150,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private JCheckBox projectSwitchRestartCheckbox;
     private JSpinner idleTimeoutSpinner;
     private JSpinner maxMessagesSpinner;
+    private JSpinner processWarmupSpinner;
     private JLabel argsLabel;
     private JTextField argsField;
     private JLabel argsHintLabel;
@@ -412,6 +413,19 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5));
         harnessHintGbc.gridwidth = 2;
         servicePanel.add(harnessHintRow, harnessHintGbc);
+
+        JLabel processWarmupLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"));
+        processWarmupLabel.setToolTipText(tooltip("TT_ProcessWarmup"));
+        servicePanel.add(processWarmupLabel, UIUtils.createGbc(0, ++row, 0.0, 0, GridBagConstraints.NONE,
+                GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
+        SpinnerNumberModel processWarmupModel = new SpinnerNumberModel(5, 0, 600, 1);
+        processWarmupSpinner = new JSpinner(processWarmupModel);
+        ((JSpinner.DefaultEditor) processWarmupSpinner.getEditor()).getTextField().setColumns(4);
+        processWarmupSpinner.setToolTipText(tooltip("TT_ProcessWarmup"));
+        processWarmupSpinner.addChangeListener(evt -> controller.changed());
+        processWarmupLabel.setLabelFor(processWarmupSpinner);
+        servicePanel.add(processWarmupSpinner, UIUtils.createGbc(1, row, 0.0, 0, GridBagConstraints.NONE,
+                GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
 
         useWslCheckbox = new JCheckBox();
         useWslCheckbox.setText(scopedLabel("LBL_UseWsl", PluginSettings.Effect.IDE_RESTART));
@@ -1724,6 +1738,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         editPreambleButton.setEnabled(preambleEnabledCheckbox.isSelected());
         idleTimeoutSpinner.setValue(PluginSettings.getSessionIdleTimeout());
         maxMessagesSpinner.setValue(PluginSettings.getMaxMessages());
+        processWarmupSpinner.setValue(PluginSettings.getProcessWarmupSeconds());
         previousIconPath = PluginSettings.getCustomUserIcon();
         iconPathField.setText(previousIconPath);
         iconPreviewManager.updatePreview(iconPathField.getText());
@@ -2178,6 +2193,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         editorPrefs.putFloat(SimpleValueNames.LINE_HEIGHT_CORRECTION, ((Number) lineHeightCorrectionSpinner.getValue()).floatValue());
         PluginSettings.setSessionIdleTimeout((Integer) idleTimeoutSpinner.getValue());
         PluginSettings.setMaxMessages((Integer) maxMessagesSpinner.getValue());
+        PluginSettings.setProcessWarmupSeconds((Integer) processWarmupSpinner.getValue());
         PluginSettings.setCustomUserIcon(iconPathField.getText());
 
         String selectedSize = (String) toolbarIconCombo.getSelectedItem();
