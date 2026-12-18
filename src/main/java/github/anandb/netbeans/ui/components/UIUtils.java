@@ -78,9 +78,10 @@ public class UIUtils {
             : "monospace";
     // -------------------------------------------------------------------------
 
-    /** Cached font stack; invalidated when the LAF font family changes. */
-    private static String cachedFontStack;
-    private static String cachedFontFamily;
+    /** Volatile: fontStackWithActual() also runs off the EDT (HTML export), and the
+     *  two fields must publish as a consistent pair to the repaint thread. */
+    private static volatile String cachedFontStack;
+    private static volatile String cachedFontFamily;
 
     /** Immutable cache entry for the custom user icon. Holds path + size + icon
      *  atomically so a reader can never observe a mismatched (path, icon) pair. */
