@@ -294,7 +294,7 @@ public class FileCacheManager implements FileCacheQuery {
                         File f = FileUtil.toFile(child);
                         if (f != null) {
                             target.put(f.getAbsolutePath(),
-                                    new FileCacheQuery.CachedFile(child, projectName, relPath));
+                                    FileCacheQuery.CachedFile.indexed(child, projectName, relPath));
                         }
                     }
                 }
@@ -340,7 +340,7 @@ public class FileCacheManager implements FileCacheQuery {
             return;
         }
         target.put(file.getAbsolutePath(),
-                new FileCacheQuery.CachedFile(fileObject, projectName, rel));
+                FileCacheQuery.CachedFile.indexed(fileObject, projectName, rel));
         if (bumpVersion) {
             cacheVersion.incrementAndGet();
         }

@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.editor;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicLong;
@@ -78,19 +79,32 @@ final class FileIndexScanner {
 
     /**
      * Scans {@code files} on the calling thread, returning at most {@code limit}
-     * matches in index order. Returns {@code null} when {@code cancelled} turned
-     * true — the caller must then publish nothing.
+     * matches. Plain queries are ranked by score; globs keep the previous
+     * index-order scan. Returns {@code null} when {@code cancelled} turned true.
      */
     static ScanResult scan(long gen, String queryText, List<FileCacheQuery.CachedFile> files,
             int limit, BooleanSupplier cancelled) {
         long startedAt = System.nanoTime();
         FileNameMatcher.Query query = FileNameMatcher.compile(queryText);
-        List<FileCacheQuery.CachedFile> hits = new ArrayList<>();
         int indexed = files.size();
         if (!query.usable()) {
-            return new ScanResult(gen, queryText, hits, indexed, false,
+            return new ScanResult(gen, queryText, List.of(), indexed, false,
                     System.nanoTime() - startedAt);
         }
+        List<FileCacheQuery.CachedFile> hits = query.isGlob()
+                ? scanGlob(query, files, limit, cancelled)
+                : scanRanked(query, files, limit, cancelled);
+        if (hits == null) {
+            return null;
+        }
+        return new ScanResult(gen, queryText, hits, indexed, true,
+                System.nanoTime() - startedAt);
+    }
+
+    /** Previous glob behavior: first matches in index order, capped at {@code limit}. */
+    private static List<FileCacheQuery.CachedFile> scanGlob(FileNameMatcher.Query query,
+            List<FileCacheQuery.CachedFile> files, int limit, BooleanSupplier cancelled) {
+        List<FileCacheQuery.CachedFile> hits = new ArrayList<>();
         int inspected = 0;
         for (FileCacheQuery.CachedFile cf : files) {
             if (hits.size() >= limit) {
@@ -99,11 +113,131 @@ final class FileIndexScanner {
             if ((inspected++ & CANCEL_CHECK_MASK) == 0 && cancelled.getAsBoolean()) {
                 return null;
             }
-            if (query.matches(cf.fileObject().getNameExt(), cf.relativePath())) {
+            String name = cf.fileObject().getNameExt();
+            if (query.score(name, cf.relativePath(),
+                    cf.lowerFileNameOr(name), cf.lowerRelativePath()) != FileNameMatcher.NO_MATCH) {
                 hits.add(cf);
             }
         }
-        return new ScanResult(gen, queryText, hits, indexed, true,
-                System.nanoTime() - startedAt);
+        return hits;
+    }
+
+    /** Plain query: score all candidates and keep the best {@code limit} in primitive heaps. */
+    private static List<FileCacheQuery.CachedFile> scanRanked(FileNameMatcher.Query query,
+            List<FileCacheQuery.CachedFile> files, int limit, BooleanSupplier cancelled) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        int[] heapScore = new int[Math.min(limit, 64)];
+        int[] heapIndex = new int[heapScore.length];
+        byte[] heapName = new byte[heapScore.length];
+        int heapSize = 0;
+        int filenameHits = 0;
+        int inspected = 0;
+        int index = 0;
+        for (FileCacheQuery.CachedFile cf : files) {
+            if ((inspected++ & CANCEL_CHECK_MASK) == 0 && cancelled.getAsBoolean()) {
+                return null;
+            }
+            String name = cf.fileObject().getNameExt();
+            int score = query.scoreName(name, cf.lowerFileNameOr(name));
+            boolean fromName = score != FileNameMatcher.NO_MATCH;
+            if (!fromName && !(heapSize == limit && filenameHits == limit)) {
+                // Once the heap is all filename hits, no path-only hit can enter it.
+                score = query.scorePath(cf.relativePath(), cf.lowerRelativePath());
+            }
+            if (score != FileNameMatcher.NO_MATCH) {
+                if (heapSize < limit) {
+                    if (heapSize == heapScore.length) {
+                        int grown = Math.min(limit, heapScore.length * 2);
+                        heapScore = Arrays.copyOf(heapScore, grown);
+                        heapIndex = Arrays.copyOf(heapIndex, grown);
+                        heapName = Arrays.copyOf(heapName, grown);
+                    }
+                    heapScore[heapSize] = score;
+                    heapIndex[heapSize] = index;
+                    heapName[heapSize] = (byte) (fromName ? 1 : 0);
+                    filenameHits += fromName ? 1 : 0;
+                    siftUp(heapScore, heapIndex, heapName, heapSize);
+                    heapSize++;
+                } else if (isBetter(score, index, heapScore[0], heapIndex[0])) {
+                    filenameHits -= heapName[0] != 0 ? 1 : 0;
+                    heapScore[0] = score;
+                    heapIndex[0] = index;
+                    heapName[0] = (byte) (fromName ? 1 : 0);
+                    filenameHits += fromName ? 1 : 0;
+                    siftDown(heapScore, heapIndex, heapName, heapSize);
+                }
+            }
+            index++;
+        }
+
+        List<RankedHit> ranked = new ArrayList<>(heapSize);
+        for (int i = 0; i < heapSize; i++) {
+            ranked.add(new RankedHit(heapScore[i], heapIndex[i], files.get(heapIndex[i])));
+        }
+        ranked.sort((a, b) -> {
+            int cmp = Integer.compare(b.score(), a.score());
+            return cmp != 0 ? cmp : Integer.compare(a.index(), b.index());
+        });
+        List<FileCacheQuery.CachedFile> result = new ArrayList<>(heapSize);
+        for (RankedHit hit : ranked) {
+            result.add(hit.file());
+        }
+        return result;
+    }
+
+    /** True when {@code (score, index)} ranks ahead of the current worst heap entry. */
+    private static boolean isBetter(int score, int index, int otherScore, int otherIndex) {
+        return score > otherScore || (score == otherScore && index < otherIndex);
+    }
+
+    /** Sifts the worst entry to the root: lower score, then higher index is worse. */
+    private static void siftUp(int[] scores, int[] indices, byte[] names, int child) {
+        int score = scores[child];
+        int index = indices[child];
+        byte name = names[child];
+        while (child > 0) {
+            int parent = (child - 1) >>> 1;
+            if (!isBetter(scores[parent], indices[parent], score, index)) {
+                break;
+            }
+            scores[child] = scores[parent];
+            indices[child] = indices[parent];
+            names[child] = names[parent];
+            child = parent;
+        }
+        scores[child] = score;
+        indices[child] = index;
+        names[child] = name;
+    }
+
+    private static void siftDown(int[] scores, int[] indices, byte[] names, int size) {
+        int score = scores[0];
+        int index = indices[0];
+        byte name = names[0];
+        int parent = 0;
+        int half = size >>> 1;
+        while (parent < half) {
+            int child = (parent << 1) + 1;
+            int right = child + 1;
+            if (right < size && isBetter(scores[child], indices[child],
+                    scores[right], indices[right])) {
+                child = right;
+            }
+            if (isBetter(scores[child], indices[child], score, index)) {
+                break;
+            }
+            scores[parent] = scores[child];
+            indices[parent] = indices[child];
+            names[parent] = names[child];
+            parent = child;
+        }
+        scores[parent] = score;
+        indices[parent] = index;
+        names[parent] = name;
+    }
+
+    private record RankedHit(int score, int index, FileCacheQuery.CachedFile file) {
     }
 }

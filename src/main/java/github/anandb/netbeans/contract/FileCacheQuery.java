@@ -3,6 +3,7 @@ package github.anandb.netbeans.contract;
 import github.anandb.netbeans.stereotype.HexagonalPort;
 
 import java.util.Collection;
+import java.util.Locale;
 import org.openide.filesystems.FileObject;
 
 /**
@@ -58,6 +59,27 @@ public interface FileCacheQuery {
      */
     default void dispose() { }
 
-    /** A single entry in the file cache. */
-    record CachedFile(FileObject fileObject, String projectName, String relativePath) {}
+    /** A single entry in the file cache, with lower-case search text cached once per index entry. */
+    record CachedFile(FileObject fileObject, String projectName, String relativePath,
+                      String lowerFileName, String lowerRelativePath) {
+        /** Plain constructor for tests and callers that do not need the cached file name. */
+        public CachedFile(FileObject fileObject, String projectName, String relativePath) {
+            this(fileObject, projectName, relativePath, null, lower(relativePath));
+        }
+
+        /** Builds a cache entry with its lower-case search strings computed once. */
+        public static CachedFile indexed(FileObject fileObject, String projectName, String relativePath) {
+            return new CachedFile(fileObject, projectName, relativePath,
+                    lower(fileObject.getNameExt()), lower(relativePath));
+        }
+
+        /** Cached lower-case file name, falling back to lower-casing {@code fileName} when absent. */
+        public String lowerFileNameOr(String fileName) {
+            return lowerFileName != null ? lowerFileName : lower(fileName);
+        }
+
+        private static String lower(String value) {
+            return value == null ? "" : value.toLowerCase(Locale.ROOT);
+        }
+    }
 }

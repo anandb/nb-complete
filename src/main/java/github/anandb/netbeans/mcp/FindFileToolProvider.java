@@ -25,8 +25,8 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 /**
  * MCP tool for finding a file path by name, over the same index as Navigate &gt; Jump to File
  * ({@link FileCacheQuery}, built by {@code FileCacheManager} from the open projects and their VCS
- * ignore rules). The matching rules live in {@link FileNameMatcher}, shared with the dialog, so
- * both searches return the same files for the same query.
+ * ignore rules). The matching and scoring rules live in {@link FileNameMatcher}, shared with the
+ * dialog, so both searches return the same files for the same query.
  *
  * <p>Results are scoped to the session's working directory by default: the agent works in that
  * directory, and a file elsewhere in the project is usually the wrong hit. {@code scope=projects}
@@ -160,7 +160,7 @@ final class FindFileToolProvider {
     }
 
     /**
-     * Matches, ranked: file-name hits first, then by project and relative path. When
+     * Matches, ranked by score, then by project and relative path. When
      * {@code projectName} is known only that project's entries are matched; {@code directory}
      * still narrows the result to a subdirectory of it.
      */
@@ -174,7 +174,9 @@ final class FindFileToolProvider {
                 return new Candidates(rank(hits), true);
             }
             String name = file.fileObject().getNameExt();
-            if (!query.matches(name, file.relativePath())) {
+            int score = query.score(name, file.relativePath(),
+                    file.lowerFileNameOr(name), file.lowerRelativePath());
+            if (score == FileNameMatcher.NO_MATCH) {
                 continue;
             }
             String path = ProjectPathGuard.absolutePath(file.fileObject());
@@ -182,14 +184,14 @@ final class FindFileToolProvider {
             if (directory != null && (path == null || !FileAccessGuard.isInsideProject(directory, path))) {
                 continue;
             }
-            hits.add(new Hit(file, path, query.namePrefix(name)));
+            hits.add(new Hit(file, path, score));
         }
         return new Candidates(rank(hits), false);
     }
 
-    /** Ranking the candidates, rather than trusting index order, keeps repeated calls stable. */
+    /** Ranking by score, rather than trusting index order, keeps repeated calls stable. */
     private static List<Hit> rank(List<Hit> hits) {
-        hits.sort(Comparator.comparing((Hit hit) -> !hit.namePrefix())
+        hits.sort(Comparator.comparingInt(Hit::score).reversed()
                 .thenComparing(hit -> hit.file().projectName(), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(hit -> hit.file().relativePath(), String.CASE_INSENSITIVE_ORDER));
         return hits;
@@ -208,10 +210,10 @@ final class FindFileToolProvider {
     }
 
     /**
-     * One candidate: its cache entry, its absolute path (null for a virtual file) and whether its
-     * file name — not just its path — starts with the query.
+     * One candidate: its cache entry, its absolute path (null for a virtual file) and its match
+     * score.
      */
-    private record Hit(FileCacheQuery.CachedFile file, String path, boolean namePrefix) {
+    private record Hit(FileCacheQuery.CachedFile file, String path, int score) {
     }
 
     /** The ranked matches, and whether the scan stopped at {@link #SCAN_CAP}. */

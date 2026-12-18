@@ -1,8 +1,13 @@
 # Release Notes
 
-## v1.37.0 (Changes since v1.36.1)
+## Unreleased
 
 ### Features
+- **fzf-style Jump to File ranking**: plain queries must still appear as a contiguous
+  substring of the filename or relative path, but matching results are now scored and
+  ranked with fzf-style positional bonuses (filename matches first, then word boundaries,
+  camel-case transitions and consecutive matches). Glob queries keep the previous matching
+  rules.
 - **Configurable process warm-up time**: the wait between spawning the agent server and
   sending the `initialize` handshake is now configurable in **Settings → Core Service →
   Assistant → Process WarmUp Time** (0–600 seconds, default 5). Applies to the next server

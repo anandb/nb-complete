@@ -178,6 +178,16 @@ class FindFileToolProviderTest {
     }
 
     @Test
+    void findsContiguousSubstringButNotSubsequenceOnly() throws Exception {
+        StubCache stub = new StubCache();
+        stub.add("ChatThreadPanel.java", "nb", "src/ui/ChatThreadPanel.java", "/work/nb");
+        stub.install();
+
+        assertEquals(0, execute("ctp").get("count"), "subsequence-only hit must not appear");
+        assertEquals(1, execute("thread").get("count"));
+    }
+
+    @Test
     void ordersEqualHitsByProjectThenPath() throws Exception {
         StubCache stub = new StubCache();
         stub.add("Log.java", "zproject", "z/Log.java", "/work/z");

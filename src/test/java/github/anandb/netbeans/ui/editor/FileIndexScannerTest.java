@@ -102,6 +102,45 @@ class FileIndexScannerTest {
         assertTrue(shortQuery.hits().isEmpty());
     }
 
+    @Test
+    void resultsAreRankedWithFilenameHitsFirst() {
+        List<FileCacheQuery.CachedFile> files = List.of(
+                entry("MessageBubble.java", "src/ui/chat/MessageBubble.java"),
+                entry("ChatPanel.java", "src/ui/ChatPanel.java"));
+
+        FileIndexScanner.ScanResult result = FileIndexScanner.scan(1, "chat", files, 200, () -> false);
+
+        assertEquals("ChatPanel.java", result.hits().get(0).fileObject().getNameExt());
+    }
+
+    @Test
+    void onlyContiguousSubstringResultsSurvive() {
+        List<FileCacheQuery.CachedFile> files = List.of(
+                entry("ChatThreadPanel.java", "src/ui/ChatThreadPanel.java"),
+                entry("ChatPanel.java", "src/ui/ChatPanel.java"));
+
+        FileIndexScanner.ScanResult noMatch = FileIndexScanner.scan(1, "ctp", files, 200, () -> false);
+        assertTrue(noMatch.hits().isEmpty(), "subsequence-only hits must not be returned");
+
+        FileIndexScanner.ScanResult match = FileIndexScanner.scan(1, "thread", files, 200, () -> false);
+        assertEquals(1, match.hits().size());
+        assertEquals("ChatThreadPanel.java", match.hits().get(0).fileObject().getNameExt());
+    }
+
+    @Test
+    void rankedScanKeepsTheBestHitsWithinTheCap() {
+        List<FileCacheQuery.CachedFile> files = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            files.add(entry("File" + i + ".java", "src/target/File" + i + ".java"));
+        }
+        files.add(entry("Target.java", "src/Target.java"));
+
+        FileIndexScanner.ScanResult result = FileIndexScanner.scan(1, "target", files, 5, () -> false);
+
+        assertEquals(5, result.hits().size());
+        assertEquals("Target.java", result.hits().get(0).fileObject().getNameExt());
+    }
+
     private static List<String> names(FileIndexScanner.ScanResult result) {
         List<String> names = new ArrayList<>();
         for (FileCacheQuery.CachedFile cf : result.hits()) {
@@ -119,9 +158,13 @@ class FileIndexScannerTest {
     }
 
     private static FileCacheQuery.CachedFile entry(String name) {
+        return entry(name, "src/" + name);
+    }
+
+    private static FileCacheQuery.CachedFile entry(String name, String relativePath) {
         try {
             FileObject fo = FileUtil.createMemoryFileSystem().getRoot().createData(name);
-            return new FileCacheQuery.CachedFile(fo, "proj", "src/" + name);
+            return new FileCacheQuery.CachedFile(fo, "proj", relativePath);
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }

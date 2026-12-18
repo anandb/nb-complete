@@ -7,22 +7,32 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Case-insensitive matching over the file index, shared by "Navigate &gt; Jump to File" and the
- * {@code find_file} MCP tool so both search the same way.
+ * Case-insensitive matching and ranking over the file index, shared by "Navigate &gt; Jump
+ * to File" and the {@code find_file} MCP tool.
  *
- * <p>A plain query matches a file-name prefix or any substring of the project-relative path. A
- * query containing glob characters ({@code *}, {@code ?}, {@code [}, <code>{</code>) is matched
- * bash-style against the file name and the relative path, with an implicit trailing {@code *} so
- * {@code *Test} also hits {@code MyTestFile.java}, and is accepted at any length. A plain query
- * shorter than {@link #MIN_PLAIN_LENGTH} is not usable — it matches nearly everything.</p>
+ * <p>A plain query must appear as a contiguous substring of the file name or the
+ * project-relative path; occurrences are scored with {@link FuzzyMatcher} and filename
+ * matches outrank path-only matches. A query containing glob characters ({@code *}, {@code ?},
+ * {@code [}, <code>{</code>) keeps the previous matching rules: bash-style glob against the
+ * file name and relative path with an implicit trailing {@code *}, plus name prefix and path
+ * substring. A plain query shorter than {@link #MIN_PLAIN_LENGTH} is not usable.</p>
  *
- * <p>Compile once per search and reuse: a scan over the whole index calls {@link Query#matches}
+ * <p>Compile once per search and reuse: a scan over the whole index calls {@link Query#score}
  * for every entry and must not allocate.</p>
  */
 public final class FileNameMatcher {
 
     /** Shortest plain-text query worth searching for. */
     public static final int MIN_PLAIN_LENGTH = 3;
+
+    /** Returned by {@link Query#score} when an entry does not match. */
+    public static final int NO_MATCH = Integer.MIN_VALUE;
+
+    /** Filename matches always rank ahead of path-only matches. */
+    private static final int NAME_MATCH_BOOST = 1_000_000;
+
+    /** Binary score for a glob path-only match. */
+    private static final int GLOB_PATH_SCORE = 1;
 
     /** Detects glob metacharacters: * ? [ { */
     private static final Pattern GLOB_CHARS = Pattern.compile("[*?\\[{]");
@@ -34,10 +44,10 @@ public final class FileNameMatcher {
     public static Query compile(String rawQuery) {
         String text = rawQuery == null ? "" : rawQuery.trim();
         if (text.isEmpty()) {
-            return new Query(text, null);
+            return new Query(text, "", null);
         }
         PathMatcher glob = compileGlob(text);
-        return new Query(text, glob);
+        return new Query(text, text.toLowerCase(Locale.ROOT), glob);
     }
 
     /** Returns null when the query is not a parseable glob. */
@@ -62,11 +72,13 @@ public final class FileNameMatcher {
     public static final class Query {
 
         private final String text;
+        private final String patternLower;
         private final PathMatcher glob;
         private final boolean usable;
 
-        private Query(String text, PathMatcher glob) {
+        private Query(String text, String patternLower, PathMatcher glob) {
             this.text = text;
+            this.patternLower = patternLower;
             this.glob = glob;
             this.usable = !text.isEmpty() && (glob != null || text.length() >= MIN_PLAIN_LENGTH);
         }
@@ -76,31 +88,65 @@ public final class FileNameMatcher {
             return usable;
         }
 
+        /** True when the query is a glob pattern and uses the previous glob rules. */
+        public boolean isGlob() {
+            return glob != null;
+        }
+
         /** True when the file name itself starts with the query — a stronger hit than a path match. */
         public boolean namePrefix(String fileName) {
             return !text.isEmpty() && fileName.regionMatches(true, 0, text, 0, text.length());
         }
 
-        /** File-name prefix, path substring, then the glob against either. */
-        public boolean matches(String fileName, String relativePath) {
+        /** Convenience scorer for callers without cached lower-case text. */
+        public int score(String fileName, String relativePath) {
+            return score(fileName, relativePath,
+                    fileName.toLowerCase(Locale.ROOT), relativePath.toLowerCase(Locale.ROOT));
+        }
+
+        /** Combined score, preferring a file-name match over a path-only match. */
+        public int score(String fileName, String relativePath,
+                String lowerFileName, String lowerRelativePath) {
+            int nameScore = scoreName(fileName, lowerFileName);
+            if (nameScore != NO_MATCH) {
+                return nameScore;
+            }
+            return scorePath(relativePath, lowerRelativePath);
+        }
+
+        /** Score against the file name only, with the filename-match boost applied. */
+        public int scoreName(String fileName, String lowerFileName) {
             if (!usable) {
-                return false;
-            }
-            if (namePrefix(fileName)) {
-                return true;
-            }
-            if (containsIgnoreCase(relativePath, text)) {
-                return true;
+                return NO_MATCH;
             }
             if (glob != null) {
-                // The bare file name covers single-element globs (*.java, *Test*); the relative
-                // path covers multi-segment ones (**/main/**).
-                if (glob.matches(Path.of(fileName.toLowerCase(Locale.ROOT)))) {
-                    return true;
+                if (namePrefix(fileName) || glob.matches(Path.of(lowerFileName))) {
+                    return NAME_MATCH_BOOST;
                 }
-                return glob.matches(Path.of(relativePath.toLowerCase(Locale.ROOT)));
+                return NO_MATCH;
             }
-            return false;
+            int score = FuzzyMatcher.score(fileName, lowerFileName, patternLower);
+            return score == NO_MATCH ? NO_MATCH : NAME_MATCH_BOOST + score;
+        }
+
+        /** Score against the relative path only. */
+        public int scorePath(String relativePath, String lowerRelativePath) {
+            if (!usable) {
+                return NO_MATCH;
+            }
+            if (glob != null) {
+                if (containsIgnoreCase(relativePath, text)
+                        || glob.matches(Path.of(lowerRelativePath))) {
+                    return GLOB_PATH_SCORE;
+                }
+                return NO_MATCH;
+            }
+            return FuzzyMatcher.score(relativePath, lowerRelativePath, patternLower);
+        }
+
+        /** True when the entry matches; plain queries require the whole query as substring. */
+        public boolean matches(String fileName, String relativePath) {
+            return score(fileName, relativePath) != NO_MATCH;
         }
     }
 

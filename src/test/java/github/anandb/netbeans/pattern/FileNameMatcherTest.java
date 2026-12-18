@@ -82,4 +82,37 @@ class FileNameMatcherTest {
     void aQueryLongerThanThePathDoesNotMatch() {
         assertFalse(query("nosuchthing").matches("Abc.java", "src/Abc.java"));
     }
+
+    @Test
+    void plainQueryMustBeAContiguousSubstring() {
+        assertFalse(query("ctp").matches("ChatThreadPanel.java", "src/ChatThreadPanel.java"),
+                "subsequence-only hits are not results");
+        assertFalse(query("tahc").matches("ChatPanel.java", "src/ChatPanel.java"));
+        assertTrue(query("thread").matches("ChatThreadPanel.java", "src/ChatThreadPanel.java"));
+    }
+
+    @Test
+    void filenameMatchOutranksPathOnlyMatch() {
+        int nameScore = query("chat").score("ChatPanel.java", "src/ui/ChatPanel.java");
+        int pathScore = query("chat").score("MessageBubble.java",
+                "src/ui/chat/MessageBubble.java");
+        assertTrue(nameScore > pathScore,
+                "filename hit " + nameScore + " must beat path-only hit " + pathScore);
+    }
+
+    @Test
+    void boundaryAndCamelCaseOccurrencesScoreHigher() {
+        assertTrue(query("panel").score("ChatPanel.java", "src/ChatPanel.java")
+                > query("panel").score("Chatpanel.java", "src/Chatpanel.java"));
+        assertTrue(query("bar").score("fooBar.java", "src/fooBar.java")
+                > query("bar").score("foobar.java", "src/foobar.java"));
+        assertTrue(query("chat").score("ChatPanel.java", "src/ChatPanel.java")
+                > query("chat").score("MyChatPanel.java", "src/MyChatPanel.java"));
+    }
+
+    @Test
+    void bestOccurrenceWins() {
+        assertTrue(query("bar").score("foobarBar.java", "src/foobarBar.java")
+                > query("bar").score("foobar.java", "src/foobar.java"));
+    }
 }
