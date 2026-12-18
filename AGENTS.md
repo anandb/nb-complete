@@ -43,8 +43,8 @@ only the ones the task touches.
 - JUnit 5, Mockito and Awaitility only — no JUnit 4, `NbTestCase` or `NbModuleSuite`.
 - The test JVM pins `-Dnetbeans.user=target/test-userdir`; keep it, and never let a test resolve the
   production store — inject a double at the `SessionStore` seam instead.
-- Coverage target is 96% on `contract/`, `support/` and `manager/`, with `ui/` excluded; measure with JaCoCo
-  rather than recording numbers here.
+- Coverage on `contract/`, `support/` and `manager/`, with `ui/` excluded, is measured with JaCoCo;
+  96% is the eventual goal, not a build gate — the current level is lower. Do not record numbers here.
 - User-guide stitch needs `python3` and `tweego` (vendored Harlowe 3.3.9 via `TWEEGO_PATH`);
   `-DskipUserGuide=true` skips it. Bump `FORMAT_VERSION`, the vendored files and `StoryData.format-version`
   together.
