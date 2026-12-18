@@ -6,25 +6,26 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-Customise the plugin behavior by navigating to `Tools > Options > BeanBot`. The panel is split in two: the **Categories** tree on the left picks a page, and that page opens on the right under its own **Settings:** heading. Three categories group the pages — **Core Service** holds *Assistant*, *Chat Behavior* and *Appearance*, **System** holds *General*, *Experimental* and *Session Limits*, and **IDE Extensions** holds *Features* and *Context Actions*. Selecting a category expands it; selecting a page shows it.
+Customise the plugin behavior by navigating to `Tools > Options > BeanBot`. The panel is split in two: the **Categories** tree on the left picks a page, and that page opens on the right under its own **Settings:** heading. Three categories group the pages — **Assistant** holds *Agent*, *Chat* and *Appearance*, **System** holds *General*, *MCP Servers*, *Limits & Timing* and *Experimental*, and **IDE Extensions** holds *Features* and *Context Actions*. Selecting a category expands it; selecting a page shows it.
 
 Additionally, the plugin includes a background **Update Checker Service** that automatically queries for new releases (with randomised intervals between 16 and 24 hours). You can toggle the update checks under `Tools > Options > BeanBot > System > General > Check for Updates`. When an update is found, you will be prompted with a dialog to download the update immediately, get reminded later, or skip the version entirely.
 
-A one-character marker next to an option name tells you when its value takes effect, and a legend line at the top of the panel repeats the key. **¹** means the running IDE only reads that value while it starts, so the change applies after you restart NetBeans — a bar at the top of the panel lists what is still waiting, and your sessions are restored automatically after the restart. **³** means the change applies to sessions you create from then on; sessions already open keep the value they started with. **²** means the current chat keeps the old setting until its history is reloaded. Options without a marker take effect as soon as you click **Apply** or **OK**.
+A one-character marker next to an option name tells you when its value takes effect, and the info icon beside **Categories** repeats the key in a tooltip. **¹** means the running IDE only reads that value while it starts, so the change applies after you restart NetBeans — a bar at the top of the panel lists what is still waiting, and your sessions are restored automatically after the restart. **³** means the change applies to sessions you create from then on; sessions already open keep the value they started with. **²** means the current chat keeps the old setting until its history is reloaded. Options without a marker take effect as soon as you click **Apply** or **OK**.
 
 Every preference is documented on the page for its section.
 
-##### Core Service
+##### Assistant
 
-- [[Options - Assistant]] — executable path, process arguments, harness detection, WSL launch and the save directory.
-- [[Options - Chat Behavior]] — local echo, the combined activity accordion, scroll speed and the session preamble.
+- [[Options - Agent]] — executable path, process arguments, harness detection, WSL launch and the save directory.
+- [[Options - Chat]] — local echo, the combined activity accordion, scroll speed and the session preamble.
 - [[Options - Appearance]] — user icon, toolbar size, chat font and the bubble and thread colours.
 
 ##### System
 
-- [[Options - General]] — updates, editor line height, the internal MCP server, ACP file access and the command whitelist.
+- [[Options - General]] — updates, editor line height, the internal MCP server toggle and port, ACP file access and the command whitelist.
+- [[Options - MCP Servers]] — user-supplied ACP `mcpServers` JSON.
+- [[Options - Limits & Timing]] — the request idle timeout, the displayed-message cap and the agent startup wait.
 - [[Options - Experimental]] — project-switch restart and auto-backup on turn start.
-- [[Options - Session Limits]] — the request idle timeout and the displayed-message cap.
 
 ##### IDE Extensions
 

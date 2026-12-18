@@ -9,9 +9,18 @@
   camel-case transitions and consecutive matches). Glob queries keep the previous matching
   rules.
 - **Configurable process warm-up time**: the wait between spawning the agent server and
-  sending the `initialize` handshake is now configurable in **Settings → Core Service →
-  Assistant → Process WarmUp Time** (0–600 seconds, default 5). Applies to the next server
-  start or restart.
+  sending the `initialize` handshake is now configurable under **Settings → System →
+  Limits & Timing → Agent Startup Wait** (0–600 seconds, default 5). Applies to the next
+  server start or restart.
+
+### Improvements
+- **Simpler Options navigation**: renamed the categories/pages to task language
+  (**Assistant → Agent / Chat / Appearance**, **System → General / MCP Servers / Limits &
+  Timing / Experimental**), moved **Agent Startup Wait** beside the other timing controls,
+  gave **MCP Servers** its own page with General keeping only the internal server toggle
+  and port, collapsed the avatar/chat colour picker **Light / Dark** captions into shared
+  column headers, and moved the footnote-marker legend from the top of every page into an
+  info icon tooltip beside **Categories**.
 
 ## v1.36.1 (Changes since v1.35.1)
 

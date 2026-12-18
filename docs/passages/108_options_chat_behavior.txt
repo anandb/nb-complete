@@ -1,12 +1,12 @@
-:: Options - Chat Behavior {"position":"1800,300","size":"100,100"}
+:: Options - Chat {"position":"1800,300","size":"100,100"}
 
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - Chat Behavior</div>
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - Chat</div>
   <div>[[Index->Topic Index]]</div>
 </div>
 
-[[Options Panel Reference]] › **Core Service › Chat Behavior**
+[[Options Panel Reference]] › **Assistant › Chat**
 
 Controls how messages appear and how the session starts.
 

@@ -6,7 +6,7 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-[[Options Panel Reference]] › **Core Service › Appearance**
+[[Options Panel Reference]] › **Assistant › Appearance**
 
 Sets the avatar, toolbar size, fonts and the colours of the chat surface.
 

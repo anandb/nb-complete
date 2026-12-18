@@ -256,8 +256,6 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         createPendingRestartBar();
-        add(createScopeLegend());
-        add(Box.createVerticalStrut(2));
 
         jLabel1 = new JLabel();
         pathCombo = new JComboBox<>();
@@ -414,19 +412,6 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         harnessHintGbc.gridwidth = 2;
         servicePanel.add(harnessHintRow, harnessHintGbc);
 
-        JLabel processWarmupLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"));
-        processWarmupLabel.setToolTipText(tooltip("TT_ProcessWarmup"));
-        servicePanel.add(processWarmupLabel, UIUtils.createGbc(0, ++row, 0.0, 0, GridBagConstraints.NONE,
-                GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
-        SpinnerNumberModel processWarmupModel = new SpinnerNumberModel(5, 0, 600, 1);
-        processWarmupSpinner = new JSpinner(processWarmupModel);
-        ((JSpinner.DefaultEditor) processWarmupSpinner.getEditor()).getTextField().setColumns(4);
-        processWarmupSpinner.setToolTipText(tooltip("TT_ProcessWarmup"));
-        processWarmupSpinner.addChangeListener(evt -> controller.changed());
-        processWarmupLabel.setLabelFor(processWarmupSpinner);
-        servicePanel.add(processWarmupSpinner, UIUtils.createGbc(1, row, 0.0, 0, GridBagConstraints.NONE,
-                GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
-
         useWslCheckbox = new JCheckBox();
         useWslCheckbox.setText(scopedLabel("LBL_UseWsl", PluginSettings.Effect.IDE_RESTART));
         useWslCheckbox.setToolTipText(tooltip("TT_UseWsl"));
@@ -498,80 +483,6 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         systemPanel.add(mcpPortSpinner, UIUtils.createGbc(3, 1, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        JLabel extraMcpLabel = new JLabel(
-                scopedLabel("LBL_ExtraMcpServers", PluginSettings.Effect.NEW_SESSION));
-        extraMcpLabel.setToolTipText(tooltip("TT_ExtraMcpServers"));
-        GridBagConstraints extraMcpLabelGbc = UIUtils.createGbc(0, 4, 1.0, 0,
-                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 12, 2, 5));
-        extraMcpLabelGbc.gridwidth = 2;
-        systemPanel.add(extraMcpLabel, extraMcpLabelGbc);
-
-        JButton httpExampleButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertHttpMcpExample"));
-        httpExampleButton.setToolTipText(tooltip("TT_InsertHttpMcpExample"));
-        httpExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.HTTP_EXAMPLE));
-        JButton stdioExampleButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample"));
-        stdioExampleButton.setToolTipText(tooltip("TT_InsertStdioMcpExample"));
-        stdioExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.STDIO_EXAMPLE));
-        JButton insertTemplateButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate"));
-        insertTemplateButton.setToolTipText(tooltip("TT_InsertMcpTemplate"));
-        insertTemplateButton.addActionListener(evt -> showMcpTemplateChooser());
-        JPanel mcpButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        mcpButtons.setOpaque(false);
-        mcpButtons.add(httpExampleButton);
-        mcpButtons.add(stdioExampleButton);
-        mcpButtons.add(insertTemplateButton);
-        GridBagConstraints exampleButtonsGbc = UIUtils.createGbc(2, 4, 0.0, 0,
-                GridBagConstraints.NONE, GridBagConstraints.EAST, new Insets(4, 0, 2, 12));
-        exampleButtonsGbc.gridwidth = 2;
-        systemPanel.add(mcpButtons, exampleButtonsGbc);
-
-        extraMcpServersArea = new RSyntaxTextArea(8, 60);
-        extraMcpServersArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_JSON);
-        extraMcpServersArea.setCodeFoldingEnabled(false);
-        extraMcpServersArea.setHighlightCurrentLine(false);
-        extraMcpServersArea.setAntiAliasingEnabled(true);
-        extraMcpServersArea.setTabSize(2);
-        extraMcpServersArea.setLineWrap(true);
-        extraMcpServersArea.setWrapStyleWord(false);
-        extraMcpServersArea.setFont(ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN));
-        extraMcpScroll = new RTextScrollPane(extraMcpServersArea, true);
-        extraMcpScroll.setFoldIndicatorEnabled(false);
-        extraMcpScroll.setBorder(BorderFactory.createEmptyBorder());
-        applyExtraMcpTheme();
-        extraMcpServersArea.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent evt) {
-                onExtraMcpEdited();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent evt) {
-                onExtraMcpEdited();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent evt) {
-                onExtraMcpEdited();
-            }
-        });
-        GridBagConstraints extraMcpScrollGbc = UIUtils.createGbc(0, 5, 1.0, 1.0,
-                GridBagConstraints.BOTH, GridBagConstraints.WEST, new Insets(0, 12, 8, 12));
-        extraMcpScrollGbc.gridwidth = 4;
-        systemPanel.add(extraMcpScroll, extraMcpScrollGbc);
-
-        extraMcpValidationLabel = new JLabel();
-        extraMcpValidationLabel.setFont(extraMcpValidationLabel.getFont().deriveFont(Font.PLAIN,
-                extraMcpValidationLabel.getFont().getSize() - 1f));
-        extraMcpValidationLabel.setIconTextGap(5);
-        GridBagConstraints validationGbc = UIUtils.createGbc(0, 6, 1.0, 0,
-                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 14, 6, 12));
-        validationGbc.gridwidth = 4;
-        systemPanel.add(extraMcpValidationLabel, validationGbc);
-        updateExtraMcpValidation();
-
         JLabel lineHeightLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_LineHeightCorrection"));
         lineHeightLabel.setToolTipText(tooltip("TT_LineHeightCorrection"));
         systemPanel.add(lineHeightLabel, UIUtils.createGbc(2, 0, 0.0, 0, GridBagConstraints.NONE,
@@ -614,6 +525,80 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         runCommandPolicyButton.addActionListener(evt -> editRunCommandPolicy());
         systemPanel.add(runCommandPolicyButton, UIUtils.createGbc(3, 3, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.NORTHEAST, new Insets(4, 0, 5, 12)));
+
+        // --- MCP Servers (its own page under System) ---
+        JPanel mcpPanel = createSectionPanel("LBL_McpServersHeader");
+        mcpPanel.setLayout(new GridBagLayout());
+
+        JLabel extraMcpLabel = new JLabel(
+                scopedLabel("LBL_ExtraMcpServers", PluginSettings.Effect.NEW_SESSION));
+        extraMcpLabel.setToolTipText(tooltip("TT_ExtraMcpServers"));
+        mcpPanel.add(extraMcpLabel, UIUtils.createGbc(0, 0, 1.0, 0,
+                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 12, 2, 5)));
+
+        JButton httpExampleButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_InsertHttpMcpExample"));
+        httpExampleButton.setToolTipText(tooltip("TT_InsertHttpMcpExample"));
+        httpExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.HTTP_EXAMPLE));
+        JButton stdioExampleButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample"));
+        stdioExampleButton.setToolTipText(tooltip("TT_InsertStdioMcpExample"));
+        stdioExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.STDIO_EXAMPLE));
+        JButton insertTemplateButton = new JButton(
+                NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate"));
+        insertTemplateButton.setToolTipText(tooltip("TT_InsertMcpTemplate"));
+        insertTemplateButton.addActionListener(evt -> showMcpTemplateChooser());
+        JPanel mcpButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        mcpButtons.setOpaque(false);
+        mcpButtons.add(httpExampleButton);
+        mcpButtons.add(stdioExampleButton);
+        mcpButtons.add(insertTemplateButton);
+        mcpPanel.add(mcpButtons, UIUtils.createGbc(1, 0, 0.0, 0,
+                GridBagConstraints.NONE, GridBagConstraints.EAST, new Insets(4, 0, 2, 12)));
+
+        extraMcpServersArea = new RSyntaxTextArea(8, 60);
+        extraMcpServersArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_JSON);
+        extraMcpServersArea.setCodeFoldingEnabled(false);
+        extraMcpServersArea.setHighlightCurrentLine(false);
+        extraMcpServersArea.setAntiAliasingEnabled(true);
+        extraMcpServersArea.setTabSize(2);
+        extraMcpServersArea.setLineWrap(true);
+        extraMcpServersArea.setWrapStyleWord(false);
+        extraMcpServersArea.setFont(ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN));
+        extraMcpScroll = new RTextScrollPane(extraMcpServersArea, true);
+        extraMcpScroll.setFoldIndicatorEnabled(false);
+        extraMcpScroll.setBorder(BorderFactory.createEmptyBorder());
+        applyExtraMcpTheme();
+        extraMcpServersArea.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent evt) {
+                onExtraMcpEdited();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent evt) {
+                onExtraMcpEdited();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent evt) {
+                onExtraMcpEdited();
+            }
+        });
+        GridBagConstraints extraMcpScrollGbc = UIUtils.createGbc(0, 1, 1.0, 1.0,
+                GridBagConstraints.BOTH, GridBagConstraints.WEST, new Insets(0, 12, 8, 12));
+        extraMcpScrollGbc.gridwidth = 2;
+        mcpPanel.add(extraMcpScroll, extraMcpScrollGbc);
+
+        extraMcpValidationLabel = new JLabel();
+        extraMcpValidationLabel.setFont(extraMcpValidationLabel.getFont().deriveFont(Font.PLAIN,
+                extraMcpValidationLabel.getFont().getSize() - 1f));
+        extraMcpValidationLabel.setIconTextGap(5);
+        GridBagConstraints validationGbc = UIUtils.createGbc(0, 2, 1.0, 0,
+                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 14, 6, 12));
+        validationGbc.gridwidth = 2;
+        mcpPanel.add(extraMcpValidationLabel, validationGbc);
+        updateExtraMcpValidation();
 
         // Experimental options live on their own page: no border nested in the General page.
         JPanel experimentalPanel = createSectionPanel("LBL_ExperimentalHeader");
@@ -703,7 +688,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         behaviorPanel.add(editPreambleButton, UIUtils.createGbc(3, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        // --- Session Limits ---
+        // --- Limits & Timing ---
         JPanel limitsPanel = createSectionPanel("LBL_LimitsHeader");
         limitsPanel.setLayout(new GridBagLayout());
         row = 0;
@@ -731,6 +716,29 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         maxMessagesSpinner.addChangeListener(evt -> controller.changed());
         limitsPanel.add(maxMessagesSpinner, UIUtils.createGbc(3, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
+
+        JLabel processWarmupLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"));
+        processWarmupLabel.setToolTipText(tooltip("TT_ProcessWarmup"));
+        limitsPanel.add(processWarmupLabel, UIUtils.createGbc(0, ++row, 1.0, 0,
+                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
+        SpinnerNumberModel processWarmupModel = new SpinnerNumberModel(5, 0, 600, 1);
+        processWarmupSpinner = new JSpinner(processWarmupModel);
+        ((JSpinner.DefaultEditor) processWarmupSpinner.getEditor()).getTextField().setColumns(4);
+        processWarmupSpinner.setToolTipText(tooltip("TT_ProcessWarmup"));
+        processWarmupSpinner.addChangeListener(evt -> controller.changed());
+        processWarmupLabel.setLabelFor(processWarmupSpinner);
+        limitsPanel.add(processWarmupSpinner, UIUtils.createGbc(3, row, 0.0, 0, GridBagConstraints.NONE,
+                GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
+
+        // Equal widths keep the three right-aligned spinners on one vertical edge.
+        int limitsSpinnerWidth = Math.max(idleTimeoutSpinner.getPreferredSize().width,
+                Math.max(maxMessagesSpinner.getPreferredSize().width,
+                        processWarmupSpinner.getPreferredSize().width));
+        for (JSpinner spinner : new JSpinner[]{
+                idleTimeoutSpinner, maxMessagesSpinner, processWarmupSpinner}) {
+            spinner.setPreferredSize(new Dimension(limitsSpinnerWidth,
+                    spinner.getPreferredSize().height));
+        }
 
         // --- IDE Extensions ---
         JPanel actionsPanel = createSectionPanel("LBL_FeaturesHeader");
@@ -847,6 +855,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         appearanceForm.add(chatFontCombo, UIUtils.createGbc(2, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 5)));
 
+        addColorHeaders(appearanceForm, ++row);
         userBubbleLightCombo = colorCombo("TT_UserBubbleLight",
                 ColorTheme.configuredBubbleColor(true, false));
         userBubbleDarkCombo = colorCombo("TT_UserBubbleDark",
@@ -881,7 +890,26 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         appearanceForm.add(chatFontFamilyCombo, familyGbc);
 
         add(createNavigation(servicePage, behaviorPanel, appearancePanel,
-                systemPanel, experimentalPanel, limitsPanel, actionsPanel, contextActionsPanel));
+                systemPanel, mcpPanel, experimentalPanel, limitsPanel, actionsPanel, contextActionsPanel));
+    }
+
+    /** Shared Light / Dark column headers above the three colour picker rows. */
+    private static void addColorHeaders(JPanel panel, int row) {
+        panel.add(new JLabel(), UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
+                GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
+        JPanel headers = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        headers.setOpaque(false);
+        JLabel light = caption("LBL_Light");
+        JLabel dark = caption("LBL_Dark");
+        int comboWidth = 160;
+        light.setPreferredSize(new Dimension(comboWidth, light.getPreferredSize().height));
+        dark.setPreferredSize(new Dimension(comboWidth, dark.getPreferredSize().height));
+        headers.add(light);
+        headers.add(dark);
+        GridBagConstraints gbc = UIUtils.createGbc(1, row, 1.0, 0, GridBagConstraints.HORIZONTAL,
+                GridBagConstraints.WEST, new Insets(0, 0, 2, 5));
+        gbc.gridwidth = 2;
+        panel.add(headers, gbc);
     }
 
     /** One bubble type: label, then the light and dark colour pickers side by side. */
@@ -893,9 +921,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
 
         JPanel pickers = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         pickers.setOpaque(false);
-        pickers.add(caption("LBL_Light"));
         pickers.add(light);
-        pickers.add(caption("LBL_Dark"));
         pickers.add(dark);
         GridBagConstraints gbc = UIUtils.createGbc(1, row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5));
@@ -920,6 +946,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         combo.addActionListener(evt -> controller.changed());
         combo.setPreferredSize(new Dimension(160, combo.getPreferredSize().height));
         return combo;
+
     }
 
     /** Selects the stored colour, or the default entry when no override is stored. */
@@ -1059,12 +1086,14 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
      * a time on the right. The tree keeps a fixed width so the forms keep theirs.
      */
     private JPanel createNavigation(JPanel service, JPanel behavior, JPanel appearance,
-            JPanel system, JPanel experimental, JPanel limits, JPanel actions, JPanel contextActions) {
+            JPanel system, JPanel mcp, JPanel experimental, JPanel limits,
+            JPanel actions, JPanel contextActions) {
         detailCards = new ScrollableCards();
         addCard("service", service);
         addCard("behavior", behavior);
         addCard("appearance", appearance);
         addCard("general", system);
+        addCard("mcp", mcp);
         addCard("experimental", experimental);
         addCard("limits", limits);
         addCard("extensions", actions);
@@ -1091,7 +1120,11 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         navColumn.setOpaque(false);
         JLabel categoriesLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_Categories"));
         categoriesLabel.setFont(categoriesLabel.getFont().deriveFont(Font.BOLD));
-        navColumn.add(categoriesLabel, BorderLayout.NORTH);
+        JPanel navHeader = new JPanel(new BorderLayout(4, 0));
+        navHeader.setOpaque(false);
+        navHeader.add(categoriesLabel, BorderLayout.WEST);
+        navHeader.add(createScopeLegendIcon(), BorderLayout.EAST);
+        navColumn.add(navHeader, BorderLayout.NORTH);
         JScrollPane navScroll = new JScrollPane(tree);
         navScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         navScroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -1119,8 +1152,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         body.setOpaque(false);
         body.add(navColumn, BorderLayout.WEST);
         body.add(detail, BorderLayout.CENTER);
-        // Same centred alignment as the scope legend: BoxLayout only hands a child the full
-        // width when every child of the column shares one alignment line.
+        // A column of BoxLayout children shares one alignment line so the body spans the width.
         body.setAlignmentX(Component.CENTER_ALIGNMENT);
         body.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
@@ -1137,8 +1169,9 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
                 page("LBL_AppearanceHeader", "appearance")));
         root.add(category("LBL_NavSystem",
                 page("LBL_GeneralHeader", "general"),
-                page("LBL_ExperimentalHeader", "experimental"),
-                page("LBL_LimitsHeader", "limits")));
+                page("LBL_McpServersHeader", "mcp"),
+                page("LBL_LimitsHeader", "limits"),
+                page("LBL_ExperimentalHeader", "experimental")));
         root.add(category("LBL_NavExtensions",
                 page("LBL_FeaturesHeader", "extensions"),
                 page("LBL_ContextActionsHeader", "contextActions")));
@@ -1163,9 +1196,9 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private void addCard(String cardKey, JPanel section) {
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setOpaque(false);
-        // The General page hosts the MCP JSON editor; it claims the leftover vertical space
+        // The MCP Servers page hosts the JSON editor; it claims the leftover vertical space
         // so the editor grows with the Options dialog instead of staying at its pref height.
-        wrapper.add(section, "general".equals(cardKey) ? BorderLayout.CENTER : BorderLayout.NORTH);
+        wrapper.add(section, "mcp".equals(cardKey) ? BorderLayout.CENTER : BorderLayout.NORTH);
         detailCards.add(wrapper, cardKey);
     }
 
@@ -2051,8 +2084,8 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     /**
      * Permanent footnote marker for an option whose value the running IDE only reads at
      * startup (or at session creation). One character, appended to the control's own text
-     * so it is part of the accessible name and mirrors under RTL; {@link #createScopeLegend}
-     * explains the markers once at the top of the panel.
+     * so it is part of the accessible name and mirrors under RTL; {@link #createScopeLegendIcon}
+     * explains the markers in its tooltip.
      */
     private static String scopeSuffix(PluginSettings.Effect effect) {
         return switch (effect) {
@@ -2063,13 +2096,13 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
         };
     }
 
-    /** One muted line explaining the footnote markers appended by {@link #scopedLabel}. */
-    private static JLabel createScopeLegend() {
-        JLabel legend = new JLabel(NbBundle.getMessage(UIBundle.class, "SCOPE_Legend"));
-        legend.setForeground(UIManager.getColor("Label.disabledForeground"));
-        legend.setFont(legend.getFont().deriveFont(Font.PLAIN, legend.getFont().getSize() - 1f));
-        legend.setAlignmentX(Component.CENTER_ALIGNMENT);
-        return legend;
+    /** Info icon whose tooltip explains the footnote markers appended by {@link #scopedLabel}. */
+    private static JLabel createScopeLegendIcon() {
+        String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
+        JLabel icon = new JLabel(ThemeManager.getIcon("info.svg", 14));
+        icon.setToolTipText(UIUtils.wrapTooltip(legend));
+        icon.getAccessibleContext().setAccessibleName(legend);
+        return icon;
     }
 
     /** Bundle label plus its permanent scope marker. */

@@ -9,10 +9,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.lang.reflect.Field;
 import java.util.prefs.Preferences;
 
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
@@ -277,6 +279,27 @@ class ACPOptionsPanelAppearanceTest {
         assertSame(colorCombo(panel, "chatBackgroundLightCombo").getParent(),
                 colorCombo(panel, "chatBackgroundDarkCombo").getParent(),
                 "the light and dark pickers belong to the same row");
+    }
+
+    @Test
+    void lightAndDarkHeadersAppearOnce() throws Exception {
+        ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
+
+        assertEquals(1, countLabels(panel, NbBundle.getMessage(UIBundle.class, "LBL_Light")));
+        assertEquals(1, countLabels(panel, NbBundle.getMessage(UIBundle.class, "LBL_Dark")));
+    }
+
+    private static int countLabels(Container parent, String text) {
+        int count = 0;
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JLabel label && text.equals(label.getText())) {
+                count++;
+            }
+            if (child instanceof Container container) {
+                count += countLabels(container, text);
+            }
+        }
+        return count;
     }
 
     @Test

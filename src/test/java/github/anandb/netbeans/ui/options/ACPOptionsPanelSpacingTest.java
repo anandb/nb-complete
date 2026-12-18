@@ -45,6 +45,25 @@ class ACPOptionsPanelSpacingTest {
     }
 
     @Test
+    void limitsSpinnersShareWidthAndRightEdge() throws Exception {
+        ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
+        panel.load();
+        Component[] spinners = {
+            field(panel, "idleTimeoutSpinner"),
+            field(panel, "maxMessagesSpinner"),
+            field(panel, "processWarmupSpinner")
+        };
+        layout(spinners[0].getParent());
+        int width = spinners[0].getWidth();
+        int rightEdge = spinners[0].getX() + width;
+        for (Component spinner : spinners) {
+            assertEquals(width, spinner.getWidth(), "limits spinners must share one width");
+            assertEquals(rightEdge, spinner.getX() + spinner.getWidth(),
+                    "limits spinners must share one right edge");
+        }
+    }
+
+    @Test
     void emptyPathErrorDoesNotOpenARow() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         panel.load();

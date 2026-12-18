@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.options;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -96,19 +97,22 @@ class ACPOptionsPanelTooltipTest {
     }
 
     @Test
-    void panelRendersCompactMarkersWithOneLegend() throws Exception {
+    void panelRendersCompactMarkersWithInfoLegendTooltip() throws Exception {
         UiTestSupport.assumeGraphicsStack();
 
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         JCheckBox mcp = (JCheckBox) field(panel, "mcpServerCheckbox");
+        String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
 
         assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_EnableMcpServers") + " \u00b9",
                 mcp.getText());
-        assertNotNull(findLabel(panel, NbBundle.getMessage(UIBundle.class, "SCOPE_Legend")),
-                "the marker legend must be visible at the top of the panel");
-        assertEquals(Component.CENTER_ALIGNMENT,
-                findLabel(panel, NbBundle.getMessage(UIBundle.class, "SCOPE_Legend")).getAlignmentX(),
-                "the legend must be centred, not lost among the left-aligned rows");
+        JLabel info = findByAccessibleName(panel, legend);
+        assertNotNull(info, "the marker legend must sit behind an info icon tooltip");
+        assertNotNull(info.getIcon(), "the legend affordance must be an icon");
+        assertNotNull(info.getToolTipText());
+        assertTrue(info.getToolTipText().contains("NetBeans Restart Needed"),
+                "the tooltip must explain the restart marker");
+        assertNull(findLabel(panel, legend), "the full legend must not occupy the panel top");
     }
 
     private static Object field(Object owner, String name) throws Exception {
@@ -117,10 +121,32 @@ class ACPOptionsPanelTooltipTest {
         return f.get(owner);
     }
 
+    private static JLabel findByAccessibleName(Container parent, String name) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JLabel label
+                    && name.equals(label.getAccessibleContext().getAccessibleName())) {
+                return label;
+            }
+            if (child instanceof Container container) {
+                JLabel found = findByAccessibleName(container, name);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
     private static JLabel findLabel(Container parent, String text) {
         for (Component child : parent.getComponents()) {
             if (child instanceof JLabel label && text.equals(label.getText())) {
                 return label;
+            }
+            if (child instanceof Container container) {
+                JLabel found = findLabel(container, text);
+                if (found != null) {
+                    return found;
+                }
             }
         }
         return null;

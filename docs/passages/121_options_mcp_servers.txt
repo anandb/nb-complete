@@ -1,0 +1,21 @@
+:: Options - MCP Servers {"position":"1800,1700","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Options - MCP Servers</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+[[Options Panel Reference]] › **System › MCP Servers**
+
+User-supplied MCP servers combined with the internal server. The internal server's toggle and port stay on [[Options - General]].
+
+<table class="ug-table">
+<thead><tr><th>Preference</th><th>Default</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Extra MCP Servers (ACP JSON)</strong></td><td>(empty)</td><td>Optional ACP <code>mcpServers</code> array, combined with the internal server every time a session is created or loaded. Each entry is a streamable HTTP server (<code>type</code>, <code>name</code>, <code>url</code>, <code>headers</code>) or a stdio server (<code>name</code>, <code>command</code>, <code>args</code>, <code>env</code>). The editor is line-numbered, validates the array as you type (<strong>Valid JSON</strong> with the server count, or <strong>Invalid JSON</strong> with the parse error), and pretty-prints a valid array automatically. The two example buttons append a complete HTTP or stdio server. <strong>Common Service...</strong> opens a searchable, alphabetically sorted list of built-in services (GitHub, Playwright, Filesystem, Memory, Debugger and others), each with a description that links to its documentation. Every insertion is appended; a name already in use gets a numeric suffix, and nothing is inserted while the draft is invalid. An invalid array is not stored: the previous value is kept and a notification explains the error. Marked <em>³</em>.</td></tr>
+</tbody>
+</table>
+
+> [[Options Panel Reference]]
+> [[MCP Tools]]
