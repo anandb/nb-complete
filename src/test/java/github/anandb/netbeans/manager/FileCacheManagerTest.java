@@ -164,6 +164,11 @@ class FileCacheManagerTest {
 
     @Test
     void resolvesADirectoryToTheProjectWhoseRootContainsIt() throws Exception {
+        // The constructor schedules the initial rebuild, whose first step clears
+        // projectRoots; settle it before injecting the test root, or the rebuild
+        // may wipe the entry between the inject and the assert (CI-only flake).
+        await().atMost(10, TimeUnit.SECONDS).until(manager::isReady);
+
         injectRoot("nb", new File("/work/nb"));
 
         assertEquals("nb", manager.getProjectName("/work/nb/src/ui"));

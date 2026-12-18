@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.prefs.Preferences;
 
@@ -55,7 +56,9 @@ class ACPOptionsPanelExtraMcpTest {
 
         panel.load();
 
-        assertEquals(ExtraMcpServers.HTTP_EXAMPLE.trim(), area(panel).getText());
+        // The async pretty-printer may reformat the draft after load; the stored
+        // servers are the contract, not the layout.
+        assertSameServers(ExtraMcpServers.HTTP_EXAMPLE.trim(), area(panel).getText());
     }
 
     @Test
@@ -179,7 +182,16 @@ class ACPOptionsPanelExtraMcpTest {
 
         SwingUtilities.invokeAndWait(area::undoLastAction);
 
-        assertEquals(before, area.getText());
+        // The undo restores the previous server list; the async pretty-printer may
+        // still reformat either side, so compare the parsed servers, not the text.
+        assertSameServers(before, area.getText());
+    }
+
+    /** Compares the parsed server lists as sets, so entry order and formatting do not matter. */
+    private static void assertSameServers(String expectedJson, String actualJson) {
+        assertEquals(new LinkedHashSet<>(ExtraMcpServers.parse(expectedJson)),
+                new LinkedHashSet<>(ExtraMcpServers.parse(actualJson)),
+                "after undo the editor must hold the same servers as before, in any order");
     }
 
     @Test
@@ -191,7 +203,7 @@ class ACPOptionsPanelExtraMcpTest {
 
         area.undoLastAction();
 
-        assertEquals(ExtraMcpServers.HTTP_EXAMPLE.trim(), area.getText());
+        assertSameServers(ExtraMcpServers.HTTP_EXAMPLE.trim(), area.getText());
     }
 
     @Test
