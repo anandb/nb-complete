@@ -105,6 +105,13 @@
   Markdown Project template entry (and its empty category) from the user layer, so uninstalling
   the plugin no longer leaves a `Templates/Project/Coding Assistant` entry whose
   `MdProjectWizardIterator` class the New Project wizard cannot load (`ClassNotFoundException`).
+- **Wizard template served via dynamic layer**: the **Markdown Project** entry in **File > New
+  Project** is mounted in memory through a `Repository.LayerProvider` (`mdproject-layer.xml`)
+  instead of writing `.instance` files into the user's `config/` folder, so toggling the option
+  needs no IDE restart and uninstalling leaves zero user-layer files behind.
+- **Merged stop-time template cleanup**: the `@OnStop` cleanup hook from `010f25c9` now runs
+  alongside the dynamic layer — the hook unmounts the layer before deleting any legacy userdir
+  entry, keeping the layer-inactive precondition so no `*_hidden` masks are ever written.
 - **Mini assistant input height**: the composer reopened a few pixels tall whenever the saved
   input height was tiny or absent; the divider now keeps at least the height its overlay hint
   needs, so the placeholder line is visible on open.
