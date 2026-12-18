@@ -1,6 +1,6 @@
 # Release Notes
 
-## v1.36.0 (Changes since v1.35.1)
+## v1.36.1 (Changes since v1.35.1)
 
 ### Features
 - **ACP URL elicitation**: agents can ask you to open a link (sign-in, authorization) with
@@ -149,7 +149,10 @@
   template that threw `ClassNotFoundException` when filtering project templates.
 
 ### Housekeeping
-- Version bumped to 1.36.0.
+- Test-only: de-flaked the file-cache rebuild race test and compared the Extra MCP
+  Servers editor by parsed server content instead of raw text, so the asynchronous
+  pretty-printer can no longer fail the suite.
+- Version bumped to 1.36.1.
 
 ## v1.35.1 / v1.35.0 (Changes since v1.34.0)
 
