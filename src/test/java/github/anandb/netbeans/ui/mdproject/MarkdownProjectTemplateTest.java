@@ -265,4 +265,46 @@ class MarkdownProjectTemplateTest {
             }
         }
     }
+
+    @Test
+    void stoppingTheModuleRemovesTheTemplateFromTheUserLayer() {
+        PluginSettings.setMarkdownProjectEnabled(true);
+        MarkdownProjectTemplate.apply();
+        assertNotNull(entry(), "the enabled type must register the wizard entry");
+
+        new MarkdownProjectTemplateCleanup().run();
+
+        assertNull(entry(), "a stopped module must not leave a template the wizard tries to load");
+        assertNull(configFs.getRoot().getFileObject(MarkdownProjectTemplate.CATEGORY),
+                "the category folder must not linger once the module stops");
+    }
+
+    @Test
+    void stoppingTheModuleIsSafeWithoutATemplate() {
+        PluginSettings.setMarkdownProjectEnabled(false);
+        MarkdownProjectTemplate.apply();
+        assertNull(entry());
+
+        new MarkdownProjectTemplateCleanup().run();
+
+        assertNull(entry());
+    }
+
+    @Test
+    void stoppingTheModuleKeepsAnotherTemplateInTheCategory() throws Exception {
+        PluginSettings.setMarkdownProjectEnabled(true);
+        MarkdownProjectTemplate.apply();
+        FileObject folder = configFs.getRoot().getFileObject(MarkdownProjectTemplate.CATEGORY);
+        assertNotNull(folder);
+        FileObject other = folder.createData("someone-else.instance");
+        try {
+            new MarkdownProjectTemplateCleanup().run();
+
+            assertNull(entry(), "our entry must be gone");
+            assertNotNull(configFs.getRoot().getFileObject(MarkdownProjectTemplate.CATEGORY + "/someone-else.instance"),
+                    "another template in the category must stay");
+        } finally {
+            other.delete();
+        }
+    }
 }

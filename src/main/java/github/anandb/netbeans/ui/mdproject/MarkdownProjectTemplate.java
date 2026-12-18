@@ -160,11 +160,29 @@ public final class MarkdownProjectTemplate implements Runnable {
             if (entry != null) {
                 entry.delete();
             }
+            // ...but a category with nothing left in it must not linger in the wizard.
             if (folder.getChildren().length == 0) {
                 folder.delete();
             }
         } catch (IOException ex) {
             LOG.log(Level.WARNING, "Could not remove legacy Markdown project template from user config", ex);
+        }
+    }
+
+    /**
+     * Removes the wizard entry and an empty category when the module stops (see
+     * {@link MarkdownProjectTemplateCleanup}), so an uninstalled module leaves no template whose
+     * iterator class the New Project wizard would fail to load. Unmounts the dynamic layer first
+     * so {@link #cleanupLegacyUserLayer()} keeps its documented precondition — the layer inactive
+     * while the userdir entry is deleted — instead of masking it with a {@code *_hidden} file.
+     */
+    static void cleanup() {
+        synchronized (LOCK) {
+            MarkdownProjectLayer layer = MarkdownProjectLayer.find();
+            if (layer != null && layer.isActive()) {
+                layer.setActive(false);
+            }
+            cleanupLegacyUserLayer();
         }
     }
 }
