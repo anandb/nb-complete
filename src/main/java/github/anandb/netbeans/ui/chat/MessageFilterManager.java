@@ -6,7 +6,7 @@ import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
 
 
-import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.PrefStore;
 
@@ -25,8 +25,9 @@ public final class MessageFilterManager {
     private static final String PREF_PREFIX = "messageFilter.";
     private static final String[] MESSAGE_TYPES = {"tool", "thought", "assistant", "user"};
 
-    /** Cached preference values — volatile for cross-thread visibility. */
-    private static volatile boolean combineToolThought = true;
+    /** Cached preference values — volatile for cross-thread visibility. The
+     *  combine toggle lives in {@link PluginSettings}, which updates its own
+     *  snapshot synchronously; this class mirrors only its own keys. */
     private static volatile boolean filterTool = false;
     private static volatile boolean filterThought = false;
     private static volatile boolean filterAssistant = false;
@@ -38,7 +39,6 @@ public final class MessageFilterManager {
     static {
         PrefStore prefs = PlatformBridge.prefStoreSafe();
         // Seed initial values
-        combineToolThought = prefs.getBoolean(PreferenceKeys.COMBINE_TOOL_THOUGHT, true);
         filterTool        = prefs.getBoolean(PREF_PREFIX + "tool", false);
         filterThought     = prefs.getBoolean(PREF_PREFIX + "thought", false);
         filterAssistant   = prefs.getBoolean(PREF_PREFIX + "assistant", false);
@@ -51,7 +51,7 @@ public final class MessageFilterManager {
     /** Return filter types shown in the UI menu. When combine is on, "activity"
      *  replaces separate "tool" and "thought" entries. */
     public static String[] getEffectiveMessageTypes() {
-        if (combineToolThought) {
+        if (PluginSettings.isCombineToolThoughtEnabled()) {
             return new String[]{"activity", "assistant", "user"};
         }
         return MESSAGE_TYPES.clone();
@@ -115,7 +115,6 @@ public final class MessageFilterManager {
         String key = evt.getKey();
         if (key == null) return;
         switch (key) {
-            case PreferenceKeys.COMBINE_TOOL_THOUGHT -> combineToolThought = Boolean.parseBoolean(evt.getNewValue());
             case PREF_PREFIX + "tool" -> filterTool = Boolean.parseBoolean(evt.getNewValue());
             case PREF_PREFIX + "thought" -> filterThought = Boolean.parseBoolean(evt.getNewValue());
             case PREF_PREFIX + "assistant" -> filterAssistant = Boolean.parseBoolean(evt.getNewValue());
