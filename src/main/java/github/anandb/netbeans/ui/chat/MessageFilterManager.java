@@ -92,9 +92,22 @@ public final class MessageFilterManager {
         if ("activity".equals(type)) {
             PlatformBridge.prefStoreSafe().putBoolean(PREF_PREFIX + "tool", hidden);
             PlatformBridge.prefStoreSafe().putBoolean(PREF_PREFIX + "thought", hidden);
+            filterTool = hidden;
+            filterThought = hidden;
             return;
         }
         PlatformBridge.prefStoreSafe().putBoolean(PREF_PREFIX + type, hidden);
+        // NbPreferences delivers change events asynchronously; update the volatile
+        // snapshot here so callers reading isTypeHidden right after a toggle act on
+        // the new state instead of the previous one. The listener's later event
+        // writes the same value, so the cache stays coherent either way.
+        switch (type) {
+            case "tool" -> filterTool = hidden;
+            case "thought" -> filterThought = hidden;
+            case "assistant" -> filterAssistant = hidden;
+            case "user" -> filterUser = hidden;
+            default -> { }
+        }
     }
 
     /** Refreshes cached values when any preference changes. */
