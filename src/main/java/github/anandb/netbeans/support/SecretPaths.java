@@ -21,15 +21,20 @@ public final class SecretPaths {
             ".ssh", ".aws", ".gnupg", ".kube", ".azure", ".docker");
 
     private static final Set<String> SECRET_NAMES = Set.of(
-            ".env", ".netrc", "_netrc", ".npmrc", ".pypirc", ".git-credentials", ".htpasswd",
-            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "kubeconfig", "credentials", "credentials.json");
+            ".env", ".envrc", ".dev.vars", ".netrc", "_netrc", ".npmrc", ".pypirc", ".git-credentials", ".htpasswd",
+            ".pgpass", ".my.cnf", ".mylogin.cnf", ".s3cfg", ".boto", ".terraformrc", "terraform.rc",
+            ".dockercfg", ".vault-token",
+            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ed25519_sk", "id_ecdsa_sk",
+            "kubeconfig", "credentials", "credentials.json", "credentials.yml.enc",
+            "secrets.yml", "secrets.yaml", "secret.yml", "secret.yaml", "secrets.json");
 
     private static final Set<String> SECRET_SUFFIXES = Set.of(
-            ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".ppk", ".secret", ".secrets");
+            ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx", ".p8", ".enc",
+            ".tfvars", ".tfstate", ".secret", ".secrets");
 
     /** Committed templates that document the variables without holding values. */
     private static final Set<String> ALLOWED_ENV_TEMPLATES = Set.of(
-            ".env.example", ".env.sample", ".env.template", ".env.dist");
+            ".env.example", ".env.sample", ".env.template", ".env.dist", ".envrc.example", ".envrc.sample", ".envrc.template");
 
     private SecretPaths() {
     }
@@ -58,7 +63,14 @@ public final class SecretPaths {
         if (SECRET_NAMES.contains(name)) {
             return true;
         }
-        if (name.startsWith(".env.")) {
+        if (name.startsWith(".env.") || name.startsWith(".envrc.")) {
+            return true;
+        }
+        if (name.contains(".tfstate") && !name.endsWith(".tfstate.example")) {
+            // Covers terraform.tfstate, terraform.tfstate.backup, *.tfstate.*
+            return name.equals(".terraform.tfstate.lock.info") || name.endsWith(".tfstate") || name.contains(".tfstate.");
+        }
+        if (name.endsWith(".tfvars.json")) {
             return true;
         }
         for (String suffix : SECRET_SUFFIXES) {
