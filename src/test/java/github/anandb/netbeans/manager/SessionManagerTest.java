@@ -2752,7 +2752,7 @@ class SessionManagerTest {
         AcpRpcException rpc = new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data);
 
         assertEquals("AcpRpcException: Internal error: Could not restore model provider/model",
-                SessionManager.rootMessage(new CompletionException(rpc)));
+                SessionErrors.rootMessage(new CompletionException(rpc)));
     }
 
     @Test
@@ -2764,7 +2764,7 @@ class SessionManagerTest {
 
         assertEquals("AcpRpcException: Internal error: Error getting agent reply: "
                 + "missing required key OPENCODE_API_KEY",
-                SessionManager.rootMessage(new CompletionException(rpc)));
+                SessionErrors.rootMessage(new CompletionException(rpc)));
     }
 
     @Test

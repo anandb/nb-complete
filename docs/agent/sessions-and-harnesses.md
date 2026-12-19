@@ -126,7 +126,7 @@ thread, clear `currentSessionId` or set `turnEnded` the way `onSessionError` doe
 `AcpProtocolClient` logs `error.data` with the error response for the same reason.
 
 OMP's model catalogue is populated a few seconds after `initialize`, so a `session/load` issued
-before it settles answers `Could not restore model <id>`. `SessionManager.withModelRestoreRetry`
+before it settles answers `Could not restore model <id>`. `SessionRetryCoordinator.withModelRestoreRetry`
 retries that answer for OMP only, across ~10 s ({2,3,5} s delays) inside a 60 s chain budget,
 before the failure reaches `onSessionLoadFailed`. Do not re-add the blanket "unrestorable models
 are permanent" exclusion: it made a load that succeeds seconds later fail immediately. Do not

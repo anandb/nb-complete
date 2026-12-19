@@ -18,7 +18,6 @@ import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
-import github.anandb.netbeans.contract.RpcFailure;
 import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 
@@ -43,8 +42,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.IntFunction;
-import java.util.function.Supplier;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -157,51 +154,8 @@ public class SessionManager implements SessionQuery, SessionControl,
      */
     private final AtomicInteger explicitSessionOps = new AtomicInteger();
 
-    /**
-     * True between a fresh server process finishing its {@code initialize}
-     * handshake and the first session it actually opens. Only while this holds
-     * do {@code session/list} and {@code session/load} retry a failed call: a
-     * harness that has just been started (or switched to) answers them with a
-     * generic internal error until its own CLI/SDK, plugin and skill activation
-     * has finished (opencode#57204, claude-agent-acp bootstrap). Once the
-     * harness has opened a session it is warm, so later failures are real and
-     * must surface at once instead of being retried.
-     */
-    private volatile boolean harnessStartupPending;
-
-    /** Wall-clock end of the startup window opened by the ready handler. */
-    private volatile long harnessStartupDeadlineNanos;
-
-    /** How long after a fresh handshake a session call may still be retried. */
-    private static final long HARNESS_STARTUP_WINDOW_MS = 60_000;
-
     /** The dropdown shows the first page only; goose pages at 50, so cap the list at 20 rows. */
     private static final int SESSION_LIST_LIMIT = 20;
-
-    /**
-     * Delays before each startup retry. Startup activation can take tens of
-     * seconds on a large skill/plugin set, so the attempts are spread out rather
-     * than fired rapidly; nothing here runs on the EDT.
-     */
-    private volatile long[] startupRetryDelaysMs = {2_000, 4_000, 8_000};
-
-    /**
-     * Model-restore retries for OMP. Its model catalogue can arrive a few seconds after
-     * {@code initialize}; a session whose saved model is not there yet can be restored
-     * once the catalogue settles. The three waits cover ~10 s, then the real failure is
-     * reported. No other harness retries this answer — theirs is permanent.
-     */
-    private volatile long[] modelRestoreRetryDelaysMs = {2_000, 3_000, 5_000};
-
-    /**
-     * Wall-clock cap for one model-restore retry chain. The per-attempt {@code orTimeout}
-     * bounds a single RPC; this bounds their sum, so a hanging server cannot turn the
-     * ~10 s window into attempts × 2 min. Only binds when attempts themselves stall.
-     */
-    private volatile long modelRestoreRetryBudgetMs = 60_000;
-
-    /** OMP harness id, resolved once: the retry chain must not pay a catalog lookup per attempt. */
-    private static final String OMP_HARNESS_ID = "omp";
 
     private final SessionStateMachine stateMachine = new SessionStateMachine();
     private final TurnStateMachine turnStateMachine = new TurnStateMachine();
@@ -221,14 +175,9 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final PreambleSender preambleSender;
     /** True if a manual reconnect was initiated by the user. */
     private volatile boolean manualReconnectPending;
-    /**
-     * True when the {@code session/new} or load currently in flight was rejected for its MCP
-     * config and retried without servers. Resets per request: the {@code ToolExecutor} latch
-     * persists for the process, this does not.
-     */
-    private volatile boolean lastSessionRejectedMcp;
     /** Sessions opened by the server process and their per-generation option cache. */
     private final LoadedSessionRegistry loadedSessions;
+    private final SessionRetryCoordinator retryCoordinator;
 
     /**
      * Active background transcript capture, or null. While set, replayed
@@ -441,19 +390,17 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     /** Test hook: shrinks the model-restore retry delays so tests need not wait. */
     void setModelRestoreRetryDelaysForTest(long[] delaysMs) {
-        modelRestoreRetryDelaysMs = delaysMs;
+        retryCoordinator.setModelRestoreRetryDelaysForTest(delaysMs);
     }
 
     /** Test hook: marks the startup window without going through a handshake. */
     void setHarnessStartupPendingForTest(boolean pending) {
-        harnessStartupPending = pending;
-        harnessStartupDeadlineNanos = pending
-                ? System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HARNESS_STARTUP_WINDOW_MS) : 0L;
+        retryCoordinator.setHarnessStartupPendingForTest(pending);
     }
 
     /** Test hook: shrinks the startup retry delays so tests need not wait. */
     void setStartupRetryDelaysForTest(long[] delaysMs) {
-        startupRetryDelaysMs = delaysMs;
+        retryCoordinator.setStartupRetryDelaysForTest(delaysMs);
     }
 
     /** Test hook for exercising the capture drain deadline without waiting ten seconds. */
@@ -479,6 +426,8 @@ public class SessionManager implements SessionQuery, SessionControl,
         // real singleton and breaks unit tests).
         this.processManager = ProcessManager.getInstance();
         this.loadedSessions = new LoadedSessionRegistry(processManager::serverGeneration);
+        this.retryCoordinator = new SessionRetryCoordinator(
+                processManager, TIMER_RP, this::getHarnessId);
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt);
 
         // Register for SSE updates to route them to the active session
@@ -512,9 +461,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             // A new process (first start, restart, harness switch) has to finish
             // its own startup before it can answer session calls; open the retry
             // window the session/list and session/load paths consult.
-            harnessStartupPending = true;
-            harnessStartupDeadlineNanos = System.nanoTime()
-                    + TimeUnit.MILLISECONDS.toNanos(HARNESS_STARTUP_WINDOW_MS);
+            retryCoordinator.beginHarnessStartupWindow();
             if (loadedSessions.clearIfGenerationChanged()) {
                 events.serverRestarted();
             }
@@ -674,7 +621,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     // --- Session CRUD (moved from ProcessManager) ---
 
     public CompletableFuture<List<Session>> getSessions(String directory) {
-        return withStartupRetry("session/list", () -> getSessionsOnce(directory), 0);
+        return retryCoordinator.withStartupRetry("session/list", () -> getSessionsOnce(directory), 0);
     }
 
     private CompletableFuture<List<Session>> getSessionsOnce(String directory) {
@@ -855,7 +802,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         final String finalCwd = ProjectPaths.nativeForm(cwd);
         final long start = System.nanoTime();
         explicitSessionOps.incrementAndGet();
-        return withMcpFallback("session/new",
+        return retryCoordinator.withMcpFallback("session/new",
                 () -> sendCreateSessionRequest(finalCwd, start), start, true)
                 .whenComplete((res, ex) -> explicitSessionOps.decrementAndGet());
     }
@@ -882,7 +829,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     long durationMs = (System.nanoTime() - start) / 1_000_000;
                     LOG.info("session/new completed in {0}ms", durationMs);
                     // A session opened successfully: the harness finished starting.
-                    harnessStartupPending = false;
+                    retryCoordinator.markHarnessWarm();
                     try {
                         Session s = MAPPER.treeToValue(res, Session.class);
                         LOG.info("session/new extracted sessionId: {0}, title: {1}", s.id(), s.title());
@@ -1017,15 +964,15 @@ public class SessionManager implements SessionQuery, SessionControl,
         final long start = System.nanoTime();
         final boolean resume = forceResume || (!forceLoad && shouldResumeExisting(sessionId, targetCwd));
         final String operation = resume ? "session/resume" : "session/load";
-        CompletableFuture<LoadedSessionRegistry.LoadedOptions> attempt = withMcpFallback(operation,
-                () -> withStartupRetry(operation,
-                        () -> withModelRestoreRetry(operation,
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> attempt = retryCoordinator.withMcpFallback(operation,
+                () -> retryCoordinator.withStartupRetry(operation,
+                        () -> retryCoordinator.withModelRestoreRetry(operation,
                                 retry -> sendLoadSessionRequest(sessionId, targetCwd, start,
                                         forceLoad, false, retry == 0, forceResume),
                                 0, start),
                         0), start, false);
         return attempt.handle((res, ex) -> {
-                    if (ex != null && isLostTurn(ex)) {
+                    if (ex != null && SessionErrors.isLostTurn(ex)) {
                         // Hermes' gateway refuses the editor-MCP mutation of an attach while the
                         // session holds a turn lost when the gateway restarted, so it answers
                         // -32603 with data.details=unknown_execution. Re-attaching without editor
@@ -1046,10 +993,10 @@ public class SessionManager implements SessionQuery, SessionControl,
                     }
                     if (forceResume) {
                         LOG.fine("{0}: failure stack", operation, ex);
-                        LOG.warn("{0}: error for cached session {1}: {2}", operation, sessionId, rootMessage(ex));
+                        LOG.warn("{0}: error for cached session {1}: {2}", operation, sessionId, SessionErrors.rootMessage(ex));
                         throw (ex instanceof RuntimeException runtime) ? runtime : new CompletionException(ex);
                     }
-                    if (!resume && isMethodNotFound(ex)) {
+                    if (!resume && SessionErrors.isMethodNotFound(ex)) {
                         processManager.markSessionLoadUnsupported();
                         LOG.warn("Harness does not implement session/load; session reload/restore disabled "
                                 + "for this server process");
@@ -1062,8 +1009,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                     // The reason is in the message, so the stack stays at FINE: a
                     // WARNING with a throwable also surfaces as an IDE notification.
                     LOG.fine("{0}: failure stack", operation, ex);
-                    LOG.warn("{0}: error: {1}", operation, rootMessage(ex));
-                    events.sessionLoadFailed(sessionId, rootMessage(ex));
+                    LOG.warn("{0}: error: {1}", operation, SessionErrors.rootMessage(ex));
+                    events.sessionLoadFailed(sessionId, SessionErrors.rootMessage(ex));
                     return null;
                 });
     }
@@ -1111,7 +1058,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .thenApply(res -> {
                     long durationMs = (System.nanoTime() - start) / 1_000_000;
                     // Record only on success: this thenApply is skipped on error.
-                    harnessStartupPending = false;
+                    retryCoordinator.markHarnessWarm();
                     loadedSessions.markLoaded(sessionId);
                     LOG.info("{0} completed in {1}ms",
                             resumeExisting ? "session/resume" : "session/load", durationMs);
@@ -1245,17 +1192,17 @@ public class SessionManager implements SessionQuery, SessionControl,
         }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
 
         explicitSessionOps.incrementAndGet();
-        CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadFuture = withMcpFallback("session/load (export)",
-                () -> withStartupRetry("session/load (export)",
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadFuture = retryCoordinator.withMcpFallback("session/load (export)",
+                () -> retryCoordinator.withStartupRetry("session/load (export)",
                         () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start, false)
                 .handle((res, ex) -> {
-                    if (ex != null && isLostTurn(ex)) {
+                    if (ex != null && SessionErrors.isLostTurn(ex)) {
                         // Same recovery as a display load: re-attach read-only so
                         // the transcript still loads (Hermes unknown_execution).
                         LOG.info("session/load (export): lost turn blocks the attach for {0}, "
                                 + "retrying without editor MCP servers", sessionId);
-                        return withMcpFallback("session/load (export retry)",
-                                () -> withStartupRetry("session/load (export retry)",
+                        return retryCoordinator.withMcpFallback("session/load (export retry)",
+                                () -> retryCoordinator.withStartupRetry("session/load (export retry)",
                                         () -> sendExportLoad(capture, sessionId, targetCwd, start, true), 0), start,
                                 false);
                     }
@@ -1264,11 +1211,11 @@ public class SessionManager implements SessionQuery, SessionControl,
                 })
                 .thenCompose(f -> f);
         loadFuture.whenComplete((res, ex) -> {
-                    if (ex != null && isMethodNotFound(ex)) {
+                    if (ex != null && SessionErrors.isMethodNotFound(ex)) {
                         processManager.markSessionLoadUnsupported();
                     }
                     if (ex != null) {
-                        LOG.warn("session/load (export) failed: {0}", rootMessage(ex));
+                        LOG.warn("session/load (export) failed: {0}", SessionErrors.rootMessage(ex));
                         abortTranscriptCapture(ex);
                         return;
                     }
@@ -1425,7 +1372,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         // (e.g. the server does not accept the selected effort level).
                         // Log the message WITHOUT the Throwable — passing it routes the
                         // record to NetBeans' Exceptions/Notifications panel.
-                        LOG.warn("Failed to set config {0}: {1}", configId, rootMessage(ex));
+                        LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
                     }
                 });
     }
@@ -1445,7 +1392,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .thenApply(res -> applyConfigOptionResponse(sessionId, configId, Boolean.toString(value), res))
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
-                        LOG.warn("Failed to set config {0}: {1}", configId, rootMessage(ex));
+                        LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
                     }
                 });
     }
@@ -1564,7 +1511,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return;
         }
 
-        lastSessionRejectedMcp = false;
+        retryCoordinator.resetMcpRejection();
         events.sessionStarted(null);
         events.sessionProgress(10);
 
@@ -1620,13 +1567,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                     .exceptionally(ex -> {
                         LOG.severe("Failed to create session", ex);
                         stateMachine.transitionTo(SessionState.IDLE);
-                        events.sessionError(rootMessage(ex));
+                        events.sessionError(SessionErrors.rootMessage(ex));
                         return null;
                     });
         } catch (Exception ex) {
             LOG.severe("Failed to create session", ex);
             stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(rootMessage(ex));
+            events.sessionError(SessionErrors.rootMessage(ex));
         }
     }
 
@@ -1746,7 +1693,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     })
                     .exceptionally(ex -> {
                         LOG.warn("Cached session/resume failed for {0} ({1}); falling back to full session/load",
-                                sessionId, rootMessage(ex));
+                                sessionId, SessionErrors.rootMessage(ex));
                         loadedSessions.forget(sessionId);
                         events.sessionEvicted(sessionId);
                         if (sessionId.equals(this.currentSessionId)) {
@@ -1755,7 +1702,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             stateMachine.transitionTo(SessionState.IDLE);
                             if (!loadSession(sessionId)) {
                                 events.sessionError(NbBundle.getMessage(SessionManager.class,
-                                        "ERR_LoadSessionFailed", rootMessage(ex)));
+                                        "ERR_LoadSessionFailed", SessionErrors.rootMessage(ex)));
                                 refreshSessions();
                             }
                         }
@@ -1765,7 +1712,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         } catch (Exception ex) {
             explicitSessionOps.decrementAndGet();
             LOG.warn("Failed to initiate cached session/resume for {0}: {1}",
-                    sessionId, rootMessage(ex));
+                    sessionId, SessionErrors.rootMessage(ex));
             loadedSessions.forget(sessionId);
             events.sessionEvicted(sessionId);
             this.currentSessionId = null;
@@ -1911,7 +1858,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 notifyLoadUnsupportedOnce();
                             } else {
                                 events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed",
-                                        rootMessage(ex)));
+                                        SessionErrors.rootMessage(ex)));
                             }
                             // Re-sync session list from server so the dropdown reflects
                             // the actual server state and loads the most recent session.
@@ -1926,7 +1873,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             this.currentSessionId = null;
             TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed", rootMessage(ex)));
+            events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed", SessionErrors.rootMessage(ex)));
             refreshSessions();
         }
         return true;
@@ -2462,7 +2409,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     tools.embeddedServerStatus(),
                     ExtraMcpServers.parseStored(PluginSettings.getExtraMcpServers()),
                     caps != null && caps.sendsMcpServerConfig(),
-                    lastSessionRejectedMcp,
+                    retryCoordinator.wasMcpRejected(),
                     tools.isDisabled(),
                     PluginSettings.isMcpServerEnabled()));
         } catch (Exception e) {
@@ -2557,219 +2504,9 @@ public class SessionManager implements SessionQuery, SessionControl,
         return false;
     }
 
-    /**
-     * Executes a request function with automatic retry on InvalidParams errors
-     * by disabling MCP server support and retrying once.
-     *
-     * @param reportRejection when true, a rejection arms the session-start receipt flag;
-     *                        only session/new passes true. Load paths must not touch it:
-     *                        a background export retry would otherwise stamp the flag for
-     *                        an unrelated later session.
-     */
-    private <T> CompletableFuture<T> withMcpFallback(
-            String operationName,
-            Supplier<CompletableFuture<T>> requestFn,
-            long startNanos,
-            boolean reportRejection) {
-        return requestFn.get().handle((res, ex) -> {
-            if (ex == null) return CompletableFuture.completedFuture(res);
-            long durationMs = (System.nanoTime() - startNanos) / 1_000_000;
-            if (ex instanceof TimeoutException) {
-                LOG.warn("{0} timed out after {1}ms", operationName, durationMs);
-            } else {
-                LOG.warn("{0} failed after {1}ms: {2}", operationName, durationMs, ExceptionUtils.getMessage(ex));
-            }
-            Throwable cause = (ex instanceof CompletionException) ? ex.getCause() : ex;
-            if (isInvalidParamsError(cause) && !processManager.getToolExecutor().isDisabled()) {
-                LOG.warn("{0} failed with Invalid Params, retrying without MCP", operationName);
-                if (reportRejection) {
-                    lastSessionRejectedMcp = true;
-                }
-                processManager.getToolExecutor().disable();
-                return requestFn.get();
-            }
-            return CompletableFuture.<T>failedFuture(ex);
-        }).thenCompose(f -> f);
-    }
-
-    /**
-     * Retries {@code session/load} when OMP reports that its model catalogue has not
-     * caught up with a stored session yet ({@code Could not restore model <id>}). The
-     * catalogue is populated asynchronously after {@code initialize}, so the same load
-     * succeeds seconds later; other harnesses never get this retry. Bounded by
-     * {@link #modelRestoreRetryDelaysMs} (~10 s) so a genuinely deleted model still
-     * reaches {@code onSessionLoadFailed} promptly. Nothing here runs on the EDT.
-     */
-    private <T> CompletableFuture<T> withModelRestoreRetry(
-            String operationName, IntFunction<CompletableFuture<T>> requestFn, int attempt,
-            long startNanos) {
-        return withModelRestoreRetry(operationName, requestFn, attempt, startNanos,
-                modelRestoreRetryDelaysMs, modelRestoreRetryBudgetMs);
-    }
-
     /** Test hook: shrinks the model-restore retry budget so tests need not stall. */
     void setModelRestoreRetryBudgetForTest(long budgetMs) {
-        modelRestoreRetryBudgetMs = budgetMs;
-    }
-
-    private <T> CompletableFuture<T> withModelRestoreRetry(
-            String operationName, IntFunction<CompletableFuture<T>> requestFn, int attempt,
-            long startNanos, long[] delaysMs, long budgetMs) {
-        return requestFn.apply(attempt).handle((res, ex) -> {
-            if (ex == null) {
-                return CompletableFuture.completedFuture(res);
-            }
-            if (modelRestoreFailure(ex) == null
-                    || !OMP_HARNESS_ID.equals(getHarnessId())
-                    || attempt >= delaysMs.length) {
-                return CompletableFuture.<T>failedFuture(ex);
-            }
-            long delayMs = delaysMs[attempt];
-            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
-            if (elapsedMs + delayMs > budgetMs) {
-                return CompletableFuture.<T>failedFuture(ex);
-            }
-            LOG.fine("{0} failed because OMP''s model catalogue was still loading, "
-                    + "retrying in {1}ms (retry {2} of {3}): {4}",
-                    operationName, delayMs, attempt + 1, delaysMs.length,
-                    ExceptionUtils.getMessage(ex));
-            return retryAfter(delayMs,
-                    () -> withModelRestoreRetry(operationName, requestFn, attempt + 1,
-                            startNanos, delaysMs, budgetMs));
-        }).thenCompose(f -> f);
-    }
-
-    /**
-     * Retries a session call that failed while the harness was still starting.
-     * A freshly started agent answers {@code session/list} and
-     * {@code session/load} with a generic internal error until its own CLI/SDK,
-     * plugin and skill activation has finished (opencode#57204); the identical
-     * request succeeds seconds later. Only the startup window retries — once the
-     * harness has opened a session, a failure is real and propagates unchanged.
-     * The retry itself is bounded by {@link #startupRetryDelaysMs} and by the
-     * {@link #HARNESS_STARTUP_WINDOW_MS} window opened at the handshake.
-     */
-    private <T> CompletableFuture<T> withStartupRetry(
-            String operationName,
-            Supplier<CompletableFuture<T>> requestFn,
-            int attempt) {
-        return requestFn.get().handle((res, ex) -> {
-            if (ex == null) {
-                return CompletableFuture.completedFuture(res);
-            }
-            if (!harnessStartupPending
-                    || System.nanoTime() > harnessStartupDeadlineNanos
-                    || attempt >= startupRetryDelaysMs.length
-                    || !isStartupRetryable(ex)) {
-                return CompletableFuture.<T>failedFuture(ex);
-            }
-            long delayMs = startupRetryDelaysMs[attempt];
-            LOG.log(Level.INFO, "{0} failed while the harness was still starting, "
-                    + "retrying in {1}ms (attempt {2}): {3}",
-                    operationName, delayMs, attempt + 2, ExceptionUtils.getMessage(ex));
-            return retryAfter(delayMs,
-                    () -> withStartupRetry(operationName, requestFn, attempt + 1));
-        }).thenCompose(f -> f);
-    }
-
-    /** Runs {@code next} on the timer processor after {@code delayMs}, off the shared default pool. */
-    private <T> CompletableFuture<T> retryAfter(long delayMs, Supplier<CompletableFuture<T>> next) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        TIMER_RP.post(() -> {
-            try {
-                next.get().whenComplete((value, ex) -> {
-                    if (ex != null) {
-                        result.completeExceptionally(ex);
-                    } else {
-                        result.complete(value);
-                    }
-                });
-            } catch (Throwable ex) {
-                result.completeExceptionally(ex);
-            }
-        }, AgentUtils.clampMillis(delayMs));
-        return result;
-    }
-
-    /**
-     * True for the failures a harness emits before it can serve sessions: a
-     * generic internal error, or the connection dropping while the process is
-     * still booting. A missing method ({@code -32601}) and invalid params are
-     * permanent answers and are never retried.
-     */
-    private static boolean isStartupRetryable(Throwable ex) {
-        // A stored session whose saved model is gone fails identically on every
-        // attempt; the OMP-only model-restore retry above owns that case, and
-        // retrying it here too would only delay telling the user why.
-        if (modelRestoreFailure(ex) != null) {
-            return false;
-        }
-        // A lost turn is settled or discarded by the user, never by waiting:
-        // the read-only attach is the recovery this retry would otherwise delay.
-        if (isLostTurn(ex)) {
-            return false;
-        }
-        Throwable cause = ex;
-        while (cause != null) {
-            if (cause instanceof AcpRpcException rpc) {
-                return rpc.code() == AcpRpcException.INTERNAL_ERROR;
-            }
-            if (cause instanceof IOException) {
-                return true;
-            }
-            cause = cause.getCause();
-        }
-        return false;
-    }
-
-    /** True when the harness rejected the call because a session's saved model no longer resolves. */
-    private static boolean isUnrestorableModel(RpcFailure failure) {
-        String details = failure.dataField("details");
-        return details != null && details.startsWith("Could not restore model");
-    }
-
-    /**
-     * The model-restore failure when {@code ex} wraps one, else {@code null}. Single
-     * predicate shared by both retry paths, so a wrapped answer cannot slip between
-     * the startup retry's manual cause-walk and this path's {@code RpcFailure.find}.
-     */
-    private static RpcFailure modelRestoreFailure(Throwable ex) {
-        RpcFailure failure = RpcFailure.find(ex);
-        return failure != null && isUnrestorableModel(failure) ? failure : null;
-    }
-
-    /**
-     * True when Hermes' gateway answered {@code -32603 with data.details=unknown_execution}:
-     * the session holds a turn lost when the gateway restarted, so every session mutation
-     * (including the editor-MCP binding of an attach) is refused until it is discarded.
-     */
-    private static boolean isLostTurn(Throwable ex) {
-        RpcFailure failure = RpcFailure.find(ex);
-        return failure != null && "unknown_execution".equals(failure.dataField("details"));
-    }
-
-    /**
-     * Unwrap the cause chain and return the root error message, appending the
-     * harness's {@code error.data.details} (or its textual {@code error.data}) when it
-     * sent one — a generic "Internal error" alone hides the actual cause, such as an
-     * unstorable model or goose's missing provider key.
-     */
-    static String rootMessage(Throwable ex) {
-        Throwable cause = ex;
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-        String msg = ExceptionUtils.getMessage(cause);
-        if (msg == null) {
-            msg = ExceptionUtils.getMessage(ex);
-        }
-        if (cause instanceof RpcFailure failure) {
-            String details = failure.serverDetail();
-            if (details != null && (msg == null || !msg.contains(details))) {
-                return msg == null ? details : msg + ": " + details;
-            }
-        }
-        return msg;
+        retryCoordinator.setModelRestoreRetryBudgetForTest(budgetMs);
     }
 
     /**
@@ -2784,27 +2521,5 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         loadUnsupportedNoticeGeneration = generation;
         events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionUnsupported"));
-    }
-
-    /** True when the cause chain contains a JSON-RPC "Method not found" error. */
-    private static boolean isMethodNotFound(Throwable ex) {
-        Throwable cause = ex;
-        while (cause != null) {
-            if (cause instanceof AcpRpcException acpRpcException) {
-                if (acpRpcException.isMethodNotFound()) {
-                    return true;
-                }
-            }
-            cause = cause.getCause();
-        }
-        return false;
-    }
-
-    private boolean isInvalidParamsError(Throwable t) {
-        if (t == null) {
-            return false;
-        }
-        String msg = ExceptionUtils.getMessage(t);
-        return msg != null && msg.contains("Invalid params");
     }
 }
