@@ -21,6 +21,7 @@ import org.netbeans.api.project.Project;
 import org.openide.util.Lookup;
 
 import github.anandb.netbeans.contract.ProjectQuery;
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ProjectPaths;
@@ -32,6 +33,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 final class SessionCatalog {
 
     private static final Logger LOG = Logger.from(SessionCatalog.class);
+    private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     /** The dropdown shows the first page only; goose pages at 50, so cap the list at 20 rows. */
     private static final int SESSION_LIST_LIMIT = 20;
@@ -40,16 +42,13 @@ final class SessionCatalog {
     private final SessionRpcClient rpcClient;
     private final SessionCacheManager cacheManager;
     private final SessionRetryCoordinator retryCoordinator;
-    private final ObjectMapper mapper;
 
     SessionCatalog(ProcessManager processManager, SessionRpcClient rpcClient,
-                   SessionCacheManager cacheManager, SessionRetryCoordinator retryCoordinator,
-                   ObjectMapper mapper) {
+                   SessionCacheManager cacheManager, SessionRetryCoordinator retryCoordinator) {
         this.processManager = processManager;
         this.rpcClient = rpcClient;
         this.cacheManager = cacheManager;
         this.retryCoordinator = retryCoordinator;
-        this.mapper = mapper;
     }
 
     CompletableFuture<List<Session>> getSessions(String directory) {
@@ -117,7 +116,7 @@ final class SessionCatalog {
                 LOG.warn("getSessions: sessionsNode is not an array: {0}", sessionsNode);
                 return new ArrayList<>();
             }
-            List<Session> rawSessions = mapper.readValue(sessionsNode.traverse(), new TypeReference<List<Session>>() {});
+            List<Session> rawSessions = MAPPER.readValue(sessionsNode.traverse(), new TypeReference<List<Session>>() {});
             List<Session> sessions = new ArrayList<>();
             for (int i = 0; i < rawSessions.size(); i++) {
                 Session s = rawSessions.get(i);

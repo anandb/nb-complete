@@ -314,10 +314,10 @@ public class SessionManager implements SessionQuery, SessionControl,
         processManager.addSseListener(sseListener);
         this.rpcClient = new SessionRpcClient(processManager);
         this.sessionCatalog = new SessionCatalog(
-                processManager, rpcClient, cacheManager, retryCoordinator, MAPPER);
+                processManager, rpcClient, cacheManager, retryCoordinator);
         this.sessionOptions = new SessionOptionsCoordinator(
                 processManager, rpcClient, loadedSessions, cacheManager, metadata, events,
-                () -> currentSessionId, MAPPER);
+                () -> currentSessionId);
 
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {

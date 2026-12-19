@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
+import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
@@ -30,6 +31,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 final class SessionOptionsCoordinator {
 
     private static final Logger LOG = Logger.from(SessionOptionsCoordinator.class);
+    private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     /**
      * Model id per session, learned from the {@code model} config option. Harnesses
@@ -48,7 +50,6 @@ final class SessionOptionsCoordinator {
     private final SessionMetadataStore metadata;
     private final SessionEventBus events;
     private final Supplier<String> currentSessionId;
-    private final ObjectMapper mapper;
 
     SessionOptionsCoordinator(ProcessManager processManager,
                               SessionRpcClient rpcClient,
@@ -56,8 +57,7 @@ final class SessionOptionsCoordinator {
                               SessionCacheManager cacheManager,
                               SessionMetadataStore metadata,
                               SessionEventBus events,
-                              Supplier<String> currentSessionId,
-                              ObjectMapper mapper) {
+                              Supplier<String> currentSessionId) {
         this.processManager = processManager;
         this.rpcClient = rpcClient;
         this.loadedSessions = loadedSessions;
@@ -65,7 +65,6 @@ final class SessionOptionsCoordinator {
         this.metadata = metadata;
         this.events = events;
         this.currentSessionId = currentSessionId;
-        this.mapper = mapper;
     }
 
     /** Returns the model id currently in force for the session, or null. */
@@ -175,7 +174,7 @@ final class SessionOptionsCoordinator {
     private Void applyConfigOptionResponse(String sessionId, String configId, String value, JsonNode res) {
         if (res != null && res.has("configOptions")) {
             try {
-                List<SessionConfigOption> configOptions = mapper.convertValue(
+                List<SessionConfigOption> configOptions = MAPPER.convertValue(
                         res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
                 loadedSessions.rememberOptions(sessionId, configOptions, true);
                 if (sessionId.equals(currentSessionId.get())) {
