@@ -177,7 +177,7 @@ final class CachedThreadRestorer {
             if (restoreGen != cachedRestoreGeneration) {
                 return;
             }
-            int end = Math.min(offset[0] + ChatThreadPanel.LOAD_RENDER_BATCH_SIZE, entries.size());
+            int end = Math.min(offset[0] + SessionReplayCoordinator.LOAD_RENDER_BATCH_SIZE, entries.size());
             for (; offset[0] < end; offset[0]++) {
                 try {
                     host.restoreEntry(entries.get(offset[0]));

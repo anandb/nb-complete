@@ -14,17 +14,12 @@ import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Consumer;
-
-import org.openide.util.NbBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -54,13 +49,11 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.TimingConstants;
 
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.permission.PermissionBubble;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -97,6 +90,7 @@ public class ChatThreadPanel extends JPanel {
     private final transient MessageTrimmer messageTrimmer;
     private final transient ViewportBubbleFinalizer viewportBubbleFinalizer;
     private final transient CachedThreadRestorer cachedThreads;
+    private final transient SessionReplayCoordinator replayCoordinator;
 
     // --- Message queue ---
     private final ConcurrentLinkedQueue<Runnable> messageQueue = new ConcurrentLinkedQueue<>();
@@ -125,23 +119,12 @@ public class ChatThreadPanel extends JPanel {
      * silently stop auto-scroll for the rest of the turn.
      */
     private boolean followStreamBottom;
-    /** True while a chunked load/refresh render is in flight; blocks live
-     *  {@link #drainMessageQueue()} so arriving deltas can't interleave with
-     *  half-drawn history (order correctness). */
-    private volatile boolean loadRenderInProgress = false;
-    private volatile boolean sessionLoading = false;
     /** Thread content the dismissable harness chooser replaced; Close puts it back. */
     private transient Component[] onboardingStash;
 
     // --- Session state ---
     private String currentSessionId;
     private long lastUserTimestamp = -1L;
-    /** Max visible user/assistant messages via PluginSettings.getMaxMessages(); 0 = unlimited. */
-    private transient volatile List<Message> cachedMessages;
-    /** Session-keyed bounded replay buffer for loading; switch-session-safe. */
-    private final transient Map<String, SessionLoadBuffer> pendingBuffersBySession = new ConcurrentHashMap<>();
-    /** Seen message IDs during loading, for stale-pin cleanup in flushSessionBuffer(). */
-    private final transient Map<String, Set<String>> seenMessageIdsBySession = new ConcurrentHashMap<>();
 
     // --- Message spacing ---
     /** Tight within one speaker's run, open across a speaker change. */
@@ -199,7 +182,6 @@ public class ChatThreadPanel extends JPanel {
         scrollController = new ScrollController(scrollPane, this, layeredPane);
         permissionView = new PermissionResultView(messagesContainer,
                 () -> scrollController.scrollToBottom(true));
-        cachedThreads = new CachedThreadRestorer(new CacheHost(), permissionView);
         // Following a stream must stop the moment the user scrolls away.
         scrollController.setUserScrollListener(() -> followStreamBottom = false);
         messageTrimmer = new MessageTrimmer(messagesContainer, scrollController);
@@ -271,6 +253,9 @@ public class ChatThreadPanel extends JPanel {
             }
         });
         flushTimer.setRepeats(false);
+        replayCoordinator = new SessionReplayCoordinator(new ReplayHost(), messagesContainer, loadingBar,
+                scrollController, viewportBubbleFinalizer, messageTransformer);
+        cachedThreads = new CachedThreadRestorer(new CacheHost(), permissionView);
     }
 
     public void setScrollBlocker(BooleanSupplier scrollBlocker) {
@@ -326,23 +311,11 @@ public class ChatThreadPanel extends JPanel {
 
         // Buffer during loading (bounded by maxMessages conversation messages and
         // 5 * maxMessages total entries) so zero bubbles are constructed until replay finishes.
-        if (sessionLoading) {
-            String sid = ensureCurrentSessionId();
-            if (sid != null) {
-                SessionLoadBuffer buffer = pendingBuffersBySession.computeIfAbsent(sid, this::newSessionLoadBuffer);
-                buffer.offer(pm);
-                int tokens = buffer.totalTokens();
-                if (SwingUtilities.isEventDispatchThread()) {
-                    loadingBar.updateBufferedTokens(tokens);
-                } else {
-                    SwingUtilities.invokeLater(() -> loadingBar.updateBufferedTokens(tokens));
-                }
-                return;
-            }
-            LOG.warn("sessionLoading=true, but sessionId is null — falling through to unbuffered path");
+        if (replayCoordinator.bufferMessageIfLoading(pm)) {
+            return;
         }
 
-        boolean replay = sessionLoading;
+        boolean replay = replayCoordinator.isSessionLoading();
         messageQueue.add(() -> processMessageOnEDT(pm, replay));
         if (draining.compareAndSet(false, true)) {
             SwingUtilities.invokeLater(this::drainMessageQueue);
@@ -354,17 +327,8 @@ public class ChatThreadPanel extends JPanel {
     // moving during bursty SSE arrivals without letting a single tick run long
     // enough to be felt as input lag; a load replay still yields after each pair.
     private static final int MESSAGE_DRAIN_BATCH_SIZE = 2;
-    // Max pre-warmed bubbles rendered per EDT tick during a session load, keeping
-    // the IDE responsive while avoiding excessive EDT round-trips.
-    static final int LOAD_RENDER_BATCH_SIZE = 4;
-    // How many user turns back (from the tail) blank-bubble cleanup inspects
-    // after a session load. Blanks can precede the last user turn in loaded
-    // history, but we bound the scan to recent turns instead of sweeping the
-    // whole thread on a large history.
-    private static final int RECENT_TURNS = 4;
-
     private void drainMessageQueue() {
-        if (loadRenderInProgress) {
+        if (replayCoordinator.isLoadRenderInProgress()) {
             // A load render is drawing history across chunks; hold live deltas
             // queued until it completes, then it kicks the drain.
             draining.set(false);
@@ -391,7 +355,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     private void processMessageOnEDT(ProcessedMessage pm, boolean replay) {
-        String text = displayTextFor(pm);
+        String text = SessionReplayCoordinator.displayTextFor(pm);
         final String role = pm.messageType().roleName();
         // Capture scroll position BEFORE any mutations (stopStreaming, addSingleBubble, etc.)
         boolean wasAtBottom = scrollController.isAtBottom();
@@ -643,7 +607,7 @@ public class ChatThreadPanel extends JPanel {
             messageId = MessageIdGenerator.generate(sid, text);
             generatedId = true;
             // Add to seen set so retainPinned() doesn't remove pins for this ID
-            seenMessageIdsBySession.computeIfAbsent(sid, k -> ConcurrentHashMap.newKeySet()).add(messageId);
+            replayCoordinator.recordSeen(sid, messageId);
         }
 
         boolean deferHtml = isBatchMode && !streaming && type.isAssistant();
@@ -1108,36 +1072,11 @@ public class ChatThreadPanel extends JPanel {
     }
 
     public void setSessionLoading(boolean loading) {
-        this.sessionLoading = loading;
-        Runnable update = () -> {
-            if (loading) {
-                loadingBar.showBuffering();
-            } else if (!loadRenderInProgress) {
-                loadingBar.hideBar();
-            }
-        };
-        if (SwingUtilities.isEventDispatchThread()) {
-            update.run();
-        } else {
-            SwingUtilities.invokeLater(update);
-        }
-    }
-
-    private SessionLoadBuffer newSessionLoadBuffer(String sid) {
-        int cap = keepOlderMessages ? 0 : currentMaxMessages();
-        PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
-        Set<String> seen = seenMessageIdsBySession.computeIfAbsent(sid, k -> ConcurrentHashMap.newKeySet());
-        return new SessionLoadBuffer(
-                sid,
-                cap,
-                ignoresMessageIdForStreaming(),
-                separateBubblesPerReplayChunk(),
-                id -> pinStore != null && pinStore.isPinned(sid, id),
-                seen::add);
+        replayCoordinator.setSessionLoading(loading);
     }
 
     public void setSessionProgress(int percent) {
-        SwingUtilities.invokeLater(() -> loadingBar.setProgress(percent));
+        replayCoordinator.setSessionProgress(percent);
     }
 
     @Override
@@ -1272,7 +1211,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     boolean isLoadRenderInProgressForTest() {
-        return loadRenderInProgress;
+        return replayCoordinator.isLoadRenderInProgress();
     }
 
     private void restoreCachedEntry(SessionThreadCache.CachedEntry entry) {
@@ -1457,11 +1396,11 @@ public class ChatThreadPanel extends JPanel {
     }
 
     public void applyTypeFilters() {
-        TypeFilterApplier.apply(cachedMessages, this::setMessages, messagesContainer);
+        TypeFilterApplier.apply(replayCoordinator.cachedMessages(), replayCoordinator::setMessages, messagesContainer);
     }
 
     public void clearMessages() {
-        cachedMessages = null;
+        replayCoordinator.clearCachedMessages();
         // Stop the repeating flush timer off-EDT. The per-bubble streaming
         // finalization (stopStreaming) must run on EDT inside the clear body
         // to safely touch the component tree before removeAll.
@@ -1472,13 +1411,13 @@ public class ChatThreadPanel extends JPanel {
             // enqueue between the two, leaving ghost bubbles on an empty panel.
             cachedThreads.cancelRestoreIfInFlight();
             messageQueue.clear();
-            pendingBuffersBySession.clear();
-            seenMessageIdsBySession.clear();
+            replayCoordinator.clearBuffers();
             viewportBubbleFinalizer.clear();
             stopStreaming();
             messagesContainer.removeAll();
             sessionStartCard = null;
-            if (!sessionLoading && !loadRenderInProgress) {
+            if (!replayCoordinator.isSessionLoading()
+                    && !replayCoordinator.isLoadRenderInProgress()) {
                 loadingBar.hideBar();
             }
             // Chat content may be taller than the viewport; only the welcome screen tracks its height.
@@ -1498,271 +1437,11 @@ public class ChatThreadPanel extends JPanel {
 
     /** Flush buffered messages and clean stale pins. Runs for both streaming + history-load paths. */
     public void flushSessionBuffer() {
-        String sid = ensureCurrentSessionId();
-        if (sid == null) {
-            LOG.warn("flushSessionBuffer: sessionId is null, cannot flush buffer");
-            return;
-        }
-
-        sessionLoading = false;
-        SessionLoadBuffer buffer = pendingBuffersBySession.remove(sid);
-        SessionLoadBuffer.DrainResult drained = buffer != null ? buffer.drain() : null;
-        if (drained != null && !drained.messages().isEmpty()) {
-            // Pin cleanup must wait until every assistant hash is in `seen`.
-            // User/history messages often carry an id; assistants often do not
-            // until addSingleBubble/assignMissingMessageIds. Cleaning immediately
-            // would retain only those user ids and drop stored assistant pins.
-            renderLoadedInChunks(drained.messages(), drained.firstUserEvicted(),
-                    () -> retainActivePins(sid));
-        } else if (!loadRenderInProgress) {
-            if (SwingUtilities.isEventDispatchThread()) {
-                loadingBar.hideBar();
-            } else {
-                SwingUtilities.invokeLater(loadingBar::hideBar);
-            }
-            retainActivePins(sid);
-        }
-    }
-
-    /** Drop stored pins whose message IDs were not seen in this session load/render. */
-    private void retainActivePins(String sid) {
-        if (sid == null) {
-            // setMessages() renders before a session exists; ConcurrentHashMap
-            // rejects a null key, and there are no pins to retain anyway.
-            return;
-        }
-        Set<String> seen = seenMessageIdsBySession.remove(sid);
-        if (seen != null && !seen.isEmpty()) {
-            PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
-            if (pinStore != null) {
-                pinStore.retainPinned(sid, seen);
-            }
-        }
-    }
-
-    /**
-     * Renders a list of loaded messages across multiple EDT ticks so a large
-     * history doesn't freeze the IDE in a single monolithic layout pass.
-     * Each tick draws {@link #LOAD_RENDER_BATCH_SIZE} bubbles, then schedules the
-     * next chunk via invokeLater. Batch mode stays on across all chunks, so only
-     * one revalidate + scroll happens at the very end (avoids O(N^2)).
-     * <p>
-     * While the chunked render is in flight, live {@link #drainMessageQueue()}
-     * is blocked so freshly-arrived SSE deltas can't interleave with the
-     * half-drawn history (they're drained right after the render settles). The
-     * debounced {@link #flushTimer} is parked for the same reason.
-     *
-     * @param toRender messages to render (already filtered via tailWithPinned);
-     *                 empty list is fine — finalize still runs.
-     * @param onDone   run on the EDT after the final chunk (may be null)
-     */
-    private void renderLoadedInChunks(List<ProcessedMessage> toRender, Runnable onDone) {
-        renderLoadedInChunks(toRender, false, onDone);
-    }
-
-    private void renderLoadedInChunks(List<ProcessedMessage> toRender,
-                                      boolean skipFirstUserPreambleCheck,
-                                      Runnable onDone) {
-        if (toRender == null) {
-            loadingBar.hideBar();
-            if (onDone != null) onDone.run();
-            return;
-        }
-        // Park the debounced flush timer so it can't fire between chunks and
-        // prematurely finalize. Re-armed unconditionally once the render
-        // settles so a reloaded streaming tail bubble is always finalized
-        // (the drain path restarts it per-message, so this only matters for
-        // the load/reload render path).
-        flushTimer.stop();
-        cachedThreads.resetRestoreState();
-        loadRenderInProgress = true;
-        isBatchMode = true;
-        if (!toRender.isEmpty()) {
-            loadingBar.showRendering(0, toRender.size());
-        }
-        final int[] offset = {0};
-        final boolean[] seenFirstUserMsg = {skipFirstUserPreambleCheck};
-        final String criticalRules = PluginSettings.getCriticalRules().trim();
-        final Runnable[] chunk = new Runnable[1];
-        chunk[0] = () -> {
-            int end = Math.min(offset[0] + LOAD_RENDER_BATCH_SIZE, toRender.size());
-            // Start parsing the next batch's markdown on a worker now, so it runs while this
-            // batch is drawn; the chunk chain below then waits only for what is left of it.
-            int warmEnd = Math.min(end + LOAD_RENDER_BATCH_SIZE, toRender.size());
-            CompletableFuture<Void> warmed = end < toRender.size()
-                    ? BubbleContentRenderer.warmAsync(warmableTexts(toRender, end, warmEnd))
-                    : CompletableFuture.completedFuture(null);
-            for (; offset[0] < end; offset[0]++) {
-                ProcessedMessage pm = toRender.get(offset[0]);
-                if (pm.isIgnorable()) continue;
-                String text = displayTextFor(pm);
-                // Replace first user message if it matches critical rules verbatim, or drop it
-                // when a live startup card already marks the startup prompt for this session.
-                if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
-                    seenFirstUserMsg[0] = true;
-                    StartupInfoBubble activeCard = currentStartupCard();
-                    if (activeCard != null && activeCard.phase() != StartupInfoBubble.Phase.NONE) {
-                        continue;
-                    }
-                    pm = ProcessedMessage.createInfo(
-                            NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"));
-                    text = pm.text();
-                } else if (pm.messageType().isUser()) {
-                    seenFirstUserMsg[0] = true;
-                }
-                // Fold buffered agent startup banners into the startup card rather than raw markdown.
-                if (pm.messageType().isAssistant() && StartupInfoBubble.isStartupMessage(text)) {
-                    addStartupInfoBubble(text, false);
-                    continue;
-                }
-                // Per-message guard: one malformed bubble must not abort the
-                // chunk chain — an uncaught throw here would leave
-                // loadRenderInProgress/isBatchMode stuck and freeze the drain.
-                try {
-                    if (pm.messageType().isCompaction()) {
-                        renderCompactionEntry(pm);
-                    } else if (pm.streaming()) {
-                        processMessageSections(pm, text, pm.messageType().roleName(), false, true);
-                    } else {
-                        addSingleBubble(pm.messageType(), text, pm.messageId(), pm.toolTitle(), false, false,
-                                pm.severity());
-                    }
-                } catch (Exception ex) {
-                    LOG.warn("Error rendering loaded message: {0}", ExceptionUtils.getMessage(ex));
-                }
-            }
-            if (offset[0] < toRender.size()) {
-                if (loadingBar.isVisible()) {
-                    loadingBar.showRendering(offset[0], toRender.size());
-                }
-                // Resume once the next batch's markdown is parsed — a cold parse of a long
-                // message is the most expensive part of the load render.
-                warmed.whenComplete((r, ex) -> SwingUtilities.invokeLater(chunk[0]));
-            } else {
-                isBatchMode = false;
-                trimMessages();
-                // Batch adds deferred blank-bubble cleanup per-message; do the
-                // single finalize pass now so loaded history drops empty
-                // assistant/thought bubbles like the streaming path does.
-                // Scan a few recent turns only — blanks can precede the last
-                // user turn in multi-turn history, but we bound to recent turns.
-                removeBlankBubbles(RECENT_TURNS, true);
-                // Assign messageId to assistant bubbles that lack one after reload.
-                assignMissingMessageIds();
-                loadingBar.hideBar();
-                messagesContainer.revalidate();
-                scrollController.scrollToBottom(true);
-                loadRenderInProgress = false;
-                SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
-                // Always re-arm finalization (300ms after the last chunk) so the
-                // tail streaming bubble is finalized even when the render was not
-                // entered with the flush timer already running.
-                restartFlushTimer();
-                if (onDone != null) onDone.run();
-                // Drain any live deltas that queued (but couldn't drain) while
-                // the render was in flight — ordering preserved: full history,
-                // then the new delta(s).
-                if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
-                    SwingUtilities.invokeLater(this::drainMessageQueue);
-                }
-            }
-        };
-        int firstEnd = Math.min(LOAD_RENDER_BATCH_SIZE, toRender.size());
-        List<String> firstWarm = warmableTexts(toRender, 0, firstEnd);
-        if (firstWarm.isEmpty()) {
-            chunk[0].run();
-        } else {
-            BubbleContentRenderer.warmAsync(firstWarm)
-                    .whenComplete((r, ex) -> SwingUtilities.invokeLater(chunk[0]));
-        }
-    }
-
-    /** Plain text for collapsible notice cards (avoiding markdown escapes); normal text otherwise. */
-    private static String displayTextFor(ProcessedMessage pm) {
-        if (pm.messageType() == MessageType.notice && !isBlank(pm.rawText())) {
-            return pm.rawText();
-        }
-        return pm.text() == null ? "" : pm.text();
-    }
-
-    /**
-     * Texts of the messages the next render batch will draw whose markdown the EDT would parse.
-     * User bubbles render into a plain text area, tool/thought/notice panes render plain text on
-     * expand, and reloaded assistant bubbles defer HTML until visible in the viewport, so only
-     * errors and info go through the markdown renderer during chunked reload.
-     */
-    private static List<String> warmableTexts(List<ProcessedMessage> toRender, int from, int to) {
-        List<String> texts = new ArrayList<>(Math.max(0, to - from));
-        for (int i = from; i < to; i++) {
-            ProcessedMessage pm = toRender.get(i);
-            if (pm.isIgnorable()) {
-                continue;
-            }
-            String role = pm.messageType().roleName();
-            if ("user".equals(role) || "assistant".equals(role)
-                    || "tool".equals(role) || "thought".equals(role) || "notice".equals(role)) {
-                continue;
-            }
-            String text = pm.text();
-            if (text != null && !text.isEmpty()) {
-                texts.add(text);
-            }
-        }
-        return texts;
+        replayCoordinator.flushSessionBuffer();
     }
 
     public void setMessages(List<Message> messages) {
-        cachedMessages = (messages != null) ? new ArrayList<>(messages) : null;
-
-        // Populate seen IDs for flushSessionBuffer() stale-pin cleanup (same EDT tick).
-        if (messages != null && currentSessionId != null) {
-            Set<String> seen = seenMessageIdsBySession
-                    .computeIfAbsent(currentSessionId, k -> ConcurrentHashMap.newKeySet());
-            for (Message m : messages) {
-                if (m.id() != null) seen.add(m.id());
-            }
-        }
-
-        // Stop the repeating flush timer off-EDT. Actual per-bubble
-        // streaming finalization happens inside invokeLater before removeAll.
-        streamingCoordinator.cleanup();
-
-        final String sid = currentSessionId;
-        if (messages != null) {
-            // Hold flushSessionBuffer pin cleanup until chunked render assigns
-            // generated assistant IDs (see retainActivePins).
-            loadRenderInProgress = true;
-        }
-
-        SwingUtilities.invokeLater(() -> {
-            // Finalize any in-flight streaming bubbles before removing content.
-            stopStreaming();
-            // Clear synchronously — avoid clearMessages()'s own invokeLater
-            // which would add an extra EDT tick.
-            viewportBubbleFinalizer.clear();
-            messagesContainer.removeAll();
-            messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
-            scrollController.unfixAllMouseWheel();
-            lastUserTimestamp = -1L;
-
-            if (messages != null) {
-                // Convert to ProcessedMessage first, then render in chunks so a
-                // large history doesn't freeze the EDT in one layout pass.
-                List<Message> toRender = tailWithPinned(messages, Message::id, Message::type);
-                List<ProcessedMessage> converted = new ArrayList<>(toRender.size());
-                for (Message m : toRender) {
-                    ProcessedMessage pm = messageTransformer.convert(m);
-                    if (!pm.isIgnorable()) {
-                        converted.add(pm);
-                    }
-                }
-                renderLoadedInChunks(converted, () -> retainActivePins(sid));
-            } else {
-                trimMessages();
-                messagesContainer.revalidate();
-                scrollController.scrollToBottom(true);
-            }
-        });
+        replayCoordinator.setMessages(messages);
     }
 
     public void setSessionList(List<Session> sessions, Consumer<String> onSessionSelected, Runnable onNewChat) {
@@ -1825,7 +1504,6 @@ public class ChatThreadPanel extends JPanel {
     private void assignMissingMessageIds() {
         String sid = ensureCurrentSessionId();
         if (sid == null) return;
-        Set<String> seen = seenMessageIdsBySession.computeIfAbsent(sid, k -> ConcurrentHashMap.newKeySet());
         Component[] all = messagesContainer.getComponents();
         for (Component c : all) {
             if (c instanceof MessageBubble mb && mb.getMessageId() == null
@@ -1835,7 +1513,7 @@ public class ChatThreadPanel extends JPanel {
                     String generatedId = MessageIdGenerator.generate(sid, text);
                     mb.setMessageId(generatedId);
                     mb.setGeneratedMessageId(true);
-                    seen.add(generatedId);
+                    replayCoordinator.recordSeen(sid, generatedId);
                 }
             }
         }
@@ -1941,8 +1619,9 @@ public class ChatThreadPanel extends JPanel {
 
         @Override
         public boolean canCacheCurrentThread() {
-            if (currentSessionId == null || sessionLoading || loadRenderInProgress
-                    || !messageQueue.isEmpty() || !pendingBuffersBySession.isEmpty()
+            if (currentSessionId == null || replayCoordinator.isSessionLoading()
+                    || replayCoordinator.isLoadRenderInProgress()
+                    || !messageQueue.isEmpty() || replayCoordinator.hasPendingBuffers()
                     || !queuedMessages.isEmpty()) {
                 return false;
             }
@@ -1963,22 +1642,20 @@ public class ChatThreadPanel extends JPanel {
             streamingCoordinator.cleanup();
             messageQueue.clear();
             stopStreaming();
-            loadRenderInProgress = true;
-            sessionLoading = false;
+            replayCoordinator.startCachedRestore();
             currentSessionId = sessionId;
         }
 
         @Override
         public void restoreFailed() {
             isBatchMode = false;
-            loadRenderInProgress = false;
+            replayCoordinator.failCachedRestore();
             loadingBar.hideBar();
         }
 
         @Override
         public void swapContainerForCachedRestore() {
-            pendingBuffersBySession.clear();
-            seenMessageIdsBySession.clear();
+            replayCoordinator.clearBuffers();
             viewportBubbleFinalizer.clear();
             isBatchMode = true;
             followStreamBottom = false;
@@ -1991,7 +1668,7 @@ public class ChatThreadPanel extends JPanel {
             scrollController.unfixAllMouseWheel();
 
             sessionStartCard = null;
-            cachedMessages = null;
+            replayCoordinator.clearCachedMessages();
         }
 
         @Override
@@ -2009,22 +1686,141 @@ public class ChatThreadPanel extends JPanel {
             // Restored snapshots are trimmed/partial views, not a full server replay:
             // drop generated IDs added during reconstruction so onSessionLoaded ->
             // flushSessionBuffer -> retainActivePins never prunes stored pins.
-            seenMessageIdsBySession.remove(sessionId);
+            replayCoordinator.removeSeen(sessionId);
             loadingBar.hideBar();
             messagesContainer.revalidate();
             messagesContainer.repaint();
             scrollController.scrollToBottom(true);
-            loadRenderInProgress = false;
+            replayCoordinator.finishCachedRestore();
             SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
-            if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
-                SwingUtilities.invokeLater(ChatThreadPanel.this::drainMessageQueue);
-            }
+            drainMessageQueueIfIdle();
         }
 
         @Override
         public void cancelRestoreView() {
             isBatchMode = false;
-            loadRenderInProgress = false;
+            replayCoordinator.cancelCachedRestore();
+        }
+    }
+
+    private void drainMessageQueueIfIdle() {
+        if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
+            SwingUtilities.invokeLater(this::drainMessageQueue);
+        }
+    }
+
+    /** Adapts panel state and rendering for {@link SessionReplayCoordinator}. */
+    private final class ReplayHost implements SessionReplayCoordinator.Host {
+
+        @Override
+        public String ensureCurrentSessionId() {
+            return ChatThreadPanel.this.ensureCurrentSessionId();
+        }
+
+        @Override
+        public String currentSessionId() {
+            return currentSessionId;
+        }
+
+        @Override
+        public SessionLoadBuffer createLoadBuffer(String sessionId, Consumer<String> onSeen) {
+            int cap = keepOlderMessages ? 0 : currentMaxMessages();
+            PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
+            return new SessionLoadBuffer(
+                    sessionId,
+                    cap,
+                    ignoresMessageIdForStreaming(),
+                    separateBubblesPerReplayChunk(),
+                    id -> pinStore != null && pinStore.isPinned(sessionId, id),
+                    onSeen);
+        }
+
+        @Override
+        public List<Message> tailWithPinned(List<Message> messages) {
+            return ChatThreadPanel.this.tailWithPinned(messages, Message::id, Message::type);
+        }
+
+        @Override
+        public void setBatchMode(boolean batch) {
+            isBatchMode = batch;
+        }
+
+        @Override
+        public void resetCacheRestore() {
+            cachedThreads.resetRestoreState();
+        }
+
+        @Override
+        public void stopFlushTimer() {
+            flushTimer.stop();
+        }
+
+        @Override
+        public void restartFlushTimer() {
+            ChatThreadPanel.this.restartFlushTimer();
+        }
+
+        @Override
+        public StartupInfoBubble currentStartupCard() {
+            return ChatThreadPanel.this.currentStartupCard();
+        }
+
+        @Override
+        public void addStartupInfoBubble(String text, boolean wasAtBottom) {
+            ChatThreadPanel.this.addStartupInfoBubble(text, wasAtBottom);
+        }
+
+        @Override
+        public void renderCompactionEntry(ProcessedMessage pm) {
+            ChatThreadPanel.this.renderCompactionEntry(pm);
+        }
+
+        @Override
+        public void processMessageSections(ProcessedMessage pm, String text, String role,
+                boolean wasAtBottom, boolean replayRender) {
+            ChatThreadPanel.this.processMessageSections(pm, text, role, wasAtBottom, replayRender);
+        }
+
+        @Override
+        public void addSingleBubble(MessageType type, String text, String messageId, String toolTitle,
+                boolean streaming, boolean wasAtBottom, Level severity) {
+            ChatThreadPanel.this.addSingleBubble(type, text, messageId, toolTitle, streaming,
+                    wasAtBottom, severity);
+        }
+
+        @Override
+        public void trimMessages() {
+            ChatThreadPanel.this.trimMessages();
+        }
+
+        @Override
+        public void removeBlankBubbles(int recentTurns, boolean wasAtBottom) {
+            ChatThreadPanel.this.removeBlankBubbles(recentTurns, wasAtBottom);
+        }
+
+        @Override
+        public void assignMissingMessageIds() {
+            ChatThreadPanel.this.assignMissingMessageIds();
+        }
+
+        @Override
+        public void drainMessageQueueIfIdle() {
+            ChatThreadPanel.this.drainMessageQueueIfIdle();
+        }
+
+        @Override
+        public void stopStreaming() {
+            ChatThreadPanel.this.stopStreaming();
+        }
+
+        @Override
+        public void cleanupStreaming() {
+            streamingCoordinator.cleanup();
+        }
+
+        @Override
+        public void resetLastUserTimestamp() {
+            lastUserTimestamp = -1L;
         }
     }
 }
