@@ -128,7 +128,6 @@ public class SessionManager implements SessionQuery, SessionControl,
     private volatile String currentSessionId;
     /** Server generation whose unsupported-load notice was already shown. */
     private volatile long loadUnsupportedNoticeGeneration = -1;
-    private volatile String lastProjectDir;
     private final SessionCacheManager cacheManager = new SessionCacheManager();
     private final Consumer<SessionUpdate> sseListener = this::handleSseUpdate;
     private final ProcessManager processManager;
@@ -305,10 +304,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         this.transcriptExports = new TranscriptExportCoordinator(
                 processManager, stateMachine, turnLifecycle, retryCoordinator, cacheManager, TIMER_RP,
                 () -> currentSessionId,
-                sid -> {
-                    String cwd = getSessionDirectory(sid);
-                    return isBlank(cwd) ? lastProjectDir : cwd;
-                },
+                this::getSessionDirectory,
                 this::sendLoadSessionRequest,
                 () -> explicitSessionOps.incrementAndGet(),
                 () -> explicitSessionOps.decrementAndGet());
@@ -447,7 +443,12 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public String getCurrentSessionDirectory() {
-        return lastProjectDir;
+        String sessionId = currentSessionId;
+        if (sessionId == null) {
+            return null;
+        }
+        Session session = cacheManager.getCachedSession(sessionId);
+        return session != null ? session.effectiveDirectory() : null;
     }
 
     @Override
@@ -559,13 +560,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                             LOG.info("session/new: using sessionId as title");
                         }
 
-                        if (s.effectiveDirectory() == null) {
-                            LOG.fine("session/new: effectiveDirectory is null, " +
-                                    "reconstructing with finalCwd: {0}", finalCwd);
+                        String responseDir = s.effectiveDirectory();
+                        if (responseDir == null || !finalCwd.equals(ProjectPaths.nativeForm(responseDir))) {
+                            LOG.fine("session/new: using requested cwd {0} instead of server cwd {1}",
+                                    finalCwd, responseDir);
                             s = new Session(s.id(), s.title(), finalCwd, finalCwd,
                                     s.parentID(), s.updatedAt(), s.mcpServers(),
                                     s.configOptions(), s.models(), s.modes());
-                            LOG.info("session/new reconstructed session, id is now: {0}", s.id());
                         }
 
                         if (StringUtils.isBlank(s.updatedAt())) {
@@ -917,6 +918,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             stateMachine.transitionTo(SessionState.IDLE);
             return;
         }
+        final String projectDir = ProjectPaths.nativeForm(explicitCwd);
 
         retryCoordinator.resetMcpRejection();
         events.sessionStarted(null);
@@ -924,7 +926,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         events.sessionProgress(30);
         try {
-            createSession(explicitCwd)
+            createSession(projectDir)
                     .thenAccept(session -> {
                         // Guard: if closeSession() ran during the async window, the
                         // state machine is no longer LOADING. Discard the orphaned
@@ -936,7 +938,6 @@ public class SessionManager implements SessionQuery, SessionControl,
                         }
                         LOG.info("createNewSession: setting currentSessionId to {0}", session.id());
                         this.currentSessionId = session.id();
-                        this.lastProjectDir = session.effectiveDirectory();
                         Logger.setSession(session.id(), session.title());
                         TempImageDir.setContext(agentName(), session.id());
 
@@ -986,13 +987,25 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean loadSession(String sessionId) {
-        return loadSession(sessionId, false, false);
+        return loadSession(sessionId, false, false, null);
+    }
+
+    @Override
+    public boolean loadSession(Session session) {
+        return session != null
+                && loadSession(session.id(), false, false, session.effectiveDirectory());
     }
 
     /** Replays a session's full history via session/load, even when resume is available. */
     @Override
     public boolean reloadSession(String sessionId) {
-        return loadSession(sessionId, false, true);
+        return loadSession(sessionId, false, true, null);
+    }
+
+    @Override
+    public boolean reloadSession(Session session) {
+        return session != null
+                && loadSession(session.id(), false, true, session.effectiveDirectory());
     }
 
     @Override
@@ -1002,6 +1015,15 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean canActivateCachedSession(String sessionId) {
+        return canActivateCachedSession(sessionId, null);
+    }
+
+    @Override
+    public boolean canActivateCachedSession(Session session) {
+        return session != null && canActivateCachedSession(session.id(), session.effectiveDirectory());
+    }
+
+    private boolean canActivateCachedSession(String sessionId, String projectDir) {
         if (isBlank(sessionId) || processManager.isSessionLoadUnsupported()) {
             return false;
         }
@@ -1011,7 +1033,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (!loadedSessions.isLoaded(sessionId)) {
             return false;
         }
-        String workingCwd = resolveWorkingCwd(sessionId, false);
+        String workingCwd = resolveWorkingCwd(sessionId, projectDir, false);
         if (workingCwd == null && (tracksSessionsLocally() || processManager.isSessionResumeSupported())) {
             return false;
         }
@@ -1028,20 +1050,40 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean recoverProvisionalSession(String sessionId) {
+        return recoverProvisionalSession(sessionId, null);
+    }
+
+    @Override
+    public boolean recoverProvisionalSession(Session session) {
+        return session != null
+                && recoverProvisionalSession(session.id(), session.effectiveDirectory());
+    }
+
+    private boolean recoverProvisionalSession(String sessionId, String projectDir) {
         if (isBlank(sessionId) || !loadedSessions.consumeProvisional(sessionId)) {
             return false;
         }
         loadedSessions.forget(sessionId);
         events.sessionEvicted(sessionId);
         if (sessionId.equals(this.currentSessionId)) {
-            return loadSession(sessionId);
+            return loadSession(sessionId, false, false, projectDir);
         }
         return false;
     }
 
     @Override
     public boolean activateCachedSession(String sessionId) {
-        if (!canActivateCachedSession(sessionId)) {
+        return activateCachedSession(sessionId, null);
+    }
+
+    @Override
+    public boolean activateCachedSession(Session session) {
+        return session != null
+                && activateCachedSession(session.id(), session.effectiveDirectory());
+    }
+
+    private boolean activateCachedSession(String sessionId, String projectDir) {
+        if (!canActivateCachedSession(sessionId, projectDir)) {
             return false;
         }
         transcriptExports.abort(new IllegalStateException("the session was switched"));
@@ -1050,12 +1092,10 @@ public class SessionManager implements SessionQuery, SessionControl,
             return false;
         }
         turnLifecycle.clearTurnState();
-        String workingCwd = resolveWorkingCwd(sessionId, true);
+        String workingCwd = resolveWorkingCwd(sessionId, projectDir, true);
         this.currentSessionId = sessionId;
         TempImageDir.setContext(agentName(), sessionId);
-        if (workingCwd != null) {
-            this.lastProjectDir = workingCwd;
-        }
+        rememberSessionDirectory(sessionId, workingCwd);
 
         boolean resumeSupported = workingCwd != null && processManager.isSessionResumeSupported();
         if (!resumeSupported) {
@@ -1107,7 +1147,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             this.currentSessionId = null;
                             TempImageDir.setSession(null);
                             stateMachine.transitionTo(SessionState.IDLE);
-                            if (!loadSession(sessionId)) {
+                            if (!loadSession(sessionId, false, false, projectDir)) {
                                 events.sessionError(NbBundle.getMessage(SessionManager.class,
                                         "ERR_LoadSessionFailed", SessionErrors.rootMessage(ex)));
                                 refreshSessions();
@@ -1130,36 +1170,64 @@ public class SessionManager implements SessionQuery, SessionControl,
         return true;
     }
 
-    private String resolveWorkingCwd(String sessionId, boolean updateLogger) {
-        String sessionCwd = cacheManager.getCachedSessions().stream()
-                .filter(s -> s.id().equals(sessionId))
-                .findFirst()
-                .map(s -> {
-                    if (updateLogger) {
-                        Logger.setSession(s.id(), s.title());
-                    }
-                    return s.cwd() != null ? s.cwd() : s.directory();
-                })
-                .orElse(null);
-
-        String workingCwd = sessionCwd != null ? sessionCwd : lastProjectDir;
-        if (workingCwd == null) {
+    private String resolveWorkingCwd(String sessionId, String explicitProjectDir, boolean updateLogger) {
+        Session cached = cacheManager.getCachedSession(sessionId);
+        if (cached != null && updateLogger) {
+            Logger.setSession(cached.id(), cached.title());
+        }
+        String workingCwd = !isBlank(explicitProjectDir)
+                ? explicitProjectDir
+                : cached != null ? cached.effectiveDirectory() : null;
+        if (isBlank(workingCwd)) {
             List<String> openDirs = SessionCatalog.openProjectDirectories();
             if (openDirs.size() == 1) {
                 workingCwd = openDirs.get(0);
             }
         }
-        return workingCwd;
+        return isBlank(workingCwd) ? null : workingCwd;
+    }
+
+    /** Ensures the cached session exists and carries the resolved workspace directory. */
+    private void rememberSessionDirectory(String sessionId, String directory) {
+        if (isBlank(sessionId) || isBlank(directory)) {
+            return;
+        }
+        Session cached = cacheManager.getCachedSession(sessionId);
+        if (cached != null && directory.equals(cached.effectiveDirectory())) {
+            return;
+        }
+        Session updated = cached == null
+                ? new Session(sessionId, sessionId, directory, directory, null, null,
+                        null, null, null, null)
+                : new Session(cached.id(), cached.title(), directory, directory,
+                        cached.parentID(), cached.updatedAt(), cached.mcpServers(),
+                        cached.configOptions(), cached.models(), cached.modes());
+        cacheManager.cacheSession(updated);
+        if (cached != null) {
+            List<Session> updatedList = new ArrayList<>(cacheManager.getCachedSessions());
+            boolean changed = false;
+            for (int i = 0; i < updatedList.size(); i++) {
+                if (sessionId.equals(updatedList.get(i).id())) {
+                    updatedList.set(i, updated);
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed) {
+                cacheManager.setCachedSessions(updatedList, agentName(), tracksSessionsLocally());
+            }
+        }
     }
 
     private boolean requiresServerRestartForCwd(String targetCwd) {
         if (!PluginSettings.isProjectSwitchRestartEnabled()) {
             return false;
         }
-        if (targetCwd == null || lastProjectDir == null) {
+        String currentDir = getCurrentSessionDirectory();
+        if (targetCwd == null || currentDir == null) {
             return true;
         }
-        return !ProjectPaths.nativeForm(targetCwd).equals(ProjectPaths.nativeForm(lastProjectDir));
+        return !ProjectPaths.nativeForm(targetCwd).equals(ProjectPaths.nativeForm(currentDir));
     }
 
     @Override
@@ -1168,6 +1236,10 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     private boolean loadSession(String sessionId, boolean isStartup, boolean forceLoad) {
+        return loadSession(sessionId, isStartup, forceLoad, null);
+    }
+
+    private boolean loadSession(String sessionId, boolean isStartup, boolean forceLoad, String projectDir) {
         // A display load replays the same session/update stream the capture
         // collector is swallowing; hand the replay back to the display by
         // failing the capture first.
@@ -1193,7 +1265,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // string — omitting it makes the server reject the request with
         // invalid_type (JSON-RPC "Internal error"). Harnesses that implement
         // session/list accept load without cwd (SessionRpcClient omits a null).
-        String workingCwd = resolveWorkingCwd(sessionId, true);
+        String workingCwd = resolveWorkingCwd(sessionId, projectDir, true);
 
         // Resuming a session this process already has live reattaches it without
         // replaying history, so the thread must NOT be cleared first. Any other
@@ -1218,9 +1290,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return false;
         }
 
-        if (workingCwd != null) {
-            this.lastProjectDir = workingCwd;
-        }
+        rememberSessionDirectory(sessionId, workingCwd);
         events.sessionProgress(30);
         explicitSessionOps.incrementAndGet();
         try {
@@ -1400,13 +1470,10 @@ public class SessionManager implements SessionQuery, SessionControl,
         metadata.update(forkedId, m -> new SessionMetadata(title, m.usage(), m.hidden(), directory));
     }
 
-    /** Cached working directory for a session, falling back to the last project dir. */
+    /** Cached working directory for a session, or null when the cache has no entry. */
     private String cachedSessionCwd(String sessionId) {
-        return cacheManager.getCachedSessions().stream()
-                .filter(s -> s.id().equals(sessionId))
-                .findFirst()
-                .map(s -> s.cwd() != null ? s.cwd() : s.directory())
-                .orElse(lastProjectDir);
+        Session cached = cacheManager.getCachedSession(sessionId);
+        return cached != null ? cached.cwd() != null ? cached.cwd() : cached.directory() : null;
     }
 
     @Override
@@ -1538,23 +1605,16 @@ public class SessionManager implements SessionQuery, SessionControl,
     private void handleProjectClosed(String closedDir) {
         // If the active session belongs to the closed project, close it first
         // so the UI and state machine are reset.
-        if (closedDir.equals(lastProjectDir)) {
+        if (closedDir.equals(getCurrentSessionDirectory())) {
             closeSession();
         }
         // Refresh the session list — it only shows sessions for open projects,
         // so sessions for the closed project will disappear from the dropdown.
         projectRefreshTask.schedule();
-        // Reset lastProjectDir when no more open projects remain, preventing
-        // stale path matches from a prior session that was never set via a project.
         ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
         Project[] remaining = projectQuery == null ? new Project[0] : projectQuery.getAllOpenProjects();
-        if (remaining == null || remaining.length == 0
-                || (remaining.length == 1 && remaining[0] != null
-                && ProjectPaths.nativePath(remaining[0]).equals(closedDir))) {
-            lastProjectDir = "";
-            if (remaining == null || remaining.length == 0) {
-                events.allProjectsClosed();
-            }
+        if (remaining == null || remaining.length == 0) {
+            events.allProjectsClosed();
         }
     }
 
@@ -1591,11 +1651,9 @@ public class SessionManager implements SessionQuery, SessionControl,
         turnLifecycle.clearTurnState();
 
         // The id is nulled UNCONDITIONALLY: a close must always drop it.
-        // Drop the stale project-dir fallback so that
-        // getCurrentSessionDirectory() no longer reports the closed
-        // session's directory (e.g. to auto-backup or context capture).
+        // getCurrentSessionDirectory() then reports null (e.g. to auto-backup
+        // or context capture).
         this.currentSessionId = null;
-        this.lastProjectDir = null;
         TempImageDir.setContext(agentName(), null);
 
         if (stateMachine.transitionTo(SessionState.IDLE)) {

@@ -339,6 +339,15 @@ public class SessionLifecycleHandler implements SessionListener {
      * falls back to a full {@code session/load}. Must be called on the EDT.
      */
     public boolean switchToSession(String sessionId) {
+        return switchToSession(sessionId, null);
+    }
+
+    /** Switches to the session snapshot, using its own project directory. */
+    public boolean switchToSession(Session session) {
+        return switchToSession(session != null ? session.id() : null, session);
+    }
+
+    private boolean switchToSession(String sessionId, Session explicitSession) {
         if (sessionId == null || sessionId.isBlank()) {
             return false;
         }
@@ -350,9 +359,13 @@ public class SessionLifecycleHandler implements SessionListener {
         long generation = currentServerGeneration();
         boolean outgoingHandled = false;
         boolean stashedOutgoing = false;
+        boolean explicit = explicitSession != null;
+        boolean canActivate = explicit
+                ? sc.canActivateCachedSession(explicitSession)
+                : sc.canActivateCachedSession(sessionId);
 
         if (!sameDisplayedSession && chatPanel.hasCachedThread(sessionId, generation)
-                && sc.canActivateCachedSession(sessionId)) {
+                && canActivate) {
             if (outgoingId != null) {
                 outgoingHandled = true;
                 stashedOutgoing = stashOrEvictOutgoing(outgoingId, outgoingTurnActive, generation);
@@ -368,12 +381,18 @@ public class SessionLifecycleHandler implements SessionListener {
                 boolean prevWelcome = showingWelcomeScreen;
                 lastAutoLoadSessionId = null;
                 showingWelcomeScreen = false;
-                if (sc.activateCachedSession(sessionId)) {
+                boolean activated = explicit
+                        ? sc.activateCachedSession(explicitSession)
+                        : sc.activateCachedSession(sessionId);
+                if (activated) {
                     handledOutgoingSessionId = null;
                     return true;
                 }
                 // Activation was declined (e.g. concurrent state change); fall back to full load.
-                if (sc.loadSession(sessionId)) {
+                boolean loaded = explicit
+                        ? sc.loadSession(explicitSession)
+                        : sc.loadSession(sessionId);
+                if (loaded) {
                     return true;
                 }
                 // Both activation and full load were declined: roll back optimistic UI restore.
@@ -395,7 +414,9 @@ public class SessionLifecycleHandler implements SessionListener {
             }
         }
 
-        boolean started = sc.loadSession(sessionId);
+        boolean started = explicit
+                ? sc.loadSession(explicitSession)
+                : sc.loadSession(sessionId);
         if (started) {
             if (!sameDisplayedSession && outgoingId != null) {
                 handledOutgoingSessionId = outgoingId;

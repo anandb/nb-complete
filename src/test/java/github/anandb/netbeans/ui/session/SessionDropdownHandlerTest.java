@@ -28,11 +28,10 @@ class SessionDropdownHandlerTest {
     void routesSelectionThroughCustomSwitcherInsteadOfDirectLoadSession() throws Exception {
         SessionControl sessionControl = mock(SessionControl.class);
         @SuppressWarnings("unchecked")
-        Predicate<String> switcher = mock(Predicate.class);
-        when(switcher.test("s2")).thenReturn(true);
-
+        Predicate<Session> switcher = mock(Predicate.class);
         SessionItem item1 = item("s1");
         SessionItem item2 = item("s2");
+        when(switcher.test(item2.session())).thenReturn(true);
 
         SwingUtilities.invokeAndWait(() -> {
             try (MockedStatic<PlatformBridge> bridge = mockStatic(PlatformBridge.class)) {
@@ -50,7 +49,7 @@ class SessionDropdownHandlerTest {
         });
         flushEdt();
 
-        verify(switcher).test("s2");
+        verify(switcher).test(item2.session());
         verify(sessionControl, never()).loadSession("s2");
     }
 
@@ -58,11 +57,10 @@ class SessionDropdownHandlerTest {
     void revertsSelectionWhenCustomSwitcherDeclines() throws Exception {
         SessionControl sessionControl = mock(SessionControl.class);
         @SuppressWarnings("unchecked")
-        Predicate<String> switcher = mock(Predicate.class);
-        when(switcher.test("s2")).thenReturn(false);
-
+        Predicate<Session> switcher = mock(Predicate.class);
         SessionItem item1 = item("s1");
         SessionItem item2 = item("s2");
+        when(switcher.test(item2.session())).thenReturn(false);
         JComboBox<SessionItem>[] dropdownRef = new JComboBox[1];
 
         SwingUtilities.invokeAndWait(() -> {
@@ -82,7 +80,7 @@ class SessionDropdownHandlerTest {
         });
         flushEdt();
 
-        verify(switcher).test("s2");
+        verify(switcher).test(item2.session());
         SwingUtilities.invokeAndWait(() -> assertEquals(item1, dropdownRef[0].getSelectedItem(),
                 "declined switch must revert dropdown to the pre-popup session"));
     }
@@ -90,10 +88,9 @@ class SessionDropdownHandlerTest {
     @Test
     void twoArgConstructorFallsBackToSessionControlLoadSession() throws Exception {
         SessionControl sessionControl = mock(SessionControl.class);
-        when(sessionControl.loadSession("s2")).thenReturn(true);
-
         SessionItem item1 = item("s1");
         SessionItem item2 = item("s2");
+        when(sessionControl.loadSession(item2.session())).thenReturn(true);
 
         SwingUtilities.invokeAndWait(() -> {
             try (MockedStatic<PlatformBridge> bridge = mockStatic(PlatformBridge.class)) {
@@ -111,7 +108,7 @@ class SessionDropdownHandlerTest {
         });
         flushEdt();
 
-        verify(sessionControl).loadSession("s2");
+        verify(sessionControl).loadSession(item2.session());
     }
 
     private static SessionItem item(String id) {

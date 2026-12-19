@@ -1700,10 +1700,9 @@ class SessionManagerTest {
 
     @Test
     void closeSessionFromStreamingClearsIdAndDirectory() throws Exception {
+        seedCachedSession("s1", "/p");
         driveToStreaming("s1");
-        Field dir = SessionManager.class.getDeclaredField("lastProjectDir");
-        dir.setAccessible(true);
-        dir.set(sessionManager, "/p");
+        assertEquals("/p", sessionManager.getCurrentSessionDirectory());
         sessionManager.addSessionListener(mockListener());
 
         sessionManager.closeSession();
@@ -2937,6 +2936,65 @@ class SessionManagerTest {
     }
 
     @Test
+    void createNewSessionUsesRequestedProjectDirectoryOverServerCwd() throws Exception {
+        JsonNode response = toJsonNode(obj("sessionId", "created-1")
+                .put("title", "Created").put("cwd", "/stale/project"));
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(response));
+        sessionManager.addSessionListener(mockListener());
+
+        sessionManager.createNewSession("/requested/project");
+        awaitLoaded("created-1");
+
+        assertEquals("/requested/project", sessionManager.getCurrentSessionDirectory());
+        assertEquals("/requested/project", sessionManager.getSessionDirectory("created-1"));
+        Session cached = sessionManager.getSession("created-1");
+        assertNotNull(cached);
+        assertEquals("/requested/project", cached.effectiveDirectory());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void loadSessionUsesExplicitProjectDirectoryOverCachedDirectory() throws Exception {
+        seedCachedSession("s1", "/old/project");
+        stubSessionLoad(toJsonNode(obj()));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession(cachedSession("s1", "/selected/project")));
+        awaitLoaded("s1");
+
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(processManager).sendRequest(eq("session/load"), params.capture(),
+                eq(2L), eq(TimeUnit.MINUTES));
+        assertEquals("/selected/project", params.getValue().get("cwd"));
+        assertEquals("/selected/project", sessionManager.getCurrentSessionDirectory());
+    }
+
+    @Test
+    void activateCachedSessionUsesExplicitProjectDirectory() throws Exception {
+        PluginSettings.setProjectSwitchRestartForTest(false);
+        when(processManager.isSessionResumeSupported()).thenReturn(true);
+        when(processManager.serverGeneration()).thenReturn(1L);
+        seedCachedSession("s1", "/old/project");
+        seedCachedSession("s2", "/other/project");
+        stubSessionLoad(toJsonNode(obj()));
+        when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        sessionManager.addSessionListener(mockListener());
+
+        assertTrue(sessionManager.loadSession("s1"));
+        awaitLoaded("s1");
+        assertTrue(sessionManager.loadSession("s2"));
+        awaitLoaded("s2");
+        clearInvocations(processManager);
+
+        Session selected = cachedSession("s1", "/selected/project");
+        assertTrue(sessionManager.canActivateCachedSession(selected));
+        assertTrue(sessionManager.activateCachedSession(selected));
+        assertEquals("/selected/project", sessionManager.getCurrentSessionDirectory());
+    }
+
+    @Test
     void lastViewedSessionRecordedOnLoadPreservedOnCloseAndClearedOnDelete() throws Exception {
         seedCachedSession("s1", "/proj");
         stubSessionLoad(toJsonNode(obj()));
@@ -3406,7 +3464,7 @@ class SessionManagerTest {
 
         assertTrue(sessionManager.loadSession("s2"));
         awaitLoaded("s2");
-        assertTrue(sessionManager.loadSession("s1"));
+        assertTrue(sessionManager.loadSession(cachedSession("s1", "/p")));
         awaitLoaded("s1");
 
         assertFalse(sessionManager.canActivateCachedSession("s1"),

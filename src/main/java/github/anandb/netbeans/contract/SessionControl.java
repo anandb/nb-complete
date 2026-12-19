@@ -29,6 +29,14 @@ public interface SessionControl extends SessionQuery {
     boolean loadSession(String sessionId);
 
     /**
+     * Loads an existing session using the project directory carried by the
+     * session snapshot instead of resolving one from a volatile workspace field.
+     */
+    default boolean loadSession(Session session) {
+        return session != null && loadSession(session.id());
+    }
+
+    /**
      * Whether this server process can load sessions at all. False once the agent
      * answered {@code session/load} with JSON-RPC "method not found" (some
      * harnesses advertise {@code loadSession} but do not implement it); the UI
@@ -48,6 +56,11 @@ public interface SessionControl extends SessionQuery {
         return loadSession(sessionId);
     }
 
+    /** Replays a session's full history using its session snapshot's project directory. */
+    default boolean reloadSession(Session session) {
+        return session != null && reloadSession(session.id());
+    }
+
     /**
      * Whether {@code sessionId} can be switched to from a local UI thread cache without
      * a full {@code session/load} replay: live on the current server generation, not
@@ -55,6 +68,11 @@ public interface SessionControl extends SessionQuery {
      */
     default boolean canActivateCachedSession(String sessionId) {
         return false;
+    }
+
+    /** Whether this cached session snapshot can be switched to. */
+    default boolean canActivateCachedSession(Session session) {
+        return session != null && canActivateCachedSession(session.id());
     }
 
     /**
@@ -68,6 +86,11 @@ public interface SessionControl extends SessionQuery {
      */
     default boolean activateCachedSession(String sessionId) {
         return loadSession(sessionId);
+    }
+
+    /** Activates a cached session snapshot. */
+    default boolean activateCachedSession(Session session) {
+        return session != null && activateCachedSession(session.id());
     }
 
     /** Sets a configuration option for a session. */
@@ -210,5 +233,10 @@ public interface SessionControl extends SessionQuery {
      */
     default boolean recoverProvisionalSession(String sessionId) {
         return false;
+    }
+
+    /** Recovers a provisional cached session using its session snapshot's directory. */
+    default boolean recoverProvisionalSession(Session session) {
+        return session != null && recoverProvisionalSession(session.id());
     }
 }

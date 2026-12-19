@@ -5,6 +5,7 @@ import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
+import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
@@ -23,24 +24,24 @@ public class SessionDropdownHandler {
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
 
     private final PlaceholderTextArea inputArea;
-    private final Predicate<String> sessionSwitcher;
+    private final Predicate<Session> sessionSwitcher;
 
     public SessionDropdownHandler(JComboBox<SessionItem> sessionDropdown, PlaceholderTextArea inputArea) {
         this(sessionDropdown, inputArea, null);
     }
 
     public SessionDropdownHandler(JComboBox<SessionItem> sessionDropdown, PlaceholderTextArea inputArea,
-                                  Predicate<String> sessionSwitcher) {
+                                  Predicate<Session> sessionSwitcher) {
         this.inputArea = inputArea;
         this.sessionSwitcher = sessionSwitcher;
         installListeners(sessionDropdown);
     }
 
-    private boolean switchTo(String sessionId) {
+    private boolean switchTo(Session session) {
         if (sessionSwitcher != null) {
-            return sessionSwitcher.test(sessionId);
+            return sessionSwitcher.test(session);
         }
-        return sessionService.get().loadSession(sessionId);
+        return sessionService.get().loadSession(session);
     }
 
     private void installListeners(JComboBox<SessionItem> sessionDropdown) {
@@ -63,7 +64,7 @@ public class SessionDropdownHandler {
                 if (currentId != null && previousId != null && !currentId.equals(previousId)) {
                     if (now - lastSessionSwitch[0] < 500) return;
                     lastSessionSwitch[0] = now;
-                    boolean success = switchTo(currentId);
+                    boolean success = switchTo(selected.session());
                     if (!success) {
                         Logger.from(SessionDropdownHandler.class)
                                 .warn("Failed to load session {0} from dropdown", currentId);

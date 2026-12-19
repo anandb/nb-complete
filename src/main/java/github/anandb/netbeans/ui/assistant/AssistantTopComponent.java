@@ -322,7 +322,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             this::dismissPendingPermissionUi
         );
         sessionDropdownHandler = new SessionDropdownHandler(
-            sessionDropdown, inputArea, sessionLifecycleHandler::switchToSession);
+            sessionDropdown, inputArea,
+            session -> sessionLifecycleHandler.switchToSession(session));
         // Track project open/close to disable new-session button when no projects are open
         projectContext.addProjectChangeListener(this::updateNewSessionBtnState);
         updateNewSessionBtnState();
@@ -621,6 +622,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             setStatus("STATUS_ForkSessionUnsupported");
             return;
         }
+        String projectDir = sc.getSessionDirectory(sessionId);
         sc.forkSession(sessionId).thenAccept(forkedId ->
                 SwingUtilities.invokeLater(() -> {
                     if (forkedId == null) {
@@ -628,7 +630,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                         return;
                     }
                     setStatus("STATUS_SessionForked");
-                    sessionService.get().loadSession(forkedId);
+                    Session target = new Session(forkedId, forkedId, projectDir, projectDir,
+                            null, null, null, null, null, null);
+                    sessionService.get().loadSession(target);
                 }));
     }
 
