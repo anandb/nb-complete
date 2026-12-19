@@ -350,7 +350,7 @@ between the split divider and the input area (it must borrow space from the thre
 - `SessionConfigOption.isBoolean()` / `currentBooleanValue()` read the typed option.
   `ConfigPanelController` renders every boolean option as a checkbox in its own row inside the
   config panel; the checkbox sends `session/set_config_option` with `type: "boolean"` and a JSON
-  boolean `value` (`SessionManager.setSessionConfigOption(..., boolean)`) — never through
+  boolean `value` (`SessionOptionsCoordinator.setSessionConfigOption(..., boolean)`) — never through
   `session/set_model` and never as a `"true"`/`"false"` string.
 - Server `config_option_update` replaces the toggle state without sending; a failed send
   restores the previous checkbox. Boolean options are skipped as mode/model/thinking primaries,

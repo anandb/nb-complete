@@ -196,7 +196,7 @@ and render as notice bubbles.
   user's whole history. Do NOT reintroduce cursor pagination.
 - The last viewed session id per harness is persisted in the H2 `harness_state` table via
   `SessionStore` (loaded into memory at startup by `H2UsageStatsStore.load()` so EDT reads never
-  touch disk). `SessionManager.notifySessionLoaded` records it, `dropSessionLocally` clears it on
+  touch disk). `SessionOptionsCoordinator.notifySessionLoaded` records it, `dropSessionLocally` clears it on
   explicit deletion, and `closeSession()` preserves it so IDE shutdown does not wipe it. On
   startup (`currentSessionId == null`), `SessionLifecycleHandler.onSessionListUpdated` restores
   that session if it is visible in the dropdown before falling back to index `0`.
@@ -344,7 +344,7 @@ and render as notice bubbles.
   `JetBrains AI` group ("Junie Lite" is the tier name). `SessionConfigOption` flattens the
   provider groups into leaf rows. The catalog therefore carries a **bootstrap** model
   (`bootstrapModelId: "junie-lite"`, `bootstrapModelName: "Lite"`, not a session default);
-  `SessionManager.withBootstrapModel` synthesizes that row only when the server reports none and
+  `SessionOptionsCoordinator.withBootstrapModel` synthesizes that row only when the server reports none and
   no model was already selected, and `SessionManager` sends `session/set_model` immediately so a
   loaded session can prompt without failing. The server's list replaces the synthetic row, so a
   paid account sees its own models. `--model junie-lite` at launch is accepted but does not

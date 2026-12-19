@@ -535,21 +535,21 @@ class SessionManagerTest {
 
     @Test
     void modelIdFromOptionsMatchesByIdCategoryOrName() {
-        assertEquals("m", SessionManager.modelIdFromOptions(List.of(
+        assertEquals("m", SessionOptionsCoordinator.modelIdFromOptions(List.of(
                 new SessionConfigOption("model", "Model", "", "model", "select", "m", List.of()))));
-        assertEquals("by-name", SessionManager.modelIdFromOptions(List.of(
+        assertEquals("by-name", SessionOptionsCoordinator.modelIdFromOptions(List.of(
                 new SessionConfigOption("x", "Model", "", null, "select", "by-name", List.of()))));
-        assertNull(SessionManager.modelIdFromOptions(null));
-        assertNull(SessionManager.modelIdFromOptions(List.of()));
-        assertNull(SessionManager.modelIdFromOptions(List.of(
+        assertNull(SessionOptionsCoordinator.modelIdFromOptions(null));
+        assertNull(SessionOptionsCoordinator.modelIdFromOptions(List.of()));
+        assertNull(SessionOptionsCoordinator.modelIdFromOptions(List.of(
                 new SessionConfigOption("mode", "Mode", "", "mode", "select", "default", List.of()))));
-        assertNull(SessionManager.modelIdFromOptions(List.of(
+        assertNull(SessionOptionsCoordinator.modelIdFromOptions(List.of(
                 new SessionConfigOption("model", "Model", "", "model", "select", "  ", List.of()))));
     }
 
     @Test
     void junieGetsABootstrapModelBeforeTheServerReportsOne() {
-        List<SessionConfigOption> options = SessionManager.withBootstrapModel(HarnessCatalog.JUNIE, null);
+        List<SessionConfigOption> options = SessionOptionsCoordinator.withBootstrapModel(HarnessCatalog.JUNIE, null);
         assertEquals(1, options.size());
         assertEquals("model", options.get(0).category());
         assertEquals("junie-lite", options.get(0).currentValue());
@@ -559,10 +559,10 @@ class SessionManagerTest {
         // A server-reported model option (Junie after set_model) is left untouched.
         List<SessionConfigOption> reported = List.of(new SessionConfigOption(
                 "model", "Model", "", "model", "select", "v1:12:jetbrains-ai:junie-lite", List.of()));
-        assertEquals(reported, SessionManager.withBootstrapModel(HarnessCatalog.JUNIE, reported));
+        assertEquals(reported, SessionOptionsCoordinator.withBootstrapModel(HarnessCatalog.JUNIE, reported));
 
         // Harnesses that pick their own model get no synthetic row.
-        assertNull(SessionManager.withBootstrapModel(HarnessCatalog.OMP, null));
+        assertNull(SessionOptionsCoordinator.withBootstrapModel(HarnessCatalog.OMP, null));
         assertEquals("", HarnessCatalog.OMP.bootstrapModelId());
     }
 
@@ -570,7 +570,7 @@ class SessionManagerTest {
     void modelIdFromOptionsCanonicalisesTheSeparator() {
         // The store writes the canonical form, so the getter must answer in the
         // same form or a caller comparing the two sees a mismatch.
-        assertEquals("opencode-go/deepseek-v4.1-flash", SessionManager.modelIdFromOptions(List.of(
+        assertEquals("opencode-go/deepseek-v4.1-flash", SessionOptionsCoordinator.modelIdFromOptions(List.of(
                 new SessionConfigOption("model", "Model", "", "model", "select",
                         "opencode-go:deepseek-v4.1-flash", List.of()))));
     }

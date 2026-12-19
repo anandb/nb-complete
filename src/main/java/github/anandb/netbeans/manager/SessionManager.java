@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
-import github.anandb.netbeans.model.SessionConfigSelectOption;
 import github.anandb.netbeans.model.ConfigOptionConverter;
 import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.SessionStore;
@@ -30,11 +29,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -64,7 +61,6 @@ import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.json.MapperSupplier;
-import github.anandb.netbeans.support.ModelIdNormalizer;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;
 import github.anandb.netbeans.support.SlidingTask;
@@ -105,16 +101,6 @@ import github.anandb.netbeans.model.Harness;
 })
 public class SessionManager implements SessionQuery, SessionControl,
         ContextReportQuery, SessionExportControl {
-
-    /**
-     * Model id per session, learned from the {@code model} config option. Harnesses
-     * that report the model as a config option (goose-style, e.g. omp) send neither
-     * a {@code models} object nor {@code session/set_model}, so the session record
-     * alone cannot answer {@link #getSessionModelId}.
-     */
-    private final Map<String, String> modelBySession = new ConcurrentHashMap<>();
-    /** Sessions whose bootstrap model was already requested (one request per session). */
-    private final Set<String> bootstrapModelRequested = ConcurrentHashMap.newKeySet();
 
     private final SessionMetadataStore metadata = new SessionMetadataStore(SessionManager::agentName);
 
@@ -158,6 +144,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final SessionCatalog sessionCatalog;
     private final TurnLifecycleController turnLifecycle;
     private final TranscriptExportCoordinator transcriptExports;
+    private final SessionOptionsCoordinator sessionOptions;
 
     /** Returns the harness id configured for the current agent, or null. */
     @Override
@@ -168,55 +155,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     /** Returns the model id currently in force for the session, or null. */
     @Override
     public String getSessionModelId(String sessionId) {
-        if (sessionId == null) {
-            return null;
-        }
-        // Prefer the explicitly recorded model: it is updated on every model
-        // switch, whereas models()/configOptions() carry the snapshot taken at
-        // session/new or session/load and go stale after set_model.
-        String modelId = modelBySession.get(sessionId);
-        Session session = getSession(sessionId);
-        if (isBlank(modelId) && session != null && session.models() != null) {
-            modelId = session.models().currentModelId();
-        }
-        // Harnesses that expose the model as a "model" config option (goose-style,
-        // e.g. omp) never populate models() nor call session/set_model.
-        if (isBlank(modelId) && session != null) {
-            modelId = modelIdFromOptions(session.configOptions());
-        }
-        // Deliberately no process-global fallback: a model belongs to a session,
-        // and answering for one session from another's last choice would stamp a
-        // captured usage row with the wrong model. Null here is rendered as
-        // "(not attributed)", which is the honest answer.
-        return isBlank(modelId) ? null : modelId;
-    }
-
-    /**
-     * Returns the {@code currentValue} of the model option, or null. The model
-     * option is identified by id/category {@code "model"} or the name {@code "Model"}
-     * — harnesses vary in which of the three they set.
-     *
-     * <p>The value is canonicalised, because harnesses report the same model with
-     * either separator ({@code provider:model} or {@code provider/model}) and the
-     * stored rows use the canonical form — a caller comparing the two would
-     * otherwise see a mismatch.</p>
-     */
-    static String modelIdFromOptions(List<SessionConfigOption> options) {
-        if (options == null) {
-            return null;
-        }
-        for (SessionConfigOption option : options) {
-            if (option == null) {
-                continue;
-            }
-            boolean isModel = "model".equals(option.id()) || "model".equals(option.category())
-                    || "Model".equalsIgnoreCase(option.name());
-            String value = option.currentValue();
-            if (isModel && !isBlank(value)) {
-                return ModelIdNormalizer.normalize(value);
-            }
-        }
-        return null;
+        return sessionOptions.getSessionModelId(sessionId);
     }
 
     /** Returns the working directory captured for the session, or null. */
@@ -380,6 +319,9 @@ public class SessionManager implements SessionQuery, SessionControl,
         this.rpcClient = new SessionRpcClient(processManager);
         this.sessionCatalog = new SessionCatalog(
                 processManager, rpcClient, cacheManager, retryCoordinator, MAPPER);
+        this.sessionOptions = new SessionOptionsCoordinator(
+                processManager, rpcClient, loadedSessions, cacheManager, metadata, events,
+                () -> currentSessionId, MAPPER);
 
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {
@@ -899,109 +841,22 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, String value) {
-        Harness caps = processManager.getCapabilities();
-        // Hermes-style agents expose model switching as a dedicated RPC; a
-        // "model" config option is silently stored there (acp_adapter
-        // set_config_option) without switching the model. Route it to
-        // session/set_model here so every UI call site (combo selection,
-        // pre-selected values, send-current selections) is covered. This check
-        // runs BEFORE the set_config_option guard: a harness may support
-        // session/set_model without session/set_config_option, and the guard
-        // would otherwise swallow the "model" switch silently.
-        if (caps != null && caps.supportsSessionSetModel() && "model".equals(configId)) {
-            LOG.fine("Routing model config to session/set_model for harness {0}", caps.id());
-            return setSessionModel(sessionId, value);
-        }
-        if (caps != null && !caps.supportsSessionSetConfigOption()) {
-            LOG.fine("Harness does not support session/set_config_option, skipping config {0}", configId);
-            return CompletableFuture.completedFuture(null);
-        }
-        return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, value, res))
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        // A rejected config value is an expected, recoverable outcome
-                        // (e.g. the server does not accept the selected effort level).
-                        // Log the message WITHOUT the Throwable — passing it routes the
-                        // record to NetBeans' Exceptions/Notifications panel.
-                        LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
-                    }
-                });
+        return sessionOptions.setSessionConfigOption(sessionId, configId, value);
     }
 
-    /**
-     * Sets a boolean config option with the ACP {@code {type:"boolean", value:bool}}
-     * payload. Never routes through {@code session/set_model}; booleans are toggles.
-     */
     @Override
     public CompletableFuture<Void> setSessionConfigOption(String sessionId, String configId, boolean value) {
-        Harness caps = processManager.getCapabilities();
-        if (caps != null && !caps.supportsSessionSetConfigOption()) {
-            LOG.fine("Harness does not support session/set_config_option, skipping config {0}", configId);
-            return CompletableFuture.completedFuture(null);
-        }
-        return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, Boolean.toString(value), res))
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
-                    }
-                });
-    }
-
-    /** Applies the config snapshot a {@code session/set_config_option} response carries. */
-    private Void applyConfigOptionResponse(String sessionId, String configId, String value, JsonNode res) {
-        if (res != null && res.has("configOptions")) {
-            try {
-                List<SessionConfigOption> configOptions = MAPPER.convertValue(
-                        res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
-                loadedSessions.rememberOptions(sessionId, configOptions, true);
-                if (sessionId.equals(currentSessionId)) {
-                    notifySessionLoaded(sessionId, configOptions, false, true);
-                }
-            } catch (Exception e) {
-                LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
-            }
-        } else {
-            loadedSessions.updateOptionValue(sessionId, configId, null, value);
-        }
-        return null;
+        return sessionOptions.setSessionConfigOption(sessionId, configId, value);
     }
 
     @Override
     public CompletableFuture<Void> setSessionMode(String sessionId, String modeId) {
-        return rpcClient.setSessionMode(sessionId, modeId)
-                .thenApply(res -> {
-                    if (!isBlank(modeId)) {
-                        loadedSessions.updateOptionValue(sessionId, "mode", "mode", modeId);
-                    }
-                    return (Void) null;
-                })
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        LOG.warn("Failed to set mode {0}: {1}", modeId, ExceptionUtils.getMessage(ex));
-                    }
-                });
+        return sessionOptions.setSessionMode(sessionId, modeId);
     }
 
     @Override
     public CompletableFuture<Void> setSessionModel(String sessionId, String modelId) {
-        return rpcClient.setSessionModel(sessionId, modelId)
-                .thenApply(res -> {
-                    if (!isBlank(modelId)) {
-                        // Record only on success, so a rejected switch does not
-                        // misattribute usage; the session snapshot stays stale.
-                        // Stored canonically, matching what the store writes.
-                        modelBySession.put(sessionId, ModelIdNormalizer.normalize(modelId));
-                        loadedSessions.updateOptionValue(sessionId, "model", "model", modelId);
-                    }
-                    return (Void) null;
-                })
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        LOG.warn("Failed to set model {0}: {1}", modelId, ExceptionUtils.getMessage(ex));
-                    }
-                });
+        return sessionOptions.setSessionModel(sessionId, modelId);
     }
 
     // --- High-level session operations ---
@@ -1104,7 +959,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             resolvedOptions = ConfigOptionConverter.fromModelsAndModes(
                                     session.models(), session.modes());
                         }
-                        notifySessionLoaded(session.id(), resolvedOptions, true,
+                        sessionOptions.notifySessionLoaded(session.id(), resolvedOptions, true,
                                 session.configOptions() != null);
                         // The MCP receipt goes out after the session is in the UI and before the
                         // preamble, so it is the first thing the thread shows for this session.
@@ -1208,7 +1063,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             loadedSessions.markProvisional(sessionId);
             LoadedSessionRegistry.LoadedOptions cached = loadedSessions.cachedOptions(sessionId);
             stateMachine.transitionTo(SessionState.STREAMING);
-            notifySessionLoaded(sessionId,
+            sessionOptions.notifySessionLoaded(sessionId,
                     cached == null ? null : cached.options(), false,
                     cached != null && cached.configOptionsOnWire());
             if (manualReconnectPending) {
@@ -1233,7 +1088,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     (outcome != null && outcome.options() != null)
                                     ? outcome : loadedSessions.cachedOptions(sessionId);
                             stateMachine.transitionTo(SessionState.STREAMING);
-                            notifySessionLoaded(sessionId,
+                            sessionOptions.notifySessionLoaded(sessionId,
                                     effective == null ? null : effective.options(), false,
                                     effective != null && effective.configOptionsOnWire());
                             if (manualReconnectPending) {
@@ -1382,7 +1237,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         if (sessionId.equals(this.currentSessionId)) {
                             events.sessionProgress(60);
                             stateMachine.transitionTo(SessionState.STREAMING);
-                            notifySessionLoaded(sessionId,
+                            sessionOptions.notifySessionLoaded(sessionId,
                                     outcome == null ? null : outcome.options(), isStartup,
                                     outcome != null && outcome.configOptionsOnWire());
 
@@ -1842,93 +1697,6 @@ public class SessionManager implements SessionQuery, SessionControl,
         } catch (Exception e) {
             LOG.warn("MCP status receipt failed for {0}: {1}", sessionId, ExceptionUtils.getMessage(e));
         }
-    }
-
-    private void notifySessionLoaded(String sessionId, List<SessionConfigOption> options,
-                                     boolean isStartup, boolean configOptionsOnWire) {
-        // A config response may omit the model row; do not replace a model the user
-        // already selected with the catalog default.
-        if (!modelBySession.containsKey(sessionId)) {
-            List<SessionConfigOption> resolved = withBootstrapModel(
-                    processManager.getCapabilities(), options);
-            if (resolved != options) {
-                // Select it now, before the user can send the first prompt: a loaded
-                // Junie session rejects that prompt with -32002 until set_model runs.
-                requestBootstrapModel(sessionId, processManager.getCapabilities());
-            }
-            options = resolved;
-        }
-        // Stamp what this response proved about the harness (set_config_option support,
-        // model/agent dropdowns). Skipped when nothing was learned: a load that reported
-        // neither options nor models/modes must not downgrade an earlier session/new stamp.
-        if (options != null || configOptionsOnWire) {
-            processManager.applySessionConfigCapabilities(options, configOptionsOnWire);
-        }
-        loadedSessions.rememberOptions(sessionId, options, configOptionsOnWire);
-        // Remember the effective model for attribution. session/new, session/load
-        // and set_config_option all funnel through here, and a harness may report
-        // the model only as a config option (see getSessionModelId).
-        String modelId = modelIdFromOptions(options);
-        if (modelId != null) {
-            modelBySession.put(sessionId, modelId);
-        }
-        metadata.setLastViewedSessionId(sessionId);
-        events.sessionLoaded(sessionId, options, isStartup);
-    }
-
-    /** Sends the bootstrap model once per session; a failure leaves the prompt error visible. */
-    private void requestBootstrapModel(String sessionId, Harness harness) {
-        if (harness == null || isBlank(harness.bootstrapModelId())
-                || !bootstrapModelRequested.add(sessionId)) {
-            return;
-        }
-        rpcClient.setSessionModel(sessionId, harness.bootstrapModelId())
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        bootstrapModelRequested.remove(sessionId);
-                        LOG.warn("Bootstrap model selection failed for {0}: {1}", sessionId,
-                                ExceptionUtils.getMessage(ex));
-                    }
-                });
-    }
-
-    /**
-     * Adds the catalog's bootstrap model as a synthetic option when a harness omits
-     * its model option. Junie answers every prompt with
-     * {@code -32002 model_not_available} until the client selects a model, and only
-     * then sends its grouped {@code model} config option. The caller also sends
-     * {@code session/set_model} for this row ({@code supportsSessionSetModel}), so a
-     * loaded session can prompt immediately; the harness then publishes the
-     * account's own model list, which replaces the row. Harnesses with no bootstrap
-     * keep their options untouched.
-     */
-    static List<SessionConfigOption> withBootstrapModel(Harness harness,
-                                                        List<SessionConfigOption> options) {
-        if (harness == null || isBlank(harness.bootstrapModelId()) || hasModelOption(options)) {
-            return options;
-        }
-        List<SessionConfigOption> merged = options == null
-                ? new ArrayList<>() : new ArrayList<>(options);
-        String model = harness.bootstrapModelId();
-        String name = isBlank(harness.bootstrapModelName()) ? model : harness.bootstrapModelName();
-        merged.add(0, new SessionConfigOption("model", "Model", "Select the AI model",
-                "model", "select", model,
-                List.of(new SessionConfigSelectOption(model, name, null))));
-        return merged;
-    }
-
-    /** True when the options already declare a model row, by id, category or name. */
-    private static boolean hasModelOption(List<SessionConfigOption> options) {
-        if (options == null) {
-            return false;
-        }
-        for (SessionConfigOption option : options) {
-            if (option != null && ("model".equals(option.id()) || "model".equals(option.category())
-                    || "Model".equalsIgnoreCase(option.name()))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Test hook: shrinks the model-restore retry budget so tests need not stall. */
