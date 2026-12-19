@@ -227,21 +227,8 @@ public class SessionManager implements SessionQuery, SessionControl,
      * persists for the process, this does not.
      */
     private volatile boolean lastSessionRejectedMcp;
-    /**
-     * Sessions opened by the server process of {@link #loadedSessionGeneration}.
-     * {@link #loadedSessionId} tracks the most recently active session (for
-     * same-session {@code session/resume} on {@link #loadSession});
-     * {@link #loadedSessionIds} tracks every session opened on this generation (for
-     * {@code session/close} before reload and cached-panel session switches).
-     */
-    private final Object loadedSessionsLock = new Object();
-    private volatile String loadedSessionId;
-    private final Set<String> loadedSessionIds = ConcurrentHashMap.newKeySet();
-    private volatile long loadedSessionGeneration = -1;
-    /** Last resolved config options per session for the current server generation. */
-    private final Map<String, LoadedOptions> lastOptionsBySession = new ConcurrentHashMap<>();
-    /** Sessions activated from the UI cache without a {@code session/resume} round-trip. */
-    private final Set<String> provisionalCachedSessionIds = ConcurrentHashMap.newKeySet();
+    /** Sessions opened by the server process and their per-generation option cache. */
+    private final LoadedSessionRegistry loadedSessions;
 
     /**
      * Active background transcript capture, or null. While set, replayed
@@ -491,6 +478,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // thread (a static mock is thread-local, so a lookup there resolves the
         // real singleton and breaks unit tests).
         this.processManager = ProcessManager.getInstance();
+        this.loadedSessions = new LoadedSessionRegistry(processManager::serverGeneration);
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt);
 
         // Register for SSE updates to route them to the active session
@@ -499,7 +487,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {
-            clearLoadedSessionCaches();
+            loadedSessions.clear();
             clearTurnState();
             stateMachine.transitionTo(SessionState.IDLE);
             events.serverRestarted();
@@ -515,7 +503,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // process stops directly (including project-switch rebinds that bypass
         // preRestartHandler and can complete readyFuture before readyHandler runs).
         processManager.setServerStopHandler(() -> {
-            clearLoadedSessionCaches();
+            loadedSessions.clear();
             events.serverRestarted();
         });
 
@@ -527,7 +515,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             harnessStartupPending = true;
             harnessStartupDeadlineNanos = System.nanoTime()
                     + TimeUnit.MILLISECONDS.toNanos(HARNESS_STARTUP_WINDOW_MS);
-            if (clearLoadedSessionCachesIfGenerationChanged()) {
+            if (loadedSessions.clearIfGenerationChanged()) {
                 events.serverRestarted();
             }
             TempImageDir.setHarness(agentName());
@@ -547,11 +535,12 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
 
         String updateSessionId = update.params() != null ? update.params().sessionId() : null;
-        if (updateSessionId != null) {
-            provisionalCachedSessionIds.remove(updateSessionId);
-        }
+        loadedSessions.clearProvisional(updateSessionId);
         applySessionTitle(update, updateSessionId);
-        mergeConfigOptionUpdate(update, updateSessionId);
+        SessionUpdate.UpdateData data = update.update();
+        if (data != null && data.type() == MessageType.config_option_update) {
+            loadedSessions.mergeOptions(updateSessionId, data.configOptions());
+        }
 
         // A background transcript capture owns the replay stream for its session:
         // collect it for export instead of routing it to the display pipeline.
@@ -601,42 +590,6 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (cacheManager.renameSession(sessionId, data.title())) {
             LOG.fine("Session renamed by the harness: {0}", sessionId);
             events.sessionRenamed(sessionId);
-        }
-    }
-
-    /**
-     * Keeps {@link #lastOptionsBySession} current when a harness pushes a live
-     * {@code config_option_update} (which may carry a subset of options), so a
-     * later cached-panel switch restores the latest selections.
-     */
-    private void mergeConfigOptionUpdate(SessionUpdate update, String sessionId) {
-        SessionUpdate.UpdateData data = update.update();
-        if (data == null || data.type() != MessageType.config_option_update
-                || data.configOptions() == null || data.configOptions().isEmpty() || sessionId == null) {
-            return;
-        }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            if (loadedSessionGeneration != gen) {
-                return;
-            }
-            LoadedOptions existing = lastOptionsBySession.get(sessionId);
-            if (existing == null || existing.options() == null) {
-                return;
-            }
-            Map<String, SessionConfigOption> merged = new LinkedHashMap<>();
-            for (SessionConfigOption opt : existing.options()) {
-                if (opt != null && opt.id() != null) {
-                    merged.put(opt.id(), opt);
-                }
-            }
-            for (SessionConfigOption opt : data.configOptions()) {
-                if (opt != null && opt.id() != null) {
-                    merged.put(opt.id(), opt);
-                }
-            }
-            lastOptionsBySession.put(sessionId,
-                    new LoadedOptions(List.copyOf(merged.values()), existing.configOptionsOnWire()));
         }
     }
 
@@ -969,7 +922,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     s.modes().currentModeId());
                         }
                         cacheManager.cacheSession(s);
-                        recordLoadedSession(s.id());
+                        loadedSessions.markLoaded(s.id());
                         metadata.update(s.id(), m -> new SessionMetadata(m.title(), m.usage(), m.hidden(), finalCwd));
                         if (tracksSessionsLocally()) {
                             cacheManager.addLocallyCreated(s, agentName());
@@ -1050,16 +1003,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                 outcome == null ? null : outcome.options());
     }
 
-    /** A load's resolved options plus whether the response carried a configOptions array. */
-    private record LoadedOptions(List<SessionConfigOption> options, boolean configOptionsOnWire) {}
-
     /**
      * @param forceLoad   when true, always use {@code session/load} so the harness
      *                    replays the full history; {@code session/resume} is never used.
      * @param forceResume when true, always use {@code session/resume} (used after the UI
      *                    restores a session's bubbles from the thread cache).
      */
-    private CompletableFuture<LoadedOptions> loadSessionFromServer(
+    private CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadSessionFromServer(
             String sessionId, String cwd, boolean forceLoad, boolean forceResume) {
         LOG.fine("loadSessionFromServer: called with {0}, cwd={1}, forceLoad={2}, forceResume={3}",
                 sessionId, cwd, forceLoad, forceResume);
@@ -1067,7 +1017,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         final long start = System.nanoTime();
         final boolean resume = forceResume || (!forceLoad && shouldResumeExisting(sessionId, targetCwd));
         final String operation = resume ? "session/resume" : "session/load";
-        CompletableFuture<LoadedOptions> attempt = withMcpFallback(operation,
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> attempt = withMcpFallback(operation,
                 () -> withStartupRetry(operation,
                         () -> withModelRestoreRetry(operation,
                                 retry -> sendLoadSessionRequest(sessionId, targetCwd, start,
@@ -1087,7 +1037,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 forceLoad, true, true, forceResume);
                     }
                     return ex == null ? CompletableFuture.completedFuture(res)
-                            : CompletableFuture.<LoadedOptions>failedFuture(ex);
+                            : CompletableFuture.<LoadedSessionRegistry.LoadedOptions>failedFuture(ex);
                 })
                 .thenCompose(f -> f)
                 .handle((res, ex) -> {
@@ -1118,157 +1068,6 @@ public class SessionManager implements SessionQuery, SessionControl,
                 });
     }
 
-    private void recordLoadedSession(String sessionId) {
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            if (loadedSessionGeneration != gen) {
-                loadedSessionIds.clear();
-                lastOptionsBySession.clear();
-                provisionalCachedSessionIds.clear();
-                loadedSessionGeneration = gen;
-            }
-            loadedSessionId = sessionId;
-            if (sessionId != null) {
-                loadedSessionIds.add(sessionId);
-                provisionalCachedSessionIds.remove(sessionId);
-            }
-        }
-    }
-
-    private boolean isSessionLoadedOnServer(String sessionId) {
-        if (sessionId == null) {
-            return false;
-        }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            return loadedSessionGeneration == gen && loadedSessionIds.contains(sessionId);
-        }
-    }
-
-    private void forgetLoadedSession(String sessionId) {
-        if (sessionId == null) {
-            return;
-        }
-        synchronized (loadedSessionsLock) {
-            loadedSessionIds.remove(sessionId);
-            provisionalCachedSessionIds.remove(sessionId);
-            if (sessionId.equals(loadedSessionId)) {
-                loadedSessionId = null;
-            }
-            lastOptionsBySession.remove(sessionId);
-        }
-    }
-
-    private void clearLoadedSessionCaches() {
-        synchronized (loadedSessionsLock) {
-            loadedSessionId = null;
-            loadedSessionIds.clear();
-            lastOptionsBySession.clear();
-            provisionalCachedSessionIds.clear();
-            loadedSessionGeneration = -1;
-        }
-    }
-
-    /** Clears caches if a new server generation started (e.g. project-switch rebind); returns true if anything was cleared. */
-    private boolean clearLoadedSessionCachesIfGenerationChanged() {
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            if (loadedSessionGeneration != -1 && loadedSessionGeneration != gen) {
-                loadedSessionId = null;
-                loadedSessionIds.clear();
-                lastOptionsBySession.clear();
-                provisionalCachedSessionIds.clear();
-                loadedSessionGeneration = -1;
-                return true;
-            }
-            return false;
-        }
-    }
-
-    private void rememberSessionOptions(String sessionId, List<SessionConfigOption> options,
-                                        boolean configOptionsOnWire) {
-        if (sessionId == null || options == null) {
-            return;
-        }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            if (loadedSessionGeneration != gen) {
-                loadedSessionIds.clear();
-                lastOptionsBySession.clear();
-                provisionalCachedSessionIds.clear();
-                loadedSessionGeneration = gen;
-            }
-            lastOptionsBySession.put(sessionId, new LoadedOptions(List.copyOf(options), configOptionsOnWire));
-        }
-    }
-
-    private LoadedOptions cachedOptionsFor(String sessionId) {
-        if (sessionId == null) {
-            return null;
-        }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            return loadedSessionGeneration == gen ? lastOptionsBySession.get(sessionId) : null;
-        }
-    }
-
-    private void updateCachedOptionValue(String sessionId, String optionId, String category, String newValue) {
-        if (sessionId == null || newValue == null || (optionId == null && category == null)) {
-            return;
-        }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            if (loadedSessionGeneration != gen) {
-                return;
-            }
-            LoadedOptions existing = lastOptionsBySession.get(sessionId);
-            if (existing == null || existing.options() == null || existing.options().isEmpty()) {
-                return;
-            }
-            boolean hasExactId = optionId != null && existing.options().stream()
-                    .anyMatch(o -> o != null && optionId.equals(o.id()));
-            boolean changed = false;
-            boolean fallbackMatched = false;
-            List<SessionConfigOption> updated = new ArrayList<>(existing.options().size());
-            for (SessionConfigOption opt : existing.options()) {
-                boolean match;
-                if (opt == null) {
-                    match = false;
-                } else if (hasExactId) {
-                    match = optionId.equals(opt.id());
-                } else {
-                    match = !fallbackMatched
-                            && ((category != null && category.equals(opt.category()))
-                            || ("model".equals(category) && "Model".equalsIgnoreCase(opt.name())));
-                    if (match) {
-                        fallbackMatched = true;
-                    }
-                }
-                if (match) {
-                    updated.add(new SessionConfigOption(
-                            opt.id(), opt.name(), opt.description(), opt.category(),
-                            opt.type(), newValue, opt.options()));
-                    changed = true;
-                } else {
-                    updated.add(opt);
-                }
-            }
-            if (changed) {
-                lastOptionsBySession.put(sessionId,
-                        new LoadedOptions(List.copyOf(updated), existing.configOptionsOnWire()));
-            }
-        }
-    }
-
-    /**
-     * True when {@code sessionId} was opened by the current server process.
-     * Only then does cancel/close-before-load make sense; for any other
-     * target both operations refer to a session the process never opened.
-     */
-    private boolean shouldCloseBeforeLoad(String sessionId) {
-        return isSessionLoadedOnServer(sessionId);
-    }
-
     /**
      * True when the session is already the active session on this server process and
      * the agent advertises {@code session/resume}. Resuming reattaches the existing
@@ -1279,28 +1078,25 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (cwd == null || sessionId == null || !processManager.isSessionResumeSupported()) {
             return false;
         }
-        long gen = processManager.serverGeneration();
-        synchronized (loadedSessionsLock) {
-            return sessionId.equals(loadedSessionId) && loadedSessionGeneration == gen;
-        }
+        return loadedSessions.isMostRecent(sessionId);
     }
 
-    private CompletableFuture<LoadedOptions> sendLoadSessionRequest(
+    private CompletableFuture<LoadedSessionRegistry.LoadedOptions> sendLoadSessionRequest(
             String sessionId, String cwd, long start, boolean forceLoad, boolean readOnlyRetry,
             boolean allowClose, boolean forceResume) {
         boolean resumeExisting = forceResume || (!forceLoad && shouldResumeExisting(sessionId, cwd));
         // The wire-level request future, so a cancel of the returned chain can
         // reach the RPC instead of abandoning it as an orphan load.
         AtomicReference<CompletableFuture<JsonNode>> rpc = new AtomicReference<>();
-        CompletableFuture<LoadedOptions> future = processManager.whenReady()
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> future = processManager.whenReady()
                 .thenCompose(v -> processManager.getToolExecutor().waitForReady())
                 .orTimeout(2, TimeUnit.MINUTES)
                 // Only close a session this server generation already loaded:
                 // cancelling or closing an unknown session can cancel the load
                 // that follows.
                 .thenCompose(v -> {
-                    if (!resumeExisting && !readOnlyRetry && allowClose && shouldCloseBeforeLoad(sessionId)) {
-                        forgetLoadedSession(sessionId);
+                    if (!resumeExisting && !readOnlyRetry && allowClose && loadedSessions.isLoaded(sessionId)) {
+                        loadedSessions.forget(sessionId);
                         return rpcClient.closeBeforeLoad(sessionId);
                     }
                     return CompletableFuture.completedFuture(null);
@@ -1316,13 +1112,13 @@ public class SessionManager implements SessionQuery, SessionControl,
                     long durationMs = (System.nanoTime() - start) / 1_000_000;
                     // Record only on success: this thenApply is skipped on error.
                     harnessStartupPending = false;
-                    recordLoadedSession(sessionId);
+                    loadedSessions.markLoaded(sessionId);
                     LOG.info("{0} completed in {1}ms",
                             resumeExisting ? "session/resume" : "session/load", durationMs);
                     LOG.fine("loadSessionFromServer: got response {0}", res);
                     if (res != null && res.has("configOptions")) {
                         try {
-                            return new LoadedOptions(MAPPER.convertValue(res.get("configOptions"),
+                            return new LoadedSessionRegistry.LoadedOptions(MAPPER.convertValue(res.get("configOptions"),
                                     new TypeReference<List<SessionConfigOption>>() {}), true);
                         } catch (Exception e) {
                             LOG.warn("Failed to parse configOptions: {0}", ExceptionUtils.getMessage(e), e);
@@ -1338,14 +1134,14 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     ? MAPPER.convertValue(res.get("modes"), ModesInfo.class) : null;
                             List<SessionConfigOption> resolved = ConfigOptionConverter.fromModelsAndModes(models, modes);
                             if (resolved != null) {
-                                return new LoadedOptions(resolved, false);
+                                return new LoadedSessionRegistry.LoadedOptions(resolved, false);
                             }
                         } catch (Exception e) {
                             LOG.warn("Failed to parse models/modes from session/load: {0}",
                                     ExceptionUtils.getMessage(e), e);
                         }
                     }
-                    return new LoadedOptions(null, false);
+                    return new LoadedSessionRegistry.LoadedOptions(null, false);
                 });
         future.whenComplete((res, ex) -> {
             if (ex instanceof CancellationException) {
@@ -1449,7 +1245,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
 
         explicitSessionOps.incrementAndGet();
-        CompletableFuture<LoadedOptions> loadFuture = withMcpFallback("session/load (export)",
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadFuture = withMcpFallback("session/load (export)",
                 () -> withStartupRetry("session/load (export)",
                         () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start, false)
                 .handle((res, ex) -> {
@@ -1464,7 +1260,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 false);
                     }
                     return ex == null ? CompletableFuture.completedFuture(res)
-                            : CompletableFuture.<LoadedOptions>failedFuture(ex);
+                            : CompletableFuture.<LoadedSessionRegistry.LoadedOptions>failedFuture(ex);
                 })
                 .thenCompose(f -> f);
         loadFuture.whenComplete((res, ex) -> {
@@ -1495,14 +1291,14 @@ public class SessionManager implements SessionQuery, SessionControl,
      * starts with an empty collector — a retry replays the whole transcript, so
      * updates collected by the failed attempt must not survive into the next.
      */
-    private CompletableFuture<LoadedOptions> sendExportLoad(TranscriptCapture capture,
+    private CompletableFuture<LoadedSessionRegistry.LoadedOptions> sendExportLoad(TranscriptCapture capture,
             String sessionId, String cwd, long start, boolean readOnlyRetry) {
         if (capture.isAborted()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "the transcript export was cancelled"));
         }
         capture.resetForRetry();
-        CompletableFuture<LoadedOptions> raw =
+        CompletableFuture<LoadedSessionRegistry.LoadedOptions> raw =
                 sendLoadSessionRequest(sessionId, cwd, start, true, readOnlyRetry, true, false);
         capture.setLoadFuture(raw);
         return raw;
@@ -1660,7 +1456,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             try {
                 List<SessionConfigOption> configOptions = MAPPER.convertValue(
                         res.get("configOptions"), new TypeReference<List<SessionConfigOption>>() {});
-                rememberSessionOptions(sessionId, configOptions, true);
+                loadedSessions.rememberOptions(sessionId, configOptions, true);
                 if (sessionId.equals(currentSessionId)) {
                     notifySessionLoaded(sessionId, configOptions, false, true);
                 }
@@ -1668,7 +1464,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 LOG.warn("Failed to parse configOptions from set_config_option: {0}", ExceptionUtils.getMessage(e), e);
             }
         } else {
-            updateCachedOptionValue(sessionId, configId, null, value);
+            loadedSessions.updateOptionValue(sessionId, configId, null, value);
         }
         return null;
     }
@@ -1678,7 +1474,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         return rpcClient.setSessionMode(sessionId, modeId)
                 .thenApply(res -> {
                     if (!isBlank(modeId)) {
-                        updateCachedOptionValue(sessionId, "mode", "mode", modeId);
+                        loadedSessions.updateOptionValue(sessionId, "mode", "mode", modeId);
                     }
                     return (Void) null;
                 })
@@ -1698,7 +1494,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         // misattribute usage; the session snapshot stays stale.
                         // Stored canonically, matching what the store writes.
                         modelBySession.put(sessionId, ModelIdNormalizer.normalize(modelId));
-                        updateCachedOptionValue(sessionId, "model", "model", modelId);
+                        loadedSessions.updateOptionValue(sessionId, "model", "model", modelId);
                     }
                     return (Void) null;
                 })
@@ -1858,7 +1654,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (!stateMachine.canLoadSession()) {
             return false;
         }
-        if (!isSessionLoadedOnServer(sessionId)) {
+        if (!loadedSessions.isLoaded(sessionId)) {
             return false;
         }
         String workingCwd = resolveWorkingCwd(sessionId, false);
@@ -1878,10 +1674,10 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean recoverProvisionalSession(String sessionId) {
-        if (isBlank(sessionId) || !provisionalCachedSessionIds.remove(sessionId)) {
+        if (isBlank(sessionId) || !loadedSessions.consumeProvisional(sessionId)) {
             return false;
         }
-        forgetLoadedSession(sessionId);
+        loadedSessions.forget(sessionId);
         events.sessionEvicted(sessionId);
         if (sessionId.equals(this.currentSessionId)) {
             return loadSession(sessionId);
@@ -1909,9 +1705,9 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         boolean resumeSupported = workingCwd != null && processManager.isSessionResumeSupported();
         if (!resumeSupported) {
-            recordLoadedSession(sessionId);
-            provisionalCachedSessionIds.add(sessionId);
-            LoadedOptions cached = cachedOptionsFor(sessionId);
+            loadedSessions.markLoaded(sessionId);
+            loadedSessions.markProvisional(sessionId);
+            LoadedSessionRegistry.LoadedOptions cached = loadedSessions.cachedOptions(sessionId);
             stateMachine.transitionTo(SessionState.STREAMING);
             notifySessionLoaded(sessionId,
                     cached == null ? null : cached.options(), false,
@@ -1934,8 +1730,9 @@ public class SessionManager implements SessionQuery, SessionControl,
                     .thenCompose(v -> loadSessionFromServer(sessionId, cwd, false, true))
                     .thenAccept(outcome -> {
                         if (sessionId.equals(this.currentSessionId)) {
-                            LoadedOptions effective = (outcome != null && outcome.options() != null)
-                                    ? outcome : cachedOptionsFor(sessionId);
+                            LoadedSessionRegistry.LoadedOptions effective =
+                                    (outcome != null && outcome.options() != null)
+                                    ? outcome : loadedSessions.cachedOptions(sessionId);
                             stateMachine.transitionTo(SessionState.STREAMING);
                             notifySessionLoaded(sessionId,
                                     effective == null ? null : effective.options(), false,
@@ -1950,7 +1747,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     .exceptionally(ex -> {
                         LOG.warn("Cached session/resume failed for {0} ({1}); falling back to full session/load",
                                 sessionId, rootMessage(ex));
-                        forgetLoadedSession(sessionId);
+                        loadedSessions.forget(sessionId);
                         events.sessionEvicted(sessionId);
                         if (sessionId.equals(this.currentSessionId)) {
                             this.currentSessionId = null;
@@ -1969,7 +1766,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             explicitSessionOps.decrementAndGet();
             LOG.warn("Failed to initiate cached session/resume for {0}: {1}",
                     sessionId, rootMessage(ex));
-            forgetLoadedSession(sessionId);
+            loadedSessions.forget(sessionId);
             events.sessionEvicted(sessionId);
             this.currentSessionId = null;
             TempImageDir.setSession(null);
@@ -2363,7 +2160,7 @@ public class SessionManager implements SessionQuery, SessionControl,
      * until the next {@code session/list}.
      */
     private void dropSessionLocally(String sessionId) {
-        forgetLoadedSession(sessionId);
+        loadedSessions.forget(sessionId);
         metadata.clearLastViewedSessionIdIfMatches(sessionId);
         boolean wasCurrent = sessionId.equals(currentSessionId);
         if (wasCurrent) {
@@ -2460,7 +2257,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     /** Resets prompt, session state, and session caches before a manual server restart. */
     public void resetForServerRestart() {
         abortTranscriptCapture(new IllegalStateException("the server was restarted"));
-        clearLoadedSessionCaches();
+        loadedSessions.clear();
         clearTurnState();
         if (stateMachine.getState() != SessionState.IDLE
                 && stateMachine.transitionTo(SessionState.IDLE)) {
@@ -2693,7 +2490,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (options != null || configOptionsOnWire) {
             processManager.applySessionConfigCapabilities(options, configOptionsOnWire);
         }
-        rememberSessionOptions(sessionId, options, configOptionsOnWire);
+        loadedSessions.rememberOptions(sessionId, options, configOptionsOnWire);
         // Remember the effective model for attribution. session/new, session/load
         // and set_config_option all funnel through here, and a harness may report
         // the model only as a config option (see getSessionModelId).
