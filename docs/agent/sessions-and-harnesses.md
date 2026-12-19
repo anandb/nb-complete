@@ -180,14 +180,14 @@ and render as notice bubbles.
   `/title`-without-arguments turn — that turn is what produces an LLM-chosen name. Do NOT remove
   it, and do NOT move it to a timer (that is the refresh storm this optimization removed).
 - A `session/list` row may carry its parent in `_meta["opencode/child-session"]` (OpenCode lists
-  subagent sessions as roots and puts the hierarchy there). `SessionManager.parseSessionPage`
+  subagent sessions as roots and puts the hierarchy there). `SessionCatalog.parseSessionPage`
   lifts `parentID` so descendant updates route; the dropdown keeps root sessions only and the
   20-row cap counts roots, not subagents.
 - `session/list` loads the **first page only**, filters rows to the queried directory via
   `retainSessionsForDirectories` (canonical/native-form path comparison, plus WSL mount paths on
   Windows) and sorts by `updatedAt` descending (`SessionTimestamps.parseNanos`) **before**
   truncating to `SESSION_LIST_LIMIT` (20) rows:
-  `SessionManager.getSessionsOnce` calls `rpcClient.getSessions(directory, null)` once,
+  `SessionCatalog.getSessionsOnce` calls `rpcClient.getSessions(directory, null)` once,
   `distinctById` drops a duplicate id, `rootSessionsOnly` drops subagents, directory filtering
   drops off-project rows from harnesses that ignore `params.cwd`, `sortByUpdatedAtDesc` orders
   newest-first, and `limitSessions` truncates.
@@ -301,7 +301,7 @@ and render as notice bubbles.
 - `session/new`'s `cwd` is honored by the agent's file tools; the Antigravity project
   concept stays inside the CLI.
 - `session/list` ignores the `params.cwd` filter and returns sessions from every workspace
-  (`/tmp`, `~/.gemini`, etc.); `SessionManager.getSessionsOnce` filters rows back down to the
+  (`/tmp`, `~/.gemini`, etc.); `SessionCatalog.getSessionsOnce` filters rows back down to the
   queried open project directory before applying `SESSION_LIST_LIMIT`.
 
 ## Muse ACP Quirks

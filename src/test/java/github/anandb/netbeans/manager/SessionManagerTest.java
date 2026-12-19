@@ -237,11 +237,11 @@ class SessionManagerTest {
         Session open = cachedSession("open", "/p1");
         Session closed = cachedSession("closed", "/p2");
         Session noCwd = new Session("bare", "bare", null, null, null, null, List.of(), List.of(), null, null);
-        List<Session> retained = SessionManager.retainSessionsForDirectories(
+        List<Session> retained = SessionCatalog.retainSessionsForDirectories(
                 List.of(open, closed, noCwd), List.of("/p1"));
         assertEquals(1, retained.size());
         assertEquals("open", retained.get(0).id());
-        assertTrue(SessionManager.retainSessionsForDirectories(List.of(open), List.of()).isEmpty());
+        assertTrue(SessionCatalog.retainSessionsForDirectories(List.of(open), List.of()).isEmpty());
     }
 
     @Test
