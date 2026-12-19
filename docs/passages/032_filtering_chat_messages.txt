@@ -6,6 +6,8 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
+![Filter dropdown showing the activity, assistant and user toggles](../images/filtering_chat_messages.webp){style="max-width:100%;"}
+
 To reduce clutter in your chat history, you can selectively show or hide different message types using the **Filter** button on the toolbar. Clicking this button opens a dropdown menu allowing you to toggle the visibility of:
 *   **Activity**: Hides or shows tool outputs and internal model reasoning chains together.
 *   **Assistant**: Hides or shows the assistant's responses.
