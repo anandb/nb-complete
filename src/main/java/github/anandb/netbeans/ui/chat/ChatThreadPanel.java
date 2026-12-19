@@ -96,6 +96,7 @@ public class ChatThreadPanel extends JPanel {
     private final transient StreamingCoordinator streamingCoordinator;
     private final transient MessageTrimmer messageTrimmer;
     private final transient ViewportBubbleFinalizer viewportBubbleFinalizer;
+    private final transient CachedThreadRestorer cachedThreads;
 
     // --- Message queue ---
     private final ConcurrentLinkedQueue<Runnable> messageQueue = new ConcurrentLinkedQueue<>();
@@ -103,9 +104,6 @@ public class ChatThreadPanel extends JPanel {
     private final AtomicBoolean draining = new AtomicBoolean(false);
     private final transient QueuedMessageTracker queuedMessages;
     private final transient PermissionResultView permissionView;
-
-    /** Sweep cadence for releasing expired cached session snapshots. */
-    private static final int THREAD_CACHE_SWEEP_MS = 60_000;
 
     /** Applies scroll-speed changes to the open thread without a reload. */
     private final PreferenceChangeListener scrollSpeedListener = evt -> {
@@ -132,10 +130,6 @@ public class ChatThreadPanel extends JPanel {
      *  half-drawn history (order correctness). */
     private volatile boolean loadRenderInProgress = false;
     private volatile boolean sessionLoading = false;
-    private long cachedRestoreGeneration;
-    private boolean cachedRestoreInFlight;
-    /** Invoked on the EDT when off-EDT cached snapshot decode fails so the caller can fall back to full load. */
-    private transient Consumer<String> cachedRestoreFailureHandler;
     /** Thread content the dismissable harness chooser replaced; Close puts it back. */
     private transient Component[] onboardingStash;
 
@@ -148,10 +142,6 @@ public class ChatThreadPanel extends JPanel {
     private final transient Map<String, SessionLoadBuffer> pendingBuffersBySession = new ConcurrentHashMap<>();
     /** Seen message IDs during loading, for stale-pin cleanup in flushSessionBuffer(). */
     private final transient Map<String, Set<String>> seenMessageIdsBySession = new ConcurrentHashMap<>();
-    /** Short-lived (4-minute) cache of detached chat components for switched-away sessions (EDT only). */
-    private transient SessionThreadCache threadCache = new SessionThreadCache();
-    /** Periodic EDT sweep that drops expired thread cache entries so detached bubbles can be GC'd. */
-    private final Timer threadCacheSweepTimer;
 
     // --- Message spacing ---
     /** Tight within one speaker's run, open across a speaker change. */
@@ -209,6 +199,7 @@ public class ChatThreadPanel extends JPanel {
         scrollController = new ScrollController(scrollPane, this, layeredPane);
         permissionView = new PermissionResultView(messagesContainer,
                 () -> scrollController.scrollToBottom(true));
+        cachedThreads = new CachedThreadRestorer(new CacheHost(), permissionView);
         // Following a stream must stop the moment the user scrolls away.
         scrollController.setUserScrollListener(() -> followStreamBottom = false);
         messageTrimmer = new MessageTrimmer(messagesContainer, scrollController);
@@ -280,14 +271,6 @@ public class ChatThreadPanel extends JPanel {
             }
         });
         flushTimer.setRepeats(false);
-
-        threadCacheSweepTimer = new Timer(THREAD_CACHE_SWEEP_MS, e -> {
-            threadCache.evictExpired();
-            if (threadCache.isEmpty()) {
-                ((Timer) e.getSource()).stop();
-            }
-        });
-        threadCacheSweepTimer.setRepeats(true);
     }
 
     public void setScrollBlocker(BooleanSupplier scrollBlocker) {
@@ -373,7 +356,7 @@ public class ChatThreadPanel extends JPanel {
     private static final int MESSAGE_DRAIN_BATCH_SIZE = 2;
     // Max pre-warmed bubbles rendered per EDT tick during a session load, keeping
     // the IDE responsive while avoiding excessive EDT round-trips.
-    private static final int LOAD_RENDER_BATCH_SIZE = 4;
+    static final int LOAD_RENDER_BATCH_SIZE = 4;
     // How many user turns back (from the tail) blank-bubble cleanup inspects
     // after a session load. Blanks can precede the last user turn in loaded
     // history, but we bound the scan to recent turns instead of sweeping the
@@ -1175,9 +1158,7 @@ public class ChatThreadPanel extends JPanel {
         // Force full re-layout after a hide/show cycle; the component hierarchy
         // may be stale because removeNotify() tears down listeners and timers,
         // leaving the panel blank until the user manually resizes or reopens.
-        if (!threadCache.isEmpty() && !threadCacheSweepTimer.isRunning()) {
-            threadCacheSweepTimer.start();
-        }
+        cachedThreads.onAddNotify();
         revalidate();
         repaint();
         SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
@@ -1187,9 +1168,7 @@ public class ChatThreadPanel extends JPanel {
     public void removeNotify() {
         PlatformBridge.prefStoreSafe().removeChangeListener(scrollSpeedListener);
         viewportBubbleFinalizer.stopTimer();
-        threadCacheSweepTimer.stop();
-        threadCache.clear();
-        cancelCachedRestoreIfInFlight();
+        cachedThreads.onRemoveNotify();
         // Finalize ALL in-flight streaming bubbles before tearing down —
         // otherwise non-active streaming bubbles (interrupted by tool/thought
         // chunks that reset activeStreamBubble, or late SSE deltas) stay as
@@ -1263,7 +1242,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     public void setCachedRestoreFailureHandler(Consumer<String> handler) {
-        this.cachedRestoreFailureHandler = handler;
+        cachedThreads.setFailureHandler(handler);
     }
 
     /**
@@ -1274,44 +1253,12 @@ public class ChatThreadPanel extends JPanel {
      * @return {@code true} if the current thread was cached
      */
     public boolean cacheCurrentThread(long serverGeneration) {
-        if (currentSessionId == null || sessionLoading || loadRenderInProgress
-                || !messageQueue.isEmpty() || !pendingBuffersBySession.isEmpty()
-                || !queuedMessages.isEmpty()) {
-            return false;
-        }
-        if (Boolean.TRUE.equals(messagesContainer.getClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER))) {
-            return false;
-        }
-        Component[] initial = messagesContainer.getComponents();
-        if (!hasCacheableChatContent(initial)) {
-            return false;
-        }
-        stopStreaming();
-        streamingCoordinator.cleanup();
-        flushTimer.stop();
-        Component[] content = messagesContainer.getComponents();
-        if (!hasCacheableChatContent(content)) {
-            return false;
-        }
-        List<SessionThreadCache.CachedEntry> entries = captureThreadEntries(content);
-        if (entries.isEmpty()) {
-            return false;
-        }
-        boolean stored = threadCache.put(currentSessionId,
-                new SessionThreadCache.ThreadSnapshot(entries), serverGeneration);
-        if (stored && isDisplayable() && !threadCacheSweepTimer.isRunning()) {
-            threadCacheSweepTimer.start();
-        }
-        return stored;
+        return cachedThreads.cacheCurrentThread(serverGeneration);
     }
 
     /** Returns {@code true} when an unexpired cached thread exists for {@code sessionId} and {@code serverGeneration}. */
     public boolean hasCachedThread(String sessionId, long serverGeneration) {
-        boolean valid = threadCache.hasValid(sessionId, serverGeneration);
-        if (threadCache.isEmpty()) {
-            threadCacheSweepTimer.stop();
-        }
-        return valid;
+        return cachedThreads.hasCachedThread(sessionId, serverGeneration);
     }
 
     /**
@@ -1321,167 +1268,11 @@ public class ChatThreadPanel extends JPanel {
      * @return {@code true} if the session was restored from cache
      */
     public boolean restoreCachedThread(String sessionId, long serverGeneration) {
-        SessionThreadCache.TakenEntry taken = threadCache.takeRaw(sessionId, serverGeneration);
-        if (taken == null) {
-            if (threadCache.isEmpty()) {
-                threadCacheSweepTimer.stop();
-            }
-            return false;
-        }
-        if (threadCache.isEmpty()) {
-            threadCacheSweepTimer.stop();
-        }
-
-        flushTimer.stop();
-        streamingCoordinator.cleanup();
-        messageQueue.clear();
-        stopStreaming();
-
-        final long restoreGen = ++cachedRestoreGeneration;
-        cachedRestoreInFlight = true;
-        loadRenderInProgress = true;
-        sessionLoading = false;
-        currentSessionId = sessionId;
-
-        if (taken.pendingSnapshot() != null) {
-            swapContainerForCachedRestore();
-            renderRestoredInChunks(taken.pendingSnapshot().entries(), sessionId, restoreGen);
-        } else {
-            threadCache.decodeAsync(taken.compressedPayload()).whenComplete((snapshot, ex) ->
-                    SwingUtilities.invokeLater(() -> {
-                        if (restoreGen != cachedRestoreGeneration) {
-                            return;
-                        }
-                        if (ex != null || snapshot == null) {
-                            cachedRestoreInFlight = false;
-                            isBatchMode = false;
-                            loadRenderInProgress = false;
-                            loadingBar.hideBar();
-                            Consumer<String> failureHandler = cachedRestoreFailureHandler;
-                            if (failureHandler != null) {
-                                failureHandler.accept(sessionId);
-                            }
-                            return;
-                        }
-                        swapContainerForCachedRestore();
-                        renderRestoredInChunks(snapshot.entries(), sessionId, restoreGen);
-                    }));
-        }
-        return true;
-    }
-
-    private void swapContainerForCachedRestore() {
-        pendingBuffersBySession.clear();
-        seenMessageIdsBySession.clear();
-        viewportBubbleFinalizer.clear();
-        isBatchMode = true;
-        followStreamBottom = false;
-        onboardingStash = null;
-        queuedMessages.discard();
-        lastUserTimestamp = -1L;
-
-        messagesContainer.removeAll();
-        messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
-        scrollController.unfixAllMouseWheel();
-
-        sessionStartCard = null;
-        cachedMessages = null;
-    }
-
-    private void renderRestoredInChunks(List<SessionThreadCache.CachedEntry> entries,
-                                        String sessionId,
-                                        long restoreGen) {
-        if (restoreGen != cachedRestoreGeneration) {
-            return;
-        }
-        final int[] offset = {0};
-        final Runnable[] chunk = new Runnable[1];
-        chunk[0] = () -> {
-            if (restoreGen != cachedRestoreGeneration) {
-                return;
-            }
-            int end = Math.min(offset[0] + LOAD_RENDER_BATCH_SIZE, entries.size());
-            for (; offset[0] < end; offset[0]++) {
-                try {
-                    restoreCachedEntry(entries.get(offset[0]));
-                } catch (Exception ex) {
-                    LOG.warn("Error restoring cached entry: {0}", ExceptionUtils.getMessage(ex));
-                }
-            }
-            if (offset[0] < entries.size()) {
-                SwingUtilities.invokeLater(chunk[0]);
-            } else {
-                finishCachedRestore(sessionId);
-            }
-        };
-        chunk[0].run();
-    }
-
-    private void finishCachedRestore(String sessionId) {
-        TypeFilterApplier.applyVisibilityNow(messagesContainer);
-        isBatchMode = false;
-        cachedRestoreInFlight = false;
-        if (!keepOlderMessages) {
-            trimMessages();
-        }
-        // Restored snapshots are trimmed/partial views, not a full server replay:
-        // drop generated IDs added during reconstruction so onSessionLoaded ->
-        // flushSessionBuffer -> retainActivePins never prunes stored pins.
-        seenMessageIdsBySession.remove(sessionId);
-        loadingBar.hideBar();
-        messagesContainer.revalidate();
-        messagesContainer.repaint();
-        scrollController.scrollToBottom(true);
-        loadRenderInProgress = false;
-        SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
-        if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
-            SwingUtilities.invokeLater(this::drainMessageQueue);
-        }
-    }
-
-    private void cancelCachedRestoreIfInFlight() {
-        cachedRestoreGeneration++;
-        if (cachedRestoreInFlight) {
-            cachedRestoreInFlight = false;
-            isBatchMode = false;
-            loadRenderInProgress = false;
-        }
+        return cachedThreads.restoreCachedThread(sessionId, serverGeneration);
     }
 
     boolean isLoadRenderInProgressForTest() {
         return loadRenderInProgress;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<SessionThreadCache.CachedEntry> captureThreadEntries(Component[] components) {
-        List<SessionThreadCache.CachedEntry> entries = new ArrayList<>(components.length);
-        for (Component c : components) {
-            if (c instanceof StartupInfoBubble card) {
-                entries.add(SessionThreadCache.CachedEntry.startupCard(card.toSnapshot()));
-            } else if (c instanceof MessageBubble bubble) {
-                List<CollapsibleToolPane.ToolSegment> segments =
-                        (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
-                if (segments != null && !segments.isEmpty()) {
-                    entries.add(SessionThreadCache.CachedEntry.combinedActivity(
-                            segments, bubble.isCompositeExpanded()));
-                } else {
-                    entries.add(SessionThreadCache.CachedEntry.message(
-                            bubble.getMessageType(),
-                            bubble.getRawText(),
-                            bubble.getMessageId(),
-                            bubble.isGeneratedMessageId(),
-                            bubble.getToolTitle(),
-                            bubble.getSeverity()));
-                }
-            } else {
-                PermissionResultView.PermissionSnapshot perm = permissionView.snapshot(c);
-                if (perm != null) {
-                    entries.add(SessionThreadCache.CachedEntry.permission(
-                            perm.text(), perm.allowed(), perm.count()));
-                }
-            }
-        }
-        return entries;
     }
 
     private void restoreCachedEntry(SessionThreadCache.CachedEntry entry) {
@@ -1551,16 +1342,12 @@ public class ChatThreadPanel extends JPanel {
 
     /** Evicts a single session from the thread cache (e.g. on explicit reload). EDT only. */
     public void evictCachedThread(String sessionId) {
-        threadCache.evict(sessionId);
-        if (threadCache.isEmpty()) {
-            threadCacheSweepTimer.stop();
-        }
+        cachedThreads.evictCachedThread(sessionId);
     }
 
     /** Clears all cached session threads. EDT only. */
     public void clearCachedThreads() {
-        threadCache.clear();
-        threadCacheSweepTimer.stop();
+        cachedThreads.clearCachedThreads();
     }
 
     static boolean hasCacheableChatContent(Component[] components) {
@@ -1683,7 +1470,7 @@ public class ChatThreadPanel extends JPanel {
             // Clear queue/buffers on the EDT: clearing the queue off-EDT and
             // wiping the container a tick later let a racing addMessage()
             // enqueue between the two, leaving ghost bubbles on an empty panel.
-            cancelCachedRestoreIfInFlight();
+            cachedThreads.cancelRestoreIfInFlight();
             messageQueue.clear();
             pendingBuffersBySession.clear();
             seenMessageIdsBySession.clear();
@@ -1787,8 +1574,7 @@ public class ChatThreadPanel extends JPanel {
         // (the drain path restarts it per-message, so this only matters for
         // the load/reload render path).
         flushTimer.stop();
-        cachedRestoreGeneration++;
-        cachedRestoreInFlight = false;
+        cachedThreads.resetRestoreState();
         loadRenderInProgress = true;
         isBatchMode = true;
         if (!toRender.isEmpty()) {
@@ -2124,7 +1910,7 @@ public class ChatThreadPanel extends JPanel {
 
     /** Test seam: replaces the session thread cache (e.g. with a fake-clock cache). */
     void setThreadCacheForTest(SessionThreadCache cache) {
-        this.threadCache = cache;
+        cachedThreads.setCacheForTest(cache);
     }
 
     /** True when a loaded history must draw every {@code agent_message_chunk} in its
@@ -2133,5 +1919,112 @@ public class ChatThreadPanel extends JPanel {
         ProcessControl pc = PlatformBridge.processControl();
         Harness caps = pc != null ? pc.getCapabilities() : null;
         return caps != null && caps.separateBubblesPerReplayChunk();
+    }
+
+    /** Adapts panel state and rendering for {@link CachedThreadRestorer}. */
+    private final class CacheHost implements CachedThreadRestorer.Host {
+
+        @Override
+        public JPanel messagesContainer() {
+            return messagesContainer;
+        }
+
+        @Override
+        public boolean isDisplayable() {
+            return ChatThreadPanel.this.isDisplayable();
+        }
+
+        @Override
+        public String currentSessionId() {
+            return currentSessionId;
+        }
+
+        @Override
+        public boolean canCacheCurrentThread() {
+            if (currentSessionId == null || sessionLoading || loadRenderInProgress
+                    || !messageQueue.isEmpty() || !pendingBuffersBySession.isEmpty()
+                    || !queuedMessages.isEmpty()) {
+                return false;
+            }
+            return !Boolean.TRUE.equals(messagesContainer.getClientProperty(
+                    ScrollablePanel.TRACK_HEIGHT_IF_SHORTER));
+        }
+
+        @Override
+        public void prepareForCacheCapture() {
+            stopStreaming();
+            streamingCoordinator.cleanup();
+            flushTimer.stop();
+        }
+
+        @Override
+        public void beginRestore(String sessionId) {
+            flushTimer.stop();
+            streamingCoordinator.cleanup();
+            messageQueue.clear();
+            stopStreaming();
+            loadRenderInProgress = true;
+            sessionLoading = false;
+            currentSessionId = sessionId;
+        }
+
+        @Override
+        public void restoreFailed() {
+            isBatchMode = false;
+            loadRenderInProgress = false;
+            loadingBar.hideBar();
+        }
+
+        @Override
+        public void swapContainerForCachedRestore() {
+            pendingBuffersBySession.clear();
+            seenMessageIdsBySession.clear();
+            viewportBubbleFinalizer.clear();
+            isBatchMode = true;
+            followStreamBottom = false;
+            onboardingStash = null;
+            queuedMessages.discard();
+            lastUserTimestamp = -1L;
+
+            messagesContainer.removeAll();
+            messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
+            scrollController.unfixAllMouseWheel();
+
+            sessionStartCard = null;
+            cachedMessages = null;
+        }
+
+        @Override
+        public void restoreEntry(SessionThreadCache.CachedEntry entry) {
+            restoreCachedEntry(entry);
+        }
+
+        @Override
+        public void finishRestoredView(String sessionId) {
+            TypeFilterApplier.applyVisibilityNow(messagesContainer);
+            isBatchMode = false;
+            if (!keepOlderMessages) {
+                trimMessages();
+            }
+            // Restored snapshots are trimmed/partial views, not a full server replay:
+            // drop generated IDs added during reconstruction so onSessionLoaded ->
+            // flushSessionBuffer -> retainActivePins never prunes stored pins.
+            seenMessageIdsBySession.remove(sessionId);
+            loadingBar.hideBar();
+            messagesContainer.revalidate();
+            messagesContainer.repaint();
+            scrollController.scrollToBottom(true);
+            loadRenderInProgress = false;
+            SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
+            if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
+                SwingUtilities.invokeLater(ChatThreadPanel.this::drainMessageQueue);
+            }
+        }
+
+        @Override
+        public void cancelRestoreView() {
+            isBatchMode = false;
+            loadRenderInProgress = false;
+        }
     }
 }
