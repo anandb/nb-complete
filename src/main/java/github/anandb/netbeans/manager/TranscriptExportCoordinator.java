@@ -192,15 +192,6 @@ final class TranscriptExportCoordinator {
             StrategyRegistry.invalidateSession(sessionId);
         }
 
-        timerRp.post(() -> {
-            // Cancel the load too: a deadline that only fails the future leaves
-            // the server replaying into the display pipeline and the usage DB.
-            if (transcriptCapture.get() == capture) {
-                abort(new TimeoutException(
-                        "transcript export exceeded capture deadline"));
-            }
-        }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
-
         beginExplicitOp.run();
         CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadFuture = retryCoordinator.withMcpFallback(
                 "session/load (export)",
@@ -238,6 +229,17 @@ final class TranscriptExportCoordinator {
             capture.markResponseReceived();
             waitForQuietDrain(capture);
         });
+
+        // Arm the deadline only after the load has been issued and registered,
+        // or a very short timeout can abort before the raw future exists to cancel.
+        timerRp.post(() -> {
+            // Cancel the load too: a deadline that only fails the future leaves
+            // the server replaying into the display pipeline and the usage DB.
+            if (transcriptCapture.get() == capture) {
+                abort(new TimeoutException(
+                        "transcript export exceeded capture deadline"));
+            }
+        }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
 
         return capture.result().whenComplete((messages, ex) -> endExplicitOp.run());
     }
