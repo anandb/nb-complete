@@ -117,12 +117,12 @@ final class SessionLoadBuffer {
                         appendToEntry(owner, text, pm.toolTitle());
                         return;
                     }
-                    if (ChatThreadPanel.isDotPlaceholder(text)) {
+                    if (MessageMergePolicy.isDotPlaceholder(text)) {
                         return;
                     }
                 }
             }
-        } else if (pm.messageType().isAssistant() && ChatThreadPanel.isDotPlaceholder(text)) {
+        } else if (pm.messageType().isAssistant() && MessageMergePolicy.isDotPlaceholder(text)) {
             return;
         }
 
@@ -150,7 +150,7 @@ final class SessionLoadBuffer {
             return;
         }
         boolean dropAssistant = "assistant".equals(tail.role)
-                && (isBlank(tail.text) || ChatThreadPanel.isDotPlaceholder(tail.text.toString()));
+                && (isBlank(tail.text) || MessageMergePolicy.isDotPlaceholder(tail.text.toString()));
         boolean dropThought = "thought".equals(tail.role) && isBlank(tail.text);
         if (dropAssistant || dropThought) {
             queue.pollLast();
@@ -218,13 +218,13 @@ final class SessionLoadBuffer {
             case "notice" -> false;
             case "tool" -> {
                 String lastTitle = defaultString(tail.toolTitle);
-                yield ChatThreadPanel.canMergeMessages(pm.messageId(), tail.messageId)
+                yield MessageMergePolicy.canMergeMessages(pm.messageId(), tail.messageId)
                         || (pm.toolTitle() != null && pm.toolTitle().equals(lastTitle))
                         || (pm.toolTitle() != null && isBlank(lastTitle));
             }
             case "user" -> true;
             default -> ignoresMessageIdForStreaming
-                    || ChatThreadPanel.canMergeMessages(pm.messageId(), tail.messageId);
+                    || MessageMergePolicy.canMergeMessages(pm.messageId(), tail.messageId);
         };
         if (!canMerge) {
             return false;
@@ -242,7 +242,7 @@ final class SessionLoadBuffer {
             }
             if ("assistant".equals(entry.role) && !entry.startupBanner
                     && entry.messageId != null
-                    && ChatThreadPanel.canMergeMessages(messageId, entry.messageId)) {
+                    && MessageMergePolicy.canMergeMessages(messageId, entry.messageId)) {
                 return entry;
             }
         }
@@ -304,7 +304,7 @@ final class SessionLoadBuffer {
         }
         if ("assistant".equals(entry.role) && !entry.startupBanner && sessionId != null) {
             String fullText = entry.text.toString();
-            if (!isBlank(fullText) && !ChatThreadPanel.isDotPlaceholder(fullText)) {
+            if (!isBlank(fullText) && !MessageMergePolicy.isDotPlaceholder(fullText)) {
                 String generated = MessageIdGenerator.generate(sessionId, fullText);
                 onSeenMessageId.accept(generated);
                 return generated;
@@ -357,7 +357,7 @@ final class SessionLoadBuffer {
         ProcessedMessage toFinalizedMessage() {
             String body = text.toString();
             if (!startupBanner && !compaction) {
-                if ("assistant".equals(role) && (isBlank(body) || ChatThreadPanel.isDotPlaceholder(body))) {
+                if ("assistant".equals(role) && (isBlank(body) || MessageMergePolicy.isDotPlaceholder(body))) {
                     return null;
                 }
                 if ("thought".equals(role) && isBlank(body)) {
