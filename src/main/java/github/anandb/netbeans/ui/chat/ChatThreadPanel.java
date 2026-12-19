@@ -35,7 +35,6 @@ import github.anandb.netbeans.contract.PinnedMessageControl;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageTransformer;
-import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.support.BinaryResolver;
@@ -43,8 +42,6 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.TimingConstants;
-
-import java.util.logging.Level;
 
 import github.anandb.netbeans.ui.permission.PermissionBubble;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -81,6 +78,7 @@ public class ChatThreadPanel extends JPanel {
 
     // --- Message queue ---
     private final ConcurrentLinkedQueue<Runnable> messageQueue = new ConcurrentLinkedQueue<>();
+
     /** CAS-guarded so concurrent addMessage() calls can't double-schedule the drain. */
     private final AtomicBoolean draining = new AtomicBoolean(false);
     private final transient QueuedMessageTracker queuedMessages;
@@ -97,6 +95,7 @@ public class ChatThreadPanel extends JPanel {
     private volatile boolean allBlocksExpanded = false;
     private volatile boolean keepOlderMessages = false;
     private volatile boolean isBatchMode = false;
+
     /** Thread content the dismissable harness chooser replaced; Close puts it back. */
     private transient Component[] onboardingStash;
 
@@ -226,11 +225,12 @@ public class ChatThreadPanel extends JPanel {
             }
         });
         flushTimer.setRepeats(false);
-        messageRenderer = new MessageEntryRenderer(new RenderHost(), messagesContainer, scrollController,
+        messageRenderer = new MessageEntryRenderer(new RenderHost(this), messagesContainer, scrollController,
                 streamingCoordinator, viewportBubbleFinalizer, queuedMessages, permissionView);
-        replayCoordinator = new SessionReplayCoordinator(new ReplayHost(), messagesContainer, loadingBar,
-                scrollController, viewportBubbleFinalizer, messageTransformer);
-        cachedThreads = new CachedThreadRestorer(new CacheHost(), permissionView);
+        replayCoordinator = new SessionReplayCoordinator(new ReplayHost(this, messageRenderer), messagesContainer,
+                loadingBar, scrollController, viewportBubbleFinalizer, messageTransformer);
+        cachedThreads = new CachedThreadRestorer(
+                new CacheHost(this, replayCoordinator, messageRenderer, queuedMessages), permissionView);
     }
 
     public void setScrollBlocker(BooleanSupplier scrollBlocker) {
@@ -342,7 +342,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     /** Ensures {@link #currentSessionId} is populated from SessionControl if needed. */
-    private String ensureCurrentSessionId() {
+    String ensureCurrentSessionId() {
         if (currentSessionId == null) {
             SessionControl sc = PlatformBridge.sessionControl();
             currentSessionId = sc != null ? sc.getCurrentSessionId() : null;
@@ -362,7 +362,7 @@ public class ChatThreadPanel extends JPanel {
         messageRenderer.checkHoveredBubble();
     }
 
-    private void trimMessages() {
+    void trimMessages() {
         messageTrimmer.trim(currentMaxMessages(), keepOlderMessages);
     }
 
@@ -556,6 +556,30 @@ public class ChatThreadPanel extends JPanel {
         return allBlocksExpanded;
     }
 
+    boolean isBatchMode() {
+        return isBatchMode;
+    }
+
+    void setBatchMode(boolean batch) {
+        isBatchMode = batch;
+    }
+
+    void recordSeen(String sessionId, String messageId) {
+        replayCoordinator.recordSeen(sessionId, messageId);
+    }
+
+    void resetCacheRestore() {
+        cachedThreads.resetRestoreState();
+    }
+
+    void stopFlushTimer() {
+        flushTimer.stop();
+    }
+
+    void cleanupStreaming() {
+        streamingCoordinator.cleanup();
+    }
+
     /** Sets the current session ID. Called by SessionLifecycleHandler on session start. */
     public void setSessionId(String sessionId) {
         this.currentSessionId = sessionId;
@@ -652,7 +676,7 @@ public class ChatThreadPanel extends JPanel {
      *  Reads from {@link PluginSettings} so Options-panel edits take effect
      *  immediately without restarting the IDE. The in-process default (100)
      *  is used only when the preference has never been seeded. */
-    private int currentMaxMessages() {
+    int currentMaxMessages() {
         return PluginSettings.getMaxMessages();
     }
 
@@ -661,8 +685,8 @@ public class ChatThreadPanel extends JPanel {
      * rows, preserving pinned items before the cutoff. Activity rows travel with the
      * suffix but never consume the cap.
      */
-    private <T> List<T> tailWithPinned(List<T> items, Function<T, String> idExtractor,
-                                       Function<T, String> roleExtractor) {
+    <T> List<T> tailWithPinned(List<T> items, Function<T, String> idExtractor,
+                               Function<T, String> roleExtractor) {
         int max = currentMaxMessages();
         if (max <= 0 || keepOlderMessages) {
             return items;
@@ -812,257 +836,37 @@ public class ChatThreadPanel extends JPanel {
         cachedThreads.setCacheForTest(cache);
     }
 
-    /** Adapts panel state and rendering for {@link CachedThreadRestorer}. */
-    private final class CacheHost implements CachedThreadRestorer.Host {
-
-        @Override
-        public JPanel messagesContainer() {
-            return messagesContainer;
-        }
-
-        @Override
-        public boolean isDisplayable() {
-            return ChatThreadPanel.this.isDisplayable();
-        }
-
-        @Override
-        public String currentSessionId() {
-            return currentSessionId;
-        }
-
-        @Override
-        public boolean canCacheCurrentThread() {
-            if (currentSessionId == null || replayCoordinator.isSessionLoading()
-                    || replayCoordinator.isLoadRenderInProgress()
-                    || !messageQueue.isEmpty() || replayCoordinator.hasPendingBuffers()
-                    || !queuedMessages.isEmpty()) {
-                return false;
-            }
-            return !Boolean.TRUE.equals(messagesContainer.getClientProperty(
-                    ScrollablePanel.TRACK_HEIGHT_IF_SHORTER));
-        }
-
-        @Override
-        public void prepareForCacheCapture() {
-            stopStreaming();
-            streamingCoordinator.cleanup();
-            flushTimer.stop();
-        }
-
-        @Override
-        public void beginRestore(String sessionId) {
-            flushTimer.stop();
-            streamingCoordinator.cleanup();
-            messageQueue.clear();
-            stopStreaming();
-            replayCoordinator.startCachedRestore();
-            currentSessionId = sessionId;
-        }
-
-        @Override
-        public void restoreFailed() {
-            isBatchMode = false;
-            replayCoordinator.failCachedRestore();
-            loadingBar.hideBar();
-        }
-
-        @Override
-        public void swapContainerForCachedRestore() {
-            replayCoordinator.clearBuffers();
-            viewportBubbleFinalizer.clear();
-            isBatchMode = true;
-            messageRenderer.resetFollowStreamBottom();
-            onboardingStash = null;
-            queuedMessages.discard();
-            messageRenderer.resetLastUserTimestamp();
-
-            messagesContainer.removeAll();
-            messagesContainer.putClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER, null);
-            scrollController.unfixAllMouseWheel();
-
-            messageRenderer.clearStartupCard();
-            replayCoordinator.clearCachedMessages();
-        }
-
-        @Override
-        public void restoreEntry(SessionThreadCache.CachedEntry entry) {
-            messageRenderer.restoreCachedEntry(entry);
-        }
-
-        @Override
-        public void finishRestoredView(String sessionId) {
-            TypeFilterApplier.applyVisibilityNow(messagesContainer);
-            isBatchMode = false;
-            if (!keepOlderMessages) {
-                trimMessages();
-            }
-            // Restored snapshots are trimmed/partial views, not a full server replay:
-            // drop generated IDs added during reconstruction so onSessionLoaded ->
-            // flushSessionBuffer -> retainActivePins never prunes stored pins.
-            replayCoordinator.removeSeen(sessionId);
-            loadingBar.hideBar();
-            messagesContainer.revalidate();
-            messagesContainer.repaint();
-            scrollController.scrollToBottom(true);
-            replayCoordinator.finishCachedRestore();
-            SwingUtilities.invokeLater(viewportBubbleFinalizer::recheck);
-            drainMessageQueueIfIdle();
-        }
-
-        @Override
-        public void cancelRestoreView() {
-            isBatchMode = false;
-            replayCoordinator.cancelCachedRestore();
-        }
+    boolean isMessageQueueEmpty() {
+        return messageQueue.isEmpty();
     }
 
-    private void drainMessageQueueIfIdle() {
+    void clearMessageQueue() {
+        messageQueue.clear();
+    }
+
+    void clearOnboardingStash() {
+        onboardingStash = null;
+    }
+
+    void clearViewportBubbleFinalizer() {
+        viewportBubbleFinalizer.clear();
+    }
+
+    void hideLoadingBar() {
+        loadingBar.hideBar();
+    }
+
+    void unfixAllMouseWheel() {
+        scrollController.unfixAllMouseWheel();
+    }
+
+    void recheckViewportFinalizer() {
+        viewportBubbleFinalizer.recheck();
+    }
+
+    void drainMessageQueueIfIdle() {
         if (!messageQueue.isEmpty() && draining.compareAndSet(false, true)) {
             SwingUtilities.invokeLater(this::drainMessageQueue);
-        }
-    }
-
-    /** Adapts panel state and rendering for {@link SessionReplayCoordinator}. */
-    private final class ReplayHost implements SessionReplayCoordinator.Host {
-
-        @Override
-        public String ensureCurrentSessionId() {
-            return ChatThreadPanel.this.ensureCurrentSessionId();
-        }
-
-        @Override
-        public String currentSessionId() {
-            return currentSessionId;
-        }
-
-        @Override
-        public SessionLoadBuffer createLoadBuffer(String sessionId, Consumer<String> onSeen) {
-            int cap = keepOlderMessages ? 0 : currentMaxMessages();
-            PinnedMessageControl pinStore = PlatformBridge.serviceSafe(PinnedMessageControl.class);
-            return new SessionLoadBuffer(
-                    sessionId,
-                    cap,
-                    messageRenderer.ignoresMessageIdForStreaming(),
-                    messageRenderer.separateBubblesPerReplayChunk(),
-                    id -> pinStore != null && pinStore.isPinned(sessionId, id),
-                    onSeen);
-        }
-
-        @Override
-        public List<Message> tailWithPinned(List<Message> messages) {
-            return ChatThreadPanel.this.tailWithPinned(messages, Message::id, Message::type);
-        }
-
-        @Override
-        public void setBatchMode(boolean batch) {
-            isBatchMode = batch;
-        }
-
-        @Override
-        public void resetCacheRestore() {
-            cachedThreads.resetRestoreState();
-        }
-
-        @Override
-        public void stopFlushTimer() {
-            flushTimer.stop();
-        }
-
-        @Override
-        public void restartFlushTimer() {
-            ChatThreadPanel.this.restartFlushTimer();
-        }
-
-        @Override
-        public StartupInfoBubble currentStartupCard() {
-            return messageRenderer.currentStartupCard();
-        }
-
-        @Override
-        public void addStartupInfoBubble(String text, boolean wasAtBottom) {
-            messageRenderer.addStartupInfoBubble(text, wasAtBottom);
-        }
-
-        @Override
-        public void renderCompactionEntry(ProcessedMessage pm) {
-            messageRenderer.renderCompactionEntry(pm);
-        }
-
-        @Override
-        public void processMessageSections(ProcessedMessage pm, String text, String role,
-                boolean wasAtBottom, boolean replayRender) {
-            messageRenderer.processMessageSections(pm, text, role, wasAtBottom, replayRender);
-        }
-
-        @Override
-        public void addSingleBubble(MessageType type, String text, String messageId, String toolTitle,
-                boolean streaming, boolean wasAtBottom, Level severity) {
-            messageRenderer.addSingleBubble(type, text, messageId, toolTitle, streaming,
-                    wasAtBottom, severity);
-        }
-
-        @Override
-        public void trimMessages() {
-            ChatThreadPanel.this.trimMessages();
-        }
-
-        @Override
-        public void removeBlankBubbles(int recentTurns, boolean wasAtBottom) {
-            messageRenderer.removeBlankBubbles(recentTurns, wasAtBottom);
-        }
-
-        @Override
-        public void assignMissingMessageIds() {
-            messageRenderer.assignMissingMessageIds();
-        }
-
-        @Override
-        public void drainMessageQueueIfIdle() {
-            ChatThreadPanel.this.drainMessageQueueIfIdle();
-        }
-
-        @Override
-        public void stopStreaming() {
-            messageRenderer.stopStreaming();
-        }
-
-        @Override
-        public void cleanupStreaming() {
-            streamingCoordinator.cleanup();
-        }
-
-        @Override
-        public void resetLastUserTimestamp() {
-            messageRenderer.resetLastUserTimestamp();
-        }
-    }
-
-    /** Adapts panel state for {@link MessageEntryRenderer}. */
-    private final class RenderHost implements MessageEntryRenderer.Host {
-
-        @Override
-        public boolean isBatchMode() {
-            return isBatchMode;
-        }
-
-        @Override
-        public boolean isAllBlocksExpanded() {
-            return allBlocksExpanded;
-        }
-
-        @Override
-        public String ensureCurrentSessionId() {
-            return ChatThreadPanel.this.ensureCurrentSessionId();
-        }
-
-        @Override
-        public void recordSeen(String sessionId, String messageId) {
-            replayCoordinator.recordSeen(sessionId, messageId);
-        }
-
-        @Override
-        public void trimMessages() {
-            ChatThreadPanel.this.trimMessages();
         }
     }
 }
