@@ -39,10 +39,10 @@ import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.chat.PlanPanel;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
-import github.anandb.netbeans.ui.assistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.assistant.ChatLayoutBuilder;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.platform.AssistantUiBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.ProcessService;
 import github.anandb.netbeans.ui.platform.ProjectContext;
@@ -59,6 +59,7 @@ public class SessionLifecycleHandler implements SessionListener {
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
     private final ProjectContext projectContext = PlatformBridge.projectContextSafe();
     private final ProcessService processService = PlatformBridge.processServiceSafe();
+    private final AssistantUiBridge assistantUiBridge = AssistantUiBridge.get();
 
     private static final Logger LOG = Logger.from(SessionLifecycleHandler.class);
     /** How long a harness status notice stays on the status label when idle. */
@@ -462,7 +463,9 @@ public class SessionLifecycleHandler implements SessionListener {
                         }
                     }
                     chatPanel.addMessage(msg);
-                    MiniAssistantDialog.getInstance().onStreamUpdate(msg);
+                    if (assistantUiBridge != null) {
+                        assistantUiBridge.onStreamUpdate(msg);
+                    }
                 });
             }
 

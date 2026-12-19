@@ -92,6 +92,7 @@ import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
+import github.anandb.netbeans.ui.platform.AssistantUiBridge;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.export.HtmlConversationExporter;
 import github.anandb.netbeans.ui.export.ConversationExporter;
@@ -134,6 +135,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private static final RequestProcessor IO_RP = new RequestProcessor("ACP-AssistantIO", 2);
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
     private final ProjectContext projectContext = PlatformBridge.projectContextSafe();
+    private final AssistantUiBridge assistantUiBridge = AssistantUiBridge.get();
     private final ChatThreadPanel chatPanel;
     private final PlaceholderTextArea inputArea;
     private final JButton sendBtn;
@@ -241,7 +243,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                 processing -> {
                     this.processing = processing;
                     configPanelController.setProcessing(processing);
-                    MiniAssistantDialog.getInstance().onProcessingChanged(processing);
+                    if (assistantUiBridge != null) {
+                        assistantUiBridge.onProcessingChanged(processing);
+                    }
                     // updateNewSessionBtnState() gates on !processing but is
                     // otherwise only refreshed on session/project changes — a
                     // refresh firing mid-turn disables the button and nothing
@@ -476,7 +480,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         inputHandler = new InputHandler(inputArea, autocompleteManager, messageSender, messageHistory);
 
         permissionPanel = layoutBuilder.getPermissionPanel();
-        permissionDialogManager = new PermissionDialogManager(chatPanel, permissionPanel);
+        permissionDialogManager = new PermissionDialogManager(chatPanel, permissionPanel,
+                this::activateAssistant);
         permissionPanel.setOnResult(permissionDialogManager::addResultToChat);
         // While a permission request awaits a decision, block new sends (keep the input
         // text) and buzz the panel to draw attention — never supersede the request.
@@ -767,6 +772,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         if (permissionDialogManager != null) {
             permissionDialogManager.buzzPermissionPanel();
         }
+    }
+
+    /** Activates this sidebar for permission and elicitation prompts. */
+    private void activateAssistant() {
+        requestActive();
+        toFront();
     }
 
     /** Answers permission requests already pending when break mode is armed: the one on
@@ -1474,20 +1485,14 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     @Override
     public void handlePermissionRequest(String sessionId, JsonNode params, CompletableFuture<String> response) {
         permissionDialogManager.handlePermissionRequest(sessionId, params, response,
-            () -> {
-                requestActive();
-                toFront();
-            });
+                this::activateAssistant);
     }
 
     @Override
     public void handleElicitationRequest(ElicitationRequest request,
             CompletableFuture<ElicitationOutcome> response) {
         permissionDialogManager.handleElicitationRequest(request, response,
-            () -> {
-                requestActive();
-                toFront();
-            });
+                this::activateAssistant);
     }
 
     @Override

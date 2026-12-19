@@ -127,7 +127,7 @@ class PermissionDialogManagerTest {
             return null;
         }).when(chatPanelMock).addPermissionResult(anyString(), anyBoolean(), any());
 
-        manager = new PermissionDialogManager(chatPanelMock, createPanelMock());
+        manager = new PermissionDialogManager(chatPanelMock, createPanelMock(), () -> { });
         // Override the sessionService field
         Field svcField = PermissionDialogManager.class.getDeclaredField("sessionService");
         svcField.setAccessible(true);
@@ -145,6 +145,17 @@ class PermissionDialogManagerTest {
     @AfterEach
     void disableBreakMode() {
         PermissionAutoAllow.setEnabled(false);
+    }
+
+    @Test
+    void buzzPermissionPanelUsesInjectedActivateCallback() {
+        AtomicBoolean activated = new AtomicBoolean(false);
+        PermissionDialogManager withCallback = new PermissionDialogManager(
+                mock(ChatThreadPanel.class), permissionPanelMock, () -> activated.set(true));
+
+        withCallback.buzzPermissionPanel();
+
+        assertTrue(activated.get());
     }
 
     // ===================================================================

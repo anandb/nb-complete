@@ -23,7 +23,6 @@ import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.chat.ChatThreadPanel;
-import github.anandb.netbeans.ui.assistant.AssistantTopComponent;
 import github.anandb.netbeans.ui.assistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
@@ -40,6 +39,7 @@ public final class PermissionDialogManager {
 
     private final ChatThreadPanel chatPanel;
     private final PermissionRequestPanel permissionPanel;
+    private final Runnable activateAssistant;
 
     record PendingRequest(Runnable task, CompletableFuture<String> response,
             JsonNode options, String sessionId,
@@ -78,9 +78,11 @@ public final class PermissionDialogManager {
      *  requests that belong to a turn already superseded by a newer message. */
     private final AtomicLong permissionEpoch = new AtomicLong(0);
 
-    public PermissionDialogManager(ChatThreadPanel chatPanel, PermissionRequestPanel permissionPanel) {
+    public PermissionDialogManager(ChatThreadPanel chatPanel, PermissionRequestPanel permissionPanel,
+            Runnable activateAssistant) {
         this.chatPanel = chatPanel;
         this.permissionPanel = permissionPanel;
+        this.activateAssistant = activateAssistant;
     }
 
     public long currentEpoch() {
@@ -117,10 +119,8 @@ public final class PermissionDialogManager {
             permissionPanel.resurface();
         }
         permissionPanel.buzz();
-        AssistantTopComponent top = AssistantTopComponent.findInstance();
-        if (top != null) {
-            top.requestActive();
-            top.toFront();
+        if (activateAssistant != null) {
+            activateAssistant.run();
         }
     }
 

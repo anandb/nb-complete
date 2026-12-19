@@ -36,11 +36,11 @@ import org.openide.util.NbBundle;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.awt.HtmlBrowser;
-import org.openide.util.Lookup;
 import org.netbeans.api.project.Project;
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 // DSL-LEAF: keep imperative, wrap via UI.of(...) — HTML Document reuse via
 // doc.remove()+kit.read(); non-declarative layout-tree-avoidance logic.
@@ -408,7 +408,7 @@ public class FitEditorPane extends JTextPane {
     }
 
     private static boolean isInOpenProject(File file) throws IOException {
-        ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
+        ProjectQuery projectQuery = PlatformBridge.serviceSafe(ProjectQuery.class);
         Project[] projects = projectQuery == null ? new Project[0] : projectQuery.getAllOpenProjects();
         String target = file.getCanonicalPath();
         for (Project project : projects) {
