@@ -125,7 +125,7 @@ final class SessionCatalog {
                 // `_meta` instead of a top-level parentID; lift it so descendants resolve.
                 String metaParent = metaParentId(sessionsNode.get(i));
                 if (s.parentID() == null && metaParent != null) {
-                    s = new Session(s.id(), s.title(), s.cwd(), s.directory(), metaParent,
+                    s = new Session(s.id(), s.title(), s.cwd(), metaParent,
                                     s.updatedAt(), s.mcpServers(), s.configOptions(),
                                     s.models(), s.modes());
                 }
@@ -133,7 +133,7 @@ final class SessionCatalog {
                 if (s.effectiveDirectory() == null) {
                     // Preserve models/modes — session/load has no configOptions for
                     // Hermes-style agents and falls back to this cached session.
-                    resolved = new Session(s.id(), s.title(), directory, directory,
+                    resolved = new Session(s.id(), s.title(), directory,
                                            s.parentID(), s.updatedAt(), s.mcpServers(),
                                            s.configOptions(), s.models(), s.modes());
                 }
@@ -141,8 +141,7 @@ final class SessionCatalog {
                 // shows the GUID instead of null.
                 if (isBlank(resolved.title())) {
                     resolved = new Session(resolved.id(), resolved.id(),
-                            resolved.cwd(), resolved.directory(),
-                            resolved.parentID(), resolved.updatedAt(),
+                            resolved.cwd(), resolved.parentID(), resolved.updatedAt(),
                             resolved.mcpServers(), resolved.configOptions(),
                             resolved.models(), resolved.modes());
                 }

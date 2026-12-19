@@ -554,7 +554,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         // Preserve models/modes — Hermes reports them in session/new
                         // and sends no title, so this branch always ran for it.
                         if (StringUtils.isBlank(s.title())) {
-                            s = new Session(s.id(), s.id(), s.cwd(), s.directory(),
+                            s = new Session(s.id(), s.id(), s.cwd(),
                                     s.parentID(), s.updatedAt(), s.mcpServers(),
                                     s.configOptions(), s.models(), s.modes());
                             LOG.info("session/new: using sessionId as title");
@@ -564,7 +564,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         if (responseDir == null || !finalCwd.equals(ProjectPaths.nativeForm(responseDir))) {
                             LOG.fine("session/new: using requested cwd {0} instead of server cwd {1}",
                                     finalCwd, responseDir);
-                            s = new Session(s.id(), s.title(), finalCwd, finalCwd,
+                            s = new Session(s.id(), s.title(), finalCwd,
                                     s.parentID(), s.updatedAt(), s.mcpServers(),
                                     s.configOptions(), s.models(), s.modes());
                         }
@@ -1197,9 +1197,9 @@ public class SessionManager implements SessionQuery, SessionControl,
             return;
         }
         Session updated = cached == null
-                ? new Session(sessionId, sessionId, directory, directory, null, null,
+                ? new Session(sessionId, sessionId, directory, null, null,
                         null, null, null, null)
-                : new Session(cached.id(), cached.title(), directory, directory,
+                : new Session(cached.id(), cached.title(), directory,
                         cached.parentID(), cached.updatedAt(), cached.mcpServers(),
                         cached.configOptions(), cached.models(), cached.modes());
         cacheManager.cacheSession(updated);
@@ -1366,7 +1366,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // Update the cached session title so in-memory state is consistent
         Session s = cacheManager.getCachedSession(sessionId);
         if (s != null) {
-            Session updated = new Session(s.id(), newTitle, s.cwd(), s.directory(),
+            Session updated = new Session(s.id(), newTitle, s.cwd(),
                     s.parentID(), s.updatedAt(), s.mcpServers(), s.configOptions(),
                     s.models(), s.modes());
             cacheManager.cacheSession(updated);
@@ -1460,7 +1460,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         } catch (Exception e) {
             LOG.fine("Fork response is not a session: {0}", ExceptionUtils.getMessage(e));
         }
-        Session forked = new Session(forkedId, title, directory, directory, parentId,
+        Session forked = new Session(forkedId, title, directory, parentId,
                 reported != null ? reported.updatedAt() : null,
                 reported != null ? reported.mcpServers() : null,
                 reported != null ? reported.configOptions() : null,
@@ -1473,7 +1473,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     /** Cached working directory for a session, or null when the cache has no entry. */
     private String cachedSessionCwd(String sessionId) {
         Session cached = cacheManager.getCachedSession(sessionId);
-        return cached != null ? cached.cwd() != null ? cached.cwd() : cached.directory() : null;
+        return cached != null ? cached.cwd() : null;
     }
 
     @Override
@@ -1537,7 +1537,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             }
             Session cached = cacheManager.getCachedSession(sessionId);
             if (cached != null) {
-                Session moved = new Session(cached.id(), cached.title(), directory, directory,
+                Session moved = new Session(cached.id(), cached.title(), directory,
                         cached.parentID(), cached.updatedAt(), cached.mcpServers(),
                         cached.configOptions(), cached.models(), cached.modes());
                 cacheManager.cacheSession(moved);

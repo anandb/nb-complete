@@ -113,7 +113,7 @@ class SessionDropdownHandlerTest {
 
     private static SessionItem item(String id) {
         Session session = new Session(id, "Session " + id, "/tmp/" + id,
-                null, null, "2026-01-01T00:00:00Z", null, null, null, null);
+                null, "2026-01-01T00:00:00Z", null, null, null, null);
         return new SessionItem(session, "Session " + id);
     }
 

@@ -13,21 +13,29 @@ class SessionTest {
 
     @Test
     void testSessionCreation() {
-        Session session = new Session("id123", "Title", "/path/to/cwd", "/path/to/dir",
+        Session session = new Session("id123", "Title", "/path/to/cwd",
                 null, null, null, null, null, null);
         assertEquals("id123", session.id());
         assertEquals("Title", session.title());
         assertEquals("/path/to/cwd", session.cwd());
-        assertEquals("/path/to/dir", session.directory());
+        assertEquals("/path/to/cwd", session.effectiveDirectory());
     }
 
     @Test
-    void testEffectiveDirectory() {
-        Session sessionWithCwd = new Session("1", "T", "/some/cwd", null, null, null, null, null, null, null);
-        assertEquals("/some/cwd", sessionWithCwd.effectiveDirectory());
+    void directoryAliasDeserializesIntoEffectiveDirectory() throws Exception {
+        Session session = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"sessionId\":\"1\",\"title\":\"T\",\"directory\":\"/some/dir\"}",
+                Session.class);
+        assertEquals("/some/dir", session.cwd());
+        assertEquals("/some/dir", session.effectiveDirectory());
+    }
 
-        Session sessionWithDir = new Session("2", "T", null, "/some/dir", null, null, null, null, null, null);
-        assertEquals("/some/dir", sessionWithDir.effectiveDirectory());
+    @Test
+    void cwdWinsWhenPayloadHasBothCwdAndDirectory() throws Exception {
+        Session session = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"sessionId\":\"1\",\"title\":\"T\",\"cwd\":\"/cwd\",\"directory\":\"/dir\"}",
+                Session.class);
+        assertEquals("/cwd", session.cwd());
     }
 
     @Test
@@ -95,18 +103,18 @@ class SessionTest {
     @Test
     void projectNameUsesTheEffectiveDirectory() {
         assertEquals("proj", new Session("1", "T", "/work/proj", null, null, null,
-                null, null, null, null).projectName());
-        assertEquals("proj", new Session("2", "T", null, "/work/proj/", null, null,
-                null, null, null, null).projectName());
-        assertNull(new Session("3", "T", null, " ", null, null, null, null, null, null)
+                null, null, null).projectName());
+        assertEquals("proj", new Session("2", "T", "/work/proj/", null, null, null,
+                null, null, null).projectName());
+        assertNull(new Session("3", "T", " ", null, null, null, null, null, null)
                 .projectName());
-        assertNull(new Session("4", "T", null, null, null, null, null, null, null, null)
+        assertNull(new Session("4", "T", null, null, null, null, null, null, null)
                 .projectName());
     }
 
     @Test
     void withModelsAndModesKeepsSessionIdentity() {
-        Session session = new Session("id", "Title", "/cwd", "/dir", "parent", "now",
+        Session session = new Session("id", "Title", "/cwd", "parent", "now",
                 null, null, null, null);
         ModelsInfo models = new ModelsInfo(List.of(), "model-1");
         ModesInfo modes = new ModesInfo(List.of(), "mode-1");
@@ -116,7 +124,6 @@ class SessionTest {
         assertEquals(session.id(), copy.id());
         assertEquals(session.title(), copy.title());
         assertEquals(session.cwd(), copy.cwd());
-        assertEquals(session.directory(), copy.directory());
         assertEquals(session.parentID(), copy.parentID());
         assertEquals(session.updatedAt(), copy.updatedAt());
         assertEquals(models, copy.models());

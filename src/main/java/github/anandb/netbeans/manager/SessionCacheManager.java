@@ -111,7 +111,7 @@ final class SessionCacheManager {
         if (cached == null || title.equals(cached.title())) {
             return false;
         }
-        Session renamed = new Session(cached.id(), title, cached.cwd(), cached.directory(),
+        Session renamed = new Session(cached.id(), title, cached.cwd(),
                 cached.parentID(), cached.updatedAt(), cached.mcpServers(),
                 cached.configOptions(), cached.models(), cached.modes());
         cacheSession(renamed);

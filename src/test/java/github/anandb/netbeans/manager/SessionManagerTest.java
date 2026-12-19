@@ -236,7 +236,7 @@ class SessionManagerTest {
     void retainSessionsForDirectoriesDropsClosedProjectAndEmptyOpenList() {
         Session open = cachedSession("open", "/p1");
         Session closed = cachedSession("closed", "/p2");
-        Session noCwd = new Session("bare", "bare", null, null, null, null, List.of(), List.of(), null, null);
+        Session noCwd = new Session("bare", "bare", null, null, null, List.of(), List.of(), null, null);
         List<Session> retained = SessionCatalog.retainSessionsForDirectories(
                 List.of(open, closed, noCwd), List.of("/p1"));
         assertEquals(1, retained.size());
@@ -423,7 +423,7 @@ class SessionManagerTest {
     }
 
     private Session cachedSession(String id, String cwd) {
-        return new Session(id, id, cwd, cwd, null, "2026-09-12T00:00:00Z",
+        return new Session(id, id, cwd, null, "2026-09-12T00:00:00Z",
                 List.of(), List.of(), null, null);
     }
 
@@ -614,7 +614,7 @@ class SessionManagerTest {
         // stale. The recorded switch must win, or usage is misattributed.
         when(processManager.sendRequest(eq("session/set_model"), any(), eq(30L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(null));
-        cacheManager().cacheSession(new Session("s1", "s1", "/test/cwd", "/test/cwd", null,
+        cacheManager().cacheSession(new Session("s1", "s1", "/test/cwd", null,
                 "2026-09-12T00:00:00Z", List.of(), List.of(),
                 new ModelsInfo(List.of(), "old-model"), null));
 

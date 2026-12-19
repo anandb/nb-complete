@@ -14,7 +14,6 @@ public record Session(
     @JsonProperty("sessionId") String id,
     String title,
     String cwd,
-    String directory,
     String parentID,
     @JsonProperty("updatedAt") String updatedAt,
     List<Object> mcpServers,
@@ -25,7 +24,8 @@ public record Session(
     /**
      * Deserializes a session from JSON, accepting snake_case aliases for {@code updatedAt}
      * and falling back to {@code createdAt}/{@code created_at} only when {@code updatedAt}
-     * is absent or blank.
+     * is absent or blank. Legacy payloads with {@code directory} use it only when {@code cwd}
+     * is absent.
      */
     @JsonCreator
     public static Session fromJson(
@@ -43,12 +43,13 @@ public record Session(
             @JsonProperty("models") ModelsInfo models,
             @JsonProperty("modes") ModesInfo modes) {
         String effectiveUpdatedAt = !StringUtils.isBlank(updatedAt) ? updatedAt : createdAt;
-        return new Session(id, title, cwd, directory, parentID, effectiveUpdatedAt,
+        String effectiveCwd = cwd != null ? cwd : directory;
+        return new Session(id, title, effectiveCwd, parentID, effectiveUpdatedAt,
                 mcpServers, configOptions, models, modes);
     }
 
     public String effectiveDirectory() {
-        return cwd() != null ? cwd() : directory();
+        return cwd();
     }
 
     public String projectName() {
@@ -61,13 +62,13 @@ public record Session(
 
     /** Creates a copy with models and modes filled in. */
     public Session withModelsAndModes(ModelsInfo models, ModesInfo modes) {
-        return new Session(id, title, cwd, directory, parentID, updatedAt,
+        return new Session(id, title, cwd, parentID, updatedAt,
                 mcpServers, configOptions, models, modes);
     }
 
     /** Creates a copy with {@code updatedAt} replaced. */
     public Session withUpdatedAt(String newUpdatedAt) {
-        return new Session(id, title, cwd, directory, parentID, newUpdatedAt,
+        return new Session(id, title, cwd, parentID, newUpdatedAt,
                 mcpServers, configOptions, models, modes);
     }
 }
