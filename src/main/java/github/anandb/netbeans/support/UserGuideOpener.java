@@ -25,6 +25,7 @@ public final class UserGuideOpener {
     private static final Logger LOG = Logger.from(UserGuideOpener.class);
 
     private static final String GUIDE_RESOURCE = "/github/anandb/netbeans/docs/UserGuide.html.gz";
+
     /** Inflating the bundled guide to a temp file; keeps the common pool free. */
     private static final RequestProcessor GUIDE_RP = new RequestProcessor("UserGuide-Open", 1);
 

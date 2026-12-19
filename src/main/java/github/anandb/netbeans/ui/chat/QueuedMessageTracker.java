@@ -13,8 +13,10 @@ import javax.swing.JPanel;
 final class QueuedMessageTracker {
 
     private final JPanel messagesContainer;
+
     /** Message IDs that are queued (not yet posted to the server). */
     private final Set<String> queuedMessageIds = ConcurrentHashMap.newKeySet();
+
     /** Queued user bubbles, keyed by message ID, for updating the indicator. */
     private final Map<String, MessageBubble> queuedBubbles = new ConcurrentHashMap<>();
 

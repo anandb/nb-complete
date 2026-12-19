@@ -328,6 +328,7 @@ class HgToolProviderTest {
         assertTrue(((String) included.get("output")).contains("old commit"),
                 "cutoff before the commit must include it: " + included.get("output"));
     }
+
     @Test
     void hgLogRejectsOptionLikeSince() throws Exception {
         File repo = initHgRepo(tempDir.resolve("repo").toFile());

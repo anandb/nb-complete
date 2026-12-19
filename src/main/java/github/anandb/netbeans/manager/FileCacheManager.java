@@ -60,6 +60,7 @@ public class FileCacheManager implements FileCacheQuery {
 
     /** Files keyed by absolute path for O(1) dedup across overlapping projects. */
     private final ConcurrentHashMap<String, FileCacheQuery.CachedFile> files = new ConcurrentHashMap<>();
+
     /** Source roots per project name, rebuilt with the cache; resolves a directory to a project. */
     private final Map<String, Set<File>> projectRoots = new ConcurrentHashMap<>();
     private volatile boolean ready;
@@ -383,7 +384,9 @@ public class FileCacheManager implements FileCacheQuery {
             }
 
             @Override public void fileFolderCreated(FileEvent fe) { /* no-op */ }
+
             @Override public void fileChanged(FileEvent fe) { /* no-op — content changes don't affect listing */ }
+
             @Override public void fileAttributeChanged(FileAttributeEvent fe) { /* no-op */ }
         };
 

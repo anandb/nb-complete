@@ -17,10 +17,15 @@ import java.util.prefs.PreferenceChangeListener;
  */
 public interface PrefStore {
     boolean getBoolean(String key, boolean def);
+
     void putBoolean(String key, boolean v);
+
     int getInt(String key, int def);
+
     void putInt(String key, int v);
+
     String get(String key, String def);
+
     void put(String key, String v);
 
     /** Register a listener for preference changes on this node. */

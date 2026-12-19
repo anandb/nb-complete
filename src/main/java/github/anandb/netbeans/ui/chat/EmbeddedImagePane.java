@@ -53,19 +53,25 @@ final class EmbeddedImagePane extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.from(EmbeddedImagePane.class);
     private static final RequestProcessor DECODE_RP = new RequestProcessor("beanbot-chat-image", 2, true);
+
     /** XXHash64, the same hasher {@code MessageIdGenerator} uses, names the browser temp file. */
     private static final LongHashFunction HASHER = LongHashFunction.xx();
+
     /** Decoded bytes accepted for one payload. */
     private static final int MAX_DECODED_BYTES = 10 * 1024 * 1024;
+
     /** Base64 characters accepted before decoding (~10 MB decoded). */
     private static final int MAX_BASE64_CHARS = 14 * 1024 * 1024;
+
     /** Pixel count beyond which a payload is refused instead of decoded into memory. */
     private static final long MAX_PIXELS = 40_000_000L;
+
     /** An SVG smaller than this on both sides is enlarged until its shorter side reaches it. */
     static final int MIN_SVG_SIDE = 256;
 
     private String mimeType;
     private final String data;
+
     /** Local {@code file:} URI for a file reference; null for a data URL. */
     private final String fileUri;
     private final JLabel label = new JLabel();
@@ -73,18 +79,25 @@ final class EmbeddedImagePane extends JPanel {
             NbBundle.getMessage(UIBundle.class, "LBL_OpenImageInBrowser"));
     private final JCheckBoxMenuItem fitWidthItem = new JCheckBoxMenuItem(
             NbBundle.getMessage(UIBundle.class, "LBL_FitImageWidth"));
+
     /** Decoded raster at full size; display fitting copies it smaller. */
     private BufferedImage source;
+
     /** True while Fit Width is toggled on: the longer side becomes the bubble width. */
     private boolean fitWidth;
+
     /** Content width of the icon currently shown, or -1 before the first fit. */
     private int fittedWidth = -1;
+
     /** SVG/WebP payload waiting for the first layout, so conversion uses the real width. */
     private byte[] externalBytes;
+
     /** True once an external conversion has been started; results are not retried. */
     private boolean externalQueued;
+
     /** Incremented on each external rasterization request so stale completions are ignored. */
     private int rasterGeneration;
+
     /** When this pane was created, so the log can report the time-to-image. */
     private final long createdNanos = System.nanoTime();
 

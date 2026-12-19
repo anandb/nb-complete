@@ -34,6 +34,7 @@ public final class ToolDataExtractor {
 
     /** A tool kind longer than this is not a kind: fall back to the generic label. */
     private static final int MAX_KIND_CHARS = 40;
+
     /**
      * Safety cap for a tool title, so a pathological argument (a 4 KB command) cannot become a
      * 4 KB label. It is NOT the display width: the header label elides to its real width with

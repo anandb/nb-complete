@@ -85,7 +85,9 @@ final class MdProjectPanelVisual extends JPanel {
         // Listeners
         DocumentListener dl = new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { fireChange(); }
+
             @Override public void removeUpdate(DocumentEvent e) { fireChange(); }
+
             @Override public void changedUpdate(DocumentEvent e) { fireChange(); }
         };
         nameField.getDocument().addDocumentListener(dl);

@@ -40,6 +40,9 @@
             <property name="format" value="(TODO|FIXME|HACK)"/>
         </module>
 
+        <module name="github.anandb.netbeans.checkstyle.CommentedFieldBlankLineCheck"/>
+        <module name="github.anandb.netbeans.checkstyle.MethodBlankLineCheck"/>
+
         <module name="SuppressWarningsHolder"/>
     </module>
 

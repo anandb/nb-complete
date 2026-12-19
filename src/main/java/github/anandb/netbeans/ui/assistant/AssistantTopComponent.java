@@ -131,6 +131,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     /** How long the "Exported: …" confirmation stays in the status row. */
     private static final int EXPORT_STATUS_MS = 2000;
+
     /** Attachment reads and harness probes; keeps the common pool free. */
     private static final RequestProcessor IO_RP = new RequestProcessor("ACP-AssistantIO", 2);
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
@@ -182,8 +183,10 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private volatile boolean sessionActive = false;
     private volatile boolean processing = false;
     private volatile boolean binaryNotFound = false;
+
     /** Enables/disables all session toolbar controls. Used by session lifecycle and processing listener. */
     private Consumer<Boolean> sessionActiveCallback;
+
     /** One-shot timer that fires the combined queued-message send 400ms after
      *  turn end. Kept in a field so removeNotify() can cancel a pending send
      *  instead of leaking a timer that holds the panel. */
@@ -668,6 +671,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         tokenUsageBtn.setVisible(true);
         tokenUsageBtn.setEnabled(true);
     }
+
     void showProjectPickerPopup(JComponent parent) {
         componentLifecycleHandler.showProjectPickerPopup(parent);
     }

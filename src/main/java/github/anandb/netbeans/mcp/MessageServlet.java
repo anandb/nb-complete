@@ -38,6 +38,7 @@ class MessageServlet extends HttpServlet {
     private static final String MCP_PROTOCOL_VERSION = "2025-03-26";
     private static final String SERVER_NAME = "nb-mcp";
     private static final String SERVER_VERSION = "1.0.0";
+
     /** The advertised MCP endpoint. Other paths are also served (see
      *  {@link McpServer}) to tolerate clients configured with a bare origin. */
     private static final String CANONICAL_PATH = "/mcp";
@@ -46,8 +47,10 @@ class MessageServlet extends HttpServlet {
     private final transient RequestProcessor asyncExecutor;
     private final transient McpTools mcpTools;
     private final transient String token;
+
     /** Read per-request so a mid-flight mode change takes effect immediately. */
     private final transient Supplier<McpAuthMode> authMode;
+
     /** Set on the first request served at a non-canonical path, so a
      *  misconfigured client is reported once per server start, not per request. */
     private final transient AtomicBoolean misroutedPathLogged = new AtomicBoolean();

@@ -97,6 +97,7 @@ public record PermissionOption(String id, String name, String kind) {
         String lid = optionId.toLowerCase(Locale.ROOT);
         return lid.contains("allow") && lid.contains("once");
     }
+
     /**
      * Parses an options array and assigns each entry the mnemonic its row gave it.
      * Both button builders iterate this, so neither repeats the parse-and-assign loop.
@@ -116,6 +117,7 @@ public record PermissionOption(String id, String name, String kind) {
 
     /** Letters an allow option may fall back to, in preference order. */
     private static final String ALLOW_FALLBACKS = "OSPBFELT";
+
     /** Letters a reject option may fall back to. {@code 'D'} is excluded: Alt+D is Show Diff. */
     private static final String REJECT_FALLBACKS = "RNEYL";
 

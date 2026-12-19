@@ -52,6 +52,7 @@ class BaseCollapsiblePaneViewportTest {
 
     private static final class CountingViewport extends JViewport {
         private static final long serialVersionUID = 1L;
+
         /** Null during the superclass constructor, which repaints before fields exist. */
         private AtomicInteger repaints;
 

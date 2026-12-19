@@ -30,10 +30,13 @@ final class MockAcpServer implements AutoCloseable {
 
     private static final int PIPE_SIZE = 64 * 1024;
     private final ObjectMapper mapper = MapperSupplier.get();
+
     /** Test writes here; the client reads it as the process stdin. */
     private final PipedOutputStream toClient = new PipedOutputStream();
+
     /** Client writes here; the test reads its outbound JSON-RPC messages. */
     private final PipedInputStream fromClient = new PipedInputStream(PIPE_SIZE);
+
     /** Lazily created streaming parser over {@link #fromClient}: Jackson sniffs the
      *  first bytes during construction, which would block on an empty pipe. */
     private JsonParser clientParser;

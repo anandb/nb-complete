@@ -456,6 +456,7 @@ class AcpProtocolClientEdgeTest {
         field.setAccessible(true);
         field.setLong(target, value);
     }
+
     private static void waitFor(BooleanSupplier condition) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {

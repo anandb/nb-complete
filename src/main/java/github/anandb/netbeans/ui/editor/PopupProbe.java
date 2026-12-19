@@ -36,6 +36,7 @@ final class PopupProbe implements AWTEventListener {
 
     /** Poll interval; the popup is typically up after the very first tick. */
     private static final int PROBE_DELAY_MS = 40;
+
     /**
      * Ticks after a click before polling gives up (no popup opened, e.g. a right-click
      * on empty space). 8 ticks = 320 ms: the popup is normally on screen within 40–80 ms,
@@ -47,6 +48,7 @@ final class PopupProbe implements AWTEventListener {
     private final Predicate<Component> scope;
     private final Predicate<JPopupMenu> accepts;
     private final Consumer<JPopupMenu> injection;
+
     /** Whether a popup counts as on screen; a seam because {@code isShowing()} needs a window. */
     private final Predicate<JPopupMenu> showing;
 

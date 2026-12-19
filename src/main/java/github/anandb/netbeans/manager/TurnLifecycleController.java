@@ -39,6 +39,7 @@ final class TurnLifecycleController {
     private final TurnStateMachine turnStateMachine = new TurnStateMachine();
 
     private volatile String turnSessionId;
+
     /** Turn identity for deferred Stop work; guarded by {@link #turnAdmissionLock}. */
     private long turnEpoch;
     private volatile boolean turnInFlight;

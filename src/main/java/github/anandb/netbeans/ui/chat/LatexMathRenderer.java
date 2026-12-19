@@ -43,14 +43,19 @@ final class LatexMathRenderer {
 
     private static final Logger LOG = Logger.from(LatexMathRenderer.class);
     private static final RequestProcessor RENDER_RP = new RequestProcessor("beanbot-chat-math", 2, true);
+
     /** One latex or dvipng invocation; a runaway formula is killed. */
     private static final long TIMEOUT_SECONDS = 5;
+
     /** Document point size; the dvipng dpi is scaled from the chat font size on top of it. */
     private static final int DOCUMENT_POINTS = 12;
+
     /** Page border in points; dvipng's tight crop handles the rest. */
     private static final int BORDER_POINTS = 4;
+
     /** Formulas render slightly larger than the chat text so sub/superscripts stay legible. */
     private static final float FONT_FACTOR = 1.1f;
+
     /** Bumped when the source template or cache layout changes. */
     private static final String CACHE_VERSION = "2";
 
@@ -65,8 +70,10 @@ final class LatexMathRenderer {
             .maximumSize(MAX_CACHE_ENTRIES)
             .build();
     private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+
     /** Weak waiter references so in-flight renders never pin detached MessageBubble trees. */
     private static final Map<String, List<WeakReference<Runnable>>> WAITERS = new ConcurrentHashMap<>();
+
     /** Formulas TeX rejected; retrying them on every repaint would spawn processes forever. */
     private static final Cache<String, Boolean> FAILED = Caffeine.newBuilder()
             .maximumSize(MAX_CACHE_ENTRIES)

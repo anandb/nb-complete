@@ -108,14 +108,17 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     private static final RequestProcessor SESSION_REFRESH_RP =
             new RequestProcessor("ACP-SessionRefresh", 1);
+
     /** Delayed session timers and retries; keeps them off the shared default pool. */
     private static final RequestProcessor TIMER_RP = new RequestProcessor("ACP-Timers", 2);
+
     /** Server spawn/rebind work; a process start must not borrow a common-pool thread. */
     private static final RequestProcessor PROCESS_RP = new RequestProcessor("ACP-ProcessLifecycle", 1);
     private static final int PROJECT_REFRESH_DELAY_MS = 250;
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
     private final SessionEventBus events = new SessionEventBus();
+
     /**
      * Explicit {@code createSession}/{@code loadSession} calls currently in flight.
      * A restart they cause fires the ready handler; that handler must not schedule
@@ -126,6 +129,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     private final SessionStateMachine stateMachine = new SessionStateMachine();
     private volatile String currentSessionId;
+
     /** Server generation whose unsupported-load notice was already shown. */
     private volatile long loadUnsupportedNoticeGeneration = -1;
     private final SessionCacheManager cacheManager = new SessionCacheManager();
@@ -135,8 +139,10 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final SlidingTask projectRefreshTask = new SlidingTask(
             SESSION_REFRESH_RP, PROJECT_REFRESH_DELAY_MS, this::refreshSessions);
     private final PreambleSender preambleSender;
+
     /** True if a manual reconnect was initiated by the user. */
     private volatile boolean manualReconnectPending;
+
     /** Sessions opened by the server process and their per-generation option cache. */
     private final LoadedSessionRegistry loadedSessions;
     private final SessionRetryCoordinator retryCoordinator;

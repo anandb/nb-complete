@@ -60,6 +60,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
     private static final Logger LOG = Logger.from(UseAsMarkdownProjectAction.class);
 
     private static final String ICON_FILE = "markdown_project.svg";
+
     /** Menus draw 16 px icons whatever the source size. */
     private static final int MENU_ICON_SIZE = 16;
 

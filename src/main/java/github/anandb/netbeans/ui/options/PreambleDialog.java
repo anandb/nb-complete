@@ -44,11 +44,13 @@ import github.anandb.netbeans.ui.components.UIUtils;
 final class PreambleDialog extends JDialog {
     private static final long serialVersionUID = 1L;
     private static final Dimension TEXT_SIZE = new Dimension(500, 300);
+
     /** Wrap box for the copy tooltip. Swing's HTML view renders it wider than this
      *  number (roughly 1.3×), so 320 lands the popup near the 420px other tooltips use. */
     private static final int TOOLTIP_WIDTH_PX = 320;
     private final RSyntaxTextArea preambleArea;
     private final JButton copySystemButton;
+
     /** Shown above the copy button on hover; stays until the dialog closes. */
     private Popup copyTipPopup;
     private boolean confirmed;
@@ -83,6 +85,7 @@ final class PreambleDialog extends JDialog {
         copySystemButton.setToolTipText(null);
         copySystemButton.addMouseListener(new MouseAdapter() {
             @Override public void mouseEntered(MouseEvent e) { showCopyTooltip(); }
+
             @Override public void mouseExited(MouseEvent e) { hideCopyTooltip(); }
         });
         copySystemButton.addActionListener(e -> copyConsolidatedPrompt());
@@ -121,6 +124,7 @@ final class PreambleDialog extends JDialog {
         setContentPane(contentPanel);
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent e) { hideCopyTooltip(); }
+
             @Override public void windowClosing(WindowEvent e) { hideCopyTooltip(); }
         });
 

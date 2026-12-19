@@ -49,6 +49,7 @@ final class FindFileToolProvider {
 
     /** Scope: only the session's working directory. */
     static final String SCOPE_SESSION = "session";
+
     /** Scope: every open project. */
     static final String SCOPE_PROJECTS = "projects";
 

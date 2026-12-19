@@ -27,8 +27,10 @@ public final class ButtonRowLayout implements LayoutManager {
 
     private final int hgap;
     private final int vgap;
+
     /** Width of the last layout pass; {@code -1} before the first one. */
     private int lastWidth = -1;
+
     /** True while the deferred relayout below is already queued. */
     private boolean relayoutQueued;
 

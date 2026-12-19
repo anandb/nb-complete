@@ -37,6 +37,7 @@ class LayerReferencesTest {
     /** Attribute values that name a class, e.g. delegate/newvalue/instanceCreate. */
     private static final Pattern CLASS_ATTR =
             Pattern.compile("(?:newvalue|delegate|instanceCreate)=\"([\\w.$]+)\"");
+
     /** bundlevalue="some.pkg.Bundle#KEY". */
     private static final Pattern BUNDLE_ATTR =
             Pattern.compile("bundlevalue=\"([\\w.]+)#([\\w.]+)\"");

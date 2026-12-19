@@ -61,20 +61,24 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     protected final JPanel titlePanel;
     protected final JButton copyButton;
+
     /** Header save button; {@code null} for panes that do not offer save-to-disk. */
     protected final JButton saveButton;
     protected final JButton groupToggleBtn;
     protected final Color defaultAccent;
     protected JLabel paramLabel;
+
     /**
      * The title's parameter as given, before any width elision. The header re-elides this whenever
      * the pane resizes, so a wider sidebar shows more of the path instead of keeping the
      * abbreviation it was built with.
      */
     private String fullParam;
+
     /** The whole header text for a pane whose title carries no tag. */
     private String fullHeaderText;
     protected boolean isThinking;
+
     /** Cached appearance state to avoid re-setting colors on every hover. */
     private Color lastHeaderBg;
     private Color lastFg;
@@ -90,6 +94,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
     private transient Icon saveOkIcon;
     private transient AccordionGroup accordionGroup;
     protected final AtomicBoolean copyHovered = new AtomicBoolean(false);
+
     /** Listener references for clean removal in removeNotify(). */
     private final transient MouseAdapter toggleListener;
     protected final transient MouseAdapter copyButtonHoverListener;

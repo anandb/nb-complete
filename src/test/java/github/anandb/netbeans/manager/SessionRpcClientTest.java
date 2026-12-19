@@ -158,15 +158,23 @@ class SessionRpcClientTest {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(processManager.getToolExecutor()).thenReturn(new ToolExecutor() {
             @Override public void start() {}
+
             @Override public void stop() {}
+
             @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
+
             @Override public List<Map<String, Object>> getServerConfig() {
                 return List.of(Map.of("name", "nb", "url", "http://127.0.0.1:1/mcp"));
             }
+
             @Override public void checkServerSupport(Harness caps) {}
+
             @Override public void setMcpAuthMode(McpAuthMode mode) {}
+
             @Override public void disable() {}
+
             @Override public boolean isDisabled() { return false; }
+
             @Override public McpServerStatus embeddedServerStatus() {
                 return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
             }
@@ -190,13 +198,21 @@ class SessionRpcClientTest {
     private ToolExecutor createMockToolExecutor(List<Map<String, Object>> config) {
         return new ToolExecutor() {
             @Override public void start() {}
+
             @Override public void stop() {}
+
             @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
+
             @Override public List<Map<String, Object>> getServerConfig() { return config; }
+
             @Override public void checkServerSupport(Harness caps) {}
+
             @Override public void setMcpAuthMode(McpAuthMode mode) {}
+
             @Override public void disable() {}
+
             @Override public boolean isDisabled() { return false; }
+
             @Override public McpServerStatus embeddedServerStatus() {
                 return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
             }

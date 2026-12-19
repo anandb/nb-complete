@@ -44,8 +44,10 @@ import github.anandb.netbeans.model.McpAuthMode;
  */
 class ServerProcessLifecycle {
     private static final Logger LOG = Logger.from(ServerProcessLifecycle.class);
+
     /** Kiro's account-level notice channel (rate limits, quota pauses). */
     private static final String KIRO_SYSTEM_NOTIFY = "_kiro/system/notify";
+
     /** Delayed initialize handshake; a named processor keeps it off the shared default pool. */
     private static final RequestProcessor STARTUP_RP = new RequestProcessor("ACP-Startup", 1);
 
@@ -61,19 +63,23 @@ class ServerProcessLifecycle {
     private final RequestHandler onCreateElicitation;
 
     private volatile Process serverProcess;
+
     /**
      * Bumped for every server process this lifecycle starts. Sessions loaded by a
      * previous process are unknown to the new one, so callers compare this before
      * cancelling/closing a session ahead of a load.
      */
     private volatile long generation;
+
     /** Working directory the server process is bound to ({@code null} = inherited IDE directory). */
     private volatile File spawnWorkDir;
     private volatile CompletableFuture<Void> readyFuture = new CompletableFuture<>();
     private volatile boolean isClosing = false;
     private volatile boolean serverStarted = false;
+
     /** Resolved harness with capability flags. */
     private volatile Harness capabilities = HarnessCatalog.UNKNOWN;
+
     /**
      * Whether this agent advertised {@code sessionCapabilities.close} in the
      * {@code initialize} response. Per connection, not part of the static
@@ -81,15 +87,19 @@ class ServerProcessLifecycle {
      * not advertise it, so every close is gated on this.
      */
     private volatile boolean sessionCloseSupported;
+
     /**
      * Whether this agent advertised {@code sessionCapabilities.delete}. Like {@code close},
      * it is per connection, so a delete is gated on the handshake rather than the catalog.
      */
     private volatile boolean sessionDeleteSupported;
+
     /** Whether this agent advertised {@code sessionCapabilities.fork}, per connection. */
     private volatile boolean sessionForkSupported;
+
     /** Whether this agent advertised {@code sessionCapabilities.resume}, per connection. */
     private volatile boolean sessionResumeSupported;
+
     /**
      * Set when a {@code session/load} request fails with JSON-RPC
      * {@code -32601}. Some agents advertise {@code loadSession} but do not
@@ -97,16 +107,22 @@ class ServerProcessLifecycle {
      * from clearing and re-issuing a load it knows cannot succeed.
      */
     private volatile boolean sessionLoadUnsupported;
+
     /** Whether the agent advertised {@code promptCapabilities.embeddedContext}. */
     private volatile boolean embeddedContextSupported;
+
     /** Whether the agent advertised {@code promptCapabilities.image}. */
     private volatile boolean imageSupported;
+
     /** Whether the agent advertised {@code promptCapabilities.audio}. */
     private volatile boolean audioSupported;
+
     /** Whether the agent advertised {@code mcpCapabilities.http}. */
     private volatile boolean mcpHttpSupported;
+
     /** Whether the agent advertised {@code mcpCapabilities.sse}. */
     private volatile boolean mcpSseSupported;
+
     /**
      * Whether this agent advertised the {@code _session/steering} extension at
      * {@code _meta.steering.supported} in the {@code initialize} response. Per connection,
@@ -114,6 +130,7 @@ class ServerProcessLifecycle {
      * injected into the running turn instead of being queued.
      */
     private volatile boolean sessionSteeringSupported;
+
     /**
      * Whether Dirac advertised {@code dev.dirac/whisper} at
      * {@code agentCapabilities._meta} in the {@code initialize} response. Per connection:
@@ -121,12 +138,15 @@ class ServerProcessLifecycle {
      */
     private volatile boolean whisperSteeringSupported;
     private volatile boolean kiroSteerSupported;
+
     /** Listener fired once the harness is resolved after the initialize handshake. */
     private volatile Consumer<Harness> harnessListener;
+
     /** Hook run whenever {@link #stopServer()} tears down the active server process. */
     private volatile Runnable onServerStop;
     private RequestProcessor reconnectRP;
     private RequestProcessor.Task reconnectTask;
+
     /**
      * Wait between the process spawn and the first ACP write. A harness that boots
      * its own runtime may need seconds before its stdin is attached; the reader is

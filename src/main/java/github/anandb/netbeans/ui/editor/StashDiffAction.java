@@ -218,6 +218,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     // --- Git helpers ---
 
     private static final RequestProcessor GIT_RP = new RequestProcessor("StashDiff-git", 1);
+
     /** Lifecycle-managed pool for diff loading. Replaces the previous unmanaged
      *  {@code Executors.newFixedThreadPool(4)} to avoid starving
      *  {@code ForkJoinPool.commonPool} and to tie threads to the NetBeans
@@ -465,10 +466,12 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             public void mousePressed(MouseEvent e) {
                 if (data.isStash() && e.isPopupTrigger()) showFilePopup(e);
             }
+
             @Override
             public void mouseReleased(MouseEvent e) {
                 if (data.isStash() && e.isPopupTrigger()) showFilePopup(e);
             }
+
             private void showFilePopup(MouseEvent e) {
                 int idx = fileList.locationToIndex(e.getPoint());
                 if (idx < 0) return;

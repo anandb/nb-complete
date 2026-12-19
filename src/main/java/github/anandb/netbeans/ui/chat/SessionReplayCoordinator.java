@@ -36,26 +36,45 @@ final class SessionReplayCoordinator {
 
     interface Host {
         String ensureCurrentSessionId();
+
         String currentSessionId();
+
         SessionLoadBuffer createLoadBuffer(String sessionId, Consumer<String> onSeen);
+
         List<Message> tailWithPinned(List<Message> messages);
+
         void setBatchMode(boolean batch);
+
         void resetCacheRestore();
+
         void stopFlushTimer();
+
         void restartFlushTimer();
+
         StartupInfoBubble currentStartupCard();
+
         void addStartupInfoBubble(String text, boolean wasAtBottom);
+
         void renderCompactionEntry(ProcessedMessage pm);
+
         void processMessageSections(ProcessedMessage pm, String text, String role,
                 boolean wasAtBottom, boolean replayRender);
+
         void addSingleBubble(MessageType type, String text, String messageId, String toolTitle,
                 boolean streaming, boolean wasAtBottom, java.util.logging.Level severity);
+
         void trimMessages();
+
         void removeBlankBubbles(int recentTurns, boolean wasAtBottom);
+
         void assignMissingMessageIds();
+
         void drainMessageQueueIfIdle();
+
         void stopStreaming();
+
         void cleanupStreaming();
+
         void resetLastUserTimestamp();
     }
 

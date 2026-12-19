@@ -104,14 +104,17 @@ import github.anandb.netbeans.ui.platform.PrefStore;
 public class MiniAssistantDialog extends JDialog {
 
     private static MiniAssistantDialog instance;
+
     /** Attachment file reads; keeps the common pool free. */
     private static final RequestProcessor ATTACH_RP = new RequestProcessor("ACP-MiniAttach", 2);
     private PlaceholderTextArea inputArea;
+
     /** Scroll pane plus the attachment row; its preferred height sizes the input area. */
     private JPanel inputWrapper;
     private JPanel responsePane;
     private JScrollPane responseScrollPane;
     private JSplitPane splitPane;
+
     /** Applies chat scroll-speed changes to the open mini assistant without a reload. */
     private final PreferenceChangeListener scrollSpeedListener = evt -> {
         if (PreferenceKeys.CHAT_SCROLL_SPEED.equals(evt.getKey())) {
@@ -121,6 +124,7 @@ public class MiniAssistantDialog extends JDialog {
     private final JLabel tokenOverlay;
     private final JProgressBar spinnerBar;
     private Timer tokenTimer;
+
     /** Transient attachment feedback ("attached", "too large", "max files") shown
      *  in the token row's free center space; auto-hides after 1.5s. */
     private JLabel miniStatusLabel;
@@ -172,9 +176,11 @@ public class MiniAssistantDialog extends JDialog {
 
     /** Hosts the bubble shown in the response pane so a sent prompt can grey the old answer. */
     private final ResponseHost responseHost = new ResponseHost();
+
     /** Sidebar bubble the mini view was mirroring when the user sent; it stays dimmed. */
     private MessageBubble displayedSource;
     private MessageBubble dimmedSource;
+
     /** Local streaming mirror of {@link #displayedSource}; null after finalization. */
     private MessageBubble miniBubble;
 
@@ -394,6 +400,7 @@ public class MiniAssistantDialog extends JDialog {
             public void windowGainedFocus(WindowEvent e) {
                 updateOverlayText(true);
             }
+
             @Override
             public void windowLostFocus(WindowEvent e) {
                 updateOverlayText(false);
@@ -1579,11 +1586,15 @@ public class MiniAssistantDialog extends JDialog {
     private static class ScrollablePanel extends JPanel implements Scrollable {
         ScrollablePanel(LayoutManager layout) { super(layout); }
         @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+
         @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
             return PluginSettings.getChatScrollSpeed();
         }
+
         @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 16; }
+
         @Override public boolean getScrollableTracksViewportWidth() { return true; }
+
         @Override public boolean getScrollableTracksViewportHeight() {
             if (getParent() instanceof JViewport vp) {
                 return getPreferredSize().height < vp.getHeight();

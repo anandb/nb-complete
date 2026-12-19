@@ -43,6 +43,7 @@ public class ScrollController implements KeyEventDispatcher {
     private final JButton scrollDownBtn;
     private final Map<Component, MouseWheelListener> wheelListeners = new ConcurrentHashMap<>();
     private BooleanSupplier scrollBlocker;
+
     /** Notified when the user moves the view, so streaming auto-scroll can stop following. */
     private Runnable userScrollListener;
 

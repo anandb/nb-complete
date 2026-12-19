@@ -56,6 +56,7 @@ public class FitEditorPane extends JTextPane {
     private String lastText = null;
     private volatile Dimension cachedSize = null;    
     private volatile boolean suppressRevalidate = false;
+
     /**
      * Cached width from the parent tree walk in getPreferredSize(). 
      * Avoids re-walking the component hierarchy on every layout pass when the component

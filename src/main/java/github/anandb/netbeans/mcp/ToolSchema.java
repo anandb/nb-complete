@@ -30,6 +30,7 @@ public final class ToolSchema {
 
     private final ObjectBuilder properties = obj();
     private final TypedArrayBuilder<Json> required = arr();
+
     /** The property most recently added, for default-value chaining. */
     private ObjectBuilder lastProperty;
 

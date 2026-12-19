@@ -33,6 +33,7 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
 
     /** The jump mark, rendered at the toolbar icon size, not the 16 px menu icon. */
     private static final String ICON_FILE = "jump-to-file.svg";
+
     /** Menus draw 16 px icons whatever the source size. */
     private static final int MENU_ICON_SIZE = 16;
 

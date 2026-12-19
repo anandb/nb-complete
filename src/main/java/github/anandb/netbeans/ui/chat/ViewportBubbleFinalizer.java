@@ -44,6 +44,7 @@ final class ViewportBubbleFinalizer {
     private final Map<MessageBubble, Long> visibleSinceNanos = new HashMap<>();
     private final Set<MessageBubble> warming = new HashSet<>();
     private final Timer dwellTimer;
+
     /** Incremented on clear so in-flight background markdown warm callbacks are dropped. */
     private long generation;
 

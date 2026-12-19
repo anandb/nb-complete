@@ -65,12 +65,16 @@ public class PlanPanel extends JPanel {
 
     /** Cap on the expanded list height in rows; the scrollpane absorbs the rest. */
     private static final int MAX_VISIBLE_ROWS = 8;
+
     /** Size of the status icons, in pixels. */
     private static final int ICON_SIZE = 12;
+
     /** Vertical + horizontal padding inside the panel. */
     private static final int PAD = 6;
+
     /** Trailing padding that keeps the vertical scrollbar off the row text. */
     private static final int SCROLL_INSET_PX = 8;
+
     /** Vertical gap between rows in the expanded list. */
     static final int ROW_GAP = 6;
 
@@ -80,9 +84,11 @@ public class PlanPanel extends JPanel {
     private final MiniProgressBar progressBar = new MiniProgressBar();
     private final JPanel rowsPanel = new JPanel();
     private final JScrollPane rowsScroll;
+
     /** Height the expanded list shows; {@code <= 0} while no plan has pinned one. */
     private int pinnedListHeight;
     private final JButton closeButton;
+
     /** Current entries, kept so expanding/collapsing re-renders from them. */
     private List<PlanEntry> entries = List.of();
     private static final String LEGACY_PLAN_KEY = "\u0000legacy";
@@ -92,6 +98,7 @@ public class PlanPanel extends JPanel {
     private String visibleMarkdownContent;
     private String visibleMarkdownPath;
     private long planOrder;
+
     /**
      * Plans the user closed, keyed by session id. The value is the step signature
      * (contents and priorities, not statuses), so a reload replay or a status-only

@@ -64,6 +64,7 @@ class AttachedFileTest {
         Files.writeString(unknown, "all: build");
         assertEquals("all: build", new AttachedFile(unknown.toFile()).textContent());
     }
+
     @Test
     void recognizesSupportedFileExtensions() throws Exception {
         String[][] extensions = {

@@ -21,15 +21,25 @@ final class CachedThreadRestorer {
 
     interface Host {
         JPanel messagesContainer();
+
         boolean isDisplayable();
+
         String currentSessionId();
+
         boolean canCacheCurrentThread();
+
         void prepareForCacheCapture();
+
         void beginRestore(String sessionId);
+
         void restoreFailed();
+
         void swapContainerForCachedRestore();
+
         void restoreEntry(SessionThreadCache.CachedEntry entry);
+
         void finishRestoredView(String sessionId);
+
         void cancelRestoreView();
     }
 

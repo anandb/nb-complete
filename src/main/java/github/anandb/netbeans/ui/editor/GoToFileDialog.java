@@ -81,6 +81,7 @@ public class GoToFileDialog extends JDialog {
     private final JLabel metricsLabel;
     private final JScrollPane scrollPane;
     private FileItem selectedItem;
+
     /** Non-null = attach/pick mode: multi-select, selection handed to the
      *  consumer, no editor opened. Null = legacy jump-to-file mode. */
     private final Consumer<List<FileObject>> selectionConsumer;
@@ -401,8 +402,11 @@ public class GoToFileDialog extends JDialog {
 
     private class SearchUpdater implements DocumentListener {
         @Override public void insertUpdate(DocumentEvent e)  { scheduleSearch(); }
+
         @Override public void removeUpdate(DocumentEvent e)   { scheduleSearch(); }
+
         @Override public void changedUpdate(DocumentEvent e)  { scheduleSearch(); }
+
         private void scheduleSearch() {
             lastSearchQuery = searchField.getText();
             debounceTimer.restart();

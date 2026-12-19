@@ -36,6 +36,7 @@ final class TranscriptCapture {
     private final Predicate<String> descendantOfTarget;
     private final long drainMaxMs;
     private final long startNanos = System.nanoTime();
+
     /** When the load response arrived; the drain cap bounds the wait from here, not
      *  from admission, so a slow load cannot consume the replay window. */
     private volatile long drainStartNanos = startNanos;

@@ -25,9 +25,11 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 public final class WireLogger implements Closeable {
     private static final Logger LOG = Logger.from(WireLogger.class);
     private static final ObjectMapper MAPPER = MapperSupplier.get();
+
     /** Local wall-clock time, no zone or offset, printed before every logged message. */
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+
     /** Calendar day used in the fixed log file name. */
     private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
     private final boolean wireLoggingEnabled;

@@ -89,6 +89,7 @@ public final class TasksModel {
         private final String name;
         private final TaskRepository repository;
         private final Kind kind;
+
         // Transient, session-only search criteria (not persisted): when non-empty
         // the Find Issues dialog filters the repository's tasks to those carrying
         // at least one of the selected tags.

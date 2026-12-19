@@ -87,19 +87,29 @@ class ProcessTerminatorTest {
         private boolean forciblyDestroyed;
 
         @Override public OutputStream getOutputStream() { return OutputStream.nullOutputStream(); }
+
         @Override public InputStream getInputStream() { return InputStream.nullInputStream(); }
+
         @Override public InputStream getErrorStream() { return InputStream.nullInputStream(); }
+
         @Override public int waitFor() { return alive ? 1 : 0; }
+
         @Override public boolean waitFor(long timeout, TimeUnit unit) { return false; }
+
         @Override public Stream<ProcessHandle> descendants() { return Stream.empty(); }
+
         @Override public int exitValue() { return alive ? 1 : 0; }
+
         @Override public void destroy() { }
+
         @Override public Process destroyForcibly() {
             forciblyDestroyed = true;
             alive = false;
             return this;
         }
+
         @Override public boolean isAlive() { return alive; }
+
         @Override public long pid() { return 123; }
     }
 }

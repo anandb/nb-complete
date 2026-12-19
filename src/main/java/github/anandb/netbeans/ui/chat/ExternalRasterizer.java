@@ -38,11 +38,14 @@ final class ExternalRasterizer {
             "layout\\s*=\\s*\"?("
                     + String.join("|", ExternalToolAvailability.GRAPHVIZ_ENGINES) + ")\\b",
             Pattern.CASE_INSENSITIVE);
+
     /** The root {@code <svg>} start tag, the only place intrinsic dimensions are declared. */
     private static final Pattern SVG_ROOT = Pattern.compile("<svg\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+
     /** One quoted attribute of that tag. */
     private static final Pattern SVG_ATTRIBUTE = Pattern.compile(
             "([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
+
     /** An SVG length with an optional CSS unit. */
     private static final Pattern SVG_LENGTH = Pattern.compile(
             "([+-]?(?:\\d+\\.?\\d*|\\.\\d+))\\s*([a-zA-Z%]*)");

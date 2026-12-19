@@ -24,13 +24,16 @@ public class McpServer {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final McpTools mcpTools = new McpTools();
+
     /** Per-instance random token; enforced by the servlet according to {@link #authMode}. */
     private final String token;
+
     /** Configured connector port; 0 lets the OS pick a free loopback port. */
     private final int port;
     private Server server;
     private ServerConnector connector;
     private RequestProcessor asyncExecutor;
+
     /** How clients present {@link #token}; fails closed until the manager sets
      *  the configured harness's mode before start. */
     private volatile McpAuthMode authMode = McpAuthMode.BEARER;

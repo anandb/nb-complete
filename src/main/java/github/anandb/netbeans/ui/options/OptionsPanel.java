@@ -5,6 +5,8 @@ package github.anandb.netbeans.ui.options;
  */
 interface OptionsPanel {
     void load();
+
     void store();
+
     boolean valid();
 }

@@ -90,15 +90,19 @@ public class UIUtils {
     /** Cached custom user icon — avoids disk load + scale per user bubble.
      *  Invalidated by a PreferenceChangeListener on KEY_CUSTOM_USER_ICON. */
     private static volatile UserIconCache cachedUserIcon;
+
     /** Guards against concurrent background preloads of the same icon. */
     private static final AtomicBoolean userIconPreloading = new AtomicBoolean(false);
 
     /** Target tooltip line length in characters; the pixel width is derived from the LAF font. */
     private static final int TOOLTIP_CHARS = 85;
+
     /** Never wrap narrower than this, even if the LAF reports a tiny tooltip font. */
     private static final int MIN_TOOLTIP_WIDTH = 420;
+
     /** Tokens longer than this get zero-width breaks after path/word separators. */
     private static final int LONG_TOKEN_CHARS = 40;
+
     /** Swing's HTML view has no word-break, so long paths are broken after these characters. */
     private static final Pattern LONG_TOKEN = Pattern.compile("[^\\s<>]{" + LONG_TOKEN_CHARS + ",}");
     private static final char ZERO_WIDTH_SPACE = '\u200B';

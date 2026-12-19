@@ -42,8 +42,10 @@ final class FindPhpTypeToolProvider {
 
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 200;
+
     /** Regexp input cap: a nested-quantifier pattern must not freeze the request thread. */
     private static final int MAX_REGEXP_QUERY = 200;
+
     /** Snapshots kept at most, so closed projects do not accumulate. */
     private static final int MAX_SNAPSHOTS = 8;
 

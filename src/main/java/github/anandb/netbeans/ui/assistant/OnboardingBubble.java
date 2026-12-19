@@ -74,6 +74,7 @@ public class OnboardingBubble extends JPanel {
 
 
     private final SelectionCallback selectionCallback;
+
     /** Optional: dismisses the harness-chooser back to the chat. Non-null only
      *  when a harness is already configured (help-menu launch) — the
      *  first-install view must be non-dismissable. */
@@ -829,6 +830,7 @@ public class OnboardingBubble extends JPanel {
                         BorderFactory.createLineBorder(hoverBorder, 1),
                         BorderFactory.createEmptyBorder(6, 14, 6, 14)));
             }
+
             @Override public void mouseExited(MouseEvent e) {
                 btn.setBackground(theme.isDark() ? new Color(0x1E1E1E) : Color.WHITE);
                 btn.setBorder(BorderFactory.createCompoundBorder(

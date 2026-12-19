@@ -23,10 +23,15 @@ final class NbPrefStore implements PrefStore {
     }
 
     @Override public boolean getBoolean(String key, boolean def) { return prefs().getBoolean(key, def); }
+
     @Override public void putBoolean(String key, boolean v) { prefs().putBoolean(key, v); }
+
     @Override public int getInt(String key, int def) { return prefs().getInt(key, def); }
+
     @Override public void putInt(String key, int v) { prefs().putInt(key, v); }
+
     @Override public String get(String key, String def) { return prefs().get(key, def); }
+
     @Override public void put(String key, String v) { prefs().put(key, v); }
 
     @Override

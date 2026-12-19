@@ -177,6 +177,7 @@ public final class ConversationExporter {
         }
         return entries;
     }
+
     private static boolean isMergeableChunk(String role, boolean streaming) {
         return streaming && ("user".equals(role) || "assistant".equals(role) || "thought".equals(role));
     }

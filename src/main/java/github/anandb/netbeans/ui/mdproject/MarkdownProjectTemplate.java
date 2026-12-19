@@ -36,6 +36,7 @@ public final class MarkdownProjectTemplate implements Runnable {
 
     /** Category folder shown in the New Project wizard. */
     static final String CATEGORY = "Templates/Project/Coding Assistant";
+
     /** Layers the wizard iterates; the name is arbitrary but stable. */
     static final String ENTRY = "github-anandb-netbeans-ui-mdproject-MdProjectWizardIterator.instance";
 

@@ -59,9 +59,11 @@ public final class ShowChangesLocateHook implements Runnable {
         "org.netbeans.modules.git.ui.status.GitVersioningTopComponent", // NOI18N
         "org.netbeans.modules.mercurial.ui.status.HgVersioningTopComponent", // NOI18N
     };
+
     /** Class of the module-internal table model used by the Show Changes table view. */
     private static final String STATUS_MODEL_CLASS // NOI18N
             = "org.netbeans.modules.versioning.util.status.VCSStatusTableModel"; // NOI18N
+
     /** Class of the module-internal node backing the status table rows. */
     private static final String STATUS_NODE_CLASS // NOI18N
             = "org.netbeans.modules.versioning.util.status.VCSStatusNode"; // NOI18N

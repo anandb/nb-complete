@@ -17,6 +17,7 @@ import github.anandb.netbeans.support.PluginSettings;
 public abstract class BaseSortLinesAction extends AbstractAction implements Presenter.Popup {
 
     protected abstract Comparator<String> getComparator();
+
     protected abstract String getDisplayName();
 
     @Override

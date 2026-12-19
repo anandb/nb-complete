@@ -27,6 +27,7 @@ import static org.apache.commons.lang3.StringUtils.defaultString;
 public final class TurnTokenCounter {
 
     private final ConcurrentMap<String, TokenCounter> counters = new ConcurrentHashMap<>();
+
     /** Last accumulated body seen per tool message, for growth deltas. */
     private final ConcurrentMap<String, String> toolTexts = new ConcurrentHashMap<>();
     private int total;

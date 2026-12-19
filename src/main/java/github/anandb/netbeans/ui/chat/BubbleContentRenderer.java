@@ -43,6 +43,7 @@ import github.anandb.netbeans.ui.components.RoundedPanel;
 class BubbleContentRenderer {
 
     private static final Logger LOG = Logger.from(BubbleContentRenderer.class);
+
     /** Coalescing window: formula completions in a burst refresh the bubble once. */
     static final int MATH_REFRESH_DELAY_MS = 100;
     private static final RequestProcessor MATH_REFRESH_RP =
@@ -53,20 +54,25 @@ class BubbleContentRenderer {
     private final ArrayList<CollapsibleState> codeStates;
     private final BubbleStreamer streamer;
     private final Level severity;
+
     /** Last text length we rendered. Used to short-circuit re-renders when text
      *  is unchanged (e.g. toggleAllBlocks calls updateContent without text delta). */
     private int lastRenderedTextLength = -1;
     private int lastRenderedTextHash = 0;
+
     /** Composite bubbles adopt live panes, so single-pane render paths stop. */
     private boolean composite;
     private int fontSizeOverride = -1;
+
     /** Last render inputs, so a finished LaTeX image can trigger the same render again. */
     private ColorTheme lastTheme;
     private boolean lastExpanded;
     private String lastToolTitle;
     private boolean pendingMathRefresh;
+
     /** One stable listener per bubble, so a formula's waiter set cannot grow per streaming tick. */
     private final Runnable mathRefresh = this::scheduleMathRefresh;
+
     /** Sliding task: a burst of finished formulas triggers one refresh after the last one. */
     private final SlidingTask mathRefreshTask =
             new SlidingTask(MATH_REFRESH_RP, MATH_REFRESH_DELAY_MS, this::queueMathRefreshOnEdt);
@@ -74,6 +80,7 @@ class BubbleContentRenderer {
 
     /** Text inset inside the bubble padding for rendered assistant HTML. */
     private static final EmptyBorder CHAT_TEXT_INSETS = new EmptyBorder(6, 12, 6, 12);
+
     /** Matches the extra vertical paragraph spacing in rendered assistant HTML. */
     private static final EmptyBorder USER_CHAT_TEXT_INSETS = new EmptyBorder(14, 12, 14, 12);
 
@@ -369,6 +376,7 @@ class BubbleContentRenderer {
             segments.add(pane);
         }
     }
+
     /** Single-threaded worker that parses markdown ahead of the EDT render. */
     private static final RequestProcessor WARM_RP = new RequestProcessor("beanbot-markdown-warm", 1, true);
 

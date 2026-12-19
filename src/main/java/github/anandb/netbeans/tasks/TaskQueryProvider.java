@@ -44,6 +44,7 @@ public final class TaskQueryProvider implements QueryProvider<TaskQuery, TaskIss
     // one — last-write-wins would redirect filter pushes to only the newest
     // container and miss the visible Dashboard list.
     private final Map<QueryKey, Set<IssueContainer<TaskIssue>>> containers = new ConcurrentHashMap<>();
+
     // Authoritative, (repo, kind)-scoped tag filter. Stored here (not on the
     // TaskQuery instance) because the framework spins up fresh TaskQuery
     // instances per getQueries()/getController() call: the store listener and

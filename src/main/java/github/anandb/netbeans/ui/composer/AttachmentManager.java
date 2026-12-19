@@ -12,6 +12,7 @@ import java.util.Map;
 public class AttachmentManager {
 
     public static final int MAX_ATTACHMENTS = 2;
+
     /** References carry no file body, so they get their own, larger cap. */
     public static final int MAX_REFERENCES = 20;
     static final long MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;

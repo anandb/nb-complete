@@ -18,10 +18,12 @@ public final class PreferenceKeys {
     // Preference keys (must match what ACPOptionsPanel uses)
     public static final String ACP_EXECUTABLE_PATH = "acpExecutablePath";
     public static final String PROCESS_ARGUMENTS = "processArguments";
+
     /** Seconds to wait after spawning the agent process before the initialize handshake. */
     public static final String PROCESS_WARMUP_SECONDS = "processWarmupSeconds";
     public static final String ACP_HARNESS_ID = "acpHarnessId";
     public static final String ACP_HARNESS_DISPLAY_NAME = "acpHarnessDisplayName";
+
     /** Max visible message bubbles before older ones are trimmed (0 = unlimited). */
     public static final String MAX_MESSAGES = "maxMessages";
 
@@ -109,6 +111,7 @@ public final class PreferenceKeys {
     public static final String USER_BUBBLE_DARK = "appearance.userBubbleDark";
     public static final String ASSISTANT_BUBBLE_LIGHT = "appearance.assistantBubbleLight";
     public static final String ASSISTANT_BUBBLE_DARK = "appearance.assistantBubbleDark";
+
     /** Appearance override for the theme's sunken background (the chat panel surface). */
     public static final String CHAT_BACKGROUND_LIGHT = "appearance.chatBackgroundLight";
     public static final String CHAT_BACKGROUND_DARK = "appearance.chatBackgroundDark";

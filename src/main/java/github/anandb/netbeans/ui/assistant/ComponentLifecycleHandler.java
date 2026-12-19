@@ -75,9 +75,11 @@ public class ComponentLifecycleHandler {
     private final JButton restartServerBtn;
     private final AssistantTopComponent topComponent;
     private final KeyEventDispatcher pageKeyDispatcher;
+
     /** True while another component (e.g. the slash-command popup) owns Page Up/Down. */
     private volatile BooleanSupplier pageKeyBlocker = () -> false;
     private KeyAdapter escKeyListener;
+
     /** Restores composer focus when a dismissed window kept keystroke delivery (X11). */
     private final PropertyChangeListener focusOwnerListener = this::onFocusOwnerChanged;
 

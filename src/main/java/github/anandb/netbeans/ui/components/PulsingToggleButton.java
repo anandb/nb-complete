@@ -33,11 +33,14 @@ public final class PulsingToggleButton extends JToggleButton {
     /** Frame period: 30 frames × 40 ms = 1.2 s per pulse. */
     private static final int FRAME_MS = 40;
     private static final int FRAMES = 30;
+
     /** Two dips, matching the "one confident beat" interaction spec. */
     private static final int DIPS = 2;
     private static final float MIN_ALPHA = 0.55f;
+
     /** Selected-state pill: same 8 px corner radius as the permission glow. */
     private static final int SELECTED_ARC = 8;
+
     /** Fill/border alpha: readable as "on" against both light and dark headers. */
     private static final int SELECTED_FILL_ALPHA = 46;
     private static final int SELECTED_BORDER_ALPHA = 130;

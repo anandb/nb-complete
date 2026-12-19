@@ -106,19 +106,26 @@ public class TokenUsageDialog extends JDialog {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Timer autoRefreshTimer;
     private final Timer tableWidthTimer;
+
     /** Last summary HTML before a viewport width is applied, kept for resize re-renders. */
     private String rawSummaryHtml;
     private int renderedTableWidth = -1;
+
     /** Smallest width a refresh can shrink the dialog to. */
     static final int MIN_WIDTH = 540;
+
     /** Opening width as a multiple of the minimum: room for the count column. */
     static final double WIDTH_FACTOR = 1.3;
+
     /** Width the dialog opens at; the screen can still clamp it on narrow displays. */
     static final int DEFAULT_WIDTH = (int) Math.round(MIN_WIDTH * WIDTH_FACTOR);
+
     /** Vertical scrollbar plus borders, added to the measured content width. */
     static final int WIDTH_CHROME = 24;
+
     /** Fraction of the screen width a fitted dialog may occupy. */
     private static final double SCREEN_FRACTION = 0.95;
+
     /** Screen width assumed when no graphics configuration is reachable. */
     private static final int DEFAULT_SCREEN_WIDTH = 1920;
 

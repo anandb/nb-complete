@@ -146,19 +146,31 @@ class StrategyRegistryCaptureTest {
     private static SessionQuery streamingSessionQuery() {
         return new SessionQuery() {
             @Override public String getCurrentSessionId() { return "ses_capture"; }
+
             @Override public String getCurrentSessionDirectory() { return "/proj/a"; }
+
             @Override public SessionState getCurrentState() { return SessionState.STREAMING; }
+
             @Override public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String sessionId, String cwd) {
                 return CompletableFuture.completedFuture(List.of());
             }
+
             @Override public String getCustomTitle(String sessionId, String defaultTitle) { return defaultTitle; }
+
             @Override public String getSessionTitle(String sessionId) { return sessionId; }
+
             @Override public boolean isDescendantOfCurrent(String sessionId) { return false; }
+
             @Override public boolean isHidden(String sessionId) { return false; }
+
             @Override public String getContextUsage(String sessionId) { return null; }
+
             @Override public Session getSession(String sessionId) { return null; }
+
             @Override public String getHarnessId() { return "pi"; }
+
             @Override public String getSessionModelId(String sessionId) { return "m1"; }
+
             @Override public String getSessionDirectory(String sessionId) { return "/proj/a"; }
         };
     }
@@ -329,6 +341,7 @@ class StrategyRegistryCaptureTest {
         assertEquals("pi", store.usage.get(0).attribution().harnessId());
         assertEquals("/proj/a", store.usage.get(0).attribution().project());
     }
+
     @Test
     void replayedHistoryIsNotCaptured() {
         when(lookupInstance.lookup(SessionQuery.class))
@@ -487,19 +500,31 @@ class StrategyRegistryCaptureTest {
         SessionQuery base = streamingSessionQuery();
         return new SessionQuery() {
             @Override public String getCurrentSessionId() { return base.getCurrentSessionId(); }
+
             @Override public String getCurrentSessionDirectory() { return base.getCurrentSessionDirectory(); }
+
             @Override public SessionState getCurrentState() { return state; }
+
             @Override public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String id, String cwd) {
                 return base.loadSessionFromServer(id, cwd);
             }
+
             @Override public String getCustomTitle(String sessionId, String defaultTitle) { return base.getCustomTitle(sessionId, defaultTitle); }
+
             @Override public String getSessionTitle(String sessionId) { return base.getSessionTitle(sessionId); }
+
             @Override public boolean isDescendantOfCurrent(String sessionId) { return base.isDescendantOfCurrent(sessionId); }
+
             @Override public boolean isHidden(String sessionId) { return base.isHidden(sessionId); }
+
             @Override public String getContextUsage(String sessionId) { return base.getContextUsage(sessionId); }
+
             @Override public Session getSession(String sessionId) { return base.getSession(sessionId); }
+
             @Override public String getHarnessId() { return base.getHarnessId(); }
+
             @Override public String getSessionModelId(String sessionId) { return base.getSessionModelId(sessionId); }
+
             @Override public String getSessionDirectory(String sessionId) { return base.getSessionDirectory(sessionId); }
         };
     }

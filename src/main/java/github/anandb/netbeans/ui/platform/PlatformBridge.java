@@ -28,9 +28,13 @@ import github.anandb.netbeans.contract.SessionControl;
  */
 public interface PlatformBridge {
     SessionService sessionService();
+
     ProcessService processService();
+
     PrefStore prefStore();
+
     Bundle bundle();
+
     ProjectContext projectContext();
 
     /**
@@ -98,11 +102,13 @@ public interface PlatformBridge {
                 if (bridge != null) return bridge.projectContext().getAllOpenProjects();
                 return new Project[0];
             }
+
             @Override
             public void addProjectChangeListener(Runnable listener) {
                 PlatformBridge bridge = Lookup.getDefault().lookup(PlatformBridge.class);
                 if (bridge != null) bridge.projectContext().addProjectChangeListener(listener);
             }
+
             @Override
             public void removeProjectChangeListener(Runnable listener) {
                 PlatformBridge bridge = Lookup.getDefault().lookup(PlatformBridge.class);

@@ -111,9 +111,11 @@ import github.anandb.netbeans.model.Harness;
 public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private static final Logger LOG = Logger.from(ACPOptionsPanel.class);
     private static final long serialVersionUID = 1L;
+
     /** WSL probes spawn a process each, so they run here rather than on the EDT. */
     private static final RequestProcessor DISCOVERY_RP =
             new RequestProcessor("ACP-Options-BinaryDiscovery", 1); // NOI18N
+
     /** Invalidates a probe whose results would land after a newer {@link #load()}. */
     private volatile int wslDiscoveryGeneration;
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
@@ -194,6 +196,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private JSpinner lineHeightCorrectionSpinner;
 
     private boolean userEditedPath;
+
     /** Values shown by {@link #load()}; an untouched restart-scoped setting is never rewritten. */
     private String loadedExecutablePath;
     private String loadedProcessArguments;
@@ -206,6 +209,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
     private boolean loadedProjectSwitchRestart;
     private String preambleText;
     private String previousIconPath;
+
     /** Maps raw path → display label (e.g. "/usr/local/bin/opencode" → "/usr/local/bin/opencode (WSL)"). */
     private final Map<String, String> pathLabels = new LinkedHashMap<>();
 
@@ -1078,6 +1082,7 @@ public class ACPOptionsPanel extends JPanel implements OptionsPanel {
      * bar is ever needed.
      */
     private static final int NAV_TRAILING_PADDING = 24;
+
     /** Room a settings page gets before it scrolls; the dialog can still be resized. */
     private static final int DETAIL_PREF_HEIGHT = 480;
 

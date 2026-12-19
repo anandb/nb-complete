@@ -111,8 +111,10 @@ public final class KeyboardShortcutsDialog extends JDialog {
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { rebuildContent(); }
+
             @Override
             public void removeUpdate(DocumentEvent e) { rebuildContent(); }
+
             @Override
             public void changedUpdate(DocumentEvent e) { rebuildContent(); }
         });

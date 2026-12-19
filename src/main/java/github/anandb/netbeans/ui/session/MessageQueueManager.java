@@ -50,6 +50,7 @@ public final class MessageQueueManager {
     private boolean wobbling;
     private Timer flashTimer;
     private Runnable sendNowCallback;
+
     /** When false (agents that steer mid-turn), queueing is disabled and the
      *  button stays hidden. See {@code AssistantTopComponent.applyHarnessCapabilities}. */
     private volatile boolean enabled = true;
@@ -69,12 +70,14 @@ public final class MessageQueueManager {
                     showPopupAt(e.getX(), e.getY());
                 }
             }
+
             @Override
             public void mouseReleased(MouseEvent e) {
                 if (e.isPopupTrigger()) {
                     showPopupAt(e.getX(), e.getY());
                 }
             }
+
             @Override
             public void mouseClicked(MouseEvent e) {
                 // Left-click also opens the menu (button is hidden while the
@@ -338,6 +341,7 @@ public final class MessageQueueManager {
         }
 
         @Override public int getIconWidth()  { return base.getIconWidth(); }
+
         @Override public int getIconHeight() { return base.getIconHeight(); }
 
         @Override

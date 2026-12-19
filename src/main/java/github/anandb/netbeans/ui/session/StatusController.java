@@ -28,6 +28,7 @@ public class StatusController {
 
     private static final Logger LOG = Logger.from(StatusController.class);
     private static final String[] SPINNER_FRAMES = {"-", "\\", "/"};
+
     /** Hard cap on the status label width in characters while the options panel
      *  is expanded. The label sits left of the model dropdown then and absorbs
      *  all spare width, so an unbounded message (error text, long file name)
@@ -51,6 +52,7 @@ public class StatusController {
     private final JButton stopBtn;
     private final PlaceholderTextArea inputArea;
     private final JButton toggleOptionsBtn;
+
     /** Persistent context-window fill meter; separate component from the
      *  ephemeral status label so status updates and the thinking animation
      *  never overwrite usage state. */
@@ -61,10 +63,13 @@ public class StatusController {
     private volatile boolean animatedStatus = false;
     private int thinkingPhase = 0;
     private volatile boolean sessionActive = true;
+
     /** Base composer availability (a session is open); the config gate can still override it. */
     private volatile boolean inputEnabled = true;
+
     /** Set while the new-session config gate is open — the user must press Continue first. */
     private volatile boolean composerLocked = false;
+
     /** The unpadded, capped text the label shows when it is not animating. The
      *  animation composes frames from this rather than from the label's current
      *  text: recovering a base by stripping trailing dots and padding back off the

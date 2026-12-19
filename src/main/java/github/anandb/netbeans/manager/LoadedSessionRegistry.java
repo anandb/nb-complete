@@ -27,8 +27,10 @@ final class LoadedSessionRegistry {
     private String loadedSessionId;
     private final Set<String> loadedSessionIds = new HashSet<>();
     private long generation = -1;
+
     /** Last resolved config options per session for the current server generation. */
     private final Map<String, LoadedOptions> optionsBySession = new HashMap<>();
+
     /** Sessions activated from the UI cache without a {@code session/resume} round-trip. */
     private final Set<String> provisionalSessionIds = new HashSet<>();
 

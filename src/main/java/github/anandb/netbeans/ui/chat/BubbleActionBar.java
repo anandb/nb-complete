@@ -58,8 +58,10 @@ class BubbleActionBar {
     private static final float[] QUEUED_ALPHAS = {1.0f, 0.72f, 0.42f, 0.72f};
     private static final int QUEUED_ICON_SIZE = 14;
     private static final int ACTION_ICON_SIZE = 24;
+
     /** Auto-hide: the icons stay up this long after they appear, then hide (user: 3-4s). */
     private static final int AUTO_HIDE_DELAY_MS = 3500;
+
     /** Overlay position: the icons float clear of the bubble's bottom edge. */
     private static final int OVERLAY_BOTTOM_INSET = 12;
     private static final int OVERLAY_RIGHT_INSET = 20;
@@ -97,6 +99,7 @@ class BubbleActionBar {
      *  The rendered answer lives in child panes that swallow motion events, so the
      *  bubble alone never sees a hover over the text. */
     private MouseAdapter hoverListener;
+
     /** Client property marking a component already wired to {@link #hoverListener}. */
     private static final String HOVER_INSTALLED = "beanbot.hoverInstalled";
 

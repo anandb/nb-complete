@@ -40,6 +40,7 @@ final class SessionOptionsCoordinator {
      * alone cannot answer {@link #getSessionModelId}.
      */
     private final Map<String, String> modelBySession = new ConcurrentHashMap<>();
+
     /** Sessions whose bootstrap model was already requested (one request per session). */
     private final Set<String> bootstrapModelRequested = ConcurrentHashMap.newKeySet();
 

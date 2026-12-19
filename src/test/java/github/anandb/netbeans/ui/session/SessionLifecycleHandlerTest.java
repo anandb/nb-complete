@@ -75,8 +75,10 @@ class SessionLifecycleHandlerTest {
     private MockedStatic<PlatformBridge> platformBridgeMock;
     private MockedStatic<ThemeManager> themeManagerMock;
     private MockedStatic<PluginSettings> pluginSettingsMock;
+
     /** Original raw value of {@link #SHOW_HIDDEN_KEY}; null when unset. Restored in tearDown. */
     private String originalShowHidden;
+
     /** True once {@link #setUpMocks} has overridden the toggle, so tearDown restores it. */
     private boolean showHiddenPrefTouched;
 

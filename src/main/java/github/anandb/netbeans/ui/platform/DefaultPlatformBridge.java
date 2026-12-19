@@ -42,9 +42,13 @@ public final class DefaultPlatformBridge implements PlatformBridge, ProjectQuery
     private final ProjectContext projectContext = new ProjectContextImpl();
 
     @Override public SessionService sessionService() { return sessionService; }
+
     @Override public ProcessService processService() { return processService; }
+
     @Override public PrefStore prefStore() { return prefStore; }
+
     @Override public Bundle bundle() { return bundle; }
+
     @Override public ProjectContext projectContext() { return projectContext; }
 
     @Override
@@ -96,6 +100,7 @@ public final class DefaultPlatformBridge implements PlatformBridge, ProjectQuery
         @Override public String message(Class<?> clazz, String key) {
             return NbBundle.getMessage(clazz, key);
         }
+
         @Override public String message(Class<?> clazz, String key, Object... params) {
             return NbBundle.getMessage(clazz, key, params);
         }

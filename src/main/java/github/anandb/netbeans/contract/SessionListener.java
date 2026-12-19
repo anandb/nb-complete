@@ -72,6 +72,7 @@ public interface SessionListener {
 
     /** Fired when an internal message completes. */
     default void onInternalMessageDone() {}
+
     /** Internal prompt callbacks remain session-scoped across asynchronous loads. */
     default void onInternalMessageSent(String sessionId) {
         onInternalMessageSent();

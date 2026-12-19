@@ -31,6 +31,7 @@ public final class BaselineIgnoreStrategy implements VcsIgnoreStrategy {
             "storage/framework/sessions/");
 
     private final VcsIgnoreStrategy delegate;
+
     /** Slash-terminated, root-relative directory paths; an entry matches itself and its descendants. */
     private final List<String> prefixes;
 

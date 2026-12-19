@@ -20,6 +20,7 @@ final class SessionCacheManager {
 
     private List<Session> cachedSessions = new CopyOnWriteArrayList<>();
     private final Map<String, Session> sessionCacheMap = new ConcurrentHashMap<>();
+
     /** Map of sessionId -> agentName that created the session. */
     private final Map<String, String> locallyCreatedSessionToAgentMap = new ConcurrentHashMap<>();
 

@@ -25,6 +25,7 @@ public final class VcsDiffRanges {
 
     private static final Logger LOG = Logger.from(VcsDiffRanges.class);
     private static final int TIMEOUT_SECONDS = 60;
+
     /** Working-tree files larger than this are flagged binary instead of loaded. */
     private static final long MAX_WORKING_FILE_BYTES = 2L * 1024 * 1024;
 

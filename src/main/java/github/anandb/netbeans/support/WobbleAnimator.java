@@ -43,8 +43,10 @@ public final class WobbleAnimator {
 
     private int x;
     private int y;
+
     /** The owner wants attention animation (set by scheduleStart/start/buzz, cleared by stop). */
     private boolean active;
+
     /** The pointer is over the target, so motion is paused. */
     private boolean hovered;
     private Timer wobbleTimer;

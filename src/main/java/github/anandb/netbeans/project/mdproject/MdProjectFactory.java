@@ -29,6 +29,7 @@ public final class MdProjectFactory implements ProjectFactory {
         }
         return projectDirectory.getFileObject(MARKER) != null;
     }
+
     @Override
     public Project loadProject(FileObject dir, ProjectState state) throws IOException {
         if (!isProject(dir)) {

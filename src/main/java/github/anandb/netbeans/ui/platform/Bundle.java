@@ -9,5 +9,6 @@ package github.anandb.netbeans.ui.platform;
  */
 public interface Bundle {
     String message(Class<?> clazz, String key);
+
     String message(Class<?> clazz, String key, Object... params);
 }

@@ -38,6 +38,7 @@ class AcpReconnectManager {
     private final Supplier<RequestProcessor> reconnectRP;
     private final Consumer<RequestProcessor.Task> setReconnectTask;
     private volatile String lastDisconnectReason;
+
     /** Guards re-entry: closing the stale client notifies disconnection again. */
     private boolean handling;
 

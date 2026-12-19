@@ -23,6 +23,7 @@ public class ToggleAssistantAction extends AbstractAction implements Presenter.T
 
     /** The sprout mark, rendered at the toolbar icon size, not the 16 px window icon. */
     private static final String ICON_FILE = "sprout.svg";
+
     /** Menus draw 16 px icons whatever the source size. */
     private static final int MENU_ICON_SIZE = 16;
 

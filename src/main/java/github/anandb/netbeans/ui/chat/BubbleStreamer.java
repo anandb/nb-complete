@@ -57,8 +57,10 @@ class BubbleStreamer {
     private JTextArea streamingTextArea;
     private int lastDisplayedLength = 0;
     private volatile boolean hasPendingTextUpdate = false;
+
     /** When the last chunk arrived, to log how long the bubble waited before finalization. */
     private volatile long lastAppendNanos;
+
     /** True while an image data URL is still arriving; its payload stays hidden. */
     private boolean imagePending;
     private StreamingState state = StreamingState.FINALIZED;

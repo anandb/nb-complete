@@ -84,11 +84,13 @@ public class ConfigPanelController {
 
     private final JPanel configPanel;
     private final JComboBox<ConfigItem> modeCombo;
+
     /** Label for {@link #modeCombo}. Reads "Mode" for harnesses that deliver
      *  modes via the session/new `modes` field, "Agent" otherwise. */
     private final JLabel modeLabel;
     private final JComboBox<ConfigItem> modelCombo;
     private final JComboBox<ConfigItem> thinkingCombo;
+
     /** Dynamic row of checkboxes for ACP boolean config options ({@code type:"boolean"}). */
     private final JPanel booleanOptionsPanel;
     private final Map<String, JCheckBox> booleanToggles = new LinkedHashMap<>();
@@ -97,8 +99,10 @@ public class ConfigPanelController {
     private volatile Runnable onThinkingSelectedCallback;
     private boolean isUpdatingConfigControls = false;
     private volatile boolean configConfirmActive = false;
+
     /** True while a user message is being processed; gates all combo enabling. */
     private volatile boolean processing = false;
+
     /** Per-combo desired enabled state (capabilities/config). Actual enabled is
      *  {@code field && !processing}. */
     private volatile boolean modelEnabled = false;
@@ -115,11 +119,13 @@ public class ConfigPanelController {
     private final ModelVariantResolver modelResolver = new ModelVariantResolver();
     private SessionConfigOption thinkingConfigOption;
     private volatile String thinkingConfigId;
+
     /** Server config ids of the model/mode options, resolved live by {@link #configIdFor}.
      *  Cleared on session start: an id learned from one harness must never be sent to another
      *  (a mode option may be named "agent", a thinking option "effort" or "thinking_effort"). */
     private volatile String modelConfigId;
     private volatile String modeConfigId;
+
     /** The ACP configOptions entry backing the mode/agent combo; its server
      *  declared name is the label terminology for the combo (falls back to
      *  "Agent" when absent). */

@@ -63,6 +63,7 @@ public class MessageBubble extends JPanel implements Scrollable {
     private final ArrayList<BubbleContentRenderer.CollapsibleState> codeStates = new ArrayList<>();
     private final JPanel segments;
     private String messageId;
+
     /** True when {@link #messageId} is our content hash, not a harness id: two
      *  messages with equal text share it, so it must never drive merging. */
     private boolean generatedMessageId;
@@ -76,16 +77,22 @@ public class MessageBubble extends JPanel implements Scrollable {
     private final transient BubbleThemeApplier themeApplier;
     private final transient BubbleActionBar actionBar;
     private transient HierarchyListener hierarchyListener;
+
     /** Owner hook run after the streamed content is rendered (flush tick or cooldown finalize). */
     private transient Runnable postFinalizeListener;
+
     /** Clickable caption above adopted panes; null unless this is a composite activity bubble. */
     private JPanel compositeHeader;
+
     /** Count label inside the composite header. */
     private JLabel compositeHeaderLabel;
+
     /** Group visibility for adopted panes; panes stay in the tree when hidden. */
     private boolean compositeExpanded = true;
+
     /** True while an assistant bubble's HTML render is deferred until viewport dwell. */
     private boolean htmlDeferred;
+
     /** Plain-text placeholder shown while {@link #htmlDeferred} is true; null once materialized. */
     private JTextArea deferredTextArea;
 
@@ -98,9 +105,11 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     /** Corner radius: a card, not a pill (32 made short bubbles look like capsules). */
     private static final int BUBBLE_RADIUS = 22;
+
     /** Bubble padding; the text panes add their own inset on top of this. */
     private static final int BUBBLE_PAD = 6;
     private static final int COMPOSITE_CHEVRON_SIZE = 12;
+
     /**
      * User messages are right-aligned at 96% of the thread width, capped at 1024 px. The avatar
      * shares this width. The assistant bubble has no cap — long answers need the full thread width.
@@ -789,6 +798,7 @@ public class MessageBubble extends JPanel implements Scrollable {
         private final int absoluteMax;
         private final boolean alignRight;
         private int lastCap = -1;
+
         /** Wide content (a table) needs the whole row; the reading-measure cap would clip it. */
         private boolean fullWidth;
 

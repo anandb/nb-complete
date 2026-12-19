@@ -399,6 +399,7 @@ class GitToolProviderTest {
         assertEquals("ok", result.get("status"));
         assertTrue(((String) result.get("output")).contains("abs path commit"));
     }
+
     @Test
     void fileHistoryResolvesNestedSubdirectoryPaths() throws Exception {
         File repo = initGitRepo(tempDir.resolve("repo").toFile());

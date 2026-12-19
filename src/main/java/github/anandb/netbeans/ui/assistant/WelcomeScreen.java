@@ -65,13 +65,17 @@ public final class WelcomeScreen {
 
     /** Gap between the card and the thread surface around it. */
     private static final int OUTER = 14;
+
     /** Card content padding. */
     private static final int PAD_X = 26;
     private static final int PAD_Y = 22;
+
     /** Gap between the two columns/rows of starter cards. */
     private static final int CARD_GAP = 14;
+
     /** Breathing room between the greeting header and the hero heading. */
     private static final int HERO_TOP_GAP = 72;
+
     /** Below this content width the starter cards stack in one column instead of two. */
     private static final int TWO_COLUMN_MIN_WIDTH = 520;
     private static final int CARD_RADIUS = 8;

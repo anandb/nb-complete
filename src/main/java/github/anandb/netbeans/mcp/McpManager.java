@@ -33,14 +33,17 @@ public class McpManager {
 
     private McpServer mcpServer;
     private final AtomicBoolean mcpDisabled = new AtomicBoolean(false);
+
     /** How session configs authenticate to the embedded server: none, URL
      *  query token, or Authorization Bearer. Set by the manager before the
      *  server starts, from the configured harness. */
     private volatile McpAuthMode mcpAuthMode = McpAuthMode.BEARER;
     private CompletableFuture<Void> serverStartFuture;
     private volatile CompletableFuture<Void> readyFuture = new CompletableFuture<>();
+
     /** Why the last start attempt failed, for the session-start receipt; null when none. */
     private volatile String startFailure;
+
     /** Thread running the server start task — used for explicit interruption
      *  on stop(), since CompletableFuture.cancel(true) only completes the
      *  future exceptionally without interrupting the running task. */

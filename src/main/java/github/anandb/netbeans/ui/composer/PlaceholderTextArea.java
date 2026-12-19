@@ -83,10 +83,12 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
                 revalidate();
                 repaint();
             }
+
             @Override public void removeUpdate(DocumentEvent e) {
                 revalidate();
                 repaint();
             }
+
             @Override public void changedUpdate(DocumentEvent e) {
                 revalidate();
                 repaint();
@@ -104,6 +106,7 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
     private void initPlaceholderRepaintListener() {
         addFocusListener(new FocusAdapter() {
             @Override public void focusGained(FocusEvent e) { repaint(); }
+
             @Override public void focusLost(FocusEvent e) { repaint(); }
         });
     }

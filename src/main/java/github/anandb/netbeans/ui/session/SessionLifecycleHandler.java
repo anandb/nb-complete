@@ -62,6 +62,7 @@ public class SessionLifecycleHandler implements SessionListener {
     private final AssistantUiBridge assistantUiBridge = AssistantUiBridge.get();
 
     private static final Logger LOG = Logger.from(SessionLifecycleHandler.class);
+
     /** How long a harness status notice stays on the status label when idle. */
     private static final int STATUS_NOTICE_MS = 5000;
 
@@ -73,6 +74,7 @@ public class SessionLifecycleHandler implements SessionListener {
     private final ConfigPanelController configPanelController;
     private final PlaceholderTextArea inputArea;
     private final StatusController statusController;
+
     /** Live plan slideout docked above the message thread. */
     private final PlanPanel planPanel;
 
@@ -82,6 +84,7 @@ public class SessionLifecycleHandler implements SessionListener {
     private final Consumer<String> cwdLabelUpdater;
     private final Consumer<Boolean> sessionStateHandler;
     private final Consumer<Boolean> optionsPanelToggler;
+
     // Dismisses stuck permission/config-confirm panels on session error (server
     // crash) so the chat input is never left disabled.
     private final Runnable pendingUiCleanup;
@@ -1090,6 +1093,7 @@ public class SessionLifecycleHandler implements SessionListener {
             statusController.setInputEnabled(!isLoading);
         });
     }
+
     @Override
     public void onTurnStateChanged(TurnState state) {
         if (state == TurnState.IDLE) {

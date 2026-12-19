@@ -55,22 +55,27 @@ public final class GitAnnotationsFirstName {
     /** Package-private git class that builds the annotation bar. */
     private static final String ANNOTATION_BAR_CLASS // NOI18N
             = "org.netbeans.modules.git.ui.blame.AnnotationBar"; // NOI18N
+
     /** Bar field holding the per-line annotation data. */
     private static final String BAR_MAP_FIELD = "elementAnnotations"; // NOI18N
+
     /** Annotation line field holding the commit author ({@code GitUser}). */
     private static final String LINE_AUTHOR_FIELD = "author"; // NOI18N
+
     /** Annotation line field holding the abbreviated author shown in the bar. */
     private static final String LINE_SHORT_FIELD = "authorShort"; // NOI18N
 
     /** Blame usually lands within a few ticks; the cap stops a lost fetch. */
     private static final int APPLY_DELAY_MS = 200;
     private static final int APPLY_MAX_TICKS = 25;
+
     /** Client property holding the map already decorated on a bar. */
     private static final String CLIENT_PROP_APPLIED_MAP = "beanbot.firstNameAppliedMap"; // NOI18N
 
     /** Editors with an active poll; also stops duplicate pollers for one editor. */
     private static final Set<JTextComponent> POLLING
             = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     /** Annotation bars, so a shortcut costs a map lookup instead of a tree walk. */
     private static final Map<JTextComponent, Component> BARS
             = Collections.synchronizedMap(new WeakHashMap<>());

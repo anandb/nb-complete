@@ -102,7 +102,9 @@ final class HistorySearchDialog extends JDialog {
         searchField.putClientProperty("JTextField.placeholderText", NbBundle.getMessage(UIBundle.class, "LBL_TypeToSearchHistory"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filterList(); }
+
             @Override public void removeUpdate(DocumentEvent e) { filterList(); }
+
             @Override public void changedUpdate(DocumentEvent e) { filterList(); }
         });
 

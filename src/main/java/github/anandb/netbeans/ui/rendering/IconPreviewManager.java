@@ -43,6 +43,7 @@ public final class IconPreviewManager {
     private final JTextField pathField;
     private final int previewSize;
     private final Runnable onChangeCallback;
+
     /** Original decoded image, kept for re-scaling when the label resizes. */
     private BufferedImage originalImage;
 

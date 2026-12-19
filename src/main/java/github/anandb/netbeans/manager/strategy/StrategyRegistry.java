@@ -496,8 +496,10 @@ public class StrategyRegistry implements UpdateDispatcher {
 
     /** An image MIME type safe to place in a markdown data URL. */
     private static final Pattern IMAGE_MIME = Pattern.compile("image/[A-Za-z0-9.+-]+", Pattern.CASE_INSENSITIVE);
+
     /** Base64 payload characters, including the line breaks some agents insert. */
     private static final Pattern BASE64_PAYLOAD = Pattern.compile("[A-Za-z0-9+/=\\r\\n]+");
+
     /** Characters of base64 payload accepted for one inline image (~10 MB decoded). */
     private static final int MAX_INLINE_IMAGE_CHARS = 14 * 1024 * 1024;
 
@@ -908,6 +910,7 @@ public class StrategyRegistry implements UpdateDispatcher {
         String requested = inference.path("requestedModel").asText("");
         return isNotBlank(requested) ? requested : null;
     }
+
     /**
      * goose accepts a steer into the running turn and announces it on {@code session_info_update}
      * as {@code _meta.goose.queuedSteer {messageId, runId}}. Until the matching

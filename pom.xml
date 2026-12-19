@@ -344,6 +344,14 @@
             <version>4.2.2</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- Build-time only: API for the custom Checkstyle checks under scripts/checkstyle -->
+        <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>9.3</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -470,6 +478,15 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-checkstyle-plugin</artifactId>
                     <version>3.6.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>github.anandb.netbeans.build</groupId>
+                            <artifactId>beanbot-checkstyle-checks</artifactId>
+                            <version>1.0</version>
+                            <scope>system</scope>
+                            <systemPath>${project.build.directory}/checkstyle-checks/beanbot-checkstyle-checks.jar</systemPath>
+                        </dependency>
+                    </dependencies>
                     <configuration>
                         <configLocation>scripts/checkstyle.xml</configLocation>
                         <suppressionsLocation>scripts/checkstyle-suppressions.xml</suppressionsLocation>
@@ -620,6 +637,25 @@
                 <artifactId>maven-antrun-plugin</artifactId>
                 <version>3.1.0</version>
                 <executions>
+                    <execution>
+                        <id>build-checkstyle-checks</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <mkdir dir="${project.build.directory}/checkstyle-checks/classes"/>
+                                <javac srcdir="${project.basedir}/scripts/checkstyle/src"
+                                       destdir="${project.build.directory}/checkstyle-checks/classes"
+                                       source="17" target="17" includeantruntime="false" debug="true">
+                                    <classpath refid="maven.compile.classpath"/>
+                                </javac>
+                                <jar destfile="${project.build.directory}/checkstyle-checks/beanbot-checkstyle-checks.jar"
+                                     basedir="${project.build.directory}/checkstyle-checks/classes"/>
+                            </target>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>generate-user-guide</id>
                         <phase>generate-resources</phase>

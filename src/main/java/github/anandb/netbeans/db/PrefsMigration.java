@@ -69,18 +69,24 @@ final class PrefsMigration {
     // here because these names have no producer left in the codebase.
     /** Child node holding {@code sessionId -> SessionMetadata JSON}. */
     private static final String LEGACY_META_NODE = "sessmeta";
+
     /** Child node holding {@code sessionId -> position} for locally-created sessions. */
     private static final String LEGACY_IDS_NODE = "sessids";
+
     /** Root keys holding per-session values, folded into the metadata rows. */
     private static final String LEGACY_TITLE_PREFIX = "session_title_";
     private static final String LEGACY_HIDDEN_PREFIX = "session_hidden_";
     private static final String LEGACY_USAGE_PREFIX = "session_usage_";
+
     /** Root keys holding the comma-joined locally-created id list. */
     private static final String LEGACY_LOCAL_SESSIONS_KEY = "gemini_local_sessions";
+
     /** Root keys holding a session's pinned message ids as a JSON array. */
     private static final String LEGACY_PINNED_PREFIX = "pinnedMessages.";
+
     /** Root keys holding a harness's model list as a JSON array. */
     private static final String LEGACY_MODEL_PREFIX = "modelList.";
+
     /** Root keys superseded by the store; no code reads them. */
     private static final List<String> OBSOLETE_KEYS = List.of("caveman.enabled");
 

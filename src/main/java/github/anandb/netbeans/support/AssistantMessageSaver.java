@@ -22,6 +22,7 @@ import org.openide.util.RequestProcessor;
 public final class AssistantMessageSaver {
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+
     /** Two writers: one stuck save must not hold every later save behind it. */
     private static final RequestProcessor SAVE_RP = new RequestProcessor("beanbot-save", 2);
 

@@ -118,6 +118,7 @@ class MessageBubbleTest {
 
         assertEquals(0, parent.getComponentCount(), "an empty user bubble must be removed");
     }
+
     @Test
     void userBubbleRidesARightAlignedRow() {
         MessageBubble bubble = new MessageBubble(MessageType.user_message_chunk,

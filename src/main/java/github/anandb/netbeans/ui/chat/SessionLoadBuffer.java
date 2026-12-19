@@ -55,6 +55,7 @@ final class SessionLoadBuffer {
 
     private final ArrayDeque<BufferedEntry> queue = new ArrayDeque<>();
     private final List<ProcessedMessage> pinnedOverflow = new ArrayList<>();
+
     /** Count of user/assistant entries currently in {@link #queue}, excluding tool/thought rows. */
     private int conversationCount;
     private int totalTokens;

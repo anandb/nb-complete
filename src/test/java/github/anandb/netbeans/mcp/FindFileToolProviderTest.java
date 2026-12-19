@@ -108,6 +108,7 @@ class FindFileToolProviderTest {
         assertEquals("error", result.get("status"));
         assertTrue(((String) result.get("message")).startsWith("scope must be one of"));
     }
+
     @Test
     void acceptsAShortGlobQuery() throws Exception {
         assertEquals("ok", execute("*ab").get("status"));

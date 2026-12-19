@@ -20,6 +20,7 @@ import github.anandb.netbeans.ui.platform.PlatformBridge;
 public class MessageHistory {
 
     private final SessionStore store;
+
     /** Used only when no store is registered, which is the unit-test case. */
     private final List<String> local = new ArrayList<>();
     private int index = -1;

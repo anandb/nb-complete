@@ -40,24 +40,29 @@ public class RoundedPanel extends JPanel {
     private boolean showBorder = true;
     private boolean dropShadow; // soft drop shadow drawn behind the rounded fill
     private final int shadowOffset = 2; // shadow offset (px) down/right of the fill
+
     /** Shadow pass alphas, outermost first — precomputed so painting allocates no Colors. */
     private static final Color[] SHADOW_PASS_COLORS = {
         new Color(0, 0, 0, 20), new Color(0, 0, 0, 40), new Color(0, 0, 0, 60)
     };
     private RoundRectangle2D.Float cachedShape;
     private RoundRectangle2D.Float cachedBorderShape;
+
     /** Reused by the shadow passes: painting must not allocate a shape per pass per repaint. */
     private final RoundRectangle2D.Float shadowShape = new RoundRectangle2D.Float();
+
     /** Left accent fill, clipped to the rounded shape; rebuilt only when the shape changes. */
     private Area cachedAccentArea;
     private RoundRectangle2D.Float cachedAccentFor;
     private final RoundRectangle2D.Float accentRect = new RoundRectangle2D.Float();
     private static final int ACCENT_WIDTH = 4;
+
     /** The accent is a capsule inset from the card edge, not a full-height stripe. */
     private static final int ACCENT_INSET_X = 2;
     private static final int ACCENT_INSET_Y = 10;
     private int cachedWidth = -1;
     private int cachedHeight = -1;
+
     /** Cached theme-derived border color; invalidated when theme changes. */
     private Color cachedResolvedBorder;
     private ColorTheme cachedBorderTheme;

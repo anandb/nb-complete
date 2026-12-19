@@ -476,13 +476,21 @@ class ServerProcessLifecycleTest {
     /** Minimal ToolExecutor that does nothing. */
     private static class NoOpToolExecutor implements ToolExecutor {
         @Override public void start() {}
+
         @Override public void setMcpAuthMode(McpAuthMode mode) {}
+
         @Override public void stop() {}
+
         @Override public CompletableFuture<Void> waitForReady() { return CompletableFuture.completedFuture(null); }
+
         @Override public void disable() {}
+
         @Override public boolean isDisabled() { return false; }
+
         @Override public void checkServerSupport(Harness c) {}
+
         @Override public List<Map<String, Object>> getServerConfig() { return List.of(); }
+
         @Override public McpServerStatus embeddedServerStatus() {
             return new McpServerStatus("nb", "http", McpServerStatus.State.OFF, "");
         }

@@ -29,8 +29,10 @@ final class HelpButtonFlash {
     private static final String KEY_TIMER = "HelpButtonFlash.timer";
     private static final String KEY_LISTENER = "HelpButtonFlash.listener";
     private static final String KEY_ORIG_ICON = "HelpButtonFlash.origIcon";
+
     /** Extra space around the glyph for the highlight pill. */
     private static final int PILL_PAD = 2;
+
     /** Highlight opacity: clearly visible, still see-through. */
     private static final int PILL_ALPHA = 90;
     private static final int PILL_ARC = 8;

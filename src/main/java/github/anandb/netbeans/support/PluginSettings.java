@@ -24,11 +24,14 @@ public final class PluginSettings {
     private static final int MAX_PROCESS_WARMUP_SECONDS = 600;
     private static final int DEFAULT_MAX_MESSAGES = 100;
     private static final int DEFAULT_TOOLBAR_ICON_SIZE = 24;
+
     /** Chat wheel speed in px per unit; the platform's units-per-notch multiplies this. */
     private static final int DEFAULT_CHAT_SCROLL_SPEED = 16;
+
     /** Slow, Normal, Fast, Fastest. */
     private static final int[] CHAT_SCROLL_SPEED_OPTIONS = {8, 16, 32, 48};
     private static final String DEFAULT_PREAMBLE;
+
     /** One {@code Preferences} value is capped at 8192 chars, and the preamble is a single value. */
     public static final int MAX_PREAMBLE_LENGTH = Preferences.MAX_VALUE_LENGTH;
     private static final String DEFAULT_CRITICAL_RULES;
@@ -37,16 +40,22 @@ public final class PluginSettings {
 
     /** Cached session idle timeout in seconds — volatile for cross-thread visibility. */
     private static volatile int cachedSessionIdleTimeout = DEFAULT_SESSION_IDLE_TIMEOUT;
+
     /** Cached post-spawn process warm-up wait in seconds — volatile for cross-thread visibility. */
     private static volatile int cachedProcessWarmupSeconds = DEFAULT_PROCESS_WARMUP_SECONDS;
+
     /** Cached max visible message bubbles — volatile for cross-thread visibility. */
     private static volatile int cachedMaxMessages = DEFAULT_MAX_MESSAGES;
+
     /** Cached toolbar icon size — volatile for cross-thread visibility. */
     private static volatile int cachedToolbarIconSize = DEFAULT_TOOLBAR_ICON_SIZE;
+
     /** Cached chat font size — volatile for cross-thread visibility. -1 = inherited. */
     private static volatile int cachedChatFontSize = -1;
+
     /** Cached chat wheel speed in px per unit — volatile for cross-thread visibility. */
     private static volatile int cachedChatScrollSpeed = DEFAULT_CHAT_SCROLL_SPEED;
+
     /** Cached actions toggles — volatile for cross-thread visibility. All default to true. */
     private static volatile boolean cachedSortLinesEnabled = true;
     private static volatile boolean cachedCompactJsonEnabled = true;
@@ -59,25 +68,34 @@ public final class PluginSettings {
     private static volatile boolean cachedQuickJumpEnabled = true;
     private static volatile boolean cachedCopyAllItemsEnabled = true;
     private static volatile boolean cachedAutoBackupChanges = true;
+
     /** Cached mini-assistant toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedMiniAssistantEnabled = true;
+
     /** Cached task-repository toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedTaskRepositoryEnabled = true;
+
     /** Cached preamble toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedPreambleEnabled = true;
+
     /** Cached MCP server toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedMcpServerEnabled = true;
+
     /** Cached internal MCP server port. 0 = pick a random free port. */
     private static volatile int cachedMcpServerPort = 0;
+
     /** Cached raw ACP mcpServers JSON for user-supplied servers. */
     private static volatile String cachedExtraMcpServers = "";
+
     /** Cached markdown project type toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedMarkdownProjectEnabled = true;
+
     /**
      * Cached diff-font toggle, read once at startup by {@code IdeDiffFontHook} — volatile for
      * cross-thread visibility. Defaults to true.
      */
     private static volatile boolean cachedDiffIdeFont = true;
+
     /** Bubble colours (hex) and chat font family; empty means the theme / system property. */
     private static volatile String cachedUserBubbleLight = "";
     private static volatile String cachedUserBubbleDark = "";
@@ -86,30 +104,41 @@ public final class PluginSettings {
     private static volatile String cachedChatBackgroundLight = "";
     private static volatile String cachedChatBackgroundDark = "";
     private static volatile String cachedChatFontFamily = "";
+
     /** Folder for the assistant-bubble Save button; empty disables it. */
     private static volatile String cachedMessageSaveDirectory = "";
+
     /** Cached show hidden sessions toggle — volatile for cross-thread visibility. Defaults to false. */
     private static volatile boolean cachedShowHiddenSessions = false;
+
     /** Cached keep older messages toggle — volatile for cross-thread visibility. Defaults to false. */
     private static volatile boolean cachedKeepOlderMessages = false;
+
     /** Cached echo user input toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedEchoUserInput = true;
+
     /** Cached combine tool+thought toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedCombineToolThought = true;
+
     /** Cached check for updates toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedCheckForUpdates = true;
+
     /** Cached use WSL toggle — volatile for cross-thread visibility. Defaults to false. */
     private static volatile boolean cachedUseWsl = false;
+
     /**
      * Effective project-switch rebind toggle, captured at startup. Changing the
      * option requires an IDE restart, so the preference listener deliberately
      * does not update it; volatile for cross-thread visibility. Defaults to false.
      */
     private static volatile boolean projectSwitchRestartEnabled = false;
+
     /** Cached ACP file-access policy; read per fs request, so it must be a cheap volatile read. */
     private static volatile AcpFsPolicy cachedAcpFsPolicy = AcpFsPolicy.DEFAULT;
+
     /** Raw {@code run_command} allowlist text; parsed by {@link RunCommandPolicy}. */
     private static volatile String cachedRunCommandAllowlist = "";
+
     /** Raw {@code run_command} denylist text; parsed by {@link RunCommandPolicy}. */
     private static volatile String cachedRunCommandDenylist = "";
 

@@ -96,8 +96,10 @@ public final class PermissionRequestPanel extends JPanel {
 
     /** Full, untruncated prompt text for the active request. */
     private String promptFullText = "";
+
     /** True when the truncated prompt has been expanded via the toggle. */
     private boolean promptExpanded;
+
     /** "Show more"/"Show less" toggle, present only when the prompt was clamped. */
     private JButton promptToggle;
 
@@ -1143,18 +1145,22 @@ public final class PermissionRequestPanel extends JPanel {
         public Dimension getPreferredScrollableViewportSize() {
             return getPreferredSize();
         }
+
         @Override
         public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) {
             return 16;
         }
+
         @Override
         public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) {
             return 16;
         }
+
         @Override
         public boolean getScrollableTracksViewportWidth() {
             return true;
         }
+
         @Override
         public boolean getScrollableTracksViewportHeight() {
             return false;

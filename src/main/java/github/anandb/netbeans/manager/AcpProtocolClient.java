@@ -96,6 +96,7 @@ import static github.anandb.netbeans.support.AgentUtils.closeQuietly;
 public class AcpProtocolClient implements Closeable {
     private static final Logger LOG = Logger.from(AcpProtocolClient.class);
     private static final ObjectMapper MAPPER = MapperSupplier.get();
+
     /** Queued writes; the cap fails fast instead of buffering forever behind a wedged pipe. */
     private static final int MAX_QUEUED_WRITES = 512;
 
@@ -108,16 +109,19 @@ public class AcpProtocolClient implements Closeable {
     private final InputStream inputStream;
     private final Map<Long, CompletableFuture<JsonNode>> pendingRequests = new ConcurrentHashMap<>();
     private final Map<Long, Long> requestIdleTimeouts = new ConcurrentHashMap<>();
+
     /** Tracks in-flight streamed-turn requests (prompt/load/resume) by id -> sessionId so pending buffers flush before completion. */
     private final Map<Long, String> turnRequestSessions = new ConcurrentHashMap<>();
     private final SystemNoticeSplitter noticeSplitter = new SystemNoticeSplitter();
 
     private final Map<String, Consumer<JsonNode>> notificationListeners = new ConcurrentHashMap<>();
     private final Map<String, RequestHandler> requestHandlers = new ConcurrentHashMap<>();
+
     /** Incoming agent requests by id, so {@code $/cancel_request} can stop the handler. */
     private final Map<String, CompletableFuture<JsonNode>> inboundRequests = new ConcurrentHashMap<>();
     private final BufferedWriter writer;
     private final OutputStream outputStream;
+
     /** Serializes all pipe writes; a full pipe buffer must never tie up callers. */
     private final ThreadPoolExecutor writeExecutor = new ThreadPoolExecutor(1, 1,
             0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(MAX_QUEUED_WRITES), runnable -> {

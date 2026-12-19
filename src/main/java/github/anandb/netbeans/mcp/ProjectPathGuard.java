@@ -78,6 +78,7 @@ final class ProjectPathGuard {
         }
         return null;
     }
+
     /**
      * Like {@link #isInOpenProject} but also accepts a project whose directory has no local
      * file: the comparison falls back to the project's virtual path. Used only by tools that

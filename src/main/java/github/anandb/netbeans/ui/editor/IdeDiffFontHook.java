@@ -52,10 +52,13 @@ public final class IdeDiffFontHook implements Runnable {
 
     /** Windows already wired, so repeated open/activate events do not stack listeners. */
     private static final Set<TopComponent> WIRED = Collections.newSetFromMap(new WeakHashMap<>());
+
     /** Containers already carrying the child-added listener. */
     private static final Set<Container> OBSERVED = Collections.newSetFromMap(new WeakHashMap<>());
+
     /** Panes already carrying the font listener. */
     private static final Set<JTextComponent> WATCHED = Collections.newSetFromMap(new WeakHashMap<>());
+
     /** Windows scanned without a diff view, remembered with their child count at that scan. */
     private static final Map<TopComponent, Integer> SCANNED_WITHOUT_DIFF = new WeakHashMap<>();
 

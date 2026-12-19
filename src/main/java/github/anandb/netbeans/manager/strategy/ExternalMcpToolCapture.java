@@ -41,6 +41,7 @@ final class ExternalMcpToolCapture {
     private static final Set<String> SUPPORTED_HARNESSES = Set.of("omp", "goose", "codex", "opencode");
     private static final Set<String> GOOSE_BUILTINS =
             Set.of("developer", "summon", "extensionmanager");
+
     /** opencode's own tools; a server-prefixed name never matches one of these. */
     private static final Set<String> OPENCODE_BUILTINS = Set.of(
             "apply_patch", "bash", "edit", "execute", "glob", "grep", "multi_edit", "patch",
@@ -66,6 +67,7 @@ final class ExternalMcpToolCapture {
             .build();
 
     private static volatile ToolCallRecorder recorder;
+
     /** Test seam: the harness that owns the in-flight update. */
     private static volatile String harnessForTest;
     private static volatile String knownServersSource;

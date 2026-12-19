@@ -111,11 +111,13 @@ public class ProcessManager implements ProcessControl {
     private volatile List<SessionUpdate.AvailableCommand> availableCommands = List.of();
     private volatile Runnable crashHandler;
     private volatile Runnable readyHandler;
+
     /** Runs just before ANY manual server restart (button, global-config flow,
      *  executable-path preference change). Lets SessionManager reset sticky
      *  session state that otherwise survives the restart and wedges the UI
      *  until the whole IDE is restarted. See SessionManager#resetForServerRestart. */
     private volatile Runnable preRestartHandler;
+
     /** Runs whenever {@link ServerProcessLifecycle#stopServer()} tears down the active
      *  server process (including project-switch rebinds that bypass {@code preRestartHandler}). */
     private volatile Runnable serverStopHandler;
@@ -250,6 +252,7 @@ public class ProcessManager implements ProcessControl {
         }
         return pm;
     }
+
     public CompletableFuture<JsonNode> sendRequest(String method, Object params) {
         AcpProtocolClient client = rpcClient.get();
         if (client == null) {

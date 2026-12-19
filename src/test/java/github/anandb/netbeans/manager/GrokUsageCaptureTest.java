@@ -49,22 +49,31 @@ class GrokUsageCaptureTest {
         final List<PromptUsageRow> prompts = new ArrayList<>();
 
         @Override public void recordUsageUpdate(UsageUpdateRow row) { }
+
         @Override public void recordPromptUsage(PromptUsageRow row) { prompts.add(row); }
+
         @Override public void recordMessage(MessageEvent event) { }
+
         @Override public void recordMessageUsage(MessageUsageRow row) { }
+
         @Override public void recordToolCall(ToolCallExecution row) { }
+
         @Override public UsageSummary query(int days, String projectDir, long now) {
             throw new UnsupportedOperationException();
         }
+
         @Override public List<GroupTotals> queryGrouped(int days, String projectDir, long now, GroupBy groupBy) {
             throw new UnsupportedOperationException();
         }
+
         @Override public List<ToolTotals> queryToolTotals(int days, String projectDir, long now) {
             throw new UnsupportedOperationException();
         }
+
         @Override public boolean resetAll() {
             throw new UnsupportedOperationException();
         }
+
         @Override public void close() { }
     }
 
@@ -151,19 +160,31 @@ class GrokUsageCaptureTest {
     private static SessionQuery sessionQuery() {
         return new SessionQuery() {
             @Override public String getCurrentSessionId() { return "ses_grok"; }
+
             @Override public String getCurrentSessionDirectory() { return "/proj/grok"; }
+
             @Override public SessionState getCurrentState() { return SessionState.STREAMING; }
+
             @Override public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String s, String c) {
                 return CompletableFuture.completedFuture(List.of());
             }
+
             @Override public String getCustomTitle(String sessionId, String defaultTitle) { return defaultTitle; }
+
             @Override public String getSessionTitle(String sessionId) { return sessionId; }
+
             @Override public boolean isDescendantOfCurrent(String sessionId) { return false; }
+
             @Override public boolean isHidden(String sessionId) { return false; }
+
             @Override public String getContextUsage(String sessionId) { return null; }
+
             @Override public Session getSession(String sessionId) { return null; }
+
             @Override public String getHarnessId() { return "grok"; }
+
             @Override public String getSessionModelId(String sessionId) { return "grok-4.7"; }
+
             @Override public String getSessionDirectory(String sessionId) { return "/proj/grok"; }
         };
     }

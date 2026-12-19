@@ -30,9 +30,13 @@ final class MessageEntryRenderer {
 
     interface Host {
         boolean isBatchMode();
+
         boolean isAllBlocksExpanded();
+
         String ensureCurrentSessionId();
+
         void recordSeen(String sessionId, String messageId);
+
         void trimMessages();
     }
 
@@ -52,6 +56,7 @@ final class MessageEntryRenderer {
     private StartupInfoBubble sessionStartCard;
     private boolean followStreamBottom;
     private long lastUserTimestamp = -1L;
+
     /** Test seam for {@link #ignoresMessageIdForStreaming()}. */
     private Boolean ignoresMessageIdForStreamingForTest;
 
