@@ -1693,6 +1693,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         turnLifecycle.expireStop(stop);
     }
 
+    /** Test seam: whether a turn is currently in flight. */
     boolean isTurnInFlight() {
         return turnLifecycle.isTurnInFlight();
     }
