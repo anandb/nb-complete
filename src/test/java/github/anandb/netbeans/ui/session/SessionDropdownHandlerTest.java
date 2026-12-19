@@ -112,8 +112,8 @@ class SessionDropdownHandlerTest {
     }
 
     private static SessionItem item(String id) {
-        Session session = new Session(id, "Session " + id, "/tmp/" + id,
-                null, "2026-01-01T00:00:00Z", null, null, null, null);
+        Session session = Session.builder().id(id).title("Session " + id)
+                .cwd("/tmp/" + id).updatedAt("2026-01-01T00:00:00Z").build();
         return new SessionItem(session, "Session " + id);
     }
 

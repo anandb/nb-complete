@@ -554,9 +554,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         // Preserve models/modes — Hermes reports them in session/new
                         // and sends no title, so this branch always ran for it.
                         if (StringUtils.isBlank(s.title())) {
-                            s = new Session(s.id(), s.id(), s.cwd(),
-                                    s.parentID(), s.updatedAt(), s.mcpServers(),
-                                    s.configOptions(), s.models(), s.modes());
+                            s = s.toBuilder().title(s.id()).build();
                             LOG.info("session/new: using sessionId as title");
                         }
 
@@ -564,9 +562,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         if (responseDir == null || !finalCwd.equals(ProjectPaths.nativeForm(responseDir))) {
                             LOG.fine("session/new: using requested cwd {0} instead of server cwd {1}",
                                     finalCwd, responseDir);
-                            s = new Session(s.id(), s.title(), finalCwd,
-                                    s.parentID(), s.updatedAt(), s.mcpServers(),
-                                    s.configOptions(), s.models(), s.modes());
+                            s = s.toBuilder().cwd(finalCwd).build();
                         }
 
                         if (StringUtils.isBlank(s.updatedAt())) {
@@ -1197,11 +1193,8 @@ public class SessionManager implements SessionQuery, SessionControl,
             return;
         }
         Session updated = cached == null
-                ? new Session(sessionId, sessionId, directory, null, null,
-                        null, null, null, null)
-                : new Session(cached.id(), cached.title(), directory,
-                        cached.parentID(), cached.updatedAt(), cached.mcpServers(),
-                        cached.configOptions(), cached.models(), cached.modes());
+                ? Session.builder().id(sessionId).title(sessionId).cwd(directory).build()
+                : cached.toBuilder().cwd(directory).build();
         cacheManager.cacheSession(updated);
         if (cached != null) {
             List<Session> updatedList = new ArrayList<>(cacheManager.getCachedSessions());
@@ -1366,9 +1359,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // Update the cached session title so in-memory state is consistent
         Session s = cacheManager.getCachedSession(sessionId);
         if (s != null) {
-            Session updated = new Session(s.id(), newTitle, s.cwd(),
-                    s.parentID(), s.updatedAt(), s.mcpServers(), s.configOptions(),
-                    s.models(), s.modes());
+            Session updated = s.toBuilder().title(newTitle).build();
             cacheManager.cacheSession(updated);
             // Refresh the cached list to include the updated session
             List<Session> cached = cacheManager.getCachedSessions();
@@ -1460,12 +1451,17 @@ public class SessionManager implements SessionQuery, SessionControl,
         } catch (Exception e) {
             LOG.fine("Fork response is not a session: {0}", ExceptionUtils.getMessage(e));
         }
-        Session forked = new Session(forkedId, title, directory, parentId,
-                reported != null ? reported.updatedAt() : null,
-                reported != null ? reported.mcpServers() : null,
-                reported != null ? reported.configOptions() : null,
-                reported != null ? reported.models() : null,
-                reported != null ? reported.modes() : null);
+        Session forked = Session.builder()
+                .id(forkedId)
+                .title(title)
+                .cwd(directory)
+                .parentID(parentId)
+                .updatedAt(reported != null ? reported.updatedAt() : null)
+                .mcpServers(reported != null ? reported.mcpServers() : null)
+                .configOptions(reported != null ? reported.configOptions() : null)
+                .models(reported != null ? reported.models() : null)
+                .modes(reported != null ? reported.modes() : null)
+                .build();
         cacheManager.addLocallyCreated(forked, agentName());
         metadata.update(forkedId, m -> new SessionMetadata(title, m.usage(), m.hidden(), directory));
     }
@@ -1537,9 +1533,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             }
             Session cached = cacheManager.getCachedSession(sessionId);
             if (cached != null) {
-                Session moved = new Session(cached.id(), cached.title(), directory,
-                        cached.parentID(), cached.updatedAt(), cached.mcpServers(),
-                        cached.configOptions(), cached.models(), cached.modes());
+                Session moved = cached.toBuilder().cwd(directory).build();
                 cacheManager.cacheSession(moved);
                 List<Session> updatedList = new ArrayList<>(cacheManager.getCachedSessions());
                 for (int i = 0; i < updatedList.size(); i++) {

@@ -238,7 +238,7 @@ final class SessionMetadataStore {
                         m.title(), m.usage(), m.hidden(), m.cwd() != null ? m.cwd() : repairCwd));
                 cwd = repairCwd;
             }
-            Session s = new Session(sessionId, title, cwd, null, null, null, null, null, null);
+            Session s = Session.builder().id(sessionId).title(title).cwd(cwd).build();
             cacheManager.addLocallyCreated(s, agent);
         }
     }

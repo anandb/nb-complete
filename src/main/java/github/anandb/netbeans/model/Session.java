@@ -44,8 +44,21 @@ public record Session(
             @JsonProperty("modes") ModesInfo modes) {
         String effectiveUpdatedAt = !StringUtils.isBlank(updatedAt) ? updatedAt : createdAt;
         String effectiveCwd = cwd != null ? cwd : directory;
-        return new Session(id, title, effectiveCwd, parentID, effectiveUpdatedAt,
-                mcpServers, configOptions, models, modes);
+        return builder().id(id).title(title).cwd(effectiveCwd).parentID(parentID)
+                .updatedAt(effectiveUpdatedAt).mcpServers(mcpServers)
+                .configOptions(configOptions).models(models).modes(modes).build();
+    }
+
+    /** Starts a builder; every field defaults to {@code null}. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** Starts a builder pre-filled with this session's fields. */
+    public Builder toBuilder() {
+        return new Builder().id(id).title(title).cwd(cwd).parentID(parentID)
+                .updatedAt(updatedAt).mcpServers(mcpServers).configOptions(configOptions)
+                .models(models).modes(modes);
     }
 
     public String effectiveDirectory() {
@@ -62,13 +75,77 @@ public record Session(
 
     /** Creates a copy with models and modes filled in. */
     public Session withModelsAndModes(ModelsInfo models, ModesInfo modes) {
-        return new Session(id, title, cwd, parentID, updatedAt,
-                mcpServers, configOptions, models, modes);
+        return toBuilder().models(models).modes(modes).build();
     }
 
     /** Creates a copy with {@code updatedAt} replaced. */
     public Session withUpdatedAt(String newUpdatedAt) {
-        return new Session(id, title, cwd, parentID, newUpdatedAt,
-                mcpServers, configOptions, models, modes);
+        return toBuilder().updatedAt(newUpdatedAt).build();
+    }
+
+    /** Fluent builder for {@link Session}; unset fields stay {@code null}. */
+    public static final class Builder {
+        private String id;
+        private String title;
+        private String cwd;
+        private String parentID;
+        private String updatedAt;
+        private List<Object> mcpServers;
+        private List<SessionConfigOption> configOptions;
+        private ModelsInfo models;
+        private ModesInfo modes;
+
+        private Builder() {
+        }
+
+        public Builder id(String id) {
+            this.id = id;
+            return this;
+        }
+
+        public Builder title(String title) {
+            this.title = title;
+            return this;
+        }
+
+        public Builder cwd(String cwd) {
+            this.cwd = cwd;
+            return this;
+        }
+
+        public Builder parentID(String parentID) {
+            this.parentID = parentID;
+            return this;
+        }
+
+        public Builder updatedAt(String updatedAt) {
+            this.updatedAt = updatedAt;
+            return this;
+        }
+
+        public Builder mcpServers(List<Object> mcpServers) {
+            this.mcpServers = mcpServers;
+            return this;
+        }
+
+        public Builder configOptions(List<SessionConfigOption> configOptions) {
+            this.configOptions = configOptions;
+            return this;
+        }
+
+        public Builder models(ModelsInfo models) {
+            this.models = models;
+            return this;
+        }
+
+        public Builder modes(ModesInfo modes) {
+            this.modes = modes;
+            return this;
+        }
+
+        public Session build() {
+            return new Session(id, title, cwd, parentID, updatedAt,
+                    mcpServers, configOptions, models, modes);
+        }
     }
 }

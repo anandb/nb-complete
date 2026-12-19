@@ -630,8 +630,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
                         return;
                     }
                     setStatus("STATUS_SessionForked");
-                    Session target = new Session(forkedId, forkedId, projectDir,
-                            null, null, null, null, null, null);
+                    Session target = Session.builder()
+                            .id(forkedId).title(forkedId).cwd(projectDir).build();
                     sessionService.get().loadSession(target);
                 }));
     }

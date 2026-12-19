@@ -24,7 +24,7 @@ class SessionCacheManagerTest {
 
     /** Creates a Session with sensible defaults for test convenience. */
     private static Session sess(String id, String title, String parentID) {
-        return new Session(id, title, null, parentID, null, null, null, null, null);
+        return Session.builder().id(id).title(title).parentID(parentID).build();
     }
 
     @Test
@@ -187,7 +187,7 @@ class SessionCacheManagerTest {
 
     @Test
     void renameSessionReplacesTheCachedRowAndKeepsIdentity() {
-        Session original = new Session("s1", "Old", "/w", null, "t0", null, null, null, null);
+        Session original = Session.builder().id("s1").title("Old").cwd("/w").updatedAt("t0").build();
         cache.setCachedSessions(List.of(original), "opencode", false);
         cache.cacheSession(original);
 

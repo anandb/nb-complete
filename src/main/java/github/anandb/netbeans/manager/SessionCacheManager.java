@@ -111,9 +111,7 @@ final class SessionCacheManager {
         if (cached == null || title.equals(cached.title())) {
             return false;
         }
-        Session renamed = new Session(cached.id(), title, cached.cwd(),
-                cached.parentID(), cached.updatedAt(), cached.mcpServers(),
-                cached.configOptions(), cached.models(), cached.modes());
+        Session renamed = cached.toBuilder().title(title).build();
         cacheSession(renamed);
         List<Session> updated = new ArrayList<>(cachedSessions);
         for (int i = 0; i < updated.size(); i++) {

@@ -125,25 +125,18 @@ final class SessionCatalog {
                 // `_meta` instead of a top-level parentID; lift it so descendants resolve.
                 String metaParent = metaParentId(sessionsNode.get(i));
                 if (s.parentID() == null && metaParent != null) {
-                    s = new Session(s.id(), s.title(), s.cwd(), metaParent,
-                                    s.updatedAt(), s.mcpServers(), s.configOptions(),
-                                    s.models(), s.modes());
+                    s = s.toBuilder().parentID(metaParent).build();
                 }
                 Session resolved = s;
                 if (s.effectiveDirectory() == null) {
                     // Preserve models/modes — session/load has no configOptions for
                     // Hermes-style agents and falls back to this cached session.
-                    resolved = new Session(s.id(), s.title(), directory,
-                                           s.parentID(), s.updatedAt(), s.mcpServers(),
-                                           s.configOptions(), s.models(), s.modes());
+                    resolved = s.toBuilder().cwd(directory).build();
                 }
                 // Use session ID as title when the server omits it, so the dropdown
                 // shows the GUID instead of null.
                 if (isBlank(resolved.title())) {
-                    resolved = new Session(resolved.id(), resolved.id(),
-                            resolved.cwd(), resolved.parentID(), resolved.updatedAt(),
-                            resolved.mcpServers(), resolved.configOptions(),
-                            resolved.models(), resolved.modes());
+                    resolved = resolved.toBuilder().title(resolved.id()).build();
                 }
                 sessions.add(resolved);
                 cacheManager.cacheSession(resolved);

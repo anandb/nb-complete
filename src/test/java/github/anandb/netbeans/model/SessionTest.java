@@ -13,8 +13,7 @@ class SessionTest {
 
     @Test
     void testSessionCreation() {
-        Session session = new Session("id123", "Title", "/path/to/cwd",
-                null, null, null, null, null, null);
+        Session session = Session.builder().id("id123").title("Title").cwd("/path/to/cwd").build();
         assertEquals("id123", session.id());
         assertEquals("Title", session.title());
         assertEquals("/path/to/cwd", session.cwd());
@@ -102,20 +101,18 @@ class SessionTest {
 
     @Test
     void projectNameUsesTheEffectiveDirectory() {
-        assertEquals("proj", new Session("1", "T", "/work/proj", null, null, null,
-                null, null, null).projectName());
-        assertEquals("proj", new Session("2", "T", "/work/proj/", null, null, null,
-                null, null, null).projectName());
-        assertNull(new Session("3", "T", " ", null, null, null, null, null, null)
-                .projectName());
-        assertNull(new Session("4", "T", null, null, null, null, null, null, null)
-                .projectName());
+        assertEquals("proj", Session.builder().id("1").title("T").cwd("/work/proj")
+                .build().projectName());
+        assertEquals("proj", Session.builder().id("2").title("T").cwd("/work/proj/")
+                .build().projectName());
+        assertNull(Session.builder().id("3").title("T").cwd(" ").build().projectName());
+        assertNull(Session.builder().id("4").title("T").build().projectName());
     }
 
     @Test
     void withModelsAndModesKeepsSessionIdentity() {
-        Session session = new Session("id", "Title", "/cwd", "parent", "now",
-                null, null, null, null);
+        Session session = Session.builder().id("id").title("Title").cwd("/cwd")
+                .parentID("parent").updatedAt("now").build();
         ModelsInfo models = new ModelsInfo(List.of(), "model-1");
         ModesInfo modes = new ModesInfo(List.of(), "mode-1");
 
