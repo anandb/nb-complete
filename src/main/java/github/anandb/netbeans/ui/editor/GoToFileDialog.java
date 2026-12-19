@@ -78,6 +78,7 @@ public class GoToFileDialog extends JDialog {
     private final JList<FileItem> resultList;
     private final DefaultListModel<FileItem> listModel;
     private final JLabel statusLabel;
+    private final JLabel metricsLabel;
     private final JScrollPane scrollPane;
     private FileItem selectedItem;
     /** Non-null = attach/pick mode: multi-select, selection handed to the
@@ -140,6 +141,11 @@ public class GoToFileDialog extends JDialog {
         statusLabel.setFont(statusLabel.getFont().deriveFont(Font.PLAIN, 11f));
         statusLabel.setForeground(theme.mutedForeground());
         statusLabel.setBorder(new EmptyBorder(4, 2, 0, 2));
+        metricsLabel = new JLabel();
+        metricsLabel.setFont(statusLabel.getFont());
+        metricsLabel.setForeground(theme.mutedForeground());
+        metricsLabel.setHorizontalAlignment(JLabel.RIGHT);
+        metricsLabel.setBorder(new EmptyBorder(4, 2, 0, 2));
         updateStatusLabel(null);
 
         // --- Layout ---
@@ -148,7 +154,11 @@ public class GoToFileDialog extends JDialog {
         content.setBackground(theme.background());
         content.add(searchField, BorderLayout.NORTH);
         content.add(scrollPane, BorderLayout.CENTER);
-        content.add(statusLabel, BorderLayout.SOUTH);
+        JPanel statusPanel = new JPanel(new BorderLayout(8, 0));
+        statusPanel.setBackground(theme.background());
+        statusPanel.add(statusLabel, BorderLayout.WEST);
+        statusPanel.add(metricsLabel, BorderLayout.EAST);
+        content.add(statusPanel, BorderLayout.SOUTH);
 
         setContentPane(content);
 
@@ -225,8 +235,18 @@ public class GoToFileDialog extends JDialog {
 
     // --- Search logic ---
 
+    /** Formats the bottom-right search metrics text. Package-private for headless tests. */
+    static String formatSearchMetrics(int hits, long elapsedNanos) {
+        String millis = String.format(Locale.ROOT, "%.1f", elapsedNanos / 1_000_000.0);
+        if (hits == 1) {
+            return NbBundle.getMessage(UIBundle.class, "LBL_SearchMetricsOne", millis);
+        }
+        return NbBundle.getMessage(UIBundle.class, "LBL_SearchMetrics", hits, millis);
+    }
+
     private void updateStatusLabel(String query) {
         List<FileCacheQuery.CachedFile> files = allFiles;
+        metricsLabel.setText("");
         if (!indexingComplete) {
             statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_Indexing", files.size()));
         } else if (query == null || query.trim().isEmpty()) {
@@ -259,6 +279,7 @@ public class GoToFileDialog extends JDialog {
         if (!result.usable()) {
             statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_SearchTooShort",
                     FileNameMatcher.MIN_PLAIN_LENGTH));
+            metricsLabel.setText("");
             LOG.fine("Jump-to-file search skipped for ''{0}'': plain query shorter than {1} "
                     + "characters and not a usable glob", result.query(),
                     FileNameMatcher.MIN_PLAIN_LENGTH);
@@ -271,6 +292,8 @@ public class GoToFileDialog extends JDialog {
             count++;
         }
 
+        metricsLabel.setText(indexingComplete
+                ? formatSearchMetrics(count, result.elapsedNanos()) : "");
         if (count == 0) {
             statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_NoMatch"));
         } else if (!indexingComplete) {
@@ -342,6 +365,7 @@ public class GoToFileDialog extends JDialog {
         resultList.clearSelection();
         selectionConsumer.accept(files);
         statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PickerAttached", files.size()));
+        metricsLabel.setText("");
         // Everything displayed has been picked (and there was something to pick):
         // start a fresh query. Zero results never clear the typed query.
         if (listModel.size() > 0 && items.size() == listModel.size()) {
@@ -399,6 +423,7 @@ public class GoToFileDialog extends JDialog {
                         resultList.clearSelection();
                         selectionConsumer.accept(List.of(clicked.fileObject()));
                         statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PickerAttached", 1));
+                        metricsLabel.setText("");
                         if (listModel.size() == 1) {
                             searchField.setText("");
                         }

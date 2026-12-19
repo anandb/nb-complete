@@ -14,6 +14,8 @@
   server start or restart.
 
 ### Improvements
+- **Jump to File search metrics**: the dialog now shows how many results are displayed and how long
+  the search took in milliseconds at the bottom right. The count stops at the 200-result cap.
 - **Simpler Options navigation**: renamed the categories/pages to task language
   (**Assistant → Agent / Chat / Appearance**, **System → General / MCP Servers / Limits &
   Timing / Experimental**), moved **Agent Startup Wait** beside the other timing controls,
