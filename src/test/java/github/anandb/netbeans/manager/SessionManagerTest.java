@@ -1070,10 +1070,8 @@ class SessionManagerTest {
         assertEquals(TurnState.IDLE, sessionManager.getTurnState());
     }
 
-    private boolean turnInFlight() throws Exception {
-        var field = SessionManager.class.getDeclaredField("turnInFlight");
-        field.setAccessible(true);
-        return field.getBoolean(sessionManager);
+    private boolean turnInFlight() {
+        return sessionManager.isTurnInFlight();
     }
 
     @Test
@@ -1776,7 +1774,7 @@ class SessionManagerTest {
     void aStaleStopRequestDoesNotCancelANewerTurn() throws Exception {
         driveToStreaming("s1");
         sessionManager.onTurnStarted();
-        SessionManager.StopRequest stop = sessionManager.markTurnStopping();
+        TurnLifecycleController.StopRequest stop = sessionManager.markTurnStopping();
         assertNotNull(stop);
         sessionManager.onTurnEnded("s1");
         sessionManager.onTurnStarted("s1");
@@ -1791,7 +1789,7 @@ class SessionManagerTest {
     void aStaleStopRecoveryDoesNotClearANewerStoppingTurn() throws Exception {
         driveToStreaming("s1");
         sessionManager.onTurnStarted();
-        SessionManager.StopRequest first = sessionManager.markTurnStopping();
+        TurnLifecycleController.StopRequest first = sessionManager.markTurnStopping();
         assertNotNull(first);
         sessionManager.onTurnEnded("s1");
         sessionManager.onTurnStarted("s1");
@@ -1808,7 +1806,7 @@ class SessionManagerTest {
     void stopRecoveryClearsTheTurnButKeepsTheCaptureAdmissionMarker() throws Exception {
         driveToStreaming("s1");
         sessionManager.onTurnStarted();
-        SessionManager.StopRequest stop = sessionManager.markTurnStopping();
+        TurnLifecycleController.StopRequest stop = sessionManager.markTurnStopping();
         assertNotNull(stop);
 
         sessionManager.expireStop(stop);

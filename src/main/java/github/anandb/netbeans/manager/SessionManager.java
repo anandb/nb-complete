@@ -125,11 +125,6 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     private static final Logger LOG = Logger.from(SessionManager.class);
 
-    /** Stop-recovery timer; a named processor keeps it off the shared default pool. */
-    private static final RequestProcessor STOP_RECOVERY_RP =
-            new RequestProcessor("ACP-StopRecovery", 1);
-    private static final RequestProcessor STOP_REQUEST_RP =
-            new RequestProcessor("ACP-StopRequest", 1);
     private static final RequestProcessor SESSION_REFRESH_RP =
             new RequestProcessor("ACP-SessionRefresh", 1);
     /** Delayed session timers and retries; keeps them off the shared default pool. */
@@ -151,10 +146,6 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final AtomicInteger explicitSessionOps = new AtomicInteger();
 
     private final SessionStateMachine stateMachine = new SessionStateMachine();
-    private final TurnStateMachine turnStateMachine = new TurnStateMachine();
-    private volatile String turnSessionId;
-    /** Turn identity for deferred Stop work; guarded by {@link #turnAdmissionLock}. */
-    private long turnEpoch;
     private volatile String currentSessionId;
     /** Server generation whose unsupported-load notice was already shown. */
     private volatile long loadUnsupportedNoticeGeneration = -1;
@@ -172,6 +163,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final LoadedSessionRegistry loadedSessions;
     private final SessionRetryCoordinator retryCoordinator;
     private final SessionCatalog sessionCatalog;
+    private final TurnLifecycleController turnLifecycle;
 
     /**
      * Active background transcript capture, or null. While set, replayed
@@ -181,8 +173,6 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final AtomicReference<TranscriptCapture> transcriptCapture = new AtomicReference<>();
     private volatile long transcriptCaptureMaxDrainMs = TranscriptCapture.DRAIN_MAX_MS;
     private volatile long transcriptCaptureTimeoutMs = TimeUnit.MINUTES.toMillis(2);
-    private volatile boolean turnInFlight;
-    private final Object turnAdmissionLock = new Object();
 
     /** Returns the harness id configured for the current agent, or null. */
     @Override
@@ -383,6 +373,11 @@ public class SessionManager implements SessionQuery, SessionControl,
         this.loadedSessions = new LoadedSessionRegistry(processManager::serverGeneration);
         this.retryCoordinator = new SessionRetryCoordinator(
                 processManager, TIMER_RP, this::getHarnessId);
+        this.turnLifecycle = new TurnLifecycleController(
+                stateMachine::getState, () -> currentSessionId, processManager::serverGeneration,
+                processManager::stopMessage,
+                () -> abortTranscriptCapture(new IllegalStateException("a user turn started")),
+                events::turnStateChanged);
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt);
 
         // Register for SSE updates to route them to the active session
@@ -394,7 +389,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {
             loadedSessions.clear();
-            clearTurnState();
+            turnLifecycle.clearTurnState();
             stateMachine.transitionTo(SessionState.IDLE);
             events.serverRestarted();
             events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_ServerDisconnected"));
@@ -430,7 +425,6 @@ public class SessionManager implements SessionQuery, SessionControl,
         });
 
         stateMachine.addListener(newState -> events.sessionLoading(newState == SessionState.LOADING));
-        turnStateMachine.addListener(events::turnStateChanged);
     }
 
     private void handleSseUpdate(SessionUpdate update) {
@@ -534,14 +528,12 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public TurnState getTurnState() {
-        return turnStateMachine.getState();
+        return turnLifecycle.getTurnState();
     }
 
     @Override
     public boolean isTurnActive() {
-        String sid = turnSessionId;
-        return stateMachine.getState() == SessionState.STREAMING && sid != null
-                && sid.equals(currentSessionId) && turnStateMachine.getState().isActive();
+        return turnLifecycle.isTurnActive();
     }
 
     public SessionStateMachine getStateMachine() {
@@ -555,9 +547,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean canStopMessage() {
-        String sid = turnSessionId;
-        return stateMachine.getState() == SessionState.STREAMING && sid != null
-                && sid.equals(currentSessionId) && turnStateMachine.getState() == TurnState.RUNNING;
+        return turnLifecycle.canStopMessage();
     }
 
     @Override
@@ -941,7 +931,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "the session is busy (state " + stateMachine.getState() + ")"));
         }
-        if (turnInFlight || isTurnActive()) {
+        if (turnLifecycle.isTurnInFlight() || isTurnActive()) {
             return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
         }
         TranscriptCapture existing = transcriptCapture.get();
@@ -965,8 +955,8 @@ public class SessionManager implements SessionQuery, SessionControl,
         // the tool-call cache would drop them as already completed.
         TranscriptCapture capture = new TranscriptCapture(sessionId, processManager.serverGeneration(),
                 sid -> cacheManager.isDescendantOfCurrent(sid, sessionId), transcriptCaptureMaxDrainMs);
-        synchronized (turnAdmissionLock) {
-            if (turnInFlight || isTurnActive()) {
+        synchronized (turnLifecycle.admissionLock()) {
+            if (turnLifecycle.isTurnInFlight() || isTurnActive()) {
                 return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
             }
             if (!transcriptCapture.compareAndSet(null, capture)) {
@@ -1300,7 +1290,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.warn("Cannot create session in state {0}", stateMachine.getState());
             return;
         }
-        clearTurnState();
+        turnLifecycle.clearTurnState();
 
         if (explicitCwd == null) {
             stateMachine.transitionTo(SessionState.IDLE);
@@ -1438,7 +1428,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             LOG.warn("Cannot activate cached session in state {0}", stateMachine.getState());
             return false;
         }
-        clearTurnState();
+        turnLifecycle.clearTurnState();
         String workingCwd = resolveWorkingCwd(sessionId, true);
         this.currentSessionId = sessionId;
         TempImageDir.setContext(agentName(), sessionId);
@@ -1576,7 +1566,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         // The load takes ownership of the session: a turn still marked in flight
         // for its previous view must not block later transcript exports.
-        clearTurnState();
+        turnLifecycle.clearTurnState();
         // Prefer the cached cwd; fall back to the last known project dir, then
         // to the single open project. Gemini's session/load REQUIRES a cwd
         // string — omitting it makes the server reject the request with
@@ -1948,7 +1938,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     }
 
     private CompletableFuture<JsonNode> sendAssistantPrompt(String sessionId, String text, String label) {
-        boolean internalTurnStarted = startInternalTurn(sessionId);
+        boolean internalTurnStarted = turnLifecycle.startInternalTurn(sessionId);
         events.internalMessageSent(sessionId);
 
         Map<String, Object> textBlock = new HashMap<>();
@@ -1968,7 +1958,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                 label, ExceptionUtils.getRootCauseMessage(ex)));
                     }
                     if (internalTurnStarted) {
-                        endInternalTurn(sessionId);
+                        turnLifecycle.endInternalTurn(sessionId);
                     }
                     events.internalMessageDone(sessionId);
                 });
@@ -1977,7 +1967,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     @Override
     public void closeSession() {
         String sessionId = this.currentSessionId;
-        clearTurnState();
+        turnLifecycle.clearTurnState();
 
         // The id is nulled UNCONDITIONALLY: a close must always drop it.
         // Drop the stale project-dir fallback so that
@@ -2001,7 +1991,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     public void resetForServerRestart() {
         abortTranscriptCapture(new IllegalStateException("the server was restarted"));
         loadedSessions.clear();
-        clearTurnState();
+        turnLifecycle.clearTurnState();
         if (stateMachine.getState() != SessionState.IDLE
                 && stateMachine.transitionTo(SessionState.IDLE)) {
             LOG.info("resetForServerRestart: transitioning to IDLE");
@@ -2015,173 +2005,48 @@ public class SessionManager implements SessionQuery, SessionControl,
         processManager.removeSseListener(sseListener);
     }
 
-    /** The turn a Stop request belongs to; a newer turn must not inherit its deferred cancel. */
-    record StopRequest(String sessionId, long epoch, long serverGeneration) {
+    /** Validates the request and dispatches the cancel off the EDT; package-private for tests. */
+    void dispatchStop(TurnLifecycleController.StopRequest stop) {
+        turnLifecycle.dispatchStop(stop);
+    }
+
+    /** Package-private for the stale-request test. */
+    TurnLifecycleController.StopRequest markTurnStopping() {
+        return turnLifecycle.markTurnStopping();
+    }
+
+    /** Package-private for the stop-timeout test. */
+    void expireStop(TurnLifecycleController.StopRequest stop) {
+        turnLifecycle.expireStop(stop);
+    }
+
+    boolean isTurnInFlight() {
+        return turnLifecycle.isTurnInFlight();
     }
 
     @Override
     public void stopCurrentMessage() {
-        StopRequest stop = markTurnStopping();
-        if (stop == null) {
-            return;
-        }
-        LOG.info("stopCurrentMessage: transitioning turn to STOPPING, scheduling 5s recovery");
-        scheduleStopRecovery(stop);
-        STOP_REQUEST_RP.post(() -> dispatchStop(stop));
+        turnLifecycle.stopCurrentMessage();
     }
-
-    /** Validates the request and dispatches the cancel off the EDT; package-private for tests. */
-    void dispatchStop(StopRequest stop) {
-        synchronized (turnAdmissionLock) {
-            if (stop.epoch() != turnEpoch
-                    || !stop.sessionId().equals(turnSessionId)
-                    || turnStateMachine.getState() != TurnState.STOPPING
-                    || processManager.serverGeneration() != stop.serverGeneration()) {
-                return;
-            }
-            try {
-                // Queued under the lock so a prompt cannot start between the epoch check
-                // and the session-scoped cancel. ProcessManager only enqueues the write.
-                processManager.stopMessage(stop.sessionId());
-            } catch (Exception e) {
-                LOG.warn("Failed to send cancel for {0}: {1}",
-                        stop.sessionId(), ExceptionUtils.getMessage(e), e);
-            }
-        }
-    }
-
-    /** Package-private for the stale-request test. */
-    StopRequest markTurnStopping() {
-        synchronized (turnAdmissionLock) {
-            String sessionId = turnSessionId;
-            if (sessionId == null || !sessionId.equals(currentSessionId)
-                    || stateMachine.getState() != SessionState.STREAMING
-                    || !turnStateMachine.transitionToIf(TurnState.RUNNING, TurnState.STOPPING)) {
-                return null;
-            }
-            return new StopRequest(sessionId, turnEpoch, processManager.serverGeneration());
-        }
-    }
-
-    private void scheduleStopRecovery(StopRequest stop) {
-        STOP_RECOVERY_RP.post(() -> expireStop(stop), 5000);
-    }
-
-    /**
-     * Clears only the turn being stopped. The capture admission marker stays: an unanswered
-     * prompt is still live, and a transcript capture would cancel it server-side.
-     */
-    void expireStop(StopRequest stop) {
-        synchronized (turnAdmissionLock) {
-            if (stop.epoch() != turnEpoch
-                    || !stop.sessionId().equals(turnSessionId)
-                    || !turnStateMachine.transitionToIf(TurnState.STOPPING, TurnState.IDLE)) {
-                return;
-            }
-            turnSessionId = null;
-            LOG.info("Stop safety timeout fired: cleared turn for {0}", stop.sessionId());
-        }
-    }
-
-    private void clearTurnState() {
-        synchronized (turnAdmissionLock) {
-            turnInFlight = false;
-            turnSessionId = null;
-            if (turnStateMachine.getState() != TurnState.IDLE) {
-                turnStateMachine.transitionTo(TurnState.IDLE);
-            }
-        }
-    }
-
 
     @Override
     public void onTurnStarted() {
-        onTurnStarted(currentSessionId);
+        turnLifecycle.onTurnStarted();
     }
 
     @Override
     public void onTurnStarted(String sessionId) {
-        String sid = sessionId != null ? sessionId : currentSessionId;
-        if (sid == null) {
-            return;
-        }
-        synchronized (turnAdmissionLock) {
-            abortTranscriptCapture(new IllegalStateException("a user turn started"));
-            turnInFlight = true;
-            startTurnLocked(sid);
-        }
-    }
-
-    private void startTurnLocked(String sessionId) {
-        TurnState state = turnStateMachine.getState();
-        if (state != TurnState.IDLE && !sessionId.equals(turnSessionId)) {
-            turnSessionId = null;
-            turnStateMachine.transitionTo(TurnState.IDLE);
-            state = TurnState.IDLE;
-        }
-        if (state == TurnState.IDLE) {
-            turnEpoch++;
-            turnSessionId = sessionId;
-            turnStateMachine.transitionTo(TurnState.RUNNING);
-        } else if (state == TurnState.STOPPING) {
-            turnEpoch++;
-            turnStateMachine.transitionTo(TurnState.RUNNING);
-        }
-    }
-
-    private boolean startInternalTurn(String sessionId) {
-        synchronized (turnAdmissionLock) {
-            if (sessionId == null) {
-                return false;
-            }
-            TurnState state = turnStateMachine.getState();
-            if (state != TurnState.IDLE && !sessionId.equals(turnSessionId)) {
-                turnSessionId = null;
-                turnStateMachine.transitionTo(TurnState.IDLE);
-                state = TurnState.IDLE;
-            }
-            if (state != TurnState.IDLE) {
-                return false;
-            }
-            turnEpoch++;
-            turnSessionId = sessionId;
-            return turnStateMachine.transitionTo(TurnState.RUNNING);
-        }
-    }
-
-    private void endInternalTurn(String sessionId) {
-        synchronized (turnAdmissionLock) {
-            if (turnInFlight || !Objects.equals(turnSessionId, sessionId)) {
-                return;
-            }
-            turnSessionId = null;
-            if (turnStateMachine.getState() != TurnState.IDLE) {
-                turnStateMachine.transitionTo(TurnState.IDLE);
-            }
-        }
+        turnLifecycle.onTurnStarted(sessionId);
     }
 
     @Override
     public void onTurnEnded() {
-        onTurnEnded(turnSessionId != null ? turnSessionId : currentSessionId);
+        turnLifecycle.onTurnEnded();
     }
 
     @Override
     public void onTurnEnded(String sessionId) {
-        synchronized (turnAdmissionLock) {
-            if (turnSessionId == null) {
-                turnInFlight = false;
-                return;
-            }
-            if (sessionId != null && !sessionId.equals(turnSessionId)) {
-                return;
-            }
-            turnInFlight = false;
-            turnSessionId = null;
-            if (turnStateMachine.getState() != TurnState.IDLE) {
-                turnStateMachine.transitionTo(TurnState.IDLE);
-            }
-        }
+        turnLifecycle.onTurnEnded(sessionId);
     }
 
     /**
