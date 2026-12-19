@@ -14,7 +14,6 @@ import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
 import github.anandb.netbeans.model.SessionMetadata;
-import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
@@ -39,7 +38,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
@@ -57,10 +55,7 @@ import github.anandb.netbeans.contract.SessionListener;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ContextReportQuery;
 import github.anandb.netbeans.contract.SessionExportControl;
-import github.anandb.netbeans.contract.UIHandler;
-import github.anandb.netbeans.contract.UpdateDispatcher;
 import github.anandb.netbeans.manager.strategy.StrategyRegistry;
-import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.ContextReport;
 import github.anandb.netbeans.model.MessageType;
@@ -129,8 +124,6 @@ public class SessionManager implements SessionQuery, SessionControl,
             new RequestProcessor("ACP-SessionRefresh", 1);
     /** Delayed session timers and retries; keeps them off the shared default pool. */
     private static final RequestProcessor TIMER_RP = new RequestProcessor("ACP-Timers", 2);
-    /** Replay conversion for a transcript export; a large drain must not delay timers. */
-    private static final RequestProcessor TRANSCRIPT_RP = new RequestProcessor("ACP-TranscriptExport", 1);
     /** Server spawn/rebind work; a process start must not borrow a common-pool thread. */
     private static final RequestProcessor PROCESS_RP = new RequestProcessor("ACP-ProcessLifecycle", 1);
     private static final int PROJECT_REFRESH_DELAY_MS = 250;
@@ -164,15 +157,7 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final SessionRetryCoordinator retryCoordinator;
     private final SessionCatalog sessionCatalog;
     private final TurnLifecycleController turnLifecycle;
-
-    /**
-     * Active background transcript capture, or null. While set, replayed
-     * {@code session/update} notifications for its session are collected for
-     * export and never routed to the display pipeline.
-     */
-    private final AtomicReference<TranscriptCapture> transcriptCapture = new AtomicReference<>();
-    private volatile long transcriptCaptureMaxDrainMs = TranscriptCapture.DRAIN_MAX_MS;
-    private volatile long transcriptCaptureTimeoutMs = TimeUnit.MINUTES.toMillis(2);
+    private final TranscriptExportCoordinator transcriptExports;
 
     /** Returns the harness id configured for the current agent, or null. */
     @Override
@@ -350,12 +335,12 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     /** Test hook for exercising the capture drain deadline without waiting ten seconds. */
     void setTranscriptCaptureMaxDrainMsForTest(long maxDrainMs) {
-        transcriptCaptureMaxDrainMs = maxDrainMs;
+        transcriptExports.setMaxDrainMsForTest(maxDrainMs);
     }
 
     /** Test hook for exercising the whole-capture timeout without waiting two minutes. */
     void setTranscriptCaptureTimeoutMsForTest(long timeoutMs) {
-        transcriptCaptureTimeoutMs = timeoutMs;
+        transcriptExports.setTimeoutMsForTest(timeoutMs);
     }
 
     public SessionManager() {
@@ -376,8 +361,18 @@ public class SessionManager implements SessionQuery, SessionControl,
         this.turnLifecycle = new TurnLifecycleController(
                 stateMachine::getState, () -> currentSessionId, processManager::serverGeneration,
                 processManager::stopMessage,
-                () -> abortTranscriptCapture(new IllegalStateException("a user turn started")),
+                this::abortTranscriptForUserTurn,
                 events::turnStateChanged);
+        this.transcriptExports = new TranscriptExportCoordinator(
+                processManager, stateMachine, turnLifecycle, retryCoordinator, cacheManager, TIMER_RP,
+                () -> currentSessionId,
+                sid -> {
+                    String cwd = getSessionDirectory(sid);
+                    return isBlank(cwd) ? lastProjectDir : cwd;
+                },
+                this::sendLoadSessionRequest,
+                () -> explicitSessionOps.incrementAndGet(),
+                () -> explicitSessionOps.decrementAndGet());
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt);
 
         // Register for SSE updates to route them to the active session
@@ -442,16 +437,8 @@ public class SessionManager implements SessionQuery, SessionControl,
 
         // A background transcript capture owns the replay stream for its session:
         // collect it for export instead of routing it to the display pipeline.
-        TranscriptCapture capture = transcriptCapture.get();
-        if (capture != null) {
-            if (capture.serverGeneration() != processManager.serverGeneration()) {
-                // A new server process owns the stream now: the captured replay
-                // is dead, and its orphan load must not leak to the display.
-                abortTranscriptCapture(new IllegalStateException("the server was restarted"));
-            } else if (capture.accepts(updateSessionId)) {
-                capture.collect(update);
-                return;
-            }
+        if (transcriptExports.routeUpdate(update, updateSessionId)) {
+            return;
         }
 
         // Capture once: currentSessionId is volatile and can change between the
@@ -893,242 +880,21 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean isTranscriptCaptureActive() {
-        return transcriptCapture.get() != null;
+        return transcriptExports.isActive();
     }
 
     @Override
     public boolean isTranscriptCaptureActive(String sessionId) {
-        TranscriptCapture capture = transcriptCapture.get();
-        return capture != null && sessionId != null && sessionId.equals(capture.sessionId());
+        return transcriptExports.isActive(sessionId);
     }
 
-
-    /**
-     * Replays the current session's full transcript through a background
-     * {@code session/load} and returns it as {@link ProcessedMessage}s. The
-     * replay never reaches the display: {@link #handleSseUpdate} routes it to
-     * the capture's collector for the drain window, and the collected updates
-     * are dispatched through the {@link UpdateDispatcher} with a collecting
-     * {@link UIHandler} once the replay goes quiet. No session events are
-     * fired, so the thread keeps its trimmed state, scroll position and pins.
-     * <p>
-     * The load cancels/closes the session on the server first, so a turn in
-     * flight would be killed: the caller gates on turn-idle, the send pipeline
-     * refuses prompts while a capture is active, and a turn that starts anyway
-     * aborts it in {@link #onTurnStarted()}.
-     */
     @Override
     public CompletableFuture<List<ProcessedMessage>> captureTranscript(String sessionId) {
-        if (isBlank(sessionId) || !sessionId.equals(currentSessionId)) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "only the current session can be exported in the background"));
-        }
-        if (processManager.isSessionLoadUnsupported()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "the harness does not implement session/load"));
-        }
-        if (!stateMachine.canLoadSession()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "the session is busy (state " + stateMachine.getState() + ")"));
-        }
-        if (turnLifecycle.isTurnInFlight() || isTurnActive()) {
-            return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
-        }
-        TranscriptCapture existing = transcriptCapture.get();
-        if (existing != null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "a transcript export is already running"));
-        }
-
-        String workingCwd = getSessionDirectory(sessionId);
-        if (isBlank(workingCwd)) {
-            workingCwd = lastProjectDir;
-        }
-        if (isBlank(workingCwd)) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "no working directory known for the session"));
-        }
-
-        final String targetCwd = ProjectPaths.nativeForm(workingCwd);
-        final long start = System.nanoTime();
-        // Replay tool calls reuse the live session's message ids; without this
-        // the tool-call cache would drop them as already completed.
-        TranscriptCapture capture = new TranscriptCapture(sessionId, processManager.serverGeneration(),
-                sid -> cacheManager.isDescendantOfCurrent(sid, sessionId), transcriptCaptureMaxDrainMs);
-        synchronized (turnLifecycle.admissionLock()) {
-            if (turnLifecycle.isTurnInFlight() || isTurnActive()) {
-                return CompletableFuture.failedFuture(new IllegalStateException("a prompt is still active"));
-            }
-            if (!transcriptCapture.compareAndSet(null, capture)) {
-                return CompletableFuture.failedFuture(new IllegalStateException(
-                        "a transcript export is already running"));
-            }
-            // Replay tool calls reuse live message ids, so invalidate only after
-            // this capture has won admission.
-            StrategyRegistry.invalidateSession(sessionId);
-        }
-
-        TIMER_RP.post(() -> {
-            // Cancel the load too: a deadline that only fails the future leaves
-            // the server replaying into the display pipeline and the usage DB.
-            if (transcriptCapture.get() == capture) {
-                abortTranscriptCapture(new TimeoutException(
-                        "transcript export exceeded capture deadline"));
-            }
-        }, AgentUtils.clampMillis(transcriptCaptureTimeoutMs));
-
-        explicitSessionOps.incrementAndGet();
-        CompletableFuture<LoadedSessionRegistry.LoadedOptions> loadFuture = retryCoordinator.withMcpFallback("session/load (export)",
-                () -> retryCoordinator.withStartupRetry("session/load (export)",
-                        () -> sendExportLoad(capture, sessionId, targetCwd, start, false), 0), start, false)
-                .handle((res, ex) -> {
-                    if (ex != null && SessionErrors.isLostTurn(ex)) {
-                        // Same recovery as a display load: re-attach read-only so
-                        // the transcript still loads (Hermes unknown_execution).
-                        LOG.info("session/load (export): lost turn blocks the attach for {0}, "
-                                + "retrying without editor MCP servers", sessionId);
-                        return retryCoordinator.withMcpFallback("session/load (export retry)",
-                                () -> retryCoordinator.withStartupRetry("session/load (export retry)",
-                                        () -> sendExportLoad(capture, sessionId, targetCwd, start, true), 0), start,
-                                false);
-                    }
-                    return ex == null ? CompletableFuture.completedFuture(res)
-                            : CompletableFuture.<LoadedSessionRegistry.LoadedOptions>failedFuture(ex);
-                })
-                .thenCompose(f -> f);
-        loadFuture.whenComplete((res, ex) -> {
-                    if (ex != null && SessionErrors.isMethodNotFound(ex)) {
-                        processManager.markSessionLoadUnsupported();
-                    }
-                    if (ex != null) {
-                        LOG.warn("session/load (export) failed: {0}", SessionErrors.rootMessage(ex));
-                        abortTranscriptCapture(ex);
-                        return;
-                    }
-                    if (processManager.isSessionLoadUnsupported()) {
-                        abortTranscriptCapture(new IllegalStateException(
-                                "the harness does not implement session/load"));
-                        return;
-                    }
-                    capture.markResponseReceived();
-                    waitForQuietDrain(capture);
-                });
-
-        return capture.result().whenComplete((messages, ex) -> explicitSessionOps.decrementAndGet());
+        return transcriptExports.capture(sessionId);
     }
 
-    /**
-     * Issues the export load and registers the raw RPC future so an abort can cancel it.
-     * A retry wrapper re-invokes this supplier, so it is also the abort and retry
-     * boundary: an aborted capture never issues another load, and every attempt
-     * starts with an empty collector — a retry replays the whole transcript, so
-     * updates collected by the failed attempt must not survive into the next.
-     */
-    private CompletableFuture<LoadedSessionRegistry.LoadedOptions> sendExportLoad(TranscriptCapture capture,
-            String sessionId, String cwd, long start, boolean readOnlyRetry) {
-        if (capture.isAborted()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "the transcript export was cancelled"));
-        }
-        capture.resetForRetry();
-        CompletableFuture<LoadedSessionRegistry.LoadedOptions> raw =
-                sendLoadSessionRequest(sessionId, cwd, start, true, readOnlyRetry, true, false);
-        capture.setLoadFuture(raw);
-        return raw;
-    }
-
-    /**
-     * Polls until the replay has been quiet for {@link TranscriptCapture#DRAIN_QUIET_MS}
-     * (harnesses stream replay notifications around and after the load response),
-     * then converts the collected updates to messages and completes the capture.
-     */
-    private void waitForQuietDrain(TranscriptCapture capture) {
-        TIMER_RP.post(() -> {
-            if (transcriptCapture.get() != capture) {
-                // Aborted elsewhere (session switch, load failure); the
-                // aborting side already failed the future.
-                return;
-            }
-            if (capture.isExhausted()) {
-                // Aborting, not just failing: the in-flight load must be
-                // cancelled or its replay leaks into the display pipeline.
-                if (transcriptCapture.get() == capture) {
-                    abortTranscriptCapture(new TimeoutException(
-                            "session replay exceeded export drain deadline"));
-                }
-                return;
-            }
-            if (!capture.isQuiet()) {
-                waitForQuietDrain(capture);
-                return;
-            }
-            // Unregister before draining: an update landing between the snapshot
-            // and the unregistration would be swallowed by a spent collector.
-            // After the CAS a straggler falls through to the display path
-            // instead of being silently lost from the export.
-            if (!transcriptCapture.compareAndSet(capture, null)) {
-                return;
-            }
-            // Convert off the timer processor: a large replay must not postpone retries
-            // or the export capture deadline that share this executor.
-            TRANSCRIPT_RP.post(() -> {
-                try {
-                    capture.succeed(dispatchCaptured(capture.drain()));
-                } catch (RuntimeException e) {
-                    LOG.warn("Transcript capture dispatch failed: {0}",
-                            ExceptionUtils.getMessage(e), e);
-                    capture.fail(e);
-                }
-            });
-        }, AgentUtils.clampMillis(TranscriptCapture.DRAIN_POLL_MS));
-    }
-
-    /**
-     * Replays the captured updates through the shared dispatch logic (noise
-     * filtering, tool-call accumulation, steer-echo suppression) with a
-     * collecting handler, so the export sees exactly what the display would.
-     */
-    private List<ProcessedMessage> dispatchCaptured(List<SessionUpdate> updates) {
-        UpdateDispatcher dispatcher = Lookup.getDefault().lookup(UpdateDispatcher.class);
-        if (dispatcher == null) {
-            throw new IllegalStateException("UpdateDispatcher not found in Lookup");
-        }
-        List<ProcessedMessage> collected = new ArrayList<>(updates.size());
-        UIHandler collector = new UIHandler() {
-            @Override
-            public void displayMessage(ProcessedMessage pm) {
-                collected.add(pm);
-            }
-
-            @Override
-            public void updateConfig(List<SessionConfigOption> options) {
-            }
-
-            @Override
-            public void refreshSessions() {
-            }
-
-            @Override
-            public void updateUsage(long used, long size) {
-            }
-
-            @Override
-            public void updatePlan(List<PlanEntry> entries) {
-            }
-        };
-        for (SessionUpdate update : updates) {
-            dispatcher.handle(update, collector);
-        }
-        return collected;
-    }
-
-    /** Fails and unregisters the active capture, if any. */
-    private void abortTranscriptCapture(Throwable cause) {
-        TranscriptCapture capture = transcriptCapture.getAndSet(null);
-        if (capture != null) {
-            capture.cancelLoad();
-            capture.fail(cause);
-        }
+    private void abortTranscriptForUserTurn() {
+        transcriptExports.abort(new IllegalStateException("a user turn started"));
     }
 
     @Override
@@ -1423,7 +1189,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (!canActivateCachedSession(sessionId)) {
             return false;
         }
-        abortTranscriptCapture(new IllegalStateException("the session was switched"));
+        transcriptExports.abort(new IllegalStateException("the session was switched"));
         if (!stateMachine.transitionTo(SessionState.LOADING)) {
             LOG.warn("Cannot activate cached session in state {0}", stateMachine.getState());
             return false;
@@ -1550,7 +1316,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         // A display load replays the same session/update stream the capture
         // collector is swallowing; hand the replay back to the display by
         // failing the capture first.
-        abortTranscriptCapture(new IllegalStateException("the session was reloaded"));
+        transcriptExports.abort(new IllegalStateException("the session was reloaded"));
         if (processManager.isSessionLoadUnsupported()) {
             // Discovered on a previous call; do not clear the current session or
             // re-issue a request the process already answered with -32601. Announce
@@ -1989,7 +1755,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     /** Resets prompt, session state, and session caches before a manual server restart. */
     public void resetForServerRestart() {
-        abortTranscriptCapture(new IllegalStateException("the server was restarted"));
+        transcriptExports.abort(new IllegalStateException("the server was restarted"));
         loadedSessions.clear();
         turnLifecycle.clearTurnState();
         if (stateMachine.getState() != SessionState.IDLE
