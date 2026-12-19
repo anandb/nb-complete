@@ -7,7 +7,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -30,13 +29,11 @@ import org.openide.util.NbBundle;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
@@ -65,7 +62,6 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.permission.PermissionBubble;
-import github.anandb.netbeans.ui.permission.PermissionOption;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.assistant.StartupInfoBubble;
@@ -74,7 +70,6 @@ import github.anandb.netbeans.ui.assistant.WelcomeScreen;
 import github.anandb.netbeans.ui.export.ConversationExporter;
 import github.anandb.netbeans.ui.export.HtmlConversationExporter;
 import github.anandb.netbeans.ui.components.ScrollablePanel;
-import github.anandb.netbeans.ui.components.RoundedPanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.model.Harness;
 
@@ -106,12 +101,8 @@ public class ChatThreadPanel extends JPanel {
     private final ConcurrentLinkedQueue<Runnable> messageQueue = new ConcurrentLinkedQueue<>();
     /** CAS-guarded so concurrent addMessage() calls can't double-schedule the drain. */
     private final AtomicBoolean draining = new AtomicBoolean(false);
-    /** Message IDs that are queued (not yet posted to the server). Used to
-     *  apply the "queued" visual indicator (amber accent + label) on bubbles. */
-    private final Set<String> queuedMessageIds = ConcurrentHashMap.newKeySet();
-    /** Queued user bubbles, keyed by message ID, so the indicator can be
-     *  removed when the message is actually posted or the queue is cancelled. */
-    private final Map<String, MessageBubble> queuedBubbles = new ConcurrentHashMap<>();
+    private final transient QueuedMessageTracker queuedMessages;
+    private final transient PermissionResultView permissionView;
 
     /** Sweep cadence for releasing expired cached session snapshots. */
     private static final int THREAD_CACHE_SWEEP_MS = 60_000;
@@ -167,11 +158,6 @@ public class ChatThreadPanel extends JPanel {
     private static final int SAME_GROUP_GAP = 2;
     private static final int TURN_GAP = 8;
 
-    // --- Permission state ---
-    /** Client-property keys stored on permission result labels. */
-    private static final String PERM_ALLOWED_KEY = "permission.allowed";
-    private static final String PERM_COUNT_KEY = "permission.count";
-
     // --- Callbacks ---
     /** Debounced flush timer. Reset on each processed message, fires 300ms after last drain. */
     private final Timer flushTimer;
@@ -186,6 +172,7 @@ public class ChatThreadPanel extends JPanel {
 
         messageTransformer = new MessageTransformer();
         messagesContainer = new ScrollablePanel();
+        queuedMessages = new QueuedMessageTracker(messagesContainer);
         messagesContainer.setLayout(new BoxLayout(messagesContainer, BoxLayout.Y_AXIS));
         messagesContainer.setOpaque(true);
         messagesContainer.setBackground(theme.sunkenBackground());
@@ -220,6 +207,8 @@ public class ChatThreadPanel extends JPanel {
         add(layeredPane, BorderLayout.CENTER);
 
         scrollController = new ScrollController(scrollPane, this, layeredPane);
+        permissionView = new PermissionResultView(messagesContainer,
+                () -> scrollController.scrollToBottom(true));
         // Following a stream must stop the moment the user scrolls away.
         scrollController.setUserScrollListener(() -> followStreamBottom = false);
         messageTrimmer = new MessageTrimmer(messagesContainer, scrollController);
@@ -311,40 +300,17 @@ public class ChatThreadPanel extends JPanel {
      * and cleared when its echo lands.
      */
     public void setMessageQueued(String messageId, boolean queued) {
-        if (messageId == null) {
-            return;
-        }
-        if (!queued) {
-            removeQueuedMessageId(messageId);
-            return;
-        }
-        queuedMessageIds.add(messageId);
-        for (Component child : messagesContainer.getComponents()) {
-            if (child instanceof MessageBubble bubble && messageId.equals(bubble.getMessageId())) {
-                bubble.setQueued(true);
-                queuedBubbles.put(messageId, bubble);
-            }
-        }
+        queuedMessages.setQueued(messageId, queued);
     }
 
     /** Unregisters a message ID from the queued set (message has been posted). */
     public void removeQueuedMessageId(String messageId) {
-        if (messageId != null) {
-            queuedMessageIds.remove(messageId);
-            MessageBubble b = queuedBubbles.remove(messageId);
-            if (b != null) {
-                b.setQueued(false);
-            }
-        }
+        queuedMessages.remove(messageId);
     }
 
     /** Clears all queued message IDs and removes the queued indicator from bubbles. */
     public void clearQueuedMessageIds() {
-        for (MessageBubble bubble : queuedBubbles.values()) {
-            bubble.setQueued(false);
-        }
-        queuedBubbles.clear();
-        queuedMessageIds.clear();
+        queuedMessages.clear();
     }
 
     /** Removes a bubble that was drawn locally but never reached the server, e.g. the echo of
@@ -362,8 +328,7 @@ public class ChatThreadPanel extends JPanel {
                 if (next instanceof Box.Filler) {
                     messagesContainer.remove(i);
                 }
-                queuedBubbles.remove(messageId);
-                queuedMessageIds.remove(messageId);
+                queuedMessages.forget(messageId);
                 messagesContainer.revalidate();
                 messagesContainer.repaint();
                 return;
@@ -726,9 +691,9 @@ public class ChatThreadPanel extends JPanel {
 
         // Apply queued indicator (amber accent bar + "Queued" label) if this
         // message is in the pending queue — user bubble shown before turn ends.
-        if ("user".equals(type.roleName()) && messageId != null && queuedMessageIds.contains(messageId)) {
+        if ("user".equals(type.roleName()) && queuedMessages.isQueued(messageId)) {
             bubble.setQueued(true);
-            queuedBubbles.put(messageId, bubble);
+            queuedMessages.track(messageId, bubble);
         }
 
         addBubbleWithGap(bubble, visible);
@@ -1081,7 +1046,7 @@ public class ChatThreadPanel extends JPanel {
     }
 
     public void addPermissionResult(String statusText, boolean allowed) {
-        addPermissionResult(statusText, allowed, null);
+        permissionView.addPermissionResult(statusText, allowed);
     }
 
     /**
@@ -1091,116 +1056,7 @@ public class ChatThreadPanel extends JPanel {
      * be translated, renamed or absent.
      */
     public void addPermissionResult(String statusText, boolean allowed, String optionId) {
-        final String displayStatusText = PermissionOption.isAllowOnceId(optionId)
-                ? NbBundle.getMessage(UIBundle.class, "MSG_PermissionAllowedOnce")
-                : statusText;
-
-        SwingUtilities.invokeLater(() -> {
-            ColorTheme theme = ThemeManager.getCurrentTheme();
-            // Match the collapsed tool/thought header style: neutral sunken
-            // background, muted foreground, plain smaller font. The icon (check
-            // vs x) distinguishes allow from deny without colored bars.
-            Color bg = theme.sunkenBackground();
-            Color fg = theme.secondary2();
-
-            // Merge consecutive same-allowed results into a single bubble.
-            // Resolved by scanning the container (not by a cached label
-            // reference): intermediate messages that are later hidden,
-            // blank-swept or combined no longer break the grouping. A visible
-            // user/assistant bubble between two results still prevents merge;
-            // tool/thought activity does not.
-            JLabel lastLabel = findLastPermissionLabel();
-            Boolean lastAllowed = lastLabel == null ? null : (Boolean) lastLabel.getClientProperty(PERM_ALLOWED_KEY);
-            boolean sameAllowed = lastAllowed != null && lastAllowed == allowed;
-            if (lastLabel != null && sameAllowed) {
-                int count = (Integer) lastLabel.getClientProperty(PERM_COUNT_KEY) + 1;
-                lastLabel.putClientProperty(PERM_COUNT_KEY, count);
-                lastLabel.setText(displayStatusText + " \u00D7" + count);
-                lastLabel.getParent().revalidate();
-                scrollController.scrollToBottom(true);
-                return;
-            }
-
-            appendPermissionResultBubble(displayStatusText, allowed, 1);
-            messagesContainer.revalidate();
-            scrollController.scrollToBottom(true);
-        });
-    }
-
-    /** Appends a permission-result bubble synchronously on the EDT without revalidating or scrolling. */
-    private void appendPermissionResultBubble(String displayStatusText, boolean allowed, int count) {
-        ColorTheme theme = ThemeManager.getCurrentTheme();
-        Color bg = theme.sunkenBackground();
-        Color fg = theme.secondary2();
-
-        JLabel lbl = new JLabel(displayStatusText,
-                ThemeManager.getIcon(allowed ? "check.svg" : "x.svg", 16),
-                SwingConstants.LEFT);
-        lbl.setIconTextGap(8);
-        lbl.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN,
-                ThemeManager.getFont().getSize() - 1f));
-        lbl.setForeground(fg);
-        lbl.setOpaque(true);
-        lbl.setBackground(bg);
-
-        lbl.putClientProperty(PERM_ALLOWED_KEY, allowed);
-        lbl.putClientProperty(PERM_COUNT_KEY, Math.max(1, count));
-
-        RoundedPanel rp = new RoundedPanel(12);
-        rp.setLayout(new BorderLayout());
-        rp.setBackground(bg);
-        rp.setBorder(BorderFactory.createEmptyBorder(5, 4, 5, 10));
-        rp.add(lbl, BorderLayout.CENTER);
-
-        JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setOpaque(false);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(4, 20, 4, 20));
-        wrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
-        wrapper.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        wrapper.add(rp, BorderLayout.CENTER);
-
-        messagesContainer.add(wrapper);
-        messagesContainer.add(Box.createVerticalStrut(4));
-    }
-
-    /**
-     * Scans the message container backwards and returns the label of the
-     * closest preceding permission-result bubble, or {@code null} when the
-     * merge should not happen.
-     *
-     * <p>Invisible components (filtered/blank-swept bubbles, struts) are
-     * skipped. Any visible message bubble stops the scan — its content
-     * belongs between the two permission results.</p>
-     */
-    private JLabel findLastPermissionLabel() {
-        Component[] comps = messagesContainer.getComponents();
-        for (int i = comps.length - 1; i >= 0; i--) {
-            Component c = comps[i];
-            if (c instanceof Box.Filler || !c.isVisible()) {
-                continue;
-            }
-            JLabel lbl = findPermissionLabel(c);
-            if (lbl != null) {
-                return lbl;
-            }
-            if (c instanceof MessageBubble) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    /** Unwraps the tagged permission label from a container component, if any. */
-    private static JLabel findPermissionLabel(Component c) {
-        if (c instanceof JPanel p && p.getComponentCount() == 1) {
-            Component inner = p.getComponent(0);
-            if (inner instanceof RoundedPanel rp && rp.getComponentCount() == 1
-                    && rp.getComponent(0) instanceof JLabel lbl
-                    && lbl.getClientProperty(PERM_ALLOWED_KEY) != null) {
-                return lbl;
-            }
-        }
-        return null;
+        permissionView.addPermissionResult(statusText, allowed, optionId);
     }
 
     /** Shows the harness onboarding bubble with an optional Close button
@@ -1420,7 +1276,7 @@ public class ChatThreadPanel extends JPanel {
     public boolean cacheCurrentThread(long serverGeneration) {
         if (currentSessionId == null || sessionLoading || loadRenderInProgress
                 || !messageQueue.isEmpty() || !pendingBuffersBySession.isEmpty()
-                || !queuedBubbles.isEmpty() || !queuedMessageIds.isEmpty()) {
+                || !queuedMessages.isEmpty()) {
             return false;
         }
         if (Boolean.TRUE.equals(messagesContainer.getClientProperty(ScrollablePanel.TRACK_HEIGHT_IF_SHORTER))) {
@@ -1521,8 +1377,7 @@ public class ChatThreadPanel extends JPanel {
         isBatchMode = true;
         followStreamBottom = false;
         onboardingStash = null;
-        queuedBubbles.clear();
-        queuedMessageIds.clear();
+        queuedMessages.discard();
         lastUserTimestamp = -1L;
 
         messagesContainer.removeAll();
@@ -1619,12 +1474,10 @@ public class ChatThreadPanel extends JPanel {
                             bubble.getSeverity()));
                 }
             } else {
-                JLabel permLabel = findPermissionLabel(c);
-                if (permLabel != null) {
-                    Boolean allowed = (Boolean) permLabel.getClientProperty(PERM_ALLOWED_KEY);
-                    Integer count = (Integer) permLabel.getClientProperty(PERM_COUNT_KEY);
+                PermissionResultView.PermissionSnapshot perm = permissionView.snapshot(c);
+                if (perm != null) {
                     entries.add(SessionThreadCache.CachedEntry.permission(
-                            permLabel.getText(), Boolean.TRUE.equals(allowed), count != null ? count : 1));
+                            perm.text(), perm.allowed(), perm.count()));
                 }
             }
         }
@@ -1643,7 +1496,7 @@ public class ChatThreadPanel extends JPanel {
                     placeStartupCard(card, false);
                 }
             }
-            case PERMISSION -> appendPermissionResultBubble(
+            case PERMISSION -> permissionView.appendPermissionResultBubble(
                     defaultString(entry.text()), entry.permissionAllowed(), entry.permissionCount());
             case COMBINED_ACTIVITY -> {
                 MessageBubble combined = ToolThoughtCombiner.buildCombinedBubble(
