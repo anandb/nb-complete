@@ -5,7 +5,7 @@ import java.awt.HeadlessException;
 import org.openide.util.lookup.ServiceProvider;
 
 import github.anandb.netbeans.model.ProcessedMessage;
-import github.anandb.netbeans.ui.assistant.MiniAssistantDialog;
+import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 
 /** Delegates the narrow UI notifications to the existing mini-dialog singleton. */
 @ServiceProvider(service = AssistantUiBridge.class)

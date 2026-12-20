@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import github.anandb.netbeans.ui.components.UIUtils;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * {@code -J-Dbeanbot.font.family} / {@code beanbot.mono.font.family} must reach the Swing chat

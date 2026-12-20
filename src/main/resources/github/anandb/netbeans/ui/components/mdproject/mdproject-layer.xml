@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE filesystem PUBLIC "-//NetBeans//DTD Filesystem 1.2//EN" "http://www.netbeans.org/dtds/filesystem-1_2.dtd">
+<filesystem>
+    <folder name="Templates">
+        <folder name="Project">
+            <folder name="Coding Assistant">
+                <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#LBL_ProjectCategory"/>
+                <attr name="position" intvalue="9900"/>
+                <file name="github-anandb-netbeans-ui-mdproject-MdProjectWizardIterator.instance">
+                    <attr name="instantiatingIterator" newvalue="github.anandb.netbeans.ui.components.mdproject.MdProjectWizardIterator"/>
+                    <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.components.mdproject.Bundle#LBL_WizardName"/>
+                    <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/mdproject.svg"/>
+                    <attr name="templateWizardURL" urlvalue="nbresloc:/github/anandb/netbeans/ui/components/mdproject/MdProjectDescription.html"/>
+                    <attr name="template" boolvalue="true"/>
+                </file>
+            </folder>
+        </folder>
+    </folder>
+</filesystem>

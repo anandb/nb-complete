@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 
 import github.anandb.netbeans.model.ColorKey;
 import github.anandb.netbeans.model.ColorRegistry;
-import github.anandb.netbeans.ui.components.UIUtils;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Generates &amp; caches the CSS injected into chat HTML bubbles.

@@ -92,7 +92,7 @@ Read this when: adding or changing MCP tools, file guards, ignore files or run_c
 ## MCP Server Receipt
 - `SessionManager.publishMcpStatus` fires `SessionEventBus.mcpServersStatus` after `notifySessionLoaded`
   and before the preamble. `manager/McpSessionStatusBuilder` is pure (plain inputs, no Lookup) and owns the
-  row rules; `ui/session/McpStatusText` is pure too and owns the copy behind `INFO_Mcp*` bundle keys.
+  row rules; `ui/components/welcome/McpStatusText` is pure too and owns the copy behind `INFO_Mcp*` bundle keys.
 - The receipt renders from the **accepted** request (`getServerConfig()` after `session/new`), never from the
   preference; the rejection flag is set only by the session/new fallback (`reportRejection`) because
   `ToolExecutor.isDisabled()` is a process latch, which is why a later session shows the "disabled after
