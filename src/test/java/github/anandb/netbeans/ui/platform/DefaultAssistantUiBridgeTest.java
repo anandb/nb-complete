@@ -10,7 +10,7 @@ import java.awt.HeadlessException;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
-import github.anandb.netbeans.ui.assistant.MiniAssistantDialog;
+import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 
 class DefaultAssistantUiBridgeTest {
 

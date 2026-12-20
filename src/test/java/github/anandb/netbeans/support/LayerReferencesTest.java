@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-import github.anandb.netbeans.ui.options.ACPOptionsPanelController;
+import github.anandb.netbeans.ui.components.options.ACPOptionsPanelController;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

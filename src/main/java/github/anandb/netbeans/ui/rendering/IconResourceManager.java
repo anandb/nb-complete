@@ -25,7 +25,7 @@ import org.netbeans.api.editor.settings.FontColorSettings;
 import org.netbeans.editor.Coloring;
 import org.openide.util.ImageUtilities;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.ui.components.UIUtils;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Manages icon caching, font resolution, and dark mode detection.

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.components.UIUtils;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Code, tool output and the diff panes share one font, and it has to be a monospace font: a

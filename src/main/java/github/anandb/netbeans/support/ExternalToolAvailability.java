@@ -11,7 +11,7 @@ import java.util.function.Function;
  * Probes the IDE host's {@code PATH} for the optional external converters used to render
  * inline images and LaTeX math in chat bubbles.
  *
- * <p>Kept in {@code support/} so both {@code ui/chat} (rendering and missing-tool fallbacks)
+ * <p>Kept in {@code support/} so both {@code ui/components/chat} (rendering and missing-tool fallbacks)
  * and {@code manager} (session preamble capability summary) share one list of binaries
  * without violating layer boundaries.</p>
  */

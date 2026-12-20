@@ -8,8 +8,9 @@ Read this when: changing a package dependency, adding a class, or touching the a
 - ACP v1 uses `AcpProtocolClient` (JSON-RPC + SSE). `session/cancel` MUST be a notification
   without an id; Stop must restore all toolbar controls and the input.
 - UI entry points: `AssistantTopComponent` (panel), `ChatThreadPanel` (thread), `MessageBubble`
-  (turns), `CollapsibleCodePane` (code). Put new classes in the appropriate `ui/<feature>/`
-  package; keep the root for `UIBundle` and the `@OnStart` installer.
+  (turns), `CollapsibleCodePane` (code). Put new classes in the appropriate
+  `ui/components/<component>/` package; shared widgets live in `ui/common/` and the root is
+  reserved for `UIBundle`.
 
 ## Hexagonal Architecture Rules
 
@@ -44,7 +45,8 @@ Move shared logic to a lower neutral layer or define a `contract/` port; do not 
 dependencies.
 
 ### What Belongs Where
-`ui/<feature>/` owns Swing; `ui/platform/` holds UI seams. `manager/` owns session/process
+`ui/components/<component>/` owns each Swing component and its backing code; `ui/common/` holds
+shared widgets; `ui/platform/` holds UI seams. `manager/` owns session/process
 orchestration; `mcp/` IDE tools and path guards; `db/` persistence; `tasks/` task repository;
 `project/` project lifecycle. `contract/` defines ports, `model/` records, `support/` utilities,
 `json/` fluent JSON builders.
@@ -81,8 +83,8 @@ Active debt — four entries, verified against the current tree by
   feature package into the presentation layer. The seams live in `ui/platform/`; moving
   them down to `contract/` would touch 14 `ui/` files plus the `DefaultPlatformBridge`
   adapter, so it is deferred. No separate MIGRATION.md exists.
-- **ui/ → project/ (ACCEPTED)**: `ui/mdproject/MdProjectWizardIterator` and
-  `ui/mdproject/UseAsMarkdownProjectAction` call `project/mdproject/MdProjectMarker` to
+- **ui/ → project/ (ACCEPTED)**: `ui/components/mdproject/MdProjectWizardIterator` and
+  `ui/components/mdproject/UseAsMarkdownProjectAction` call `project/mdproject/MdProjectMarker` to
   write and inspect the markdown-project marker file, which owns its `project.xml` I/O.
   The third edge is `ui/platform/DefaultPlatformBridge` importing
   `project/ACPProjectManager` to feed `ProjectContext` — the adapter's legitimate seam.

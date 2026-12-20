@@ -81,7 +81,7 @@ For a guided walkthrough mapped to the plugin's execution flow, read files in th
 ### Phase 1: Entry & Lifecycle
 1. [`project/ACPStartup.java`](../src/main/java/github/anandb/netbeans/project/ACPStartup.java) — NetBeans `@OnStart` hook
 2. [`project/ACPShutdown.java`](../src/main/java/github/anandb/netbeans/project/ACPShutdown.java) — `@OnStop` cleanup
-3. [`src/main/resources/github/anandb/netbeans/ui/layer.xml`](../src/main/resources/github/anandb/netbeans/ui/layer.xml) — NetBeans registration (window menu/shortcuts, editor popup, BeanBot toolbar); the Options panel is registered by annotation in `ui/options/ACPOptionsPanelController.java`
+3. [`src/main/resources/github/anandb/netbeans/ui/layer.xml`](../src/main/resources/github/anandb/netbeans/ui/layer.xml) — NetBeans registration (window menu/shortcuts, editor popup, BeanBot toolbar); the Options panel is registered by annotation in `ui/components/options/ACPOptionsPanelController.java`
 
 ### Phase 2: Server Process
 4. [`manager/ProcessManager.java`](../src/main/java/github/anandb/netbeans/manager/ProcessManager.java) — Owns the ACP server subprocess and acts as the central request-dispatch hub; spawn itself is in `manager/ServerProcessLifecycle.startServer()`, launching the harness binary the user selected (19 supported)
@@ -104,13 +104,13 @@ For a guided walkthrough mapped to the plugin's execution flow, read files in th
 14. [`manager/strategy/StrategyRegistry.java`](../src/main/java/github/anandb/netbeans/manager/strategy/StrategyRegistry.java) — Sole dispatch class: type switch routes `SessionUpdate` → extraction logic, eliminating the strategy interface hierarchy
 
 ### Phase 5: UI Rendering
-15. [`ui/assistant/AssistantTopComponent.java`](../src/main/java/github/anandb/netbeans/ui/assistant/AssistantTopComponent.java) — Main chat window (NetBeans TopComponent)
-16. [`ui/assistant/ComponentLifecycleHandler.java`](../src/main/java/github/anandb/netbeans/ui/assistant/ComponentLifecycleHandler.java) — Wires lifecycle events → managers
-17. [`ui/session/SessionLifecycleHandler.java`](../src/main/java/github/anandb/netbeans/ui/session/SessionLifecycleHandler.java) — Glue: receives SSE updates, calls `StrategyRegistry.handle()`, invokes UI
-18. [`ui/chat/ChatThreadPanel.java`](../src/main/java/github/anandb/netbeans/ui/chat/ChatThreadPanel.java) — Thread of message bubbles with streaming animation
-19. [`ui/chat/MessageBubble.java`](../src/main/java/github/anandb/netbeans/ui/chat/MessageBubble.java) — Individual message turn (thought, tool, code segments)
-20. [`ui/session/MessageSender.java`](../src/main/java/github/anandb/netbeans/ui/session/MessageSender.java) — Send/cancel logic (mid-turn steering, queueing, local echo)
-21. [`ui/session/StatusController.java`](../src/main/java/github/anandb/netbeans/ui/session/StatusController.java) — Status label, Go/Stop/Thinking animation, composer enablement and the new-session config-gate lock
+15. [`ui/components/assistant/AssistantTopComponent.java`](../src/main/java/github/anandb/netbeans/ui/components/assistant/AssistantTopComponent.java) — Main chat window (NetBeans TopComponent)
+16. [`ui/components/assistant/ComponentLifecycleHandler.java`](../src/main/java/github/anandb/netbeans/ui/components/assistant/ComponentLifecycleHandler.java) — Wires lifecycle events → managers
+17. [`ui/components/session/SessionLifecycleHandler.java`](../src/main/java/github/anandb/netbeans/ui/components/session/SessionLifecycleHandler.java) — Glue: receives SSE updates, calls `StrategyRegistry.handle()`, invokes UI
+18. [`ui/components/chat/ChatThreadPanel.java`](../src/main/java/github/anandb/netbeans/ui/components/chat/ChatThreadPanel.java) — Thread of message bubbles with streaming animation
+19. [`ui/components/messagebubble/MessageBubble.java`](../src/main/java/github/anandb/netbeans/ui/components/messagebubble/MessageBubble.java) — Individual message turn (thought, tool, code segments)
+20. [`ui/components/session/MessageSender.java`](../src/main/java/github/anandb/netbeans/ui/components/session/MessageSender.java) — Send/cancel logic (mid-turn steering, queueing, local echo)
+21. [`ui/components/session/StatusController.java`](../src/main/java/github/anandb/netbeans/ui/components/session/StatusController.java) — Status label, Go/Stop/Thinking animation, composer enablement and the new-session config-gate lock
 
 ### Phase 6: Supporting
 22. [`model/ProcessedMessage.java`](../src/main/java/github/anandb/netbeans/model/ProcessedMessage.java) — The rendered output model consumed by UI
@@ -129,7 +129,7 @@ The plugin reads the following system properties and environment variables:
 | `os.name` | System | Detect Windows for binary resolution and platform-specific launching (`BinaryResolver`, `ProcessTerminator`, `ACPOptionsPanel`) |
 | `beanbot.roundedPanels` | System (`true`) | Toggle rounded panel corners (`RoundedPanel`) |
 | `beanbot.color.*` | System (varies) | Override any UI color. Read by `model/ColorRegistry` (resolution order: system property → Options setting → `UIManager` key → built-in light/dark fallback), not by `ColorTheme`, which only loads `colors.json`. The four bubble backgrounds have Options settings under *BeanBot → Appearance* |
-| `beanbot.font.family` | System | Chat font family for all chat text (`ui/components/UIUtils`, `ui/rendering/IconResourceManager`); the *BeanBot → Appearance → Chat font family* setting is used when the property is absent |
+| `beanbot.font.family` | System | Chat font family for all chat text (`ui/common/UIUtils`, `ui/rendering/IconResourceManager`); the *BeanBot → Appearance → Chat font family* setting is used when the property is absent |
 | `beanbot.update.url` | System | Override the update metadata URL fetched by the update checker (`support/AppLinks`); defaults to `https://repo1.maven.org/maven2/io/github/anandb/beanbot/maven-metadata.xml` — lets a fork or self-hosted deployment serve its own `maven-metadata.xml` |
 | `beanbot.nbm.base` | System | Base for the "Download Now" link, default `https://repo1.maven.org/maven2/io/github/anandb/beanbot`; the checker appends `/<version>/beanbot-<version>.nbm`, so it does not guess release-asset URLs |
 | `beanbot.changelog.url` | System | Target of the "View Release Notes" link, default `https://github.com/anandb/nb-complete/blob/main/CHANGELOG.md` — points at the changelog so the link works before a release is tagged |

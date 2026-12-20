@@ -12,7 +12,7 @@ BeanBot follows a hexagonal (ports & adapters) architecture integrated into the 
 - **`db/`**: H2 persistence layer — usage-stats store, session store, pinned-message and model-list caches, SQL loader, preference migration. Depends on `model/`, `support/`, `contract/`.
 - **`pattern/`**: Compiled regex patterns as pure constants with no dependencies; consumed by all layers (ui, support, mcp, tasks, project, manager, db).
 - **`stereotype/`**: Dependency-free marker annotations (`@HexagonalPort`, `@Boundary`, `@McpToolInput`, `@McpToolProvider`) carried by ports and adapters; imports nothing.
-- **`ui/`**: All Swing components — chat window, message bubbles, streaming animation, theming, options panel, stash diff viewer. Depends on `contract/` interfaces, plus `model/` data records, `support/` utilities, and `project/` only through `ui/platform/` (plus the two `ui/mdproject/` wizard classes, which read `project/mdproject/MdProjectMarker` directly). Never imports `manager/`, `mcp/` or `db/`.
+- **`ui/`**: All Swing components — chat window, message bubbles, streaming animation, theming, options panel, stash diff viewer. Component packages live under `ui/components/<component>/`, shared widgets under `ui/common/`, UI seams under `ui/platform/`, and rendering under `ui/rendering/`. Depends on `contract/` interfaces, plus `model/` data records, `support/` utilities, and `project/` only through `ui/platform/` (plus the two `ui/components/mdproject/` wizard classes, which read `project/mdproject/MdProjectMarker` directly). Never imports `manager/`, `mcp/` or `db/`.
 
 For the long-form architectural review — concurrency/EDT rules, protocol details and subsystem
 notes — see [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md). The generated component graph is
@@ -55,8 +55,8 @@ Two accepted exceptions exist, both recorded in [`docs/agent/architecture.md`](a
 
 - `tasks/TaskRepositoryController` and `tasks/TaskIssueController` read open projects through
   `ui/platform/PlatformBridge` and `ProjectContext` instead of a `contract/` port.
-- `ui/mdproject/MdProjectWizardIterator` and `ui/mdproject/UseAsMarkdownProjectAction` import
-  `project/mdproject/MdProjectMarker` directly instead of going through `ui/platform/`.
+- `ui/components/mdproject/MdProjectWizardIterator` and `ui/components/mdproject/UseAsMarkdownProjectAction`
+  import `project/mdproject/MdProjectMarker` directly instead of going through `ui/platform/`.
 
 ## Connection Flow
 
