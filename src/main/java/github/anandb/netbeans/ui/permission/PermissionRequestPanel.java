@@ -14,7 +14,6 @@ import java.awt.Taskbar;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
@@ -46,7 +45,6 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.assistant.AssistantTopComponent;
 import github.anandb.netbeans.ui.components.ButtonRowLayout;
 import github.anandb.netbeans.ui.components.StartTruncatingLabel;
-import github.anandb.netbeans.ui.components.ButtonMnemonics;
 import github.anandb.netbeans.ui.editor.StashDiffAction;
 
 // DSL-LEAF: fixed permission request panel below session dropdown, slides open/closed.
@@ -63,6 +61,7 @@ public final class PermissionRequestPanel extends JPanel {
 
     private final FitEditorPane promptLabel;
     private final JPanel buttonPanel;
+    private final PermissionActionRow actionRow;
     private final JPanel contentBody;
     private final JPanel contentBlocks;
     private final JScrollPane contentScroll;
@@ -179,6 +178,7 @@ public final class PermissionRequestPanel extends JPanel {
         buttonPanel = new JPanel(new ButtonRowLayout(8, 4));
         buttonPanel.setOpaque(false);
         content.add(buttonPanel, BorderLayout.SOUTH);
+        actionRow = new PermissionActionRow(buttonPanel, this::slideClose, this::stopWobble, this::fireResult);
 
         add(content, BorderLayout.CENTER);
 
@@ -378,7 +378,7 @@ public final class PermissionRequestPanel extends JPanel {
 
         // Build buttons without Show Diff initially — file changes load async
         buttonPanel.removeAll();
-        buildButtons(options, responseFuture);
+        allowAction = actionRow.build(options, responseFuture, currentFileChanges);
         buttonPanel.revalidate();
         buttonPanel.repaint();
         contentBody.revalidate();
@@ -497,7 +497,7 @@ public final class PermissionRequestPanel extends JPanel {
                 // Rebuild buttons to show/hide Show Diff button now that
                 // currentFileChanges is populated
                 buttonPanel.removeAll();
-                buildButtons(options, responseFuture);
+                allowAction = actionRow.build(options, responseFuture, currentFileChanges);
                 buttonPanel.revalidate();
                 buttonPanel.repaint();
                 contentBody.revalidate();
@@ -567,106 +567,9 @@ public final class PermissionRequestPanel extends JPanel {
         slideClose();
     }
 
-    private void buildButtons(JsonNode options, CompletableFuture<String> responseFuture) {
-        ColorTheme theme = ThemeManager.getCurrentTheme();
-        allowAction = null;
-
-        // Show Diff button — secondary style, does not dismiss the prompt
-        if (currentFileChanges != null && !currentFileChanges.isEmpty()) {
-            JButton showDiffBtn = createButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff"), null, null, null);
-            ButtonMnemonics.apply(showDiffBtn, 'D');
-            showDiffBtn.addActionListener(e -> {
-                stopWobble();
-                openDiffView(currentFileChanges);
-            });
-            buttonPanel.add(showDiffBtn);
-        }
-
-        if (options != null && options.isArray() && !options.isEmpty()) {
-            for (PermissionOption.Choice choice : PermissionOption.choices(options)) {
-                PermissionOption po = choice.option();
-                char mnemonic = choice.mnemonic();
-
-                JButton btn;
-                if (po.kind().contains("allow")) {
-                    btn = createButton(po.name(), theme.permissionGrantFg(),
-                            theme.permissionGrantBg(), theme.permissionGrantBorder());
-                    applyMnemonic(btn, mnemonic);
-                    if (po.name().toLowerCase(Locale.ROOT).contains("always")) {
-                        btn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_AlwaysAllow"));
-                    }
-                    // Ctrl+Alt+A is labelled "Allow Once", so it must answer the first
-                    // allow option (the plain/once one). Taking the last would turn the
-                    // shortcut into a permanent policy change — Devin's last allow
-                    // option is "Yes, switch to bypass mode".
-                    if (allowAction == null) {
-                        allowAction = () -> {
-                            pendingResponse.complete(po.id());
-                            slideClose();
-                            fireResult(po.name(), true, po.id());
-                        };
-                    }
-                } else if (po.kind().contains("reject") || po.kind().contains("deny")) {
-                    btn = createButton(po.name(), theme.permissionDenyFg(),
-                            theme.permissionDenyBg(), theme.permissionDenyBorder());
-                    applyMnemonic(btn, mnemonic);
-                } else {
-                    btn = createButton(po.name(), null, null, null);
-                }
-                btn.addActionListener(e -> {
-                    pendingResponse.complete(po.id());
-                    boolean allowed = po.kind().contains("allow");
-                    String statusText = po.name();
-                    slideClose();
-                    fireResult(statusText, allowed, po.id());
-                });
-                buttonPanel.add(btn);
-            }
-        } else {
-            JButton denyBtn = createButton(
-                    NbBundle.getMessage(UIBundle.class, "BTN_Deny"),
-                    theme.permissionDenyFg(), theme.permissionDenyBg(),
-                    theme.permissionDenyBorder());
-            ButtonMnemonics.apply(denyBtn, 'R');
-            JButton allowBtn = createButton(
-                    NbBundle.getMessage(UIBundle.class, "BTN_Allow"),
-                    theme.permissionGrantFg(), theme.permissionGrantBg(),
-                    theme.permissionGrantBorder());
-            ButtonMnemonics.apply(allowBtn, 'A');
-            allowAction = () -> {
-                pendingResponse.complete("allow");
-                slideClose();
-                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), true, "allow");
-            };
-
-            allowBtn.addActionListener(e -> allowAction.run());
-
-            denyBtn.addActionListener(e -> {
-                pendingResponse.complete("reject");
-                slideClose();
-                fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
-            });
-
-            buttonPanel.add(denyBtn);
-            buttonPanel.add(allowBtn);
-        }
-    }
-
-    /** Applies a row mnemonic; options with an unknown kind get none. */
-    private static void applyMnemonic(JButton btn, char mnemonic) {
-        ButtonMnemonics.apply(btn, mnemonic);
-    }
-
     /** Creates a styled button. Pass null for any color to use defaults. */
     static JButton createButton(String text, Color fg, Color bg, Color border) {
-        JButton btn = new JButton(text);
-        btn.setFocusPainted(false);
-        if (fg != null) btn.setForeground(fg);
-        if (bg != null) btn.setBackground(bg);
-        if (border != null) btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(border, 1),
-                BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-        return btn;
+        return PermissionActionRow.createButton(text, fg, bg, border);
     }
 
     /** Strips the session working directory prefix from a file path for display. */
