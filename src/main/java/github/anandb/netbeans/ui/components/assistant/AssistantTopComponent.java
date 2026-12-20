@@ -916,10 +916,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         componentLifecycleHandler.promptRestartServer(null);
     }
 
-    void promptRestartServer(Runnable onRestarted) {
-        componentLifecycleHandler.promptRestartServer(onRestarted);
-    }
-
     /** The harness-chooser (binary-not-found) state machine. */
     HarnessChooserController harnessChooser() {
         return harnessChooserController;
