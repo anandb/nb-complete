@@ -47,6 +47,7 @@ import org.openide.awt.HtmlBrowser;
 import org.openide.awt.NotificationDisplayer;
 import org.openide.util.NbBundle;
 
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
@@ -97,7 +98,7 @@ final class ExtraMcpEditor {
         mcpPanel.setLayout(new GridBagLayout());
 
         JLabel extraMcpLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_ExtraMcpServers", PluginSettings.Effect.NEW_SESSION));
+                OptionsUiSupport.scopedLabel("LBL_ExtraMcpServers", Effect.NEW_SESSION));
         extraMcpLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ExtraMcpServers"));
         mcpPanel.add(extraMcpLabel, UIUtils.createGbc(0, 0, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 12, 2, 5)));

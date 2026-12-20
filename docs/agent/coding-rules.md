@@ -16,6 +16,8 @@ the traps that do not fit there. Read this when: writing or editing any Java, Sw
 - UI lookups use `UIBundle.class`; annotation keys stay beside the annotated classes.
 - `contract/` classes reach services through `Lookup.getDefault().lookup()`, never a direct
   `*Manager.getInstance()`.
+- **Formatting**: the line-length soft limit is 120 columns and the hard limit is 150. Prefer keeping
+  statements and chained calls on one line; wrap only when necessary to stay within the hard limit.
 - Comments are 1–2 lines; use Javadoc for anything longer.
 - **Swing layout loops**: never call `revalidate()` synchronously from `getPreferredSize()` or
   `setBounds()` — it re-queues the component during the layout pass and spins at 100% CPU. Guard with

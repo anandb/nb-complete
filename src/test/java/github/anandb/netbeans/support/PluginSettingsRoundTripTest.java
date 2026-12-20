@@ -373,7 +373,7 @@ class PluginSettingsRoundTripTest {
             PluginSettings.setProjectSwitchRestartEnabled(originalStored);
             PluginSettings.setProjectSwitchRestartForTest(originalEffective);
         }
-        assertTrue(PluginSettings.getRestartScopedKeys().contains(
+        assertTrue(IdeRestartKeys.getRestartScopedKeys().contains(
                 PreferenceKeys.PROJECT_SWITCH_RESTART_ENABLED));
     }
 }

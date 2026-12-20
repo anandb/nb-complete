@@ -12,7 +12,7 @@ import javax.swing.border.TitledBorder;
 
 import org.openide.util.NbBundle;
 
-import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -53,7 +53,7 @@ final class OptionsUiSupport {
      * so it is part of the accessible name and mirrors under RTL; {@link #createScopeLegendIcon}
      * explains the markers in its tooltip.
      */
-    static String scopeSuffix(PluginSettings.Effect effect) {
+    static String scopeSuffix(Effect effect) {
         return switch (effect) {
             case IDE_RESTART -> NbBundle.getMessage(UIBundle.class, "SCOPE_Restart");
             case NEW_SESSION -> NbBundle.getMessage(UIBundle.class, "SCOPE_NewSession");
@@ -72,7 +72,7 @@ final class OptionsUiSupport {
     }
 
     /** Bundle label plus its permanent scope marker. */
-    static String scopedLabel(String key, PluginSettings.Effect effect) {
+    static String scopedLabel(String key, Effect effect) {
         return NbBundle.getMessage(UIBundle.class, key) + scopeSuffix(effect);
     }
 

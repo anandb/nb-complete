@@ -16,6 +16,7 @@ import javax.swing.SwingUtilities;
 import org.openide.awt.NotificationDisplayer;
 import org.openide.util.NbBundle;
 
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.UIBundle;
@@ -90,7 +91,7 @@ final class BehaviorSettingsPanel {
 
         combineCheckbox = new JCheckBox();
         combineCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_CombineToolThought",
-                PluginSettings.Effect.SESSION_RELOAD));
+                Effect.SESSION_RELOAD));
         combineCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_CombineToolThought"));
         combineCheckbox.addActionListener(evt -> onChange.run());
         behaviorPanel.add(combineCheckbox, UIUtils.createGbc(0, ++row, 1.0, 0,
@@ -109,7 +110,7 @@ final class BehaviorSettingsPanel {
 
         preambleEnabledCheckbox = new JCheckBox();
         preambleEnabledCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_PreambleEnabled",
-                PluginSettings.Effect.NEW_SESSION));
+                Effect.NEW_SESSION));
         preambleEnabledCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_PreambleEnabled"));
         preambleEnabledCheckbox.addActionListener(evt -> {
             editPreambleButton.setEnabled(preambleEnabledCheckbox.isSelected());

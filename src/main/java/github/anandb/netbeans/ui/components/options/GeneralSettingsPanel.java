@@ -22,6 +22,7 @@ import org.netbeans.api.editor.settings.SimpleValueNames;
 import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.AcpFsPolicy;
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -82,14 +83,14 @@ final class GeneralSettingsPanel {
 
         mcpServerCheckbox = new JCheckBox();
         mcpServerCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_EnableMcpServers",
-                PluginSettings.Effect.IDE_RESTART));
+                Effect.IDE_RESTART));
         mcpServerCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_EnableMcpServers"));
         mcpServerCheckbox.addActionListener(evt -> onChange.run());
         systemPanel.add(mcpServerCheckbox, UIUtils.createGbc(0, 1, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
 
         JLabel mcpPortLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_McpServerPort",
-                PluginSettings.Effect.IDE_RESTART));
+                Effect.IDE_RESTART));
         mcpPortLabel.setToolTipText(OptionsUiSupport.tooltip("TT_McpServerPort"));
         systemPanel.add(mcpPortLabel, UIUtils.createGbc(2, 1, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
@@ -163,7 +164,7 @@ final class GeneralSettingsPanel {
 
         projectSwitchRestartCheckbox = new JCheckBox();
         projectSwitchRestartCheckbox.setText(
-                OptionsUiSupport.scopedLabel("LBL_ProjectSwitchRestart", PluginSettings.Effect.IDE_RESTART));
+                OptionsUiSupport.scopedLabel("LBL_ProjectSwitchRestart", Effect.IDE_RESTART));
         // The hint is part of the tooltip: the checkbox no longer prints a paragraph under it.
         projectSwitchRestartCheckbox.setToolTipText(UIUtils.wrapTooltip(
                 NbBundle.getMessage(UIBundle.class, "TT_ProjectSwitchRestart")));

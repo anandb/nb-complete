@@ -9,6 +9,7 @@ import javax.swing.JPanel;
 
 import org.openide.util.NbBundle;
 
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -72,7 +73,7 @@ final class ExtensionsSettingsPanel {
 
         diffIdeFontCheckbox = new JCheckBox();
         diffIdeFontCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_DiffIdeFont",
-                PluginSettings.Effect.IDE_RESTART));
+                Effect.IDE_RESTART));
         diffIdeFontCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_DiffIdeFont"));
         diffIdeFontCheckbox.addActionListener(evt -> onChange.run());
         actionsPanel.add(diffIdeFontCheckbox, UIUtils.createGbc(0, 2, 1.0, 0, GridBagConstraints.HORIZONTAL,

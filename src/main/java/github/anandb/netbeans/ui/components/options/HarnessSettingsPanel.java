@@ -34,6 +34,7 @@ import org.openide.util.RequestProcessor;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
@@ -105,7 +106,7 @@ final class HarnessSettingsPanel {
         int row = 0;
 
         JLabel executableLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_ExecutablePath", PluginSettings.Effect.IDE_RESTART));
+                OptionsUiSupport.scopedLabel("LBL_ExecutablePath", Effect.IDE_RESTART));
         executableLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ExecutablePath"));
         servicePanel.add(executableLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -158,7 +159,7 @@ final class HarnessSettingsPanel {
         servicePanel.add(pathErrorLabel, errGbc);
 
         JLabel argsLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_ProcessArguments", PluginSettings.Effect.IDE_RESTART));
+                OptionsUiSupport.scopedLabel("LBL_ProcessArguments", Effect.IDE_RESTART));
         argsLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ProcessArguments"));
         servicePanel.add(argsLabel, UIUtils.createGbc(0, ++row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -201,7 +202,7 @@ final class HarnessSettingsPanel {
             onChange.run();
         });
         JLabel harnessLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_Harness", PluginSettings.Effect.IDE_RESTART));
+                OptionsUiSupport.scopedLabel("LBL_Harness", Effect.IDE_RESTART));
         harnessLabel.setToolTipText(OptionsUiSupport.tooltip("TT_Harness"));
         harnessLabel.setLabelFor(harnessCombo);
         servicePanel.add(harnessLabel, UIUtils.createGbc(0, ++row, 0.0, 0, GridBagConstraints.NONE,
@@ -230,7 +231,7 @@ final class HarnessSettingsPanel {
         servicePanel.add(harnessHintRow, harnessHintGbc);
 
         useWslCheckbox = new JCheckBox();
-        useWslCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_UseWsl", PluginSettings.Effect.IDE_RESTART));
+        useWslCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_UseWsl", Effect.IDE_RESTART));
         useWslCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_UseWsl"));
         useWslCheckbox.addActionListener(evt -> onChange.run());
         boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -245,7 +246,7 @@ final class HarnessSettingsPanel {
         JPanel savePanel = OptionsUiSupport.createSectionPanel("LBL_SaveHeader");
         savePanel.setLayout(new GridBagLayout());
         JLabel saveDirLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_SaveDirectory", PluginSettings.Effect.IMMEDIATE));
+                OptionsUiSupport.scopedLabel("LBL_SaveDirectory", Effect.IMMEDIATE));
         saveDirLabel.setToolTipText(OptionsUiSupport.tooltip("TT_SaveDirectory"));
         savePanel.add(saveDirLabel, UIUtils.createGbc(0, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
