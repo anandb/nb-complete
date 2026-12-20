@@ -270,12 +270,9 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   auto-answers a form: it asks for information, so there is no safe default. A required single
   select of at most six options renders as 1-click buttons; every other schema renders a
   validated form with Submit disabled until it passes.
-- Both surfaces render the form from the one `ui/components/permission/ElicitationCard`: the sidebar puts
-  the fields and buttons in its own hosts, the mini assistant puts them in the same strip its
-  permission requests use (fields scroll under a height cap). The manager reaches the mini
-  window through `getInstanceIfCreated()`, never `getInstance()`, so a closed window is not
-  constructed just to be updated; when it is showing, the manager skips the focus activation
-  the permission path already skips.
+- The sidebar renders the form from `ui/components/permission/ElicitationCard`, putting
+  the fields and buttons in its own hosts. (The mini assistant that once rendered the same
+  card in its own strip was removed; see ADR 0052.)
 - `AcpProtocolClient` suspends the idle watchdog for `elicitation/create` exactly as for
   `session/request_permission`: a user filling in a form is not a dead connection.
 - `$/cancel_request` completes the **derived** future the router returned (`response.thenApply(...)`),
@@ -289,8 +286,8 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   cannot render — an unsupported type, an array without a choice list, a scalar carrying
   `enum`/`oneOf`, contradictory bounds, a non-scalar `const` — cancels the whole request rather
   than answering `accept` with a field missing. See ADR 0049.
-- **URL mode** (`mode: "url"`, `url` + `elicitationId`, no schema) is rendered by the same card
-  and both surfaces: the address in a selectable monospace block, then `Open` / `Copy link` /
+- **URL mode** (`mode: "url"`, `url` + `elicitationId`, no schema) is rendered by the same
+  card: the address in a selectable monospace block, then `Open` / `Copy link` /
   `Decline`. Nothing opens on its own; `Open` and `Copy link` both answer `accept` without
   `content`, because accept means consent to open the URL and the flow itself is out of band.
   Only an absolute `http`/`https` address with a host and no user info is accepted; every other

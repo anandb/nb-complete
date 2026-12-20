@@ -2,7 +2,7 @@
 
 Part of the agent instructions. Index and always-apply rules: [`AGENTS.md`](../../AGENTS.md).
 
-Read this when: building or resizing Swing components, shortcuts, annotations or the mini assistant.
+Read this when: building or resizing Swing components, shortcuts or annotations.
 
 ## UI Sizing & Document Re-use
 - `BaseCollapsiblePane` caches preferred/maximum size and clears on `invalidate()`. After expand /
@@ -22,13 +22,6 @@ Read this when: building or resizing Swing components, shortcuts, annotations or
   minimum at 30s.
 - Status labels are length-capped; thinking frames keep constant width and update through the status
   helper. Merge incoming model options so an open session's dropdown does not shrink.
-
-## Mini-Assistant Toolbar Launch
-- The toolbar "Launch Mini Assistant" button opens the `MiniAssistantDialog` **without**
-  closing the main sidebar (`AssistantTopComponent`). The old `minimizeToDock()` call was
-  removed so both panels can coexist.
-- The `ToggleMiniAssistantAction` (Alt+L shortcut) also does NOT close the sidebar — it
-  only toggles the dialog's visibility/focus.
 
 ## Git Annotations First Name Display
 

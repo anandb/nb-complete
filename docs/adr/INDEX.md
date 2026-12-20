@@ -25,7 +25,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0012](0012-user-message-stripping.md) | User message stripping policy | Proposed |
 | [0013](0013-plan-slideout.md) | Plan slideout placement | Proposed |
 | [0014](0014-preference-migration-ordering.md) | Preference migration ordering to the store | Proposed |
-| [0015](0015-mini-assistant-coexistence.md) | Mini assistant coexists with the main sidebar | Proposed |
+| [0015](0015-mini-assistant-coexistence.md) | Mini assistant coexists with the main sidebar | Superseded by 0052 |
 | [0016](0016-git-annotations-first-name.md) | First-name display in git annotations | Proposed |
 | [0017](0017-task-repository-toggle.md) | Task repository toggle | Proposed |
 | [0018](0018-closed-task-scheduling.md) | Closed tasks are excluded from scheduling | Proposed |
@@ -61,6 +61,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0048](0048-markdown-project-marker-file.md) | Keep .mdproject marker file for Markdown projects | Accepted |
 | [0049](0049-elicitation-form-validation-limits.md) | Elicitation form validation limits | Accepted |
 | [0051](0051-elicitation-url-consent.md) | URL-mode elicitation is consent-gated browsing | Accepted |
+| [0052](0052-mini-assistant-removal-collapsible-header.md) | Mini assistant removed; one sidebar with a collapsible header | Accepted |
 
 ## How to add one
 
