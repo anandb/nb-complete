@@ -47,6 +47,7 @@ import github.anandb.netbeans.ui.platform.ProcessService;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Manages the component lifecycle: open, activate, deactivate, close, and remove notify.
@@ -578,8 +579,8 @@ public class ComponentLifecycleHandler {
         JPopupMenu popup = new JPopupMenu();
         for (Project project : projects) {
             String projectDir = ProjectPaths.nativePath(project);
-            JMenuItem item = new JMenuItem(project.getProjectDirectory().getName());
-            item.addActionListener(ev -> sessionService.get().createNewSession(projectDir));
+            JMenuItem item = UIUtils.createMenuItemWithText(project.getProjectDirectory().getName(),
+                    ev -> sessionService.get().createNewSession(projectDir));
             popup.add(item);
         }
         popup.show(parent, 0, parent.getHeight());

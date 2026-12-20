@@ -44,6 +44,7 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -286,8 +287,7 @@ final class ElicitationFormBuilder {
             boolean multiline = property.maxLength() == null || property.maxLength() > 120;
             if (multiline) {
                 JTextArea area = new JTextArea(initial, 3, 24);
-                area.setLineWrap(true);
-                area.setWrapStyleWord(true);
+                UIUtils.configureWrap(area);
                 area.getInputMap().put(
                         KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "submitElicitationForm");
                 // Enter now submits, so the newline keystroke must be bound explicitly instead of

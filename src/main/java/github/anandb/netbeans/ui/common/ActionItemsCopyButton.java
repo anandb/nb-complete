@@ -5,8 +5,6 @@ import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.beans.PropertyChangeEvent;
@@ -173,7 +171,7 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
             List<TaskDetails> items = access.readItems();
             String text = formatItems(items);
             if (!text.isEmpty()) {
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+                UIUtils.copyToClipboard(text);
             }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
             LOG.log(Level.FINE, "Could not copy Action Items", ex);

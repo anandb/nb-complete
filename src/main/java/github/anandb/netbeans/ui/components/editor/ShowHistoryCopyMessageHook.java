@@ -2,25 +2,21 @@ package github.anandb.netbeans.ui.components.editor;
 
 
 import org.openide.modules.OnStart;
-import org.openide.util.NbBundle;
 import org.openide.windows.TopComponent;
 
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 
 import java.awt.Component;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JList;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
-import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Adds a "Copy Message" item to the right-click menu of the commit rows in the
@@ -87,10 +83,7 @@ public final class ShowHistoryCopyMessageHook implements Runnable {
         }
         popup.putClientProperty(CLIENT_PROP_INJECTED, Boolean.TRUE);
         popup.addSeparator();
-        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class,
-                "CTL_CopyMessage")); // NOI18N
-        item.addActionListener(e -> copyToClipboard(String.join("\n\n", messages)));
-        popup.add(item);
+        popup.add(UIUtils.createMenuItem("CTL_CopyMessage", e -> copyToClipboard(String.join("\n\n", messages))));
         // the menu may already be on screen; it must be repacked or the added item is cut off
         popup.pack();
         popup.repaint();
@@ -182,8 +175,7 @@ public final class ShowHistoryCopyMessageHook implements Runnable {
 
     private static void copyToClipboard(String text) {
         try {
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(text), null);
+            UIUtils.copyToClipboard(text);
         } catch (RuntimeException ex) {
             // Headless test environments and a clipboard owned by another app both surface here
             LOG.warn("Could not copy the commit message: {0}", ex); // NOI18N

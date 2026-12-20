@@ -74,24 +74,14 @@ final class GeneralSettingsPanel {
         JPanel systemPanel = OptionsUiSupport.createSectionPanel("LBL_GeneralHeader");
         systemPanel.setLayout(new GridBagLayout());
 
-        checkForUpdatesCheckbox = new JCheckBox();
-        checkForUpdatesCheckbox.setText(NbBundle.getMessage(UIBundle.class, "LBL_CheckForUpdates"));
-        checkForUpdatesCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_CheckForUpdates"));
-        checkForUpdatesCheckbox.addActionListener(evt -> onChange.run());
-        systemPanel.add(checkForUpdatesCheckbox, UIUtils.createGbc(0, 0, 1.0, 0, GridBagConstraints.HORIZONTAL,
-                GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
+        checkForUpdatesCheckbox = OptionsUiSupport.addActionToggle(systemPanel, 0,
+                "LBL_CheckForUpdates", "TT_CheckForUpdates", onChange);
+        mcpServerCheckbox = OptionsUiSupport.addCheckBox(systemPanel, 1,
+                OptionsUiSupport.scopedLabel("LBL_EnableMcpServers", Effect.IDE_RESTART), "TT_EnableMcpServers", onChange);
 
-        mcpServerCheckbox = new JCheckBox();
-        mcpServerCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_EnableMcpServers",
-                Effect.IDE_RESTART));
-        mcpServerCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_EnableMcpServers"));
-        mcpServerCheckbox.addActionListener(evt -> onChange.run());
-        systemPanel.add(mcpServerCheckbox, UIUtils.createGbc(0, 1, 1.0, 0, GridBagConstraints.HORIZONTAL,
-                GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
-
-        JLabel mcpPortLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_McpServerPort",
-                Effect.IDE_RESTART));
-        mcpPortLabel.setToolTipText(OptionsUiSupport.tooltip("TT_McpServerPort"));
+        JLabel mcpPortLabel = UIUtils.createLabel(
+                OptionsUiSupport.scopedLabel("LBL_McpServerPort", Effect.IDE_RESTART),
+                OptionsUiSupport.tooltip("TT_McpServerPort"));
         systemPanel.add(mcpPortLabel, UIUtils.createGbc(2, 1, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
         SpinnerNumberModel mcpPortModel = new SpinnerNumberModel(0, 0, 65535, 1);
@@ -102,8 +92,9 @@ final class GeneralSettingsPanel {
         systemPanel.add(mcpPortSpinner, UIUtils.createGbc(3, 1, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        JLabel lineHeightLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_LineHeightCorrection"));
-        lineHeightLabel.setToolTipText(OptionsUiSupport.tooltip("TT_LineHeightCorrection"));
+        JLabel lineHeightLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_LineHeightCorrection"),
+                OptionsUiSupport.tooltip("TT_LineHeightCorrection"));
         systemPanel.add(lineHeightLabel, UIUtils.createGbc(2, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
 
@@ -115,8 +106,8 @@ final class GeneralSettingsPanel {
         systemPanel.add(lineHeightCorrectionSpinner, UIUtils.createGbc(3, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        JLabel fsLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_FsLabel"));
-        fsLabel.setToolTipText(OptionsUiSupport.tooltip("TT_FsNote"));
+        JLabel fsLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_FsLabel"), OptionsUiSupport.tooltip("TT_FsNote"));
         systemPanel.add(fsLabel, UIUtils.createGbc(2, 2, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
 
@@ -162,20 +153,15 @@ final class GeneralSettingsPanel {
         JPanel experimentalPanel = OptionsUiSupport.createSectionPanel("LBL_ExperimentalHeader");
         experimentalPanel.setLayout(new GridBagLayout());
 
-        projectSwitchRestartCheckbox = new JCheckBox();
-        projectSwitchRestartCheckbox.setText(
-                OptionsUiSupport.scopedLabel("LBL_ProjectSwitchRestart", Effect.IDE_RESTART));
-        // The hint is part of the tooltip: the checkbox no longer prints a paragraph under it.
-        projectSwitchRestartCheckbox.setToolTipText(UIUtils.wrapTooltip(
-                NbBundle.getMessage(UIBundle.class, "TT_ProjectSwitchRestart")));
-        projectSwitchRestartCheckbox.addActionListener(evt -> onChange.run());
+        projectSwitchRestartCheckbox = UIUtils.createCheckBox(
+                OptionsUiSupport.scopedLabel("LBL_ProjectSwitchRestart", Effect.IDE_RESTART),
+                OptionsUiSupport.tooltip("TT_ProjectSwitchRestart"), onChange);
         experimentalPanel.add(projectSwitchRestartCheckbox, UIUtils.createGbc(0, 0, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 12)));
 
-        autoBackupChangesCheckbox = new JCheckBox();
-        autoBackupChangesCheckbox.setText(NbBundle.getMessage(UIBundle.class, "LBL_AutoBackupChanges"));
-        autoBackupChangesCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_AutoBackupChanges"));
-        autoBackupChangesCheckbox.addActionListener(evt -> onChange.run());
+        autoBackupChangesCheckbox = UIUtils.createCheckBox(
+                NbBundle.getMessage(UIBundle.class, "LBL_AutoBackupChanges"),
+                OptionsUiSupport.tooltip("TT_AutoBackupChanges"), onChange);
         experimentalPanel.add(autoBackupChangesCheckbox, UIUtils.createGbc(0, 1, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 12)));
         return experimentalPanel;

@@ -6,8 +6,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.InputStream;
@@ -18,7 +16,6 @@ import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -205,8 +202,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         codeTextArea.setEditable(false);
         codeTextArea.setHighlightCurrentLine(false);
         codeTextArea.setAnimateBracketMatching(false);
-        codeTextArea.setLineWrap(true);
-        codeTextArea.setWrapStyleWord(true);
+        UIUtils.configureWrap(codeTextArea);
 
         codeTextArea.setFont(ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN));
 
@@ -232,17 +228,9 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
                 if (!e.isPopupTrigger()) return;
                 JPopupMenu menu = new JPopupMenu();
 
-                JMenuItem copyMenuItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_CodePane_Copy"));
-                copyMenuItem.addActionListener(ev -> copySelectedOrAll());
-                menu.add(copyMenuItem);
-
-                JMenuItem copyAllMenuItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_CodePane_CopyAll"));
-                copyAllMenuItem.addActionListener(ev -> copyAll());
-                menu.add(copyAllMenuItem);
-
-                JMenuItem copyAsMarkdownMenuItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_CodePane_CopyAsMarkdown"));
-                copyAsMarkdownMenuItem.addActionListener(ev -> copyAsMarkdown());
-                menu.add(copyAsMarkdownMenuItem);
+                menu.add(UIUtils.createMenuItem("LBL_CodePane_Copy", ev -> copySelectedOrAll()));
+                menu.add(UIUtils.createMenuItem("LBL_CodePane_CopyAll", ev -> copyAll()));
+                menu.add(UIUtils.createMenuItem("LBL_CodePane_CopyAsMarkdown", ev -> copyAsMarkdown()));
 
                 menu.show(codeTextArea, e.getX(), e.getY());
             }
@@ -384,16 +372,14 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         String selected = (codeTextArea != null) ? codeTextArea.getSelectedText() : null;
         String toCopy = (selected != null && !selected.isEmpty()) ? selected : code;
         if (toCopy != null && !toCopy.isEmpty()) {
-            StringSelection sel = new StringSelection(toCopy);
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+            UIUtils.copyToClipboard(toCopy);
         }
     }
 
     /** Copy all code text. */
     private void copyAll() {
         if (code != null && !code.isEmpty()) {
-            StringSelection sel = new StringSelection(code);
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+            UIUtils.copyToClipboard(code);
         }
     }
 
@@ -402,8 +388,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         if (code == null || code.isEmpty()) return;
         String lang = (language != null) ? language : "";
         String md = "```" + lang + "\n" + code + "\n```";
-        StringSelection sel = new StringSelection(md);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+        UIUtils.copyToClipboard(md);
     }
 
     @Override

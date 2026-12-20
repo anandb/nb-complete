@@ -85,6 +85,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.FeatureToolbarButton;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.UIBundle;
 
 /**
@@ -149,9 +150,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
             action.setEnabled(enabled);
             String tip = enabled ? NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip")
                     : NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DisabledTip");
-            setToolTipText(tip);
-            getAccessibleContext().setAccessibleName(tip);
-            getAccessibleContext().setAccessibleDescription(tip);
+            UIUtils.setToolTip(this, tip);
         }
     }
 

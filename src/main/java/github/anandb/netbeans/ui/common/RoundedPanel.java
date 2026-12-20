@@ -4,9 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Insets;
-import java.awt.RenderingHints;
 import java.awt.geom.Area;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JPanel;
@@ -159,14 +157,10 @@ public class RoundedPanel extends JPanel {
             return;
         }
         if (ROUNDED_ENABLED && radius > 0) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            UIUtils.paintAntialiased(g, g2 -> {
                 g2.setColor(baseColor);
                 g2.fill(getShape());
-            } finally {
-                g2.dispose();
-            }
+            });
         } else {
             Insets ins = getInsets();
             g.setColor(baseColor);
@@ -189,9 +183,7 @@ public class RoundedPanel extends JPanel {
 
         if (ROUNDED_ENABLED && radius > 0) {
             // Single Graphics2D pass: clip, paint children, draw border.
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            UIUtils.paintAntialiased(g, g2 -> {
                 RoundRectangle2D.Float full = getShape();
                 g2.clip(full);
                 super.paintChildren(g2);
@@ -207,9 +199,7 @@ public class RoundedPanel extends JPanel {
                     g2.setStroke(strokeFor(sw));
                     g2.draw(getBorderShape(ins, w, h));
                 }
-            } finally {
-                g2.dispose();
-            }
+            });
         } else {
             super.paintChildren(g);
 

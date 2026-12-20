@@ -183,13 +183,8 @@ public class AttachmentButton {
 
     private void showPaperclipMenu(ActionEvent e) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem addItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "BTN_SelectFile"));
-        addItem.addActionListener(ev -> selectFiles());
-        menu.add(addItem);
-        JMenuItem referenceItem = new JMenuItem(
-                NbBundle.getMessage(UIBundle.class, "BTN_ReferenceProjectFile"));
-        referenceItem.addActionListener(ev -> selectProjectFiles());
-        menu.add(referenceItem);
+        menu.add(UIUtils.createMenuItem("BTN_SelectFile", ev -> selectFiles()));
+        menu.add(UIUtils.createMenuItem("BTN_ReferenceProjectFile", ev -> selectProjectFiles()));
         List<AttachedFile> embedded = new ArrayList<>();
         List<AttachedFile> references = new ArrayList<>();
         for (AttachedFile af : attachmentManager.getAttachments()) {
@@ -214,7 +209,7 @@ public class AttachmentButton {
 
     /** Muted, non-clickable group caption for the attachment menu. */
     private JMenuItem menuHeader(String bundleKey) {
-        JMenuItem header = new JMenuItem(NbBundle.getMessage(UIBundle.class, bundleKey));
+        JMenuItem header = UIUtils.createMenuItem(bundleKey, null);
         header.setEnabled(false);
         return header;
     }

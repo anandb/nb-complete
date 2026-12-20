@@ -182,9 +182,9 @@ final class AppearanceSettingsPanel {
         previewColumn.add(iconPreviewBox, BorderLayout.NORTH);
         appearancePanel.add(previewColumn, BorderLayout.EAST);
         row++;
-        JLabel toolbarIconLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ToolbarIconSize",
-                Effect.IDE_RESTART));
-        toolbarIconLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ToolbarIconSize"));
+        JLabel toolbarIconLabel = UIUtils.createLabel(
+                OptionsUiSupport.scopedLabel("LBL_ToolbarIconSize", Effect.IDE_RESTART),
+                OptionsUiSupport.tooltip("TT_ToolbarIconSize"));
         appearanceForm.add(toolbarIconLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
 
@@ -196,9 +196,9 @@ final class AppearanceSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 5)));
 
         row++;
-        JLabel chatFontLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ChatFontSize",
-                Effect.SESSION_RELOAD));
-        chatFontLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ChatFontSize"));
+        JLabel chatFontLabel = UIUtils.createLabel(
+                OptionsUiSupport.scopedLabel("LBL_ChatFontSize", Effect.SESSION_RELOAD),
+                OptionsUiSupport.tooltip("TT_ChatFontSize"));
         appearanceForm.add(chatFontLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
 
@@ -230,9 +230,9 @@ final class AppearanceSettingsPanel {
         addColorRow(appearanceForm, ++row, "LBL_ChatBackground",
                 chatBackgroundLightCombo, chatBackgroundDarkCombo);
 
-        JLabel chatFontFamilyLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ChatFontFamily",
-                Effect.SESSION_RELOAD));
-        chatFontFamilyLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ChatFontFamily"));
+        JLabel chatFontFamilyLabel = UIUtils.createLabel(
+                OptionsUiSupport.scopedLabel("LBL_ChatFontFamily", Effect.SESSION_RELOAD),
+                OptionsUiSupport.tooltip("TT_ChatFontFamily"));
         appearanceForm.add(chatFontFamilyLabel, UIUtils.createGbc(0, ++row, 0.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
         chatFontFamilyCombo = new JComboBox<>(fontFamilyItems());

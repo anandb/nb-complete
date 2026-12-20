@@ -6,8 +6,6 @@ import java.awt.Container;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
@@ -174,8 +172,9 @@ public class ConfigPanelController {
 
         gbc.gridx = 2;
         gbc.weightx = 0;
-        JLabel thinkingLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_Thinking"));
-        thinkingLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_Thinking"));
+        JLabel thinkingLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_Thinking"),
+                NbBundle.getMessage(UIBundle.class, "HINT_Thinking"));
         configPanel.add(thinkingLabel, gbc);
 
         gbc.gridx = 3;
@@ -186,8 +185,7 @@ public class ConfigPanelController {
         copyModelBtn = UIUtils.createToolbarButton("copy.svg", 20, copyHint, e -> {
             ConfigItem selected = (ConfigItem) modelCombo.getSelectedItem();
             if (selected != null && selected.value() != null) {
-                Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(selected.value()), null);
+                UIUtils.copyToClipboard(selected.value());
             }
         });
         copyModelBtn.setVisible(false);

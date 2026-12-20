@@ -129,8 +129,7 @@ final class ExtraMcpEditor {
         area.setHighlightCurrentLine(false);
         area.setAntiAliasingEnabled(true);
         area.setTabSize(2);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(false);
+        UIUtils.configureWrap(area, false);
         area.setFont(ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN));
         scroll = new RTextScrollPane(area, true);
         scroll.setFoldIndicatorEnabled(false);

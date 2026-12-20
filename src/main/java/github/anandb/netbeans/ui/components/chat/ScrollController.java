@@ -4,10 +4,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
-import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelListener;
@@ -25,6 +23,7 @@ import javax.swing.SwingUtilities;
 
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 public class ScrollController implements KeyEventDispatcher {
@@ -73,27 +72,20 @@ public class ScrollController implements KeyEventDispatcher {
 
             @Override
             protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(SCROLL_BTN_COLOR_A);
-                g2.fillOval(1, 1, getWidth() - 3, getHeight() - 3);
-                g2.setColor(SCROLL_BTN_COLOR_B);
-                g2.fillOval(2, 2, getWidth() - 5, getHeight() - 5);
-                g2.dispose();
+                UIUtils.paintAntialiased(g, g2 -> {
+                    g2.setColor(SCROLL_BTN_COLOR_A);
+                    g2.fillOval(1, 1, getWidth() - 3, getHeight() - 3);
+                    g2.setColor(SCROLL_BTN_COLOR_B);
+                    g2.fillOval(2, 2, getWidth() - 5, getHeight() - 5);
+                });
                 super.paintComponent(g);
             }
         };
         btn.setOpaque(false);
-        btn.setContentAreaFilled(false);
-        btn.setBorderPainted(false);
-        btn.setFocusPainted(false);
+        UIUtils.flattenButton(btn);
         btn.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
-        btn.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
-        btn.getAccessibleContext().setAccessibleDescription(
-                NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
+        UIUtils.setToolTip(btn, NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
         btn.setVisible(false);
         btn.addActionListener(e -> {
             scrollToBottom(true);

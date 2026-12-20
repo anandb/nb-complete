@@ -2,8 +2,6 @@ package github.anandb.netbeans.ui.components.messagebubble;
 
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.lang.ref.WeakReference;
@@ -14,6 +12,7 @@ import javax.swing.Timer;
 
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.assistant.AssistantTopComponent;
 
 // DSL-CONTROLLER: not a view — copyRevertTimer handles the click-to-copy → revert-icon
@@ -68,7 +67,7 @@ public class MessageCopyMouseAdapter extends MouseAdapter {
         AssistantTopComponent.copyToInput(textToCopy);
 
         try {
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(textToCopy), null);
+            UIUtils.copyToClipboard(textToCopy);
         } catch (Exception ex) {
             LOG.warn("Clipboard fail: {0}", ExceptionUtils.getMessage(ex));
         }

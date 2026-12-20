@@ -134,8 +134,8 @@ public class BubbleThemeApplier {
     void setResponseTimeMs(long ms) {
         if (ms <= 0) return;
         String label = formatElapsed(ms);
-        JLabel ttftLabel = new JLabel(label);
-        ttftLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_TimeToFirstToken", label));
+        JLabel ttftLabel = UIUtils.createLabel(label,
+                NbBundle.getMessage(UIBundle.class, "HINT_TimeToFirstToken", label));
         ttftLabel.setFont(ThemeManager.getFont().deriveFont(10f));
         ttftLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         ttftLabel.setBorder(new EmptyBorder(0, 0, 0, 12));

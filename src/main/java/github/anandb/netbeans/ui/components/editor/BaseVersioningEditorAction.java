@@ -13,6 +13,8 @@ import org.openide.filesystems.FileUtil;
 import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 /**
  * Shared base for editor context menu actions that operate on the file in the
  * current editor via the versioning SPI. Provides the toggle-gated popup
@@ -36,10 +38,8 @@ public abstract class BaseVersioningEditorAction extends AbstractAction implemen
             item.setVisible(false);
             return item;
         }
-        JMenuItem item = new JMenuItem(
-                NbBundle.getMessage(getClass(), getDisplayNameKey()));
-        item.addActionListener(this);
-        return item;
+        return UIUtils.createMenuItemWithText(
+                NbBundle.getMessage(getClass(), getDisplayNameKey()), this);
     }
 
     @Override

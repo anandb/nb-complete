@@ -33,6 +33,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import net.openhft.hashing.LongHashFunction;
 
 import org.openide.util.NbBundle;
@@ -75,8 +77,7 @@ final class EmbeddedImagePane extends JPanel {
     /** Local {@code file:} URI for a file reference; null for a data URL. */
     private final String fileUri;
     private final JLabel label = new JLabel();
-    private final JMenuItem openInBrowserItem = new JMenuItem(
-            NbBundle.getMessage(UIBundle.class, "LBL_OpenImageInBrowser"));
+    private final JMenuItem openInBrowserItem = UIUtils.createMenuItem("LBL_OpenImageInBrowser", null);
     private final JCheckBoxMenuItem fitWidthItem = new JCheckBoxMenuItem(
             NbBundle.getMessage(UIBundle.class, "LBL_FitImageWidth"));
 

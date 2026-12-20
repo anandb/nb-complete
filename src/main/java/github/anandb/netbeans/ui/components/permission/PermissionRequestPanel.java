@@ -11,7 +11,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.util.List;
@@ -39,6 +38,7 @@ import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.components.assistant.AssistantTopComponent;
 import github.anandb.netbeans.ui.common.ButtonRowLayout;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.diffviewer.StashDiffAction;
 
 // DSL-LEAF: fixed permission request panel below session dropdown, slides open/closed.
@@ -440,10 +440,10 @@ public final class PermissionRequestPanel extends JPanel {
     @Override
     public void paint(Graphics g) {
         if (wobbleAnimator.x() != 0 || wobbleAnimator.y() != 0) {
-            Graphics2D g2d = (Graphics2D) g.create();
-            g2d.translate(wobbleAnimator.x(), wobbleAnimator.y());
-            super.paint(g2d);
-            g2d.dispose();
+            UIUtils.paintWith(g, g2d -> {
+                g2d.translate(wobbleAnimator.x(), wobbleAnimator.y());
+                super.paint(g2d);
+            });
         } else {
             super.paint(g);
         }

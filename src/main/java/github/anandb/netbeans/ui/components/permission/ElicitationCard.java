@@ -22,6 +22,7 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.support.BrowserUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -160,8 +161,7 @@ public final class ElicitationCard {
 
         JTextArea link = new JTextArea(url != null ? url : "");
         link.setEditable(false);
-        link.setLineWrap(true);
-        link.setWrapStyleWord(false);
+        UIUtils.configureWrap(link, false);
         link.setRows(2);
         link.setOpaque(false);
         link.setCaretPosition(0);

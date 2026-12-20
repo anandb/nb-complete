@@ -217,9 +217,7 @@ final class HarnessSettingsPanel {
         harnessHintLabel.setFont(harnessHintLabel.getFont()
                 .deriveFont(Font.ITALIC, harnessHintLabel.getFont().getSize() - 1f));
         harnessUseDetectedButton = new JButton();
-        harnessUseDetectedButton.setBorderPainted(false);
-        harnessUseDetectedButton.setContentAreaFilled(false);
-        harnessUseDetectedButton.setFocusPainted(false);
+        UIUtils.flattenButton(harnessUseDetectedButton);
         harnessUseDetectedButton.setMargin(new Insets(0, 0, 0, 0));
         harnessUseDetectedButton.setForeground(UIManager.getColor("Label.foreground"));
         harnessUseDetectedButton.addActionListener(evt -> useDetectedHarness());
@@ -230,10 +228,9 @@ final class HarnessSettingsPanel {
         harnessHintGbc.gridwidth = 2;
         servicePanel.add(harnessHintRow, harnessHintGbc);
 
-        useWslCheckbox = new JCheckBox();
-        useWslCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_UseWsl", Effect.IDE_RESTART));
-        useWslCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_UseWsl"));
-        useWslCheckbox.addActionListener(evt -> onChange.run());
+        useWslCheckbox = UIUtils.createCheckBox(
+                OptionsUiSupport.scopedLabel("LBL_UseWsl", Effect.IDE_RESTART),
+                OptionsUiSupport.tooltip("TT_UseWsl"), onChange);
         boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
         if (isWindows) {
             GridBagConstraints gbcWsl = UIUtils.createGbc(0, ++row, 1.0, 0, GridBagConstraints.HORIZONTAL,
@@ -245,9 +242,9 @@ final class HarnessSettingsPanel {
         // --- Message Saving (its own group on the Assistant page) ---
         JPanel savePanel = OptionsUiSupport.createSectionPanel("LBL_SaveHeader");
         savePanel.setLayout(new GridBagLayout());
-        JLabel saveDirLabel = new JLabel(
-                OptionsUiSupport.scopedLabel("LBL_SaveDirectory", Effect.IMMEDIATE));
-        saveDirLabel.setToolTipText(OptionsUiSupport.tooltip("TT_SaveDirectory"));
+        JLabel saveDirLabel = UIUtils.createLabel(
+                OptionsUiSupport.scopedLabel("LBL_SaveDirectory", Effect.IMMEDIATE),
+                OptionsUiSupport.tooltip("TT_SaveDirectory"));
         savePanel.add(saveDirLabel, UIUtils.createGbc(0, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
 

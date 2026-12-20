@@ -35,6 +35,7 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.common.FeatureToolbarButton;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -118,8 +119,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
             Icon enabledIcon = ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize());
             setIcon(enabledIcon);
             setToolTipText(action.getValue(SHORT_DESCRIPTION).toString());
-            getAccessibleContext().setAccessibleName(action.getValue(NAME).toString());
-            getAccessibleContext().setAccessibleDescription(
+            UIUtils.setAccessible(this, action.getValue(NAME).toString(),
                     action.getValue(SHORT_DESCRIPTION).toString());
             refreshState();
         }
@@ -145,12 +145,11 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
         if (!PluginSettings.isMarkdownProjectEnabled()) {
             return new JComponent[0];
         }
-        JMenuItem item = new JMenuItem(getValue(NAME).toString());
+        JMenuItem item = UIUtils.createMenuItemWithText(getValue(NAME).toString(), this);
         Icon icon = ThemeManager.getIcon(ICON_FILE, MENU_ICON_SIZE);
         if (icon != null) {
             item.setIcon(icon);
         }
-        item.addActionListener(this);
         return new JComponent[] {item};
     }
 

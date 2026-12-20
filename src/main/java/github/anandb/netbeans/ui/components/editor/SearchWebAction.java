@@ -17,7 +17,6 @@ import org.openide.awt.ActionRegistration;
 import org.openide.awt.HtmlBrowser;
 import org.openide.util.Lookup;
 import org.openide.util.NbPreferences;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 import javax.swing.JMenuItem;
 import javax.swing.AbstractAction;
@@ -25,7 +24,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.SystemLauncher;
-import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Searches the web for the selected text in the editor.
@@ -47,9 +46,7 @@ public final class SearchWebAction extends AbstractAction implements Presenter.P
             item.setVisible(false);
             return item;
         }
-        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class, "CTL_SearchWebAction"));
-        item.addActionListener(this);
-        return item;
+        return UIUtils.createMenuItem("CTL_SearchWebAction", this);
     }
 
     @Override

@@ -3,8 +3,6 @@ package github.anandb.netbeans.ui.components.assistant;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -13,6 +11,7 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.Timer;
 import github.anandb.netbeans.support.TimingConstants;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -118,17 +117,12 @@ final class HelpButtonFlash {
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
+            UIUtils.paintAntialiased(g, g2 -> {
                 g2.setColor(color);
                 g2.fillRoundRect(x - PILL_PAD, y - PILL_PAD,
                         getIconWidth() + PILL_PAD * 2, getIconHeight() + PILL_PAD * 2,
                         PILL_ARC, PILL_ARC);
-            } finally {
-                g2.dispose();
-            }
+            });
             delegate.paintIcon(c, g, x, y);
         }
 

@@ -239,7 +239,6 @@ final class HistorySearchDialog extends JDialog {
         JButton button = UIUtils.createToolbarButton("stash_drop.svg", 16, tip, e -> onClear.run());
         button.setBorder(new EmptyBorder(2, 4, 2, 2));
         button.setEnabled(enabled);
-        button.getAccessibleContext().setAccessibleName(tip);
         return button;
     }
 

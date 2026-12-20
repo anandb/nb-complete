@@ -22,6 +22,7 @@ import org.openide.util.NbBundle;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.StartTruncatingLabel;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -170,9 +171,7 @@ final class PermissionPromptView {
     private void addPromptToggle() {
         promptToggle = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowMorePrompt"));
         promptToggle.setBorder(BorderFactory.createEmptyBorder(2, 0, 4, 0));
-        promptToggle.setContentAreaFilled(false);
-        promptToggle.setBorderPainted(false);
-        promptToggle.setFocusPainted(false);
+        UIUtils.flattenButton(promptToggle);
         promptToggle.setOpaque(false);
         promptToggle.setForeground(ThemeManager.getCurrentTheme().permissionAccent());
         promptToggle.setFont(promptLabel.getFont().deriveFont(Font.PLAIN));

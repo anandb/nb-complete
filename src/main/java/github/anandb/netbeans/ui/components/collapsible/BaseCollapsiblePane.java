@@ -8,8 +8,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
@@ -128,16 +126,14 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             BorderFactory.createMatteBorder(0, 4, 0, 0, defaultAccent),
             BorderFactory.createEmptyBorder(5, 4, 5, 10)
         ));
-        header.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeader"));
-        header.getAccessibleContext().setAccessibleDescription(
+        UIUtils.setAccessible(header,
+                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeader"),
                 NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeaderDesc"));
 
         headerLabel = new JLabel("");
         headerLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
-        headerLabel.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitle"));
-        headerLabel.getAccessibleContext().setAccessibleDescription(
+        UIUtils.setAccessible(headerLabel,
+                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitle"),
                 NbBundle.getMessage(UIBundle.class, "ACR_PaneTitleDesc"));
 
         // BorderLayout, not FlowLayout: FlowLayout wraps the parameter onto a second row when it
@@ -257,13 +253,11 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         // Collapse/expand button for the accordion group
         groupToggleBtn = new JButton(ThemeManager.getIcon("expand.svg", 14));
         groupToggleBtn.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
-        groupToggleBtn.setContentAreaFilled(false);
-        groupToggleBtn.setFocusPainted(false);
+        UIUtils.flattenButton(groupToggleBtn);
         groupToggleBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         groupToggleBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
-        groupToggleBtn.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACR_CollapseExpandAll"));
-        groupToggleBtn.getAccessibleContext().setAccessibleDescription(
+        UIUtils.setAccessible(groupToggleBtn,
+                NbBundle.getMessage(UIBundle.class, "ACR_CollapseExpandAll"),
                 NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
         groupToggleBtn.setVisible(false);
         groupToggleBtn.addActionListener(e -> {
@@ -542,8 +536,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         if (content == null || content.isEmpty()) {
             return;
         }
-        StringSelection selection = new StringSelection(content);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
+        UIUtils.copyToClipboard(content);
 
         Icon originalIcon = copyButton.getIcon();
         Icon checkIcon = ThemeManager.getIcon("check.svg", 20);
@@ -570,9 +563,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         String hint = configured
                 ? AssistantMessageSaver.saveTooltip(directory)
                 : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
-        saveButton.setToolTipText(hint);
-        saveButton.getAccessibleContext().setAccessibleName(hint);
-        saveButton.getAccessibleContext().setAccessibleDescription(hint);
+        UIUtils.setToolTip(saveButton, hint);
     }
 
     /** Writes the pane body off the EDT, then flashes a check (success) or x (failure). */
@@ -676,15 +667,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         if (!expanded || base == null) {
             return base;
         }
-        return blend(base, theme.isDark() ? Color.WHITE : Color.BLACK, EXPANDED_BORDER_SHIFT);
-    }
-
-    private static Color blend(Color from, Color to, double ratio) {
-        double r = Math.max(0, Math.min(1, ratio));
-        return new Color(
-                (int) Math.round(from.getRed() + (to.getRed() - from.getRed()) * r),
-                (int) Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * r),
-                (int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * r));
+        return UIUtils.blend(base, theme.isDark() ? Color.WHITE : Color.BLACK, EXPANDED_BORDER_SHIFT);
     }
 
     protected abstract void updateAppearance();
@@ -740,15 +723,13 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             @Override
             public JPopupMenu getComponentPopupMenu() {
                 JPopupMenu menu = new JPopupMenu();
-                JMenuItem copyItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Copy"));
-                copyItem.setEnabled(getSelectedText() != null);
-                copyItem.addActionListener(e -> {
+                JMenuItem copyItem = UIUtils.createMenuItem("LBL_Copy", e -> {
                     String sel = getSelectedText();
                     if (sel != null && !sel.isEmpty()) {
-                        Toolkit.getDefaultToolkit().getSystemClipboard()
-                                .setContents(new StringSelection(sel), null);
+                        UIUtils.copyToClipboard(sel);
                     }
                 });
+                copyItem.setEnabled(getSelectedText() != null);
                 menu.add(copyItem);
                 return menu;
             }
@@ -758,8 +739,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         textArea.setBackground(null);
         textArea.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN, ThemeManager.getFont().getSize() - 1f));
         textArea.setBorder(BorderFactory.createEmptyBorder(8, 20, 8, 6));
-        textArea.setLineWrap(true);
-        textArea.setWrapStyleWord(true);
+        UIUtils.configureWrap(textArea);
         return textArea;
     }
 

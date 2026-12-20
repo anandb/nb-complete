@@ -15,6 +15,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.FeatureToolbarButton;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -72,8 +73,7 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
             setIcon(enabledIcon);
             String tip = NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip");
             setToolTipText(tip);
-            getAccessibleContext().setAccessibleName(action.getValue(NAME).toString());
-            getAccessibleContext().setAccessibleDescription(tip);
+            UIUtils.setAccessible(this, action.getValue(NAME).toString(), tip);
             refreshState();
         }
 

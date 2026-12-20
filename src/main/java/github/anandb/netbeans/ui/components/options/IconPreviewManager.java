@@ -9,7 +9,6 @@ import java.io.File;
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -83,13 +82,11 @@ public final class IconPreviewManager {
             private void showPopup(MouseEvent e) {
                 if (pathField.getText().isEmpty()) return;
                 JPopupMenu popup = new JPopupMenu();
-                JMenuItem clearItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_IconPreview_Clear"));
-                clearItem.addActionListener(evt -> {
+                popup.add(UIUtils.createMenuItem("LBL_IconPreview_Clear", evt -> {
                     pathField.setText("");
                     updatePreview("");
                     onChangeCallback.run();
-                });
-                popup.add(clearItem);
+                }));
                 popup.show(e.getComponent(), e.getX(), e.getY());
             }
         });

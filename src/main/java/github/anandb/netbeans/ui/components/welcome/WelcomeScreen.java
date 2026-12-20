@@ -9,7 +9,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
@@ -51,6 +50,7 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.ui.common.ScrollablePanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.editor.EditorContextCapture;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -139,19 +139,14 @@ public final class WelcomeScreen {
 
             @Override
             protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
+                UIUtils.paintAntialiased(g, g2 -> {
                     g2.setColor(palette.card());
                     g2.fillRoundRect(OUTER, OUTER, getWidth() - 2 * OUTER, getHeight() - 2 * OUTER,
                         12, 12);
                     g2.setColor(palette.border());
                     g2.drawRoundRect(OUTER, OUTER, getWidth() - 2 * OUTER, getHeight() - 2 * OUTER,
                         12, 12);
-                } finally {
-                    g2.dispose();
-                }
+                });
             }
         };
         card.setLayout(new StackLayout());
@@ -323,9 +318,7 @@ public final class WelcomeScreen {
         support.setIconTextGap(8);
         support.setFont(underlined(ThemeManager.getFont().deriveFont(Font.PLAIN, smallSize())));
         support.setForeground(palette.muted());
-        support.setContentAreaFilled(false);
-        support.setBorderPainted(false);
-        support.setFocusPainted(false);
+        UIUtils.flattenButton(support);
         support.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         support.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         support.addActionListener(e -> BrowserUtils.openOrCopyUrl(
@@ -606,12 +599,9 @@ public final class WelcomeScreen {
 
         @Override
         protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-                    RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            UIUtils.paintWith(g, g2 -> {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setFont(getFont());
                 g2.setColor(color);
                 FontMetrics fm = g2.getFontMetrics();
@@ -621,9 +611,7 @@ public final class WelcomeScreen {
                     g2.drawString(line, 0, y);
                     y += fm.getHeight();
                 }
-            } finally {
-                g2.dispose();
-            }
+            });
         }
 
         private static List<String> wrap(String text, int width, FontMetrics fm) {
@@ -664,9 +652,7 @@ public final class WelcomeScreen {
             setFont(ThemeManager.getFont().deriveFont(Font.BOLD, bodySize() + 1f));
             setForeground(palette.accentFg());
             setOpaque(false);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
+            UIUtils.flattenButton(this);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setBorder(BorderFactory.createEmptyBorder());
             setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -682,12 +668,9 @@ public final class WelcomeScreen {
 
         @Override
         protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
+            UIUtils.paintAntialiased(g, g2 -> {
                 Color fill = getModel().isRollover()
-                    ? blend(palette.accent(), Color.WHITE, 0.12) : palette.accent();
+                    ? UIUtils.blend(palette.accent(), Color.WHITE, 0.12) : palette.accent();
                 g2.setColor(fill);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), CARD_RADIUS, CARD_RADIUS);
 
@@ -712,9 +695,7 @@ public final class WelcomeScreen {
                     g2.setColor(palette.accentFg());
                     g2.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, CARD_RADIUS, CARD_RADIUS);
                 }
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 
@@ -736,9 +717,7 @@ public final class WelcomeScreen {
             setFont(ThemeManager.getFont().deriveFont(Font.BOLD, bodySize() + 1f));
             setForeground(palette.heading());
             setOpaque(false);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
+            UIUtils.flattenButton(this);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setBorder(BorderFactory.createEmptyBorder());
             setRolloverEnabled(true);
@@ -766,14 +745,11 @@ public final class WelcomeScreen {
 
         @Override
         protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
+            UIUtils.paintAntialiased(g, g2 -> {
                 g2.setColor(palette.cardInner());
                 g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, CARD_RADIUS, CARD_RADIUS);
                 g2.setColor(getModel().isRollover()
-                    ? blend(palette.accent(), palette.border(), 0.45) : palette.border());
+                    ? UIUtils.blend(palette.accent(), palette.border(), 0.45) : palette.border());
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, CARD_RADIUS, CARD_RADIUS);
 
                 accent.paintIcon(this, g2, CARD_PAD, CARD_PAD + (titleHeight - CARD_ICON) / 2);
@@ -792,9 +768,7 @@ public final class WelcomeScreen {
                     g2.setColor(palette.accent());
                     g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, CARD_RADIUS, CARD_RADIUS);
                 }
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 
@@ -861,35 +835,21 @@ public final class WelcomeScreen {
         Color warmCard = theme.bubbleAssistant() != null
             ? theme.bubbleAssistant() : new Color(0x333029);
         Color card = dark
-            ? blend(warmCard, Color.BLACK, 0.12)
-            : blend(blend(Color.WHITE, warmCard, 0.35), WARM_CARD, 0.5);
-        Color inner = dark ? blend(card, Color.WHITE, 0.035) : blend(card, Color.WHITE, 0.6);
-        Color border = blend(card, fg, dark ? 0.13 : 0.16);
-        Color rule = blend(card, fg, dark ? 0.14 : 0.16);
+            ? UIUtils.blend(warmCard, Color.BLACK, 0.12)
+            : UIUtils.blend(UIUtils.blend(Color.WHITE, warmCard, 0.35), WARM_CARD, 0.5);
+        Color inner = dark ? UIUtils.blend(card, Color.WHITE, 0.035) : UIUtils.blend(card, Color.WHITE, 0.6);
+        Color border = UIUtils.blend(card, fg, dark ? 0.13 : 0.16);
+        Color rule = UIUtils.blend(card, fg, dark ? 0.14 : 0.16);
         Color muted = theme.mutedForeground() != null
-            ? theme.mutedForeground() : blend(fg, card, 0.45);
+            ? theme.mutedForeground() : UIUtils.blend(fg, card, 0.45);
         Color accent = new Color(0x1F6FEB);
         return new Palette(card, inner, border, rule, fg, muted, accent,
-            contrastingForeground(accent));
-    }
-
-    private static Color blend(Color a, Color b, double ratio) {
-        double r = Math.max(0, Math.min(1, ratio));
-        return new Color(
-            (int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * r),
-            (int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * r),
-            (int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * r));
+            UIUtils.contrastingForeground(accent));
     }
 
     private static Font underlined(Font font) {
         return font.deriveFont(Map.of(
             TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON));
-    }
-
-    private static Color contrastingForeground(Color background) {
-        double luminance = 0.299 * background.getRed() + 0.587 * background.getGreen()
-            + 0.114 * background.getBlue();
-        return luminance > 150 ? Color.BLACK : Color.WHITE;
     }
 
     private static float titleSize() {

@@ -13,6 +13,8 @@ import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.Icon;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 /**
  * Small vector accents for the welcome screen, drawn instead of typed.
  *
@@ -171,16 +173,12 @@ final class WelcomeAccentIcons {
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
+            UIUtils.paintAntialiased(g, g2 -> {
                 g2.translate(x, y);
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 g2.setColor(color);
                 paint(g2, size);
-            } finally {
-                g2.dispose();
-            }
+            });
         }
 
         /** Draws the accent inside a {@code size × size} box at the origin. */
