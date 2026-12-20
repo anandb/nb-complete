@@ -18,7 +18,7 @@ Choose **Reference Project File...** from the paperclip menu to send a file with
 
 The picker reuses the Go To File search under the title **Select project files**. Pick one or more rows — Enter confirms the whole selection, double-click confirms the clicked row — and the dialog stays open for more picks, clearing its selection after each one. Its status line confirms each pick; duplicates are skipped silently, and only files from an open project can be referenced. References are not subject to the 10 MB size cap and are capped separately at **20**.
 
-The paperclip badge counts attachments and references together. Opening the paperclip menu groups the current files under **Attachments** and **References**; unchecking an entry removes it. A referenced file appears in the chat as `[Reference: name]`. The [[Mini Assistant]] has its own paperclip with the same rules.
+The paperclip badge counts attachments and references together. Opening the paperclip menu groups the current files under **Attachments** and **References**; unchecking an entry removes it. A referenced file appears in the chat as `[Reference: name]`.
 
 Sending a file from the editor that lies outside every open project embeds its content instead of handing the agent a path it cannot read, so the project file-access policy never blocks that send.
 

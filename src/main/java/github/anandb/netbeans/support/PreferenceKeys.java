@@ -123,9 +123,6 @@ public final class PreferenceKeys {
     /** Whether to keep older messages instead of trimming. */
     public static final String KEEP_OLDER_MESSAGES = "keepOlderMessages";
 
-    /** Whether the Mini Assistant dialog is the target for send/ask actions (enabled by default). */
-    public static final String MINI_ASSISTANT_ENABLED = "miniAssistant.enabled";
-
     /** Whether the TaskRepository (todo.txt) feature is enabled (enabled by default). */
     public static final String TASK_REPOSITORY_ENABLED = "taskRepository.enabled";
 
@@ -154,13 +151,6 @@ public final class PreferenceKeys {
      * pending restart is "stored value differs from the value this IDE started with".
      */
     public static final String EFFECTIVE_SNAPSHOT = "effective.snapshot.v1.";
-
-    // Mini Assistant window bounds and layout
-    public static final String MINI_ASSISTANT_X = "miniAssistant.x";
-    public static final String MINI_ASSISTANT_Y = "miniAssistant.y";
-    public static final String MINI_ASSISTANT_WIDTH = "miniAssistant.width";
-    public static final String MINI_ASSISTANT_HEIGHT = "miniAssistant.height";
-    public static final String MINI_ASSISTANT_INPUT_HEIGHT = "miniAssistant.inputHeight";
 
     /** Dock area (mode name) the main assistant sidebar was last docked in. */
     public static final String ASSISTANT_DOCK_MODE = "assistant.dockMode";

@@ -2,7 +2,7 @@ package github.anandb.netbeans.ui.components.assistant;
 
 
 
-import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -14,6 +14,12 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
+import java.awt.MouseInfo;
+import java.awt.Point;
+import java.awt.PointerInfo;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
@@ -38,7 +44,6 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import java.util.prefs.PreferenceChangeListener;
 
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -100,6 +105,9 @@ public final class ChatLayoutBuilder {
     private JButton keepBtn;
     private JButton filterBtn;
     private JButton helpBtn;
+    private JButton headerCollapseBtn;
+    private JButton headerRestoreBtn;
+    private AWTEventListener hoverRestoreListener;
     private JButton toggleOptionsBtn;
     private JLabel statusLabel;
     private JLabel versionLabel;
@@ -107,13 +115,12 @@ public final class ChatLayoutBuilder {
     private PlaceholderTextArea inputArea;
     private JScrollPane inputScrollPane;
     private JPanel header;
+    private boolean headerCollapsed;
     private JButton sendBtn;
     private JButton stopBtn;
     private JButton restartServerBtn;
     private JButton refreshBtn;
     private JButton exportBtn;
-    private JButton launchMiniAssistantBtn;
-    private PreferenceChangeListener miniAssistantPrefListener;
     private JPanel rightStatusPanel;
 
     private ContextUsageMeter contextUsageMeter;
@@ -247,14 +254,14 @@ public final class ChatLayoutBuilder {
                         JMenuItem archiveAll = new JMenuItem(
                                 NbBundle.getMessage(UIBundle.class, "LBL_ArchiveAll"));
                         archiveAll.setEnabled(!visibleIds.isEmpty());
-                        archiveAll.addActionListener(ev -> archiveSessions(visibleIds, false));
+                        archiveAll.addActionListener(ev -> archiveSessions(visibleIds));
                         add(archiveAll);
 
                         // Keeps the session the user is looking at; archives every other one.
                         JMenuItem archiveOthers = new JMenuItem(
                                 NbBundle.getMessage(UIBundle.class, "LBL_ArchiveOthers"));
                         archiveOthers.setEnabled(!otherIds.isEmpty());
-                        archiveOthers.addActionListener(ev -> archiveSessions(otherIds, true));
+                        archiveOthers.addActionListener(ev -> archiveSessions(otherIds));
                         add(archiveOthers);
 
                         // ACP session/delete: the row is gone for good, unlike archiving.
@@ -451,6 +458,19 @@ public final class ChatLayoutBuilder {
         helpBtn.setBorderPainted(false);
         wireLeftAndRightClick(helpBtn, () -> showHelpPopup(customGuideUrl));
 
+        headerCollapseBtn = UIUtils.createToolbarButton("arrow-up.svg",
+                NbBundle.getMessage(UIBundle.class, "HINT_CollapseHeader"), null);
+        headerCollapseBtn.setContentAreaFilled(false);
+        headerCollapseBtn.setBorderPainted(false);
+        headerCollapseBtn.addActionListener(e -> toggleHeaderCollapsed());
+
+        headerRestoreBtn = UIUtils.createToolbarButton("arrow-down.svg",
+                NbBundle.getMessage(UIBundle.class, "HINT_ExpandHeader"), null);
+        headerRestoreBtn.setContentAreaFilled(false);
+        headerRestoreBtn.setBorderPainted(false);
+        headerRestoreBtn.setVisible(false);
+        headerRestoreBtn.addActionListener(e -> toggleHeaderCollapsed());
+
         PulsingToggleButton breakModeBtn = UIUtils.createToggleToolbarButton("lock.svg", "take-break.svg",
                 NbBundle.getMessage(UIBundle.class, "HINT_BreakModeOff"));
         applyLockIcon(breakModeBtn);
@@ -458,20 +478,11 @@ public final class ChatLayoutBuilder {
         updateBreakModeTooltip(breakModeBtn);
         breakModeBtn.addActionListener(e -> onBreakModeToggled(breakModeBtn));
 
-        launchMiniAssistantBtn = UIUtils.createToolbarButton("mini-assistant.svg",
-            "Launch Mini Assistant", null);
-        launchMiniAssistantBtn.setContentAreaFilled(false);
-        launchMiniAssistantBtn.setBorderPainted(false);
-        launchMiniAssistantBtn.setVisible(PluginSettings.isMiniAssistantEnabled());
-        launchMiniAssistantBtn.addActionListener(e -> {
-            MiniAssistantDialog.getInstance().toggleVisibility();
-        });
-
         JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         rightButtons.setOpaque(false);
         rightButtons.add(breakModeBtn);
-        rightButtons.add(launchMiniAssistantBtn);
         rightButtons.add(helpBtn);
+        rightButtons.add(headerCollapseBtn);
         cwdRow.add(rightButtons, BorderLayout.EAST);
 
         // Flash the help button until the user clicks on it
@@ -759,7 +770,91 @@ public final class ChatLayoutBuilder {
 
     JButton getHelpBtn() { return helpBtn; }
 
+    JButton getHeaderCollapseBtn() { return headerCollapseBtn; }
+
+    JButton getHeaderRestoreBtn() { return headerRestoreBtn; }
+
     JButton getToggleOptionsBtn() { return toggleOptionsBtn; }
+
+    private void toggleHeaderCollapsed() {
+        headerCollapsed = !headerCollapsed;
+        header.setVisible(!headerCollapsed);
+        headerRestoreBtn.setVisible(false);
+        if (headerCollapsed) {
+            installHoverRestore();
+        } else {
+            removeHoverRestore();
+        }
+        topComponent.revalidate();
+        topComponent.repaint();
+    }
+
+    private void installHoverRestore() {
+        if (hoverRestoreListener != null) {
+            return;
+        }
+        hoverRestoreListener = event -> {
+            if (!(event instanceof MouseEvent me)) {
+                return;
+            }
+            int id = me.getID();
+            if (id != MouseEvent.MOUSE_MOVED && id != MouseEvent.MOUSE_ENTERED
+                    && id != MouseEvent.MOUSE_EXITED) {
+                return;
+            }
+            if (!headerCollapsed || !topComponent.isShowing()) {
+                setRestoreVisible(false);
+                return;
+            }
+            PointerInfo pointer = MouseInfo.getPointerInfo();
+            if (pointer == null) {
+                setRestoreVisible(false);
+                return;
+            }
+            Point p;
+            try {
+                Point global = pointer.getLocation();
+                Point componentOrigin = topComponent.getLocationOnScreen();
+                p = new Point(global.x - componentOrigin.x, global.y - componentOrigin.y);
+            } catch (IllegalStateException ex) {
+                setRestoreVisible(false);
+                return;
+            }
+            Component parent = headerRestoreBtn.getParent();
+            Rectangle zone;
+            if (parent != null && parent.isShowing()) {
+                Point origin = SwingUtilities.convertPoint(parent, 0, 0, topComponent);
+                Dimension size = headerRestoreBtn.getPreferredSize();
+                int width = Math.max(96, size.width + 48);
+                zone = new Rectangle(origin.x + parent.getWidth() - width,
+                        origin.y - 48, width, size.height + 60);
+            } else {
+                zone = new Rectangle(topComponent.getWidth() - 120, -48, 120, 80);
+            }
+            setRestoreVisible(zone.contains(p));
+        };
+        Toolkit.getDefaultToolkit().addAWTEventListener(hoverRestoreListener,
+                AWTEvent.MOUSE_MOTION_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    private void setRestoreVisible(boolean visible) {
+        if (headerRestoreBtn.isVisible() == visible) {
+            return;
+        }
+        headerRestoreBtn.setVisible(visible);
+        if (visible) {
+            headerRestoreBtn.revalidate();
+            headerRestoreBtn.repaint();
+        }
+    }
+
+    private void removeHoverRestore() {
+        if (hoverRestoreListener != null) {
+            Toolkit.getDefaultToolkit().removeAWTEventListener(hoverRestoreListener);
+            hoverRestoreListener = null;
+        }
+        headerRestoreBtn.setVisible(false);
+    }
 
     JLabel getStatusLabel() { return statusLabel; }
 
@@ -1015,44 +1110,18 @@ public final class ChatLayoutBuilder {
         helpPopup.show(helpBtn, 0, helpBtn.getHeight());
     }
 
-    /** Stops the debounce timer and unregisters the mini-assistant preference listener. */
+    /** Stops the debounce timer and removes the hover listener. */
     void cleanup() {
         newSessionDebounceTimer.stop();
-        if (miniAssistantPrefListener != null) {
-            PlatformBridge.prefStoreSafe().removeChangeListener(miniAssistantPrefListener);
-            miniAssistantPrefListener = null;
-        }
-    }
-
-    /**
-     * Registers the mini-assistant preference listener so the header button
-     * reacts to the "Enable Mini-Assistant" toggle. Called from
-     * {@code AssistantTopComponent.addNotify()} so the listener lives exactly
-     * as long as the component is attached, surviving close/reopen cycles.
-     */
-    void registerMiniAssistantPrefListener() {
-        if (miniAssistantPrefListener != null || launchMiniAssistantBtn == null) {
-            return;
-        }
-        miniAssistantPrefListener = evt -> {
-            if (PreferenceKeys.MINI_ASSISTANT_ENABLED.equals(evt.getKey())) {
-                boolean enabled = evt.getNewValue() == null || Boolean.parseBoolean(evt.getNewValue());
-                SwingUtilities.invokeLater(() -> launchMiniAssistantBtn.setVisible(enabled));
-            }
-        };
-        PlatformBridge.prefStoreSafe().addChangeListener(miniAssistantPrefListener);
+        removeHoverRestore();
     }
 
     public static boolean isShowingHidden() {
         return PluginSettings.isShowHiddenSessions();
     }
 
-    /**
-     * Hides the given sessions, refresh the picker once, and close the mini
-     * assistant only when nothing is left visible. {@code keepMiniAssistantOpen}
-     * is true when a session (the active one) stays visible.
-     */
-    private void archiveSessions(List<String> sessionIds, boolean keepMiniAssistantOpen) {
+    /** Hides the given sessions and refreshes the picker once. */
+    private void archiveSessions(List<String> sessionIds) {
         var archSc = PlatformBridge.sessionControl();
         if (archSc == null) {
             topComponent.setStatus("STATUS_ServiceUnavailable");
@@ -1060,9 +1129,6 @@ public final class ChatLayoutBuilder {
         }
         archSc.setHiddenBulk(sessionIds, true);
         archSc.refreshSessions();
-        if (!keepMiniAssistantOpen && !isShowingHidden()) {
-            MiniAssistantDialog.closeIfVisible();
-        }
     }
 
 }

@@ -139,13 +139,6 @@ class PluginSettingsRoundTripTest {
     }
 
     @Test
-    void miniAssistantRoundTrips() {
-        assertBooleanRoundTrip(PreferenceKeys.MINI_ASSISTANT_ENABLED,
-                PluginSettings.isMiniAssistantEnabled(),
-                PluginSettings::setMiniAssistantEnabled, PluginSettings::isMiniAssistantEnabled);
-    }
-
-    @Test
     void taskRepositoryRoundTrips() {
         assertBooleanRoundTrip(PreferenceKeys.TASK_REPOSITORY_ENABLED,
                 PluginSettings.isTaskRepositoryEnabled(),

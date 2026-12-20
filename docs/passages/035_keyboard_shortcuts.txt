@@ -26,7 +26,6 @@ Navigate and control the assistant efficiently using keyboard shortcuts:
 
 
 > [[Input Area Keys]]
-> [[Mini Assistant]]
 > [[Message History]]
 > [[Jump to File]]
 > [[Slash Command Autocomplete]]

@@ -69,9 +69,6 @@ public final class PluginSettings {
     private static volatile boolean cachedCopyAllItemsEnabled = true;
     private static volatile boolean cachedAutoBackupChanges = true;
 
-    /** Cached mini-assistant toggle — volatile for cross-thread visibility. Defaults to true. */
-    private static volatile boolean cachedMiniAssistantEnabled = true;
-
     /** Cached task-repository toggle — volatile for cross-thread visibility. Defaults to true. */
     private static volatile boolean cachedTaskRepositoryEnabled = true;
 
@@ -174,7 +171,6 @@ public final class PluginSettings {
         cachedQuickJumpEnabled = prefs.getBoolean(PreferenceKeys.ACTIONS_QUICK_JUMP, true);
         cachedCopyAllItemsEnabled = prefs.getBoolean(PreferenceKeys.ACTIONS_COPY_ALL_ITEMS, true);
         cachedAutoBackupChanges = prefs.getBoolean(PreferenceKeys.AUTO_BACKUP_CHANGES, true);
-        cachedMiniAssistantEnabled = prefs.getBoolean(PreferenceKeys.MINI_ASSISTANT_ENABLED, true);
         cachedTaskRepositoryEnabled = prefs.getBoolean(PreferenceKeys.TASK_REPOSITORY_ENABLED, true);
         cachedPreambleEnabled = prefs.getBoolean(PreferenceKeys.PREAMBLE_ENABLED, true);
         cachedMcpServerEnabled = prefs.getBoolean(PreferenceKeys.MCP_SERVER_ENABLED, true);
@@ -393,8 +389,6 @@ public final class PluginSettings {
             cachedCopyAllItemsEnabled = prefs().getBoolean(PreferenceKeys.ACTIONS_COPY_ALL_ITEMS, true);
         } else if (PreferenceKeys.AUTO_BACKUP_CHANGES.equals(evt.getKey())) {
             cachedAutoBackupChanges = prefs().getBoolean(PreferenceKeys.AUTO_BACKUP_CHANGES, true);
-        } else if (PreferenceKeys.MINI_ASSISTANT_ENABLED.equals(evt.getKey())) {
-            cachedMiniAssistantEnabled = prefs().getBoolean(PreferenceKeys.MINI_ASSISTANT_ENABLED, true);
         } else if (PreferenceKeys.TASK_REPOSITORY_ENABLED.equals(evt.getKey())) {
             cachedTaskRepositoryEnabled = prefs().getBoolean(PreferenceKeys.TASK_REPOSITORY_ENABLED, true);
         } else if (PreferenceKeys.ACP_FS_POLICY.equals(evt.getKey())) {
@@ -612,17 +606,6 @@ public final class PluginSettings {
         NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
                 .putBoolean(PreferenceKeys.ACTIONS_COPY_ALL_ITEMS, enabled);
         cachedCopyAllItemsEnabled = enabled;
-    }
-
-    /** Whether the Mini Assistant dialog is the target for send/ask-to-assistant actions. */
-    public static boolean isMiniAssistantEnabled() {
-        return cachedMiniAssistantEnabled;
-    }
-
-    public static void setMiniAssistantEnabled(boolean enabled) {
-        NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
-                .putBoolean(PreferenceKeys.MINI_ASSISTANT_ENABLED, enabled);
-        cachedMiniAssistantEnabled = enabled;
     }
 
     /** Whether the TaskRepository (todo.txt) feature is enabled. */

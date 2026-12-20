@@ -60,7 +60,6 @@ import javax.swing.JPopupMenu;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -271,12 +270,6 @@ public class ConfigPanelController {
         }
 
         JComponent invoker = targetInvoker;
-        if (invoker == null || !invoker.isShowing()) {
-            MiniAssistantDialog mini = MiniAssistantDialog.getInstance();
-            if (mini != null && mini.isVisible()) {
-                invoker = mini.getInputArea();
-            }
-        }
         if (invoker == null || !invoker.isShowing()) {
             invoker = configPanel;
         }

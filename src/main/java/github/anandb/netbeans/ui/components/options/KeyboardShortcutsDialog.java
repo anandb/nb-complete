@@ -447,7 +447,6 @@ public final class KeyboardShortcutsDialog extends JDialog {
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.StopMessageAction"), "Stop Message"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.ToggleOptionsAction"), "Toggle Options"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.ExportConversationAction"), "Export Session"},
-                {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.ToggleMiniAssistantAction"), "Toggle Mini Assistant"},
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.AllowPermissionAction"), "Allow Once"},
             }),
             new ShortcutSection("Chat Input", new String[][]{
