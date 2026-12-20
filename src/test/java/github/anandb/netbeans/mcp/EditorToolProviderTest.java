@@ -1,6 +1,7 @@
 package github.anandb.netbeans.mcp;
 
 import github.anandb.netbeans.mcp.input.EmptyToolInput;
+import github.anandb.netbeans.mcp.input.FixImportsInput;
 import github.anandb.netbeans.mcp.input.OpenFileInput;
 import github.anandb.netbeans.mcp.input.RenameSessionInput;
 
@@ -22,7 +23,10 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.swing.Action;
+import javax.swing.ActionMap;
 import javax.swing.SwingUtilities;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
@@ -39,6 +43,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.netbeans.api.editor.EditorRegistry;
+import org.netbeans.api.java.source.JavaSource;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.editor.NbEditorUtilities;
 import org.openide.cookies.LineCookie;
@@ -90,6 +95,7 @@ class EditorToolProviderTest {
     private MockedStatic<DataObject> dataObjectMock;
     private MockedStatic<NbEditorUtilities> nbEditorUtilitiesMock;
     private MockedStatic<EditorRegistry> editorRegistryMock;
+    private MockedStatic<JavaSource> javaSourceMock;
     private Map<String, ToolExecutor> executors;
 
     @BeforeEach
@@ -106,6 +112,7 @@ class EditorToolProviderTest {
         dataObjectMock = mockStatic(DataObject.class);
         nbEditorUtilitiesMock = mockStatic(NbEditorUtilities.class);
         editorRegistryMock = mockStatic(EditorRegistry.class);
+        javaSourceMock = mockStatic(JavaSource.class);
 
         EditorToolProvider provider = new EditorToolProvider();
         provider.registerTools(mcpTools);
@@ -119,6 +126,7 @@ class EditorToolProviderTest {
         closeQuietly(dataObjectMock);
         closeQuietly(nbEditorUtilitiesMock);
         closeQuietly(editorRegistryMock);
+        closeQuietly(javaSourceMock);
     }
 
     private static void closeQuietly(MockedStatic<?> mock) {
@@ -130,7 +138,7 @@ class EditorToolProviderTest {
     private Map<String, ToolExecutor> captureExecutors() {
         ArgumentCaptor<String> names = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<ToolExecutor> captor = ArgumentCaptor.forClass(ToolExecutor.class);
-        verify(mcpTools, times(4)).registerTool(names.capture(), any(), any(), captor.capture());
+        verify(mcpTools, times(5)).registerTool(names.capture(), any(), any(), captor.capture());
         Map<String, ToolExecutor> map = new HashMap<>();
         List<String> nameList = names.getAllValues();
         List<ToolExecutor> execList = captor.getAllValues();
@@ -475,5 +483,138 @@ class EditorToolProviderTest {
         assertEquals("error", result.get("status"));
         assertEquals("No active session", result.get("message"));
         verify(sessionControl, never()).renameSession(any(), any());
+    }
+
+    // ---- fix_imports ----------------------------------------------------------
+
+    @SuppressWarnings("unchecked")
+    private ToolExecutor<FixImportsInput, Map<String, Object>> fixImports() {
+        return executors.get("fix_imports");
+    }
+
+    @Test
+    void fixImportsWithoutFocusedEditorIsAnError() throws Exception {
+        editorRegistryMock.when(EditorRegistry::lastFocusedComponent).thenReturn(null);
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(null));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("No editor is focused; open a file first or pass filePath", result.get("message"));
+    }
+
+    @Test
+    void fixImportsRejectsFileOutsideProject() throws Exception {
+        openProjectAt(tempDir.toFile());
+        File outside = tempDir.resolveSibling("Outside.java").toFile();
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(outside.getAbsolutePath()));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("File is not in the current project", result.get("message"));
+    }
+
+    @Test
+    void fixImportsReportsFileNotFoundWhenItCannotBeOpened() throws Exception {
+        openProjectAt(tempDir.toFile());
+        editorRegistryMock.when(EditorRegistry::componentList).thenReturn(List.<JTextComponent>of());
+        File inside = tempDir.resolve("A.java").toFile();
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(inside.getAbsolutePath()));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("File or line not found", result.get("message"));
+    }
+
+    @Test
+    void fixImportsAutoOpensTheFileInTheBackground() throws Exception {
+        openProjectAt(tempDir.toFile());
+        File inside = tempDir.resolve("A.java").toFile();
+        FileObject fo = mock(FileObject.class);
+        fileUtilMock.when(() -> FileUtil.toFileObject(inside)).thenReturn(fo);
+        DataObject data = mock(DataObject.class);
+        dataObjectMock.when(() -> DataObject.find(fo)).thenReturn(data);
+        Lookup dataLookup = mock(Lookup.class);
+        when(data.getLookup()).thenReturn(dataLookup);
+        Line line = mock(Line.class);
+        LineCookie lc = lineCookie(line);
+        when(dataLookup.lookup(LineCookie.class)).thenReturn(lc);
+
+        JTextComponent editor = mock(JTextComponent.class);
+        Document doc = mock(Document.class);
+        when(editor.getDocument()).thenReturn(doc);
+        nbEditorUtilitiesMock.when(() -> NbEditorUtilities.getFileObject(doc)).thenReturn(fo);
+        fileUtilMock.when(() -> FileUtil.toFile(fo)).thenReturn(inside);
+        AtomicInteger polls = new AtomicInteger();
+        editorRegistryMock.when(EditorRegistry::componentList)
+                .thenAnswer(inv -> polls.getAndIncrement() == 0 ? List.<JTextComponent>of() : List.of(editor));
+
+        Action action = mock(Action.class);
+        ActionMap actionMap = mock(ActionMap.class);
+        when(editor.getActionMap()).thenReturn(actionMap);
+        when(actionMap.get("fix-imports")).thenReturn(action);
+        javaSourceMock.when(() -> JavaSource.forFileObject(fo)).thenReturn(mock(JavaSource.class));
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(inside.getAbsolutePath()));
+
+        assertEquals("ok", result.get("status"));
+        assertEquals(inside.getAbsolutePath(), result.get("file"));
+        verify(line, timeout(5000)).show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.NONE);
+        verify(action).actionPerformed(any());
+    }
+
+    @Test
+    void fixImportsRunsTheKitActionOnTheFocusedEditor() throws Exception {
+        JTextComponent editor = editorWithDocument();
+        Action action = mock(Action.class);
+        ActionMap actionMap = mock(ActionMap.class);
+        when(editor.getActionMap()).thenReturn(actionMap);
+        when(actionMap.get("fix-imports")).thenReturn(action);
+        editorRegistryMock.when(EditorRegistry::lastFocusedComponent).thenReturn(editor);
+        FileObject fo = mock(FileObject.class);
+        nbEditorUtilitiesMock.when(() -> NbEditorUtilities.getFileObject(editor.getDocument()))
+                .thenReturn(fo);
+        javaSourceMock.when(() -> JavaSource.forFileObject(fo)).thenReturn(mock(JavaSource.class));
+        fileUtilMock.when(() -> FileUtil.toFile(fo)).thenReturn(tempDir.resolve("A.java").toFile());
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(null));
+
+        assertEquals("ok", result.get("status"));
+        assertEquals(tempDir.resolve("A.java").toFile().getAbsolutePath(), result.get("file"));
+        verify(action).actionPerformed(any());
+    }
+
+    @Test
+    void fixImportsReportsWhenTheActionThrows() throws Exception {
+        JTextComponent editor = editorWithDocument();
+        Action action = mock(Action.class);
+        doThrow(new IllegalStateException("boom")).when(action).actionPerformed(any());
+        ActionMap actionMap = mock(ActionMap.class);
+        when(editor.getActionMap()).thenReturn(actionMap);
+        when(actionMap.get("fix-imports")).thenReturn(action);
+        editorRegistryMock.when(EditorRegistry::lastFocusedComponent).thenReturn(editor);
+        FileObject fo = mock(FileObject.class);
+        nbEditorUtilitiesMock.when(() -> NbEditorUtilities.getFileObject(editor.getDocument()))
+                .thenReturn(fo);
+        javaSourceMock.when(() -> JavaSource.forFileObject(fo)).thenReturn(mock(JavaSource.class));
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(null));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("Failed to run Fix Imports", result.get("message"));
+    }
+
+    @Test
+    void fixImportsReportsWhenJavaSourceIsUnavailable() throws Exception {
+        JTextComponent editor = editorWithDocument();
+        editorRegistryMock.when(EditorRegistry::lastFocusedComponent).thenReturn(editor);
+        FileObject fo = mock(FileObject.class);
+        nbEditorUtilitiesMock.when(() -> NbEditorUtilities.getFileObject(editor.getDocument()))
+                .thenReturn(fo);
+        javaSourceMock.when(() -> JavaSource.forFileObject(fo)).thenReturn(null);
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(null));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("Fix Imports is not available for this file (Java files only)", result.get("message"));
     }
 }
