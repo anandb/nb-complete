@@ -48,9 +48,10 @@ POM_PATH = HERE.parent / "pom.xml"
 POM_VERSION_RE = re.compile(
     r"<artifactId>beanbot</artifactId>\s*<version>([^<]+)</version>", re.DOTALL
 )
-# "Last updated for BeanBot v1.26.0" in the Home passage; the trailing tail
-# catches suffixes like -SNAPSHOT or rc1 so the stamp never leaves a stale one.
-VERSION_STAMP_RE = re.compile(r"(Last updated for BeanBot v)[0-9][\w.\-]*")
+# "Last updated for BeanBot vX.Y.Z" in the Home passage; the tail catches
+# placeholder and suffixes like -SNAPSHOT or rc1 so the stamp never leaves a
+# stale one.
+VERSION_STAMP_RE = re.compile(r"(Last updated for BeanBot v)[\w.\-]*")
 
 # Harlowe reads `_name` in passage text as a temp variable and prints
 # "There isn't a temp variable named _name" at play time. A name with no letter

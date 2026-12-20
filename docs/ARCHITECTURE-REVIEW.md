@@ -1,22 +1,22 @@
 # Architectural Design Review: NetBeans Coding Assistant Plugin
 
-This document describes the architecture of the **Coding Assistant** NetBeans IDE plugin (current stable line v1.32.x, artifactId `beanbot`). The plugin bridges the NetBeans Platform with an AI subprocess using the **Agent Client Protocol (ACP) v1** via JSON-RPC over stdin/stdout and Server-Sent Events (SSE) streaming. It also exposes an embedded **MCP (Model Context Protocol) server** so the AI can call back into the IDE.
+This document describes the architecture of the **Coding Assistant** NetBeans IDE plugin (current stable line v1.36.x, artifactId `beanbot`). The plugin bridges the NetBeans Platform with an AI subprocess using the **Agent Client Protocol (ACP) v1** via JSON-RPC over stdin/stdout and Server-Sent Events (SSE) streaming. It also exposes an embedded **MCP (Model Context Protocol) server** so the AI can call back into the IDE.
 
-Source layout (426 Java files under `src/main/java/github/anandb/netbeans/`):
+Source layout (516 Java files under `src/main/java/github/anandb/netbeans/`):
 
 | Package | Files | Role |
 | --- | --- | --- |
 | `contract/` | 27 | Ports: UI callbacks, session & process control, permission/request handlers, stores, tool executor |
 | `db/` | 8 | H2 persistence adapter: usage stats, session store, pin/model-list caches, SQL loader, preference migration |
-| `manager/` | 34 | Core orchestration: protocol client, session/process lifecycle, strategy dispatch, caches, update checker |
-| `mcp/` | 49 | Embedded MCP server and tool providers (editor, filesystem, VCS, tasks, project, stash diff) |
-| `model/` | 34 | ACP data records (session, messages, updates, config options, usage rows, harness catalog) |
-| `pattern/` | 43 | Compiled regex constants with no dependencies; consumed by every layer |
-| `project/` | 13 | NetBeans lifecycle hooks, open-project manager, markdown project type |
+| `manager/` | 46 | Core orchestration: protocol client, session/process lifecycle, strategy dispatch, caches, update checker |
+| `mcp/` | 56 | Embedded MCP server and tool providers (editor, filesystem, VCS, tasks, project, stash diff) |
+| `model/` | 39 | ACP data records (session, messages, updates, config options, usage rows, harness catalog) |
+| `pattern/` | 45 | Compiled regex constants with no dependencies; consumed by every layer |
+| `project/` | 15 | NetBeans lifecycle hooks, open-project manager, markdown project type |
 | `stereotype/` | 4 | Dependency-free marker annotations (`@HexagonalPort`, `@Boundary`, `@McpToolInput`, `@McpToolProvider`) carried by ports and adapters |
-| `support/` | 49 | Pure utilities: logging, JSON, text scanning, preference keys, file-access policy, binary resolution |
-| `tasks/` | 17 | todo.txt task repository integration (bugtracking providers, issue cache, task editors) |
-| `ui/` | 148 | Swing presentation, grouped by feature (`assistant`, `chat`, `composer`, `session`, `permission`, `options`, `rendering`, `components`, `editor`, `export`, `stats`, `platform`, `mdproject`) |
+| `support/` | 63 | Pure utilities: logging, JSON, text scanning, preference keys, file-access policy, binary resolution |
+| `tasks/` | 18 | todo.txt task repository integration (bugtracking providers, issue cache, task editors) |
+| `ui/` | 191 | Swing presentation, grouped by feature (`assistant`, `chat`, `composer`, `session`, `permission`, `options`, `rendering`, `components`, `editor`, `export`, `stats`, `platform`, `mdproject`) |
 
 ---
 
@@ -103,7 +103,7 @@ Memory leaks are a common failure point for long-running IDE components:
 
 Beyond the chat panel, the plugin exposes IDE context actions that route selection context into the assistant:
 
-- **`ui/editor/AssistantTarget` (router)**: decides where "Send to Assistant" / "Ask Assistant" delivers its payload. Based on the cached `MINI_ASSISTANT_ENABLED` preference (`support/PluginSettings`), it opens the floating `ui/assistant/MiniAssistantDialog` or the main `AssistantTopComponent`. This keeps the target decision testable and avoids scattering `PluginSettings` lookups across actions.
+- **`ui/components/editor/AssistantTarget` (router)**: routes "Send to Assistant" / "Ask Assistant" payloads to the main sidebar (`AssistantTopComponent`) only — open it if closed, bring it to front and prefill or append the input. There is no second assistant surface; the mini-assistant dialog was removed (ADR 0052) and the sidebar header collapses instead. Keeping the target decision in one place avoids scattering sidebar lookups across actions.
 - **Context actions** (`ui/editor/SendToAssistantFileAction`, `InspectorContextMenu`, `TestResultsContextMenu`, `AskAssistantRefactorAction`): extract the selection/file subtree, then call `AssistantTarget.showWithText(...)`. They are gated behind the shared "Enable context menu additions" preference. `ui/editor/TreePopupSupport` centralizes copy/send popup behavior shared by Inspector and Test Results.
 - **Append semantics**: `showWithText` *appends* to the input area (`AssistantTopComponent.appendInputText`) rather than overwriting, so multiple selections accumulate before sending.
 - **AI-driven editor navigation**: MCP/ACP file access opens documents in the background (`EditorCookie.openDocument()` / `Line.show(OPEN, NONE)`) and never steals focus unless the user explicitly asked to be taken there (`focus=true`).
@@ -187,7 +187,7 @@ The plugin embeds a **Model Context Protocol (MCP) server** so the AI subprocess
 
 ---
 
-## 10. Newer Subsystems (v1.26 → v1.32)
+## 10. Newer Subsystems (v1.26 → v1.36)
 
 ### Task Repository (todo.txt task list in the IDE)
 - **`tasks/TasksStartup`** (`@OnStart`) restores todo.txt repositories; **`tasks/TasksConnector`** registers them with the NetBeans bugtracking framework. Both entry points are gated on the `taskRepository.enabled` preference (checked twice because the framework's `loadRepositories()` startup races with `@OnStart`).
@@ -201,7 +201,7 @@ The plugin embeds a **Model Context Protocol (MCP) server** so the AI subprocess
 - Rows pass through `support/ModelIdNormalizer` in `bindAttribution`; a model belongs to a session and is captured as messages arrive, never resolved from UI state at query time.
 
 ### Harness capabilities, steer and custom notifications
-- **`model/HarnessCatalog`** is the single seam for per-harness capabilities (19 supported harnesses); their definitions live in `model/harness-catalog.yaml`, loaded by `HarnessCatalogLoader` into the top-level `Harness` record. `HarnessCatalog.forAgentVersion(...)` derives OpenCode v2 while keeping the shared v1 id so id-keyed model caches and stored preferences still resolve.
+- **`model/HarnessCatalog`** is the single seam for per-harness capabilities (23 supported harnesses, plus the Generic ACP `unknown` entry); their definitions live in `model/harness-catalog.yaml`, loaded by `HarnessCatalogLoader` into the top-level `Harness` record. `HarnessCatalog.forAgentVersion(...)` derives OpenCode v2 while keeping the shared v1 id so id-keyed model caches and stored preferences still resolve.
 - **goose steer** (`_goose/unstable/session/steer`): `manager/ActiveRunTracker` stores the active run id from `_meta.goose.activeRunId`; `ProcessManager.steerMessage()` builds the request with `support/SteerRequest` and retries once on `error.data.actualRunId`. `support/SteerEchoes` prevents a duplicated user bubble.
 - **Cross-adapter steer** (`_session/steering`): `ProcessManager.supportsSessionSteering()`/`steerSession()` over `support/SteeringRequest`; the capability comes from the handshake (`_meta.steering.supported`), not from `HarnessCatalog`, because the same adapter binary ships with and without it.
 - **goose custom notifications** (`_goose/unstable/session/update`): enabled by `clientCapabilities._meta.goose.customNotifications`; `manager/SessionUpdateDecoder` dispatches `message_usage`/`status_message` while dropping the duplicate custom `usage_update`.

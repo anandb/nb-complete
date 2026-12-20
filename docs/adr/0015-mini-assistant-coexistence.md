@@ -1,6 +1,6 @@
 # ADR 0015: Mini assistant coexists with the main sidebar
 
-- **Status:** Proposed
+- **Status:** Superseded by ADR 0052
 - **Date:** 2026-11-29
 - **Deciders:** Anand Balasubramanian
 - **Related:** `ui/assistant/MiniAssistantDialog`, `ui/assistant/ToggleMiniAssistantAction`,

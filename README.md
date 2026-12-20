@@ -9,7 +9,7 @@
 
 <p align="left">
   <strong>An agentic coding environment, integrated into NetBeans.</strong><br>
-  Bring Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose and other coding harnesses into your NetBeans workflow.
+  Bring Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose, Junie CLI, Muse Code, Antigravity CLI, Kiro CLI, Dirac and other coding harnesses into your NetBeans workflow.
 </p>
 
 **Code with AI. Stay in your IDE.**
@@ -38,19 +38,20 @@ between applications.
 
 | | |
 | --- | --- |
-| **One assistant, many agents** | Pick the harness you already pay for — Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose, GitHub Copilot CLI, Cline and more — without changing editors. |
+| **One assistant, many agents** | Pick the harness you already pay for — Claude Code, OpenCode, OpenAI Codex CLI, Gemini CLI, Goose, GitHub Copilot CLI, Junie CLI, Muse Code and more — without changing editors. |
 | **Agentic, not autocomplete** | Agents read project context, navigate the editor, run tools and return diffs instead of suggesting a few lines. |
 | **The IDE is the toolbelt** | An embedded MCP server exposes open projects, editor context, file search, Git/Mercurial and stash diffs to the agent. |
 | **Understand what it costs** | Per-turn usage that the harness reports is persisted locally and broken down by model and agent. |
-| **Stays out of the way** | Streaming chat, collapsible tool/thought panes, and a compact layout. |
+| **Stays out of the way** | Streaming chat, collapsible tool/thought panes, a collapsible header and a compact layout. |
 | **Local data, your harness** | BeanBot does not call model APIs itself; credentials and configuration stay with the harness you already use. |
 
 ## Features
 
 ### Agentic chat
 
-- Work with any supported harness over ACP and switch when you need to.
+- Work with any supported harness over ACP and switch when you need to. A binary the catalog cannot identify can still be pinned explicitly as **Generic ACP**.
 - Stream responses, thoughts and tool calls; expand or collapse activity per turn.
+- Answer agent questions inline: permission prompts, elicitation forms (validated, never auto-answered in Break mode) and URL elicitations (sign-in links shown in full, opened only on your click).
 - Attach project files as references the agent reads itself, or embed external files from the paperclip, a paste or an editor action.
 - Save any response, thought or tool pane to a folder as Markdown.
 - Manage sessions, rename, archive, reload and export conversations.
@@ -58,10 +59,11 @@ between applications.
 
 ### IDE integration
 
-- Editor context, navigation and open-file awareness.
+- Editor context, navigation and open-file awareness, including a `fix_imports` MCP tool that runs NetBeans Fix Imports on a Java file.
 - Project and filesystem tools guarded by the same access policy as ACP requests.
 - Git and Mercurial status, diffs, file history and stash browsing.
 - Stash diff viewer, jump-to-file, send-to-assistant actions and inline permission prompts.
+- Collapsible sidebar header (chevron, or **Toggle Toolbars** on the BeanBot tab) to reclaim vertical space.
 
 ### Usage and cost tracking
 
@@ -94,12 +96,12 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) 7.8.18 | [Kimi Code](https://moonshotai.github.io/kimi-code/) 2.5.3 | [Kiro CLI](https://kiro.dev/docs/cli/acp/) 3.8.2 |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) 1.4.28 | [Oh My Pi](https://omp.sh/docs/acp) 19.5.1 | [OpenClaw](https://docs.openclaw.ai/install) 2026.9.5 |
 | [OpenAI Codex CLI](https://github.com/agentclientprotocol/codex-acp) 2.2.2 | [OpenCode](https://opencode.ai/docs/) 2.4.4 | [OpenHands CLI](https://docs.openhands.dev/openhands/usage/run-openhands/acp) 1.14.0 |
-| [Pi-Acp](https://github.com/georgeharker/pi-acp) 1.5.2 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) 0.27.2 | |
+| [Pi](https://github.com/georgeharker/pi-acp) 1.5.2 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) 0.27.2 | |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The number
 after a harness name is the build the plugin was last verified against: the version its `initialize`
 handshake reported, or the product version the ACP wrapper serves where the agent reports none — for
-Pi-Acp the number is `pi` itself, not the wrapper. The catalog is defined in
+Pi the number is `pi` itself, not the wrapper. The catalog is defined in
 `src/main/resources/github/anandb/netbeans/model/harness-catalog.yaml`.
 
 ## Getting Started

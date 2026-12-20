@@ -1,5 +1,5 @@
 <!-- bmad:context -->
-<!-- Verified 2026-12-12 against b6e7d00. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+<!-- Verified 2026-12-20 against 9ea18f82. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
 
 ## nb-complete
 
@@ -10,7 +10,7 @@ only the ones the task touches.
 ## Policy
 
 - Never commit, push, tag or force-push without explicit permission in the conversation; show the diff and stop.
-- `main` is the only branch. Conventional subjects (`type(scope): imperative summary`), one purpose per commit.
+- `main` is the integration branch; topic branches merge back into it and are then deleted. Conventional subjects (`type(scope): imperative summary`), one purpose per commit.
 - Version and changelog move together: `pom.xml` carries the next `X.Y.Z-SNAPSHOT`, `CHANGELOG.md` gains its
   `## vX.Y.Z` section. A `0.x` version is a test build and is never tagged.
 - Releases are tags: `.github/workflows/release.yml` fires on `v*`, running `./mvnw -B deploy -P release`.

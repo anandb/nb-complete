@@ -1,0 +1,17 @@
+:: Generic ACP {"position":"2100,1200","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Generic ACP</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+**Generic ACP** (`unknown`) connects BeanBot to an ACP-speaking binary that the harness catalog cannot identify — a wrapper script, a container launcher (`docker`, `podman`), or an agent that has no catalog entry yet. Pick it in the harness chooser or pin it in the **Harness** dropdown under [[Options - Agent]].
+
+Choose it when auto-detection would name the wrong harness. An explicit choice wins over detection: it survives path edits and is kept even when the binary name matches a catalog harness, instead of falling back to detection. If the binary name conflicts with your pinned choice, BeanBot shows a one-click switch rather than replacing your choice silently.
+
+Generic ACP starts from the generic ACP baseline. Capabilities the agent advertises in its `initialize` handshake — session list, model selection, steering, elicitation — are derived per connection and enable the matching UI, but harness-specific quirks (queueing rules, custom notifications, model bootstrap tiers) do not apply. If the binary is a known harness, prefer its named entry from [[Pick Your Harness]]; use Generic ACP only for binaries the catalog does not know.
+
+> [[Pick Your Harness]]
+> [[Options - Agent]]
+> [[Onboarding]]
