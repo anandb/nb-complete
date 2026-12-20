@@ -1,0 +1,11 @@
+[
+  {
+    "type": "http",
+    "name": "example-http",
+    "url": "https://mcp.example.com/mcp",
+    "headers": [
+      { "name": "Authorization", "value": "Bearer YOUR_TOKEN" },
+      { "name": "X-API-Key", "value": "YOUR_API_KEY" }
+    ]
+  }
+]

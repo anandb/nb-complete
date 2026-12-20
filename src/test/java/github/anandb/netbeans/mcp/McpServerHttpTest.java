@@ -13,10 +13,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * End-to-end tests of the embedded MCP server over real HTTP (Jetty on a
@@ -191,70 +195,51 @@ class McpServerHttpTest {
 
     // ---- token auth ---------------------------------------------------------
 
-    @Test
-    void bearerModeRejectsMissingHeader() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = postJson("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
-
-        assertEquals(403, resp.statusCode());
-        assertTrue(resp.body().contains("Unauthorized"), resp.body());
+    private record AuthCase(String name, McpAuthMode mode, String header, boolean query,
+            int expectedStatus) {
     }
 
-    @Test
-    void bearerModeRejectsWrongToken() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = postWithAuthorization(
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "Bearer nope");
-
-        assertEquals(403, resp.statusCode());
-        assertTrue(resp.body().contains("Unauthorized"), resp.body());
+    static Stream<Arguments> authCases() {
+        return Stream.of(
+                Arguments.of(new AuthCase("bearer accepts header", McpAuthMode.BEARER,
+                        "Bearer %s", false, 200)),
+                Arguments.of(new AuthCase("bearer scheme is case-insensitive", McpAuthMode.BEARER,
+                        "bearer %s", false, 200)),
+                Arguments.of(new AuthCase("bearer allows whitespace and tabs", McpAuthMode.BEARER,
+                        "  Bearer\t%s", false, 200)),
+                Arguments.of(new AuthCase("bearer rejects missing header", McpAuthMode.BEARER,
+                        null, false, 403)),
+                Arguments.of(new AuthCase("bearer rejects wrong token", McpAuthMode.BEARER,
+                        "Bearer nope", false, 403)),
+                Arguments.of(new AuthCase("bearer rejects query token", McpAuthMode.BEARER,
+                        null, true, 403)),
+                Arguments.of(new AuthCase("query accepts valid token", McpAuthMode.QUERY,
+                        null, true, 200)),
+                Arguments.of(new AuthCase("query rejects bearer header", McpAuthMode.QUERY,
+                        "Bearer %s", false, 403)),
+                Arguments.of(new AuthCase("none accepts no credentials", McpAuthMode.NONE,
+                        null, false, 200)));
     }
 
-    @Test
-    void bearerModeRejectsQueryToken() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = post(server.getUrl() + "?token=" + server.getAuthToken(),
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
-
-        assertEquals(403, resp.statusCode(), "Bearer mode must not accept the query form");
-    }
-
-    @Test
-    void bearerModeAcceptsValidHeader() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = postWithAuthorization(
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
-                "Bearer " + server.getAuthToken());
-
-        assertEquals(200, resp.statusCode());
-        JsonNode root = MAPPER.readTree(resp.body());
-        assertTrue(root.get("result").isObject());
-    }
-
-    @Test
-    void bearerSchemeIsCaseInsensitive() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = postWithAuthorization(
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
-                "bearer " + server.getAuthToken());
-
-        assertEquals(200, resp.statusCode());
-    }
-
-    @Test
-    void bearerHeaderAllowsLeadingWhitespaceAndTabs() throws Exception {
-        server.setAuthMode(McpAuthMode.BEARER);
-
-        HttpResponse<String> resp = postWithAuthorization(
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
-                "  Bearer\t" + server.getAuthToken());
-
-        assertEquals(200, resp.statusCode());
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("authCases")
+    void authMatrix(AuthCase testCase) throws Exception {
+        server.setAuthMode(testCase.mode());
+        String url = testCase.query()
+                ? server.getUrl() + "?token=" + server.getAuthToken()
+                : server.getUrl();
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
+        HttpResponse<String> resp;
+        if (testCase.header() == null) {
+            resp = post(url, body);
+        } else {
+            String header = testCase.header().formatted(server.getAuthToken());
+            resp = postWithAuthorization(url, body, header);
+        }
+        assertEquals(testCase.expectedStatus(), resp.statusCode(), testCase.name());
+        if (testCase.expectedStatus() == 403) {
+            assertTrue(resp.body().contains("Unauthorized"), resp.body());
+        }
     }
 
     @Test
@@ -262,47 +247,18 @@ class McpServerHttpTest {
         McpServer fresh = new McpServer(0);
         try {
             fresh.start();
-
             HttpResponse<String> resp = post(fresh.getUrl(),
                     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
-
             assertEquals(403, resp.statusCode(), "an unconfigured server must fail closed");
         } finally {
             fresh.stop();
         }
     }
 
-    @Test
-    void queryModeAcceptsValidQueryToken() throws Exception {
-        server.setAuthMode(McpAuthMode.QUERY);
-
-        HttpResponse<String> resp = post(server.getUrl() + "?token=" + server.getAuthToken(),
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
-
-        assertEquals(200, resp.statusCode());
-    }
-
-    @Test
-    void queryModeRejectsBearerHeader() throws Exception {
-        server.setAuthMode(McpAuthMode.QUERY);
-
-        HttpResponse<String> resp = postWithAuthorization(
-                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
-                "Bearer " + server.getAuthToken());
-
-        assertEquals(403, resp.statusCode(), "query mode must not accept the header form");
-    }
-
-    @Test
-    void noneModeAcceptsRequestsWithoutCredentials() throws Exception {
-        server.setAuthMode(McpAuthMode.NONE);
-
-        assertEquals(200, postJson("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}").statusCode());
-    }
-
-    private HttpResponse<String> postWithAuthorization(String body, String authorization) throws Exception {
+    private HttpResponse<String> postWithAuthorization(String url, String body,
+            String authorization) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(server.getUrl()))
+                .uri(URI.create(url))
                 .header("Content-Type", "application/json")
                 .header("Authorization", authorization)
                 .POST(HttpRequest.BodyPublishers.ofString(body))

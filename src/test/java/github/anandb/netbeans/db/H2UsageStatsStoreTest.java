@@ -105,6 +105,13 @@ class H2UsageStatsStoreTest {
         }
     }
 
+    private void insertModel(String harnessId, int position, String modelId, String name,
+            long lastSeen) throws SQLException {
+        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
+                + " VALUES ('" + harnessId + "', " + position + ", '" + modelId + "', '" + name
+                + "', NULL, " + lastSeen + ")");
+    }
+
     @Test
     void toolCallRowsCountEveryExecutionAndScopeByProject() {
         Attribution a = att("s1", "omp", "m1", "/proj/a");
@@ -1356,10 +1363,8 @@ class H2UsageStatsStoreTest {
         store.load();
         long stale = NOW - 2 * HOUR;
         long fresh = NOW - HOUR / 2;
-        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
-                + " VALUES ('omp', 0, 'old', 'Old', NULL, " + stale + ")");
-        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
-                + " VALUES ('omp', 1, 'keep', 'Keep', NULL, " + fresh + ")");
+        insertModel("omp", 0, "old", "Old", stale);
+        insertModel("omp", 1, "keep", "Keep", fresh);
         store.load();
         assertEquals(2, store.getModels("omp").size());
 
@@ -1379,10 +1384,8 @@ class H2UsageStatsStoreTest {
     void loadingAfterALongBreakKeepsModelsUntilTheHarnessReportsAgain() throws SQLException {
         store.load();
         long longAgo = NOW - 10 * DAY;
-        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
-                + " VALUES ('omp', 0, 'a', 'A', NULL, " + longAgo + ")");
-        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
-                + " VALUES ('omp', 1, 'b', 'B', NULL, " + longAgo + ")");
+        insertModel("omp", 0, "a", "A", longAgo);
+        insertModel("omp", 1, "b", "B", longAgo);
         store.load();
 
         assertEquals(2, store.getModels("omp").size(),
@@ -1394,8 +1397,7 @@ class H2UsageStatsStoreTest {
     @Test
     void anotherHarnesssReportDoesNotPruneThisHarnesssModels() throws SQLException {
         store.load();
-        execute("INSERT INTO harness_model (harness_id, position, model_id, name, description, last_seen)"
-                + " VALUES ('omp', 0, 'a', 'A', NULL, " + (NOW - 10 * DAY) + ")");
+        insertModel("omp", 0, "a", "A", NOW - 10 * DAY);
         store.load();
 
         store.updateModels("other", List.of(new AvailableModel("x", "X", null)), NOW);

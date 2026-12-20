@@ -133,27 +133,6 @@ SELECT DISTINCT model_id FROM {{table}} WHERE model_id LIKE '%:%'
 -- name: normalize_update_model_id
 UPDATE {{table}} SET model_id = ? WHERE model_id = ?
 
--- name: drop_capture_table
-DROP TABLE IF EXISTS {{table}}
-
--- name: alter_usage_update_cost
-ALTER TABLE usage_update ALTER COLUMN cost_amount NUMERIC(20,6)
-
--- name: add_harness_model_last_seen
-ALTER TABLE IF EXISTS harness_model ADD COLUMN IF NOT EXISTS last_seen BIGINT
-
--- name: backfill_harness_model_last_seen
-UPDATE harness_model SET last_seen = ? WHERE last_seen IS NULL
-
--- name: alter_harness_model_last_seen_not_null
-ALTER TABLE IF EXISTS harness_model ALTER COLUMN last_seen SET NOT NULL
-
--- name: add_tool_call_usage_duration
-ALTER TABLE IF EXISTS tool_call_usage ADD COLUMN IF NOT EXISTS duration_ms BIGINT DEFAULT 0 NOT NULL
-
--- name: add_tool_call_usage_status
-ALTER TABLE IF EXISTS tool_call_usage ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'ok' NOT NULL
-
 -- Per-tool totals over the window, most-called first: one row per tool_name, the
 -- sum of each execution's call_count, plus how many of them did not end OK.
 -- name: tool_totals

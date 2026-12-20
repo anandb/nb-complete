@@ -1,8 +1,8 @@
 -- BeanBot usage-stats schema (H2).
 --
 -- Every statement is idempotent, so the script runs on every open. The
--- SCHEMA_VERSION cursor in H2UsageStatsStore only gates *data* migrations
--- (ALTERs and backfills), which stay in Java because they are conditional code.
+-- SCHEMA_VERSION cursor in H2UsageStatsStore gates the per-version migration
+-- scripts (migration-vN.sql), which DbLifecycle runs when opening an older store.
 --
 -- `usage_meta` must stay first: it holds that cursor and is read immediately
 -- after this script runs.
