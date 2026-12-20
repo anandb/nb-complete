@@ -2,7 +2,6 @@ package github.anandb.netbeans.ui.assistant;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Color;
 import java.awt.FlowLayout;
@@ -41,16 +40,12 @@ import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JViewport;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 
 import org.apache.commons.lang3.StringUtils;
-import github.anandb.netbeans.support.TurnTokenCounter;
 
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
@@ -73,7 +68,6 @@ import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.ui.chat.MessageBubble;
-import github.anandb.netbeans.ui.chat.BubbleThemeApplier;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.ui.composer.AttachmentButton;
 import github.anandb.netbeans.ui.composer.AttachmentManager;
@@ -105,6 +99,7 @@ public class MiniAssistantDialog extends JDialog {
     private JPanel responsePane;
     private JScrollPane responseScrollPane;
     private JSplitPane splitPane;
+    private final MiniAssistantProgressHeader progressHeader;
 
     /** Applies chat scroll-speed changes to the open mini assistant without a reload. */
     private final PreferenceChangeListener scrollSpeedListener = evt -> {
@@ -112,14 +107,6 @@ public class MiniAssistantDialog extends JDialog {
             SwingUtilities.invokeLater(this::applyScrollSpeed);
         }
     };
-    private final JLabel tokenOverlay;
-    private final JProgressBar spinnerBar;
-    private Timer tokenTimer;
-
-    /** Transient attachment feedback ("attached", "too large", "max files") shown
-     *  in the token row's free center space; auto-hides after 1.5s. */
-    private JLabel miniStatusLabel;
-    private Timer statusResetTimer;
     private KeyEventDispatcher keyDispatcher;
 
     private static final Set<String> DISALLOWED_MINI_COMMANDS = Set.of(
@@ -159,8 +146,6 @@ public class MiniAssistantDialog extends JDialog {
     private boolean isAutoTrackingLatest = true;
     private String lastSentText;
     private boolean isProcessing;
-    private final TurnTokenCounter tokenCounter = new TurnTokenCounter();
-    private int maxTokenCountThisTurn;
     private String displayedMessageId;
     private String displayedText;
 
@@ -174,13 +159,6 @@ public class MiniAssistantDialog extends JDialog {
 
     /** Local streaming mirror of {@link #displayedSource}; null after finalization. */
     private MessageBubble miniBubble;
-
-    // Processing status components (elapsed time + spinner + stop button)
-    private final JLabel elapsedLabel;
-    private final JLabel spinnerLabel;
-    private final JButton stopBtn;
-    private Timer elapsedTimer;
-    private long processingStartTime;
 
     public static synchronized MiniAssistantDialog getInstance() {
         if (instance == null) {
@@ -304,83 +282,13 @@ public class MiniAssistantDialog extends JDialog {
         responseScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         PlatformBridge.prefStoreSafe().addChangeListener(scrollSpeedListener);
 
-        // Progress bar right at the top of the dialog
-        spinnerBar = new JProgressBar();
-        spinnerBar.setIndeterminate(true);
-        spinnerBar.setPreferredSize(new Dimension(Integer.MAX_VALUE, 3));
-        spinnerBar.setBorderPainted(false);
-        spinnerBar.setVisible(false);
-
-        // Token count overlay — permanently reserved top-right header space
-        tokenOverlay = new JLabel();
-        tokenOverlay.setOpaque(false);
-        tokenOverlay.setFont(ThemeManager.getMonospaceFont().deriveFont(10f));
-        tokenOverlay.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-        tokenOverlay.setVisible(true);
-        tokenOverlay.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        // Elapsed time label (e.g. "(23s)")
-        elapsedLabel = new JLabel();
-        elapsedLabel.setOpaque(false);
-        elapsedLabel.setFont(ThemeManager.getMonospaceFont().deriveFont(10f));
-        elapsedLabel.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 2));
-        elapsedLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
-        elapsedLabel.setVisible(false);
-        elapsedLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        // Spinner icon label
-        spinnerLabel = new JLabel();
-        spinnerLabel.setOpaque(false);
-        spinnerLabel.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-        spinnerLabel.setVisible(false);
-
-        // Stop button
-        stopBtn = new JButton();
-        stopBtn.setOpaque(false);
-        stopBtn.setBorderPainted(false);
-        stopBtn.setContentAreaFilled(false);
-        stopBtn.setFocusPainted(false);
-        stopBtn.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 4));
-        stopBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        stopBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_Stop"));
-        stopBtn.setIcon(ThemeManager.getIcon("stop.svg", 16));
-        stopBtn.setVisible(false);
-        stopBtn.addActionListener(e -> stopCurrentMessage());
-
-        // Status panel: spinner + elapsed + stop (right-aligned, next to tokens)
-        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-        statusPanel.setOpaque(false);
-        statusPanel.add(spinnerLabel);
-        statusPanel.add(elapsedLabel);
-        statusPanel.add(stopBtn);
-
-        // Attachment status label lives in the token row's free center space.
-        miniStatusLabel = new JLabel();
-        miniStatusLabel.setOpaque(false);
-        miniStatusLabel.setFont(ThemeManager.getMonospaceFont().deriveFont(10f));
-        miniStatusLabel.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 2));
-        miniStatusLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
-        miniStatusLabel.setHorizontalAlignment(SwingConstants.LEFT);
-        miniStatusLabel.setVisible(false);
-        statusResetTimer = new Timer(1500, e -> miniStatusLabel.setVisible(false));
-        statusResetTimer.setRepeats(false);
-
-        JPanel tokenRow = new JPanel(new BorderLayout());
-        tokenRow.setOpaque(false);
-        tokenRow.add(tokenOverlay, BorderLayout.WEST);
-        tokenRow.add(miniStatusLabel, BorderLayout.CENTER);
-        tokenRow.add(statusPanel, BorderLayout.EAST);
-
-        JPanel topHeader = new JPanel(new BorderLayout());
-        topHeader.setOpaque(false);
-        topHeader.add(spinnerBar, BorderLayout.NORTH);
-        topHeader.add(tokenRow, BorderLayout.SOUTH);
+        progressHeader = new MiniAssistantProgressHeader(this::stopCurrentMessage);
 
         // Wrapper so header floats above the scroll pane
         JPanel responseWrapper = new JPanel(new BorderLayout());
         responseWrapper.setOpaque(false);
         responseWrapper.add(responseScrollPane, BorderLayout.CENTER);
-        responseWrapper.add(topHeader, BorderLayout.NORTH);
+        responseWrapper.add(progressHeader, BorderLayout.NORTH);
 
         splitPane.setTopComponent(responseWrapper);
         splitPane.setDividerSize(2);
@@ -621,56 +529,40 @@ public class MiniAssistantDialog extends JDialog {
 
             @Override
             public void onAttachmentAdded(AttachedFile file) {
-                flashMiniStatus("STATUS_Attached", file.filename());
+                progressHeader.flashStatus("STATUS_Attached", file.filename());
             }
 
             @Override
             public void onError(String message) {
-                miniStatusLabel.setText(message);
-                miniStatusLabel.setVisible(true);
-                statusResetTimer.restart();
+                progressHeader.showStatus(message);
             }
 
             @Override
             public void onAttachmentLimitReached() {
-                flashMiniStatus("STATUS_MaxFiles", AttachmentManager.MAX_ATTACHMENTS);
+                progressHeader.flashStatus("STATUS_MaxFiles", AttachmentManager.MAX_ATTACHMENTS);
             }
 
             @Override
             public void onReferenceLimitReached() {
-                flashMiniStatus("STATUS_MaxReferences", AttachmentManager.MAX_REFERENCES);
+                progressHeader.flashStatus("STATUS_MaxReferences", AttachmentManager.MAX_REFERENCES);
             }
 
             @Override
             public void onAttachmentTooLarge() {
-                flashMiniStatus("STATUS_FileTooLarge");
+                progressHeader.flashStatus("STATUS_FileTooLarge");
             }
         };
-    }
-
-    /** Shows a transient attachment message in the token row; auto-hides. */
-    private void flashMiniStatus(String key, Object... args) {
-        miniStatusLabel.setText(NbBundle.getMessage(UIBundle.class, key, args));
-        miniStatusLabel.setVisible(true);
-        statusResetTimer.restart();
     }
 
     private void showSpinner() {
         isAutoTrackingLatest = true;
         currentBubbleIndex = -1;
-        tokenCounter.reset();
-        maxTokenCountThisTurn = 0;
         // A turn is starting (Enter/send here, or a message sent from the main panel): the
         // answer on screen belongs to the previous turn, so grey it out until a new one
         // arrives. It is un-greyed by displayBubble once the sidebar produces the next bubble.
         dimmedSource = displayedSource;
         responseHost.setDimmed(dimmedSource != null);
-        if (spinnerBar != null) {
-            spinnerBar.setVisible(true);
-        }
-        updateTokenOverlay();
-        startTokenPolling();
-        startElapsedTimer();
+        progressHeader.startTurn(isProcessing);
     }
 
     /** Stops the currently processing message via ProcessControl. */
@@ -679,92 +571,6 @@ public class MiniAssistantDialog extends JDialog {
         if (tc != null) {
             tc.stopMessage();
         }
-    }
-
-    /** Starts the elapsed-time timer and shows spinner + stop button. */
-    private void startElapsedTimer() {
-        processingStartTime = System.currentTimeMillis();
-        spinnerLabel.setIcon(ThemeManager.getIcon("spinner.svg", 16));
-        spinnerLabel.setVisible(true);
-        elapsedLabel.setText("(0s)");
-        elapsedLabel.setVisible(true);
-        stopBtn.setVisible(true);
-        if (elapsedTimer != null) {
-            elapsedTimer.stop();
-        }
-        elapsedTimer = new Timer(1000, e -> {
-            long elapsed = System.currentTimeMillis() - processingStartTime;
-            elapsedLabel.setText("(" + BubbleThemeApplier.formatElapsed(elapsed) + ")");
-        });
-        elapsedTimer.start();
-    }
-
-    /** Stops the elapsed-time timer and hides spinner + stop button. */
-    private void stopElapsedTimer() {
-        if (elapsedTimer != null) {
-            elapsedTimer.stop();
-            elapsedTimer = null;
-        }
-        spinnerLabel.setVisible(false);
-        spinnerLabel.setIcon(null);
-        elapsedLabel.setVisible(false);
-        stopBtn.setVisible(false);
-    }
-
-    private void setTokenOverlayVisible(boolean active, String text) {
-        if (active && text != null && !text.isEmpty()) {
-            if (!text.equals(tokenOverlay.getText())) {
-                tokenOverlay.setText(text);
-            }
-            applyTokenOverlayColors(true);
-        } else {
-            tokenOverlay.setText("");
-            applyTokenOverlayColors(false);
-        }
-    }
-
-    private void applyTokenOverlayColors(boolean active) {
-        ColorTheme theme = ThemeManager.getCurrentTheme();
-        if (!active) {
-            tokenOverlay.setOpaque(false);
-            tokenOverlay.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-            return;
-        }
-        tokenOverlay.setOpaque(true);
-        tokenOverlay.setBackground(theme.sunkenBackground());
-        tokenOverlay.setForeground(theme.foreground());
-        tokenOverlay.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(theme.bubbleBorder()),
-            BorderFactory.createEmptyBorder(2, 6, 2, 6)
-        ));
-    }
-
-    private void updateTokenOverlay() {
-        int count = tokenCounter.count();
-        if (count > maxTokenCountThisTurn) {
-            maxTokenCountThisTurn = count;
-        }
-        int displayCount = Math.max(count, maxTokenCountThisTurn);
-        if (displayCount > 0) {
-            setTokenOverlayVisible(true, displayCount + " tokens received");
-        } else if (!isProcessing) {
-            setTokenOverlayVisible(false, null);
-        }
-    }
-
-    private void startTokenPolling() {
-        stopTokenPolling();
-        tokenTimer = new Timer(500, e -> updateTokenOverlay());
-        tokenTimer.start();
-    }
-
-    private void stopTokenPolling() {
-        if (tokenTimer != null) {
-            tokenTimer.stop();
-            tokenTimer = null;
-        }
-        maxTokenCountThisTurn = 0;
-        setTokenOverlayVisible(false, null);
     }
 
     void navigateAssistantBubble(int direction) {
@@ -871,17 +677,11 @@ public class MiniAssistantDialog extends JDialog {
             }
             this.isProcessing = processing;
             if (processing) {
-                tokenCounter.reset();
-                maxTokenCountThisTurn = 0;
                 displayedMessageId = null;
                 displayedText = null;
                 showSpinner();
             } else {
-                stopTokenPolling();
-                stopElapsedTimer();
-                if (spinnerBar != null) {
-                    spinnerBar.setVisible(false);
-                }
+                progressHeader.stopTurn();
                 // The turn is over: nothing supersedes the old answer any more, so un-grey it
                 // (a response that did arrive has already replaced it undimmed).
                 dimmedSource = null;
@@ -944,8 +744,7 @@ public class MiniAssistantDialog extends JDialog {
             }
         }
         SwingUtilities.invokeLater(() -> {
-            tokenCounter.add(msg);
-            updateTokenOverlay();
+            progressHeader.addToken(msg);
             if (isAutoTrackingLatest && isVisible()) {
                 syncLatestBubble();
             }
@@ -1076,11 +875,7 @@ public class MiniAssistantDialog extends JDialog {
         if (isVisible()) {
             saveBounds();
         }
-        stopElapsedTimer();
-        stopTokenPolling();
-        if (statusResetTimer != null) {
-            statusResetTimer.stop();
-        }
+        progressHeader.stopTimers();
         // Release the permission strip's animation timers explicitly; disposal removes the
         // component tree, but the timers hold this dialog's panel through their listeners.
         miniPermissionPanel.stopWobble();
@@ -1134,24 +929,7 @@ public class MiniAssistantDialog extends JDialog {
 
         Font f = ThemeManager.getFont();
         inputArea.setFont(f);
-
-        applyTokenOverlayColors(isProcessing && maxTokenCountThisTurn > 0);
-
-        // Update elapsed label color for current theme
-        if (elapsedLabel != null) {
-            elapsedLabel.setForeground(theme.mutedForeground());
-        }
-        if (miniStatusLabel != null) {
-            miniStatusLabel.setForeground(theme.mutedForeground());
-        }
-        // Update stop button icon for dark/light theme
-        if (stopBtn != null && stopBtn.isVisible()) {
-            stopBtn.setIcon(ThemeManager.getIcon("stop.svg", 16));
-        }
-        // Update spinner icon for dark/light theme
-        if (spinnerLabel != null && spinnerLabel.isVisible()) {
-            spinnerLabel.setIcon(ThemeManager.getIcon("spinner.svg", 16));
-        }
+        progressHeader.applyTheme(isProcessing);
 
         SwingUtilities.updateComponentTreeUI(this);
     }
