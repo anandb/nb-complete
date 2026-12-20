@@ -6,7 +6,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -14,11 +13,8 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Taskbar;
 import java.awt.Toolkit;
 import java.awt.Window;
-import java.io.File;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
@@ -29,8 +25,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -43,7 +37,6 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.support.WobbleAnimator;
-import github.anandb.netbeans.support.XmlUtils;
 import org.openide.util.NbBundle;
 import org.openide.windows.WindowManager;
 import github.anandb.netbeans.ui.UIBundle;
@@ -401,7 +394,7 @@ public final class PermissionRequestPanel extends JPanel {
             boolean isExecute = toolCall.has("kind") && "execute".equals(toolCall.get("kind").asText());
             if (isExecute) {
                 // No file I/O needed — safe to build on EDT
-                buildExecuteContext(toolCall);
+                PermissionContentBlocks.buildExecuteContext(contentBlocks, toolCall);
                 contentBody.revalidate();
                 contentScroll.revalidate();
             } else {
@@ -499,7 +492,7 @@ public final class PermissionRequestPanel extends JPanel {
                 if (!requestActive || pendingResponse != responseFuture) return;
                 currentFileChanges = expanded;
                 if (!expanded.isEmpty()) {
-                    populateFileListUI(expanded);
+                    PermissionContentBlocks.populateFileListUI(contentBlocks, expanded);
                 }
                 // Rebuild buttons to show/hide Show Diff button now that
                 // currentFileChanges is populated
@@ -515,7 +508,7 @@ public final class PermissionRequestPanel extends JPanel {
                 LOG.warn("Failed to load content blocks for diff viewer", ex);
                 SwingUtilities.invokeLater(() -> {
                     if (!requestActive || pendingResponse != responseFuture) return;
-                    showUnparseableDiffMessage();
+                    PermissionContentBlocks.showUnparseableDiffMessage(contentBlocks);
                     contentBody.revalidate();
                     contentScroll.revalidate();
                 });
@@ -676,150 +669,6 @@ public final class PermissionRequestPanel extends JPanel {
         return btn;
     }
 
-    /**
-     * Runs on EDT. Builds the file-list UI rows from the pre-computed
-     * FileChange list produced by {@link PermissionDiffLoader}.
-     */
-    private void populateFileListUI(List<FileChange> expanded) {
-        // Count occurrences per file path to detect duplicates
-        Map<String, Integer> pathCount = new HashMap<>();
-        for (FileChange fc : expanded) {
-            pathCount.merge(fc.filePath(), 1, Integer::sum);
-        }
-
-        ColorTheme theme = ThemeManager.getCurrentTheme();
-        Font monoFont = ThemeManager.getPermissionMonospaceFont();
-
-        // Track per-file hunk index
-        Map<String, Integer> hunkIndex = new HashMap<>();
-
-        for (int i = 0; i < expanded.size(); i++) {
-            FileChange fc = expanded.get(i);
-            if (i > 0) contentBlocks.add(Box.createVerticalStrut(4));
-
-            JPanel row = new JPanel(new BorderLayout(4, 0));
-            row.setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
-            row.setOpaque(false);
-
-            String dispPath = displayPath(fc.filePath());
-            String name = new File(fc.filePath()).getName();
-            int count = pathCount.getOrDefault(fc.filePath(), 1);
-            if (count > 1) {
-                int n = hunkIndex.merge(fc.filePath(), 1, Integer::sum);
-                name = name + " (H" + n + ")";
-            }
-
-            // Show filename prominently, parent path greyed out
-            JLabel nameLabel = new JLabel();
-            nameLabel.setIcon(ThemeManager.getIcon("file.svg", 14));
-            nameLabel.setIconTextGap(6);
-            nameLabel.setToolTipText(fc.filePath());
-
-            String parent = dispPath.substring(0, Math.max(0, dispPath.length() - new File(fc.filePath()).getName().length()));
-            String fnameHex = Integer.toHexString(theme.permissionFilename().getRGB() & 0xFFFFFF);
-            String pathHex = Integer.toHexString(theme.permissionPath().getRGB() & 0xFFFFFF);
-            if (!parent.isEmpty() && !parent.equals(new File(fc.filePath()).getName())) {
-                nameLabel.setText("<html><font color='#" + fnameHex
-                        + "'><b>" + XmlUtils.escapeHtml(name) + "</b></font> <font color='#"
-                        + pathHex + "'>" + XmlUtils.escapeHtml(parent) + "</font></html>");
-            } else {
-                nameLabel.setText("<html><font color='#" + fnameHex
-                        + "'><b>" + XmlUtils.escapeHtml(name) + "</b></font></html>");
-            }
-
-            String statusStr = "(" + fc.status() + ")";
-            JLabel statusLabel = new JLabel(statusStr);
-            statusLabel.setFont(monoFont);
-            statusLabel.setForeground(statusColor(fc.status()));
-
-            row.add(nameLabel, BorderLayout.CENTER);
-            row.add(statusLabel, BorderLayout.EAST);
-            contentBlocks.add(row);
-        }
-    }
-
-    private void showUnparseableDiffMessage() {
-        JLabel msgLabel = new JLabel(
-                NbBundle.getMessage(UIBundle.class, "MSG_UnparseableDiffPreview"));
-        msgLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        row.setOpaque(false);
-        row.add(msgLabel);
-        contentBlocks.add(row);
-    }
-
-
-
-    /** Builds context for execute (bash) tool calls: shows command + workdir. */
-    private void buildExecuteContext(JsonNode toolCall) {
-        ColorTheme theme = ThemeManager.getCurrentTheme();
-        Font monoFont = ThemeManager.getPermissionMonospaceFont();
-        String command = null;
-        String workdir = null;
-
-        // Extract from rawInput (ACP permission format)
-        if (toolCall.has("rawInput") && toolCall.get("rawInput").isObject()) {
-            JsonNode rawInput = toolCall.get("rawInput");
-            if (rawInput.has("command")) command = rawInput.get("command").asText();
-            if (rawInput.has("workdir")) workdir = rawInput.get("workdir").asText();
-        }
-        // Fallback to args
-        if (command == null && (toolCall.has("args") || toolCall.has("arguments"))) {
-            JsonNode args = toolCall.has("args") ? toolCall.get("args") : toolCall.get("arguments");
-            if (args.has("command")) command = args.get("command").asText();
-            if (args.has("workdir")) workdir = args.get("workdir").asText();
-        }
-
-        if (command == null) return;
-
-        // Command row
-        JPanel cmdRow = new JPanel(new BorderLayout(4, 0));
-        cmdRow.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
-        cmdRow.setOpaque(false);
-        JLabel cmdIcon = new JLabel(ThemeManager.getIcon("tool.svg", 14));
-        cmdIcon.setVerticalAlignment(SwingConstants.TOP);
-
-        JTextArea cmdText = new JTextArea(command);
-        cmdText.setEditable(false);
-        cmdText.setLineWrap(true);
-        cmdText.setWrapStyleWord(true);
-        cmdText.setFont(monoFont);
-        cmdText.setForeground(theme.permissionFilename());
-        cmdText.setOpaque(false);
-        cmdText.setBackground(new Color(0, 0, 0, 0));
-        cmdText.setBorder(null);
-        cmdText.setToolTipText(command);
-
-        cmdRow.add(cmdIcon, BorderLayout.WEST);
-        cmdRow.add(cmdText, BorderLayout.CENTER);
-        contentBlocks.add(cmdRow);
-
-        // Workdir row (if available)
-        if (workdir != null && !workdir.isEmpty()) {
-            JPanel wdRow = new JPanel(new BorderLayout(4, 0));
-            wdRow.setOpaque(false);
-            // Indent with empty label of icon width
-            JLabel wdIcon = new JLabel(ThemeManager.getIcon("file.svg", 14));
-            wdIcon.setVerticalAlignment(SwingConstants.TOP);
-
-            String dispWd = displayPath(workdir);
-            JTextArea wdText = new JTextArea(dispWd);
-            wdText.setEditable(false);
-            wdText.setLineWrap(true);
-            wdText.setWrapStyleWord(true);
-            wdText.setFont(monoFont);
-            wdText.setForeground(theme.permissionPath());
-            wdText.setOpaque(false);
-            wdText.setBackground(new Color(0, 0, 0, 0));
-            wdText.setBorder(null);
-            wdText.setToolTipText(workdir);
-
-            wdRow.add(wdIcon, BorderLayout.WEST);
-            wdRow.add(wdText, BorderLayout.CENTER);
-            contentBlocks.add(wdRow);
-        }
-    }
-
     /** Strips the session working directory prefix from a file path for display. */
     static String displayPath(String filePath) {
         return PermissionDiffLoader.displayPath(filePath);
@@ -847,14 +696,6 @@ public final class PermissionRequestPanel extends JPanel {
         } catch (Exception ex) {
             // Silently ignore — taskbar flash is best-effort
         }
-    }
-
-    private static Color statusColor(char status) {
-        return switch (status) {
-            case 'A' -> new Color(0x28a745);
-            case 'D' -> new Color(0xd73a49);
-            default -> new Color(0x0366d6);
-        };
     }
 
     /** Opens a TopComponent with file list + side-by-side diff (delegates to StashDiffAction). */
