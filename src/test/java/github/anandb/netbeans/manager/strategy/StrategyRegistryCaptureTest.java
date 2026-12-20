@@ -17,8 +17,6 @@ import github.anandb.netbeans.model.UsageRecords.GroupTotals;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.HarnessCatalog;
-import github.anandb.netbeans.model.Session;
-import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.model.UsageRecords.MessageEvent;
@@ -133,7 +131,8 @@ class StrategyRegistryCaptureTest {
         // lookup() calls we can stub per-class.
         lookupMock.when(Lookup::getDefault).thenReturn(lookupInstance);
         when(lookupInstance.lookup(UsageStatsStore.class)).thenReturn(store);
-        when(lookupInstance.lookup(SessionQuery.class)).thenReturn(streamingSessionQuery());
+        SessionQuery sessionQuery = streamingSessionQuery();
+        when(lookupInstance.lookup(SessionQuery.class)).thenReturn(sessionQuery);
     }
 
     @AfterEach
@@ -144,35 +143,21 @@ class StrategyRegistryCaptureTest {
     }
 
     private static SessionQuery streamingSessionQuery() {
-        return new SessionQuery() {
-            @Override public String getCurrentSessionId() { return "ses_capture"; }
+        return sessionQuery(SessionState.STREAMING);
+    }
 
-            @Override public String getCurrentSessionDirectory() { return "/proj/a"; }
-
-            @Override public SessionState getCurrentState() { return SessionState.STREAMING; }
-
-            @Override public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String sessionId, String cwd) {
-                return CompletableFuture.completedFuture(List.of());
-            }
-
-            @Override public String getCustomTitle(String sessionId, String defaultTitle) { return defaultTitle; }
-
-            @Override public String getSessionTitle(String sessionId) { return sessionId; }
-
-            @Override public boolean isDescendantOfCurrent(String sessionId) { return false; }
-
-            @Override public boolean isHidden(String sessionId) { return false; }
-
-            @Override public String getContextUsage(String sessionId) { return null; }
-
-            @Override public Session getSession(String sessionId) { return null; }
-
-            @Override public String getHarnessId() { return "pi"; }
-
-            @Override public String getSessionModelId(String sessionId) { return "m1"; }
-
-            @Override public String getSessionDirectory(String sessionId) { return "/proj/a"; }
-        };
+    private static SessionQuery sessionQuery(SessionState state) {
+        SessionQuery query = mock(SessionQuery.class);
+        when(query.getCurrentSessionId()).thenReturn("ses_capture");
+        when(query.getCurrentSessionDirectory()).thenReturn("/proj/a");
+        when(query.getCurrentState()).thenReturn(state);
+        when(query.loadSessionFromServer(any(), any())).thenReturn(CompletableFuture.completedFuture(List.of()));
+        when(query.getCustomTitle(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        when(query.getSessionTitle(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(query.getHarnessId()).thenReturn("pi");
+        when(query.getSessionModelId(any())).thenReturn("m1");
+        when(query.getSessionDirectory(any())).thenReturn("/proj/a");
+        return query;
     }
 
     private static UIHandler noopHandler() {
@@ -207,9 +192,8 @@ class StrategyRegistryCaptureTest {
                 .put("elapsedMs", elapsedMs)
                 .put("timeToFirstTokenMs", 120)
                 .put("isCompaction", false));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.message_usage,
-                null, null, messageId, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, usage);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.message_usage).messageId(messageId).usage(usage).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("ses_capture", data));
     }
 
@@ -218,18 +202,16 @@ class StrategyRegistryCaptureTest {
         JsonNode cost = amount != null
                 ? toJsonNode(obj("amount", amount).put("currency", "USD"))
                 : null;
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.usage_update,
-                null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, used, size, null, null, cost, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.usage_update).used(used).size(size).cost(cost).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("ses_capture", data));
     }
 
     /** Builds an agent_message_chunk with the given streaming message id. */
     private static SessionUpdate assistantChunk(String sessionId, String messageId) {
         JsonNode content = toJsonNode(obj("type", "text").put("text", "t"));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_message_chunk,
-                null, null, messageId, content, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.agent_message_chunk).messageId(messageId).content(content).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params(sessionId, data));
     }
 
@@ -241,9 +223,8 @@ class StrategyRegistryCaptureTest {
     /** An agent chunk carrying the goose {@code _meta} the harness attaches to messages. */
     private static SessionUpdate assistantChunkWithMeta(String messageId, JsonNode meta) {
         JsonNode content = toJsonNode(obj("type", "text").put("text", "t"));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_message_chunk,
-                null, null, messageId, content, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.agent_message_chunk).messageId(messageId).content(content).meta(meta).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("ses_capture", data));
     }
 
@@ -322,8 +303,8 @@ class StrategyRegistryCaptureTest {
 
     @Test
     void replayedMessageUsageIsNotCapturedWhileLoading() {
-        when(lookupInstance.lookup(SessionQuery.class))
-                .thenReturn(streamingSessionQueryWithState(SessionState.LOADING));
+        SessionQuery loadingQuery = streamingSessionQueryWithState(SessionState.LOADING);
+        when(lookupInstance.lookup(SessionQuery.class)).thenReturn(loadingQuery);
 
         registry().handle(messageUsage("loading-1", 10, 20, 30, 5, 0.002, 900), noopHandler());
 
@@ -344,8 +325,8 @@ class StrategyRegistryCaptureTest {
 
     @Test
     void replayedHistoryIsNotCaptured() {
-        when(lookupInstance.lookup(SessionQuery.class))
-                .thenReturn(streamingSessionQueryWithState(SessionState.LOADING));
+        SessionQuery loadingQuery = streamingSessionQueryWithState(SessionState.LOADING);
+        when(lookupInstance.lookup(SessionQuery.class)).thenReturn(loadingQuery);
 
         registry().handle(usageUpdate(1, 10, 0.5), noopHandler());
         registry().handle(assistantChunk("m-1"), noopHandler());
@@ -395,9 +376,8 @@ class StrategyRegistryCaptureTest {
     /** Builds the user_message_chunk goose replays for a steer, carrying the steer's id. */
     private static SessionUpdate userChunk(String messageId, String text) {
         JsonNode content = toJsonNode(obj("type", "text").put("text", text));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.user_message_chunk,
-                null, null, messageId, content, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.user_message_chunk).messageId(messageId).content(content).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("ses_capture", data));
     }
 
@@ -490,42 +470,12 @@ class StrategyRegistryCaptureTest {
     /** Builds an agent_thought_chunk with the given text. */
     private static SessionUpdate thoughtChunk(String text) {
         JsonNode content = toJsonNode(obj("type", "text").put("text", text));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.agent_thought_chunk,
-                null, null, null, content, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.agent_thought_chunk).content(content).build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("ses_capture", data));
     }
 
     private static SessionQuery streamingSessionQueryWithState(SessionState state) {
-        SessionQuery base = streamingSessionQuery();
-        return new SessionQuery() {
-            @Override public String getCurrentSessionId() { return base.getCurrentSessionId(); }
-
-            @Override public String getCurrentSessionDirectory() { return base.getCurrentSessionDirectory(); }
-
-            @Override public SessionState getCurrentState() { return state; }
-
-            @Override public CompletableFuture<List<SessionConfigOption>> loadSessionFromServer(String id, String cwd) {
-                return base.loadSessionFromServer(id, cwd);
-            }
-
-            @Override public String getCustomTitle(String sessionId, String defaultTitle) { return base.getCustomTitle(sessionId, defaultTitle); }
-
-            @Override public String getSessionTitle(String sessionId) { return base.getSessionTitle(sessionId); }
-
-            @Override public boolean isDescendantOfCurrent(String sessionId) { return base.isDescendantOfCurrent(sessionId); }
-
-            @Override public boolean isHidden(String sessionId) { return base.isHidden(sessionId); }
-
-            @Override public String getContextUsage(String sessionId) { return base.getContextUsage(sessionId); }
-
-            @Override public Session getSession(String sessionId) { return base.getSession(sessionId); }
-
-            @Override public String getHarnessId() { return base.getHarnessId(); }
-
-            @Override public String getSessionModelId(String sessionId) { return base.getSessionModelId(sessionId); }
-
-            @Override public String getSessionDirectory(String sessionId) { return base.getSessionDirectory(sessionId); }
-        };
+        return sessionQuery(state);
     }
 }

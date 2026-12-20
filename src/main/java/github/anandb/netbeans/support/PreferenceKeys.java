@@ -176,4 +176,11 @@ public final class PreferenceKeys {
 
     /** Comma-separated executable names {@code run_command} may never invoke. */
     public static final String RUN_COMMAND_DENYLIST = "runCommand.denylist";
+
+    /**
+     * Path locating the ACP wire-protocol log (see {@code WireLogger}): only its directory
+     * is used. Empty (the default) falls through to the {@code ACP_WIRE_LOG} system property,
+     * then the {@code ACP_WIRE_LOG} environment variable; empty everywhere disables logging.
+     */
+    public static final String WIRE_LOG_PATH = "developer.wireLogPath";
 }

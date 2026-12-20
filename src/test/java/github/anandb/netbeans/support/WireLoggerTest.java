@@ -76,6 +76,42 @@ class WireLoggerTest {
         assertTrue(Files.exists(tmp.resolve("wire_" + today() + "-unknown.log")));
     }
 
+    @Test
+    void wireLogSettingWinsOverSystemProperty() {
+        String previousProperty = System.getProperty("ACP_WIRE_LOG");
+        String previousSetting = PluginSettings.getWireLogPath();
+        try {
+            System.setProperty("ACP_WIRE_LOG", tmp.resolve("property.log").toString());
+            PluginSettings.setWireLogPath(tmp.toString());
+            assertEquals(tmp, WireLogger.logDirectory());
+        } finally {
+            PluginSettings.setWireLogPath(previousSetting);
+            restoreProperty(previousProperty);
+        }
+    }
+
+    @Test
+    void systemPropertyIsUsedWhenSettingIsBlank() {
+        String previousProperty = System.getProperty("ACP_WIRE_LOG");
+        String previousSetting = PluginSettings.getWireLogPath();
+        try {
+            PluginSettings.setWireLogPath("");
+            System.setProperty("ACP_WIRE_LOG", tmp.resolve("wire.log").toString());
+            assertEquals(tmp, WireLogger.logDirectory());
+        } finally {
+            PluginSettings.setWireLogPath(previousSetting);
+            restoreProperty(previousProperty);
+        }
+    }
+
+    private static void restoreProperty(String value) {
+        if (value == null) {
+            System.clearProperty("ACP_WIRE_LOG");
+        } else {
+            System.setProperty("ACP_WIRE_LOG", value);
+        }
+    }
+
     private static String today() {
         return LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
     }

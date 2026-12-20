@@ -5,15 +5,21 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.io.File;
 
+import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
+import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 
 import org.netbeans.api.editor.mimelookup.MimeLookup;
@@ -46,6 +52,7 @@ final class GeneralSettingsPanel {
     private JButton runCommandPolicyButton;
     private JCheckBox projectSwitchRestartCheckbox;
     private JCheckBox autoBackupChangesCheckbox;
+    private JTextField wireLogPathField;
     private String runCommandAllowlist = "";
     private String runCommandDenylist = "";
     private boolean loadedMcpServerEnabled;
@@ -146,7 +153,61 @@ final class GeneralSettingsPanel {
         Dimension whitelistSize = runCommandPolicyButton.getPreferredSize();
         runCommandPolicyButton.setPreferredSize(
                 new Dimension(rightColumnWidth, whitelistSize.height));
-        return systemPanel;
+
+        JPanel page = new JPanel();
+        page.setOpaque(false);
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.add(systemPanel);
+        page.add(buildDeveloperPanel());
+        return page;
+    }
+
+    private JPanel buildDeveloperPanel() {
+        JPanel developerPanel = OptionsUiSupport.createSectionPanel("LBL_DeveloperHeader");
+        developerPanel.setLayout(new GridBagLayout());
+
+        JLabel wireLogLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_WireLogPath"),
+                OptionsUiSupport.tooltip("TT_WireLogPath"));
+        developerPanel.add(wireLogLabel, UIUtils.createGbc(0, 0, 0.0, 0, GridBagConstraints.NONE,
+                GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
+
+        wireLogPathField = new JTextField(18);
+        wireLogLabel.setLabelFor(wireLogPathField);
+        wireLogPathField.setToolTipText(OptionsUiSupport.tooltip("TT_WireLogPath"));
+        wireLogPathField.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyReleased(KeyEvent evt) {
+                onChange.run();
+            }
+        });
+        developerPanel.add(wireLogPathField, UIUtils.createGbc(1, 0, 1.0, 0, GridBagConstraints.HORIZONTAL,
+                GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
+
+        JButton wireLogBrowseButton = new JButton();
+        wireLogBrowseButton.setText(NbBundle.getMessage(UIBundle.class, "BTN_Browse"));
+        wireLogBrowseButton.setToolTipText(OptionsUiSupport.tooltip("TT_WireLogPath"));
+        wireLogBrowseButton.addActionListener(evt -> wireLogBrowseButtonActionPerformed());
+        developerPanel.add(wireLogBrowseButton, UIUtils.createGbc(2, 0, 0.0, 0,
+                GridBagConstraints.NONE, GridBagConstraints.WEST, new Insets(0, 0, 5, 0)));
+        return developerPanel;
+    }
+
+    private void wireLogBrowseButtonActionPerformed() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_SelectWireLogDirectory"));
+        String currentPath = wireLogPathField.getText().trim();
+        if (!currentPath.isEmpty()) {
+            File currentDir = new File(currentPath);
+            if (currentDir.isDirectory()) {
+                chooser.setCurrentDirectory(currentDir);
+            }
+        }
+        if (chooser.showOpenDialog(generalPage) == JFileChooser.APPROVE_OPTION) {
+            wireLogPathField.setText(chooser.getSelectedFile().getAbsolutePath());
+            onChange.run();
+        }
     }
 
     private JPanel buildExperimentalPanel() {
@@ -182,6 +243,7 @@ final class GeneralSettingsPanel {
         autoBackupChangesCheckbox.setSelected(PluginSettings.isAutoBackupChanges());
         mcpServerCheckbox.setSelected(PluginSettings.isMcpServerEnabled());
         mcpPortSpinner.setValue(PluginSettings.getMcpServerPort());
+        wireLogPathField.setText(PluginSettings.getWireLogPath());
 
         loadedMcpServerEnabled = mcpServerCheckbox.isSelected();
         loadedMcpServerPort = (Integer) mcpPortSpinner.getValue();
@@ -189,6 +251,7 @@ final class GeneralSettingsPanel {
     }
 
     void store() {
+        PluginSettings.setWireLogPath(wireLogPathField.getText());
         PluginSettings.setAutoBackupChanges(autoBackupChangesCheckbox.isSelected());
         PluginSettings.setCheckForUpdates(checkForUpdatesCheckbox.isSelected());
         Preferences editorPrefs = MimeLookup.getLookup(MimePath.EMPTY).lookup(Preferences.class);

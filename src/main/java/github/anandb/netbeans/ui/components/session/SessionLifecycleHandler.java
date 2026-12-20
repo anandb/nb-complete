@@ -458,7 +458,7 @@ public class SessionLifecycleHandler implements SessionListener {
         // Any inbound session/update for the CURRENT session proves the run is alive.
         // Updates from a switched-away session (SSE race guard, same check as
         // displayMessage) must not reset this run's stall clock.
-        String updSessionId = update.params() != null ? update.params().sessionId() : null;
+        String updSessionId = update.sessionId();
         if (updSessionId == null || updSessionId.equals(sessionService.get().getCurrentSessionId())) {
             statusController.touchRunActivity();
         }
@@ -466,15 +466,14 @@ public class SessionLifecycleHandler implements SessionListener {
         PlatformBridge.serviceSafe(UpdateDispatcher.class).handle(update, new UIHandler() {
             @Override
             public void displayMessage(ProcessedMessage msg) {
-                String msgSessionId = update.params() != null ? update.params().sessionId() : null;
                 SwingUtilities.invokeLater(() -> {
                     // Guard: user may have switched sessions between the SSE
                     // check in handleSseUpdate and EDT execution. Dropping a
                     // late message is safe; showing it in the wrong session is
                     // a visible data corruption.
-                    if (msgSessionId != null) {
+                    if (updSessionId != null) {
                         String currentId = sessionService.get().getCurrentSessionId();
-                        if (!msgSessionId.equals(currentId)) {
+                        if (!updSessionId.equals(currentId)) {
                             return;
                         }
                     }
@@ -497,9 +496,8 @@ public class SessionLifecycleHandler implements SessionListener {
             @Override
             public void updateUsage(long used, long size) {
                 // Persist so the value survives session reload
-                String sessionId = update.params() != null ? update.params().sessionId() : null;
-                if (sessionId != null) {
-                    sessionService.get().setContextUsage(sessionId, used, size);
+                if (updSessionId != null) {
+                    sessionService.get().setContextUsage(updSessionId, used, size);
                 }
                 SwingUtilities.invokeLater(() ->
                     statusController.setContextUsage(used, size)
@@ -508,27 +506,23 @@ public class SessionLifecycleHandler implements SessionListener {
 
             @Override
             public void updatePlan(List<PlanEntry> entries) {
-                String planSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(planSessionId, () -> planPanel.setEntries(planSessionId, entries));
+                runForSession(updSessionId, () -> planPanel.setEntries(updSessionId, entries));
             }
 
             @Override
             public void updatePlanItems(String planId, List<PlanEntry> entries) {
-                String planSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(planSessionId, () -> planPanel.setPlanItems(planSessionId, planId, entries));
+                runForSession(updSessionId, () -> planPanel.setPlanItems(updSessionId, planId, entries));
             }
 
             @Override
             public void updatePlanMarkdown(String planId, String content, String path) {
-                String planSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(planSessionId,
-                        () -> planPanel.setPlanMarkdown(planSessionId, planId, content, path));
+                runForSession(updSessionId,
+                        () -> planPanel.setPlanMarkdown(updSessionId, planId, content, path));
             }
 
             @Override
             public void removePlan(String planId) {
-                String planSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(planSessionId, () -> planPanel.removePlan(planId));
+                runForSession(updSessionId, () -> planPanel.removePlan(planId));
             }
 
             @Override
@@ -536,8 +530,7 @@ public class SessionLifecycleHandler implements SessionListener {
                 if (message == null || message.isBlank()) {
                     return;
                 }
-                String noticeSessionId = update.params() != null ? update.params().sessionId() : null;
-                runForSession(noticeSessionId,
+                runForSession(updSessionId,
                         () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
             }
 
@@ -551,9 +544,8 @@ public class SessionLifecycleHandler implements SessionListener {
                 // the red error bubble, every other level (warning, info, absent) stays in
                 // the calm info style because no warning bubble type exists and the red
                 // fill would overstate a rate-limit wait.
-                String noticeSessionId = update.params() != null ? update.params().sessionId() : null;
                 boolean isError = "error".equalsIgnoreCase(level);
-                runForSession(noticeSessionId, () -> chatPanel.addMessage(isError
+                runForSession(updSessionId, () -> chatPanel.addMessage(isError
                         ? ProcessedMessage.createError(MessageType.error_response, message, null, null)
                         : ProcessedMessage.createInfo(message)));
             }
@@ -576,14 +568,13 @@ public class SessionLifecycleHandler implements SessionListener {
 
             @Override
             public void showRetryStatus(int attempt, String nextRetryAt, String detail) {
-                String sessionId = update.params() != null ? update.params().sessionId() : null;
                 if (attempt <= 0) {
                     // The retry cleared: the scheduled attempt fired and the turn is live again.
-                    runForSession(sessionId, () -> statusController.setStatus("STATUS_Responding"));
+                    runForSession(updSessionId, () -> statusController.setStatus("STATUS_Responding"));
                     return;
                 }
                 String message = retryMessage(attempt, nextRetryAt, detail);
-                runForSession(sessionId,
+                runForSession(updSessionId,
                         () -> statusController.showStatusNotice(message, STATUS_NOTICE_MS));
             }
 

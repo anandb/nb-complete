@@ -66,9 +66,7 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void sessionInfoUpdateRendersNothing() {
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = data(MessageType.session_info_update);
         registry.handle(update("s1", data), handler);
 
         verify(handler, never()).displayMessage(any());
@@ -79,9 +77,7 @@ class StrategyRegistryDispatchTest {
     void queuedSteerMetaMarksTheMessageAsQueued() {
         JsonNode meta = toJsonNode(obj("goose", obj("queuedSteer",
                 obj("messageId", "steer_1").put("runId", "run-9"))));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -95,9 +91,7 @@ class StrategyRegistryDispatchTest {
                 .put("attempt", 2)
                 .put("nextRetryAt", "2026-12-04T06:00:00Z")
                 .put("error", obj("type", "provider.rate-limit").put("message", "slow down"))));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -108,9 +102,7 @@ class StrategyRegistryDispatchTest {
     @Test
     void aClearedRetryMetaRestoresTheRunningStatus() {
         JsonNode meta = toJsonNode(obj("opencode/retry", nullValue()));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -121,9 +113,7 @@ class StrategyRegistryDispatchTest {
     void opencodeCompactionMetaShowsProgress() {
         JsonNode meta = toJsonNode(obj("opencode/compaction",
                 obj("status", "started").put("reason", "auto")));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -138,9 +128,7 @@ class StrategyRegistryDispatchTest {
     void aFailedCompactionCarriesItsReason() {
         JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", "failed")
                 .put("error", obj("message", "summary model unavailable"))));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -154,9 +142,7 @@ class StrategyRegistryDispatchTest {
     void aRetryWithoutAnAttemptIsIgnoredInsteadOfClearing() {
         JsonNode meta = toJsonNode(obj("opencode/retry",
                 obj("nextRetryAt", "2026-12-04T06:00:00Z")));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -167,9 +153,7 @@ class StrategyRegistryDispatchTest {
     @Test
     void aCompletedCompactionIsForwarded() {
         JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", "completed")));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        SessionUpdate.UpdateData data = metaData(meta);
 
         registry.handle(update("s1", data), handler);
 
@@ -222,9 +206,8 @@ class StrategyRegistryDispatchTest {
     void chunkAnnotatedForTheAssistantIsSkipped() {
         JsonNode content = toJsonNode(obj("text", "internal reasoning")
                 .put("annotations", obj("audience", arr("assistant"))));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.agent_message_chunk, null, null, "m1", content, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.agent_message_chunk).messageId("m1").content(content).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -279,9 +262,8 @@ class StrategyRegistryDispatchTest {
     // ---- usage and config ---------------------------------------------------
 
     @Test
-    void usageUpdateForwardsTokens() {        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.usage_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, 120L, 1_000L, null, null, null, null);
+    void usageUpdateForwardsTokens() {        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.usage_update).used(120L).size(1_000L).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -291,9 +273,8 @@ class StrategyRegistryDispatchTest {
     @Test
     void statusMessageIsShownAsLiveStatus() {
         JsonNode status = toJsonNode(obj("type", "progress").put("message", "Compacting conversation"));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.status_message, null, null, null, null, null, null, null,
-                null, status, null, null, null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.status_message).status(status).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -340,9 +321,8 @@ class StrategyRegistryDispatchTest {
     @Test
     void statusMessageWithoutTextRendersNothing() {
         JsonNode status = toJsonNode(obj("type", "notice"));
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.status_message, null, null, null, null, null, null, null,
-                null, status, null, null, null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.status_message).status(status).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -352,9 +332,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void configOptionUpdateForwardsOptions() {
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.config_option_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, List.of(), null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.config_option_update).configOptions(List.of()).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -370,9 +349,8 @@ class StrategyRegistryDispatchTest {
                 [{"content":"low item","status":"pending","priority":"low"},
                  {"content":"high item","status":"pending","priority":"high"},
                  {"content":"medium item","status":"pending","priority":"medium"}]""");
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.plan, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, entries, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.plan).entries(entries).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -440,9 +418,8 @@ class StrategyRegistryDispatchTest {
 
     @Test
     void emptyPlanIsIgnored() {
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.plan, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, toJsonNode(arr()), null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.plan).entries(toJsonNode(arr())).build();
 
         registry.handle(update("s1", data), handler);
 
@@ -510,9 +487,14 @@ class StrategyRegistryDispatchTest {
 
     private static SessionUpdate.UpdateData opencodeCompaction(String status) {
         JsonNode meta = toJsonNode(obj("opencode/compaction", obj("status", status)));
-        return new SessionUpdate.UpdateData(
-                MessageType.session_info_update, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, meta);
+        return metaData(meta);
+    }
+
+    private static SessionUpdate.UpdateData metaData(JsonNode meta) {
+        return new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.session_info_update)
+                .meta(meta)
+                .build();
     }
 
     private ProcessedMessage captureDisplayed() {
@@ -528,21 +510,19 @@ class StrategyRegistryDispatchTest {
 
     /** An {@link SessionUpdate.UpdateData} with every field unset except the type. */
     private static SessionUpdate.UpdateData data(MessageType type) {
-        return new SessionUpdate.UpdateData(type, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new SessionUpdate.UpdateData.Builder().type(type).build();
     }
 
     private static SessionUpdate.UpdateData chunk(MessageType type, String text, String messageId) {
         JsonNode content = toJsonNode(obj("text", text));
-        return new SessionUpdate.UpdateData(type, null, null, messageId, content, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new SessionUpdate.UpdateData.Builder()
+                .type(type).messageId(messageId).content(content).build();
     }
 
     private static SessionUpdate.UpdateData imageChunk(String mimeType, String data, String messageId) {
         JsonNode content = toJsonNode(obj("type", "image").put("mimeType", mimeType).put("data", data));
-        return new SessionUpdate.UpdateData(MessageType.agent_message_chunk, null, null, messageId,
-                content, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null);
+        return new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.agent_message_chunk).messageId(messageId).content(content).build();
     }
 
     /** Wraps a tool-call status string as the JsonNode the wire record carries. */

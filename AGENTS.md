@@ -91,7 +91,9 @@ only the ones the task touches.
 
 ## Wire logs
 
-- `ACP_WIRE_LOG` locates the log (unset disables logging); only its directory is used and the file is
+- The wire log location resolves in order: the Developer setting (System › General), the
+  `ACP_WIRE_LOG` system property, then the `ACP_WIRE_LOG` environment variable (empty at every
+  level disables logging); only its directory is used and the file is
   always `wire_<yyyyMMdd>-<harnessId>.log`, so `ACP_WIRE_LOG=~/.acp/wire_15_12122026.log` writes
   `~/.acp/wire_20261212-omp.log`, with `unknown` before the harness is identified. Each line is
   `<yyyy-MM-dd HH:mm:ss.SSS> <json>` in local time with no zone; both directions share the file and carry

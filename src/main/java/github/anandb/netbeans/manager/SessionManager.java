@@ -371,7 +371,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             update.update().sessions().forEach(cacheManager::cacheSession);
         }
 
-        String updateSessionId = update.params() != null ? update.params().sessionId() : null;
+        String updateSessionId = update.sessionId();
         loadedSessions.clearProvisional(updateSessionId);
         applySessionTitle(update, updateSessionId);
         SessionUpdate.UpdateData data = update.update();

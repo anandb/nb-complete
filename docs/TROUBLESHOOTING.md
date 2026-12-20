@@ -26,6 +26,7 @@
 
 ## Diagnostics
 
-- Set `ACP_WIRE_LOG` to a path to capture the JSON-RPC/SSE traffic; only its directory is used.
+- Set a wire log path under Settings › System › General › Developer (or set `-DACP_WIRE_LOG` / the
+  `ACP_WIRE_LOG` environment variable) to capture the JSON-RPC/SSE traffic; only its directory is used.
   The file is `wire_<date>-<harness>.log`, and each line is `<local time> <json message>`.
 - Report an Issue from the help menu opens the project tracker.

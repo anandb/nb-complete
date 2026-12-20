@@ -21,10 +21,8 @@ class StrategyRegistryTest {
 
     private static SessionUpdate createUpdateWithOutput(String outputText) {
         JsonNode rawOutput = toJsonNode(obj("output", outputText));
-        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(
-                MessageType.tool_call, null, null, "m1", null, null, null, null, null,
-                text("completed"), null, null, rawOutput, null, null, null, null, null, null, null, null
-        );
+        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call).messageId("m1").status(text("completed")).rawOutput(rawOutput).build();
         SessionUpdate.Params params = new SessionUpdate.Params("s1", ud);
         return new SessionUpdate("2.0", "session/update", params);
     }
@@ -95,10 +93,8 @@ class StrategyRegistryTest {
     @Test
     void nonCompletedStatusIsNotPlan() {
         JsonNode rawOutput = toJsonNode(obj("output", "[{\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}]"));
-        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(
-                MessageType.tool_call, null, null, "m1", null, null, null, null, null,
-                text("running"), null, null, rawOutput, null, null, null, null, null, null, null, null
-        );
+        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call).messageId("m1").status(text("running")).rawOutput(rawOutput).build();
         SessionUpdate.Params params = new SessionUpdate.Params("s1", ud);
         SessionUpdate update = new SessionUpdate("2.0", "session/update", params);
         assertFalse(StrategyRegistry.isPlanToolCall(update));
