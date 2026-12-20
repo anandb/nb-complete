@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.KeyboardFocusManager;
 import java.awt.FontMetrics;
 import java.awt.Desktop;
+import javax.swing.Action;
 
 import java.io.File;
 import java.io.IOException;
@@ -569,6 +570,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     public boolean isFocusInside() {
         Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
         return owner != null && SwingUtilities.isDescendingFrom(owner, this);
+    }
+
+    @Override
+    public Action[] getActions() {
+        Action[] base = super.getActions();
+        return layoutBuilder == null ? base : layoutBuilder.getActions(base);
     }
 
     public static void copyToInput(String text) {

@@ -20,14 +20,18 @@ import java.awt.PointerInfo;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
+import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.KeyEvent;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -774,7 +778,23 @@ public final class ChatLayoutBuilder {
 
     JButton getToggleOptionsBtn() { return toggleOptionsBtn; }
 
-    private void toggleHeaderCollapsed() {
+    Action[] getActions(Action[] base) {
+        Action toggleToolbars = new AbstractAction(
+                NbBundle.getMessage(UIBundle.class, "CTL_ToggleToolbars")) {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                toggleHeaderCollapsed();
+            }
+        };
+        if (base == null) {
+            return new Action[] {toggleToolbars};
+        }
+        Action[] actions = Arrays.copyOf(base, base.length + 1);
+        actions[base.length] = toggleToolbars;
+        return actions;
+    }
+
+    void toggleHeaderCollapsed() {
         headerCollapsed = !headerCollapsed;
         header.setVisible(!headerCollapsed);
         headerRestoreBtn.setVisible(false);
