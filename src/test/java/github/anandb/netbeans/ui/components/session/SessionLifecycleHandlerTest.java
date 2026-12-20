@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -22,7 +21,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.awt.HeadlessException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -53,7 +51,6 @@ import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.TestUiUtils;
-import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.components.welcome.McpCardView;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
@@ -212,29 +209,6 @@ class SessionLifecycleHandlerTest {
 
     private void flushEdt() throws Exception {
         SwingUtilities.invokeAndWait(() -> { });
-    }
-
-    @Test
-    void closingAllProjectsMustNotDisposeTheMiniAssistant() throws Exception {
-        setUpMocks(false);
-        SessionLifecycleHandler handler = newHandler();
-        MiniAssistantDialog dialog;
-        try {
-            dialog = MiniAssistantDialog.getInstance();
-        } catch (HeadlessException headless) {
-            // Headless JVMs cannot construct JDialog; the dispatch contract
-            // itself is covered by MiniAssistantDialogTest. Nothing to assert.
-            return;
-        }
-        try {
-            handler.onAllProjectsClosed();
-            flushEdt();
-            assertSame(dialog, MiniAssistantDialog.getInstance(),
-                    "Closing the last project closes the sidebar's session, not the mini dialog: "
-                    + "dispose() would null the singleton and remove its key dispatcher");
-        } finally {
-            dialog.dispose();
-        }
     }
 
     @Test

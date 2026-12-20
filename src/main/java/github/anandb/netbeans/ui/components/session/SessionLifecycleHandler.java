@@ -43,7 +43,6 @@ import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.components.assistant.ChatLayoutBuilder;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.platform.AssistantUiBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.ProcessService;
 import github.anandb.netbeans.ui.platform.ProjectContext;
@@ -61,7 +60,6 @@ public class SessionLifecycleHandler implements SessionListener {
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
     private final ProjectContext projectContext = PlatformBridge.projectContextSafe();
     private final ProcessService processService = PlatformBridge.processServiceSafe();
-    private final AssistantUiBridge assistantUiBridge = AssistantUiBridge.get();
 
     private static final Logger LOG = Logger.from(SessionLifecycleHandler.class);
 
@@ -489,9 +487,6 @@ public class SessionLifecycleHandler implements SessionListener {
                         }
                     }
                     chatPanel.addMessage(msg);
-                    if (assistantUiBridge != null) {
-                        assistantUiBridge.onStreamUpdate(msg);
-                    }
                 });
             }
 

@@ -18,7 +18,6 @@ import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 
 import github.anandb.netbeans.support.PermissionAutoAllow;
 
@@ -41,14 +40,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import github.anandb.netbeans.ui.TestUiUtils;
-import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.platform.SessionService;
 
@@ -339,45 +334,6 @@ class PermissionDialogManagerTest {
         assertEquals(1, permissionPanel.elicitationCount(),
                 "a form asks for information; break mode must never answer it");
         assertFalse(response.isDone());
-    }
-
-    @Test
-    void testOpenMiniAssistantShowsTheFormWithoutStealingFocus() throws Exception {
-        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
-        onEDT(() -> {
-            try (MockedStatic<MiniAssistantDialog> miniStatic = mockStatic(MiniAssistantDialog.class)) {
-                MiniAssistantDialog mini = mock(MiniAssistantDialog.class);
-                when(mini.isShowing()).thenReturn(true);
-                miniStatic.when(MiniAssistantDialog::getInstanceIfCreated).thenReturn(mini);
-
-                AtomicBoolean activated = new AtomicBoolean(false);
-                manager.handleElicitationRequest(elicitationRequest(TEST_SESSION), response,
-                        () -> activated.set(true));
-
-                verify(mini).showElicitation(any(), same(response));
-                assertEquals(1, permissionPanel.elicitationCount(),
-                        "the sidebar panel is populated as well, so both surfaces stay in sync");
-                assertFalse(activated.get(), "the form is already in front, in the mini window");
-            }
-        });
-    }
-
-    @Test
-    void testHiddenMiniAssistantStillActivatesTheSidebar() throws Exception {
-        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
-        onEDT(() -> {
-            try (MockedStatic<MiniAssistantDialog> miniStatic = mockStatic(MiniAssistantDialog.class)) {
-                MiniAssistantDialog mini = mock(MiniAssistantDialog.class);
-                when(mini.isShowing()).thenReturn(false);
-                miniStatic.when(MiniAssistantDialog::getInstanceIfCreated).thenReturn(mini);
-
-                AtomicBoolean activated = new AtomicBoolean(false);
-                manager.handleElicitationRequest(elicitationRequest(TEST_SESSION), response,
-                        () -> activated.set(true));
-
-                assertTrue(activated.get(), "a hidden mini window must not swallow the request");
-            }
-        });
     }
 
     @Test

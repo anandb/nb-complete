@@ -1,7 +1,6 @@
 package github.anandb.netbeans.ui.components.permission;
 
 import java.util.LinkedList;
-import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
@@ -19,11 +18,9 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PermissionAutoAllow;
-import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
-import github.anandb.netbeans.ui.components.miniassistant.MiniAssistantDialog;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
 
@@ -220,22 +217,6 @@ public final class PermissionDialogManager {
             try {
                 permissionPanel.showRequest(finalPrompt, options,
                         response, finalToolCall);
-                MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstance();
-                if (miniDialog != null) {
-                    miniDialog.showPermissionRequest(
-                        finalPrompt, options, response, finalToolCall,
-                        permissionPanel.getCurrentFileChanges()
-                    );
-                    // File changes load asynchronously in the full panel; refresh
-                    // the mini panel's Show Diff button once they are ready.
-                    CompletableFuture<List<FileChange>> changesFuture =
-                        permissionPanel.getFileChangesFuture();
-                    if (changesFuture != null) {
-                        changesFuture.thenAcceptAsync(
-                                miniDialog::refreshPermissionDiffButton,
-                                SwingUtilities::invokeLater);
-                    }
-                }
 
                 response.whenComplete((res, err) -> {
                     SwingUtilities.invokeLater(() -> {
@@ -245,17 +226,11 @@ public final class PermissionDialogManager {
                             activeRequest = null;
                         }
                         permissionPanel.slideClose();
-                        if (miniDialog != null) {
-                            miniDialog.hidePermissionRequest();
-                        }
                         processNextRequest();
                     });
                 });
 
-                boolean miniDialogShowing = miniDialog != null && miniDialog.isShowing();
-                if (!miniDialogShowing) {
-                    activateCallback.run();
-                }
+                activateCallback.run();
             } catch (Exception e) {
                 LOG.severe("Failed to show permission request", e);
                 activeRequest = null;
@@ -313,22 +288,14 @@ public final class PermissionDialogManager {
         Runnable showTask = () -> {
             try {
                 permissionPanel.showElicitation(request, response);
-                MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstanceIfCreated();
-                if (miniDialog != null) {
-                    miniDialog.showElicitation(request, response);
-                }
                 response.whenComplete((res, err) -> SwingUtilities.invokeLater(() -> {
                     if (activeRequest != null && activeRequest.elicitation() == response) {
                         activeRequest = null;
                     }
                     permissionPanel.slideClose();
-                    if (miniDialog != null) {
-                        miniDialog.hideElicitation();
-                    }
                     processNextRequest();
                 }));
-                boolean miniDialogShowing = miniDialog != null && miniDialog.isShowing();
-                if (!miniDialogShowing && activateCallback != null) {
+                if (activateCallback != null) {
                     activateCallback.run();
                 }
             } catch (RuntimeException ex) {
@@ -487,14 +454,6 @@ public final class PermissionDialogManager {
     /** Rejects all pending requests in the queue and the currently active one. */
     public void rejectAllRequests() {
         permissionPanel.rejectRequest();
-        MiniAssistantDialog miniDialog = MiniAssistantDialog.getInstance();
-        if (miniDialog != null) {
-            miniDialog.hidePermissionRequest();
-        }
-        MiniAssistantDialog elicitationDialog = MiniAssistantDialog.getInstanceIfCreated();
-        if (elicitationDialog != null) {
-            elicitationDialog.hideElicitation();
-        }
         SwingUtilities.invokeLater(() -> {
             PendingRequest req;
             while ((req = requestQueue.poll()) != null) {

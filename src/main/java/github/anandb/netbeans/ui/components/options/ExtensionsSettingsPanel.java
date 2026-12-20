@@ -23,7 +23,6 @@ final class ExtensionsSettingsPanel {
     private final JPanel contextActionsPage;
     private JCheckBox markdownProjectCheckbox;
     private JCheckBox taskRepositoryCheckbox;
-    private JCheckBox miniAssistantCheckbox;
     private JCheckBox diffIdeFontCheckbox;
     private JCheckBox gitFirstNameCheckbox;
     private JCheckBox sortLinesCheckbox;
@@ -71,26 +70,19 @@ final class ExtensionsSettingsPanel {
         actionsPanel.add(taskRepositoryCheckbox, UIUtils.createGbc(0, 1, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
 
-        miniAssistantCheckbox = new JCheckBox();
-        miniAssistantCheckbox.setText(NbBundle.getMessage(UIBundle.class, "LBL_EnableMiniAssistant"));
-        miniAssistantCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_EnableMiniAssistant"));
-        miniAssistantCheckbox.addActionListener(evt -> onChange.run());
-        actionsPanel.add(miniAssistantCheckbox, UIUtils.createGbc(0, 2, 1.0, 0, GridBagConstraints.HORIZONTAL,
-                GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
-
         diffIdeFontCheckbox = new JCheckBox();
         diffIdeFontCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_DiffIdeFont",
                 PluginSettings.Effect.IDE_RESTART));
         diffIdeFontCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_DiffIdeFont"));
         diffIdeFontCheckbox.addActionListener(evt -> onChange.run());
-        actionsPanel.add(diffIdeFontCheckbox, UIUtils.createGbc(0, 3, 1.0, 0, GridBagConstraints.HORIZONTAL,
+        actionsPanel.add(diffIdeFontCheckbox, UIUtils.createGbc(0, 2, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
 
         gitFirstNameCheckbox = new JCheckBox();
         gitFirstNameCheckbox.setText(NbBundle.getMessage(UIBundle.class, "LBL_EnableGitFirstName"));
         gitFirstNameCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_EnableGitFirstName"));
         gitFirstNameCheckbox.addActionListener(evt -> onChange.run());
-        actionsPanel.add(gitFirstNameCheckbox, UIUtils.createGbc(0, 4, 1.0, 0, GridBagConstraints.HORIZONTAL,
+        actionsPanel.add(gitFirstNameCheckbox, UIUtils.createGbc(0, 3, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
         return actionsPanel;
     }
@@ -130,7 +122,6 @@ final class ExtensionsSettingsPanel {
     void load() {
         markdownProjectCheckbox.setSelected(PluginSettings.isMarkdownProjectEnabled());
         taskRepositoryCheckbox.setSelected(PluginSettings.isTaskRepositoryEnabled());
-        miniAssistantCheckbox.setSelected(PluginSettings.isMiniAssistantEnabled());
         diffIdeFontCheckbox.setSelected(PluginSettings.isDiffIdeFontEnabled());
         gitFirstNameCheckbox.setSelected(PluginSettings.isGitAnnotationsFirstName());
 
@@ -147,7 +138,6 @@ final class ExtensionsSettingsPanel {
     void store() {
         PluginSettings.setMarkdownProjectEnabled(markdownProjectCheckbox.isSelected());
         PluginSettings.setTaskRepositoryEnabled(taskRepositoryCheckbox.isSelected());
-        PluginSettings.setMiniAssistantEnabled(miniAssistantCheckbox.isSelected());
         PluginSettings.setDiffIdeFontEnabled(diffIdeFontCheckbox.isSelected());
         PluginSettings.setGitAnnotationsFirstName(gitFirstNameCheckbox.isSelected());
 

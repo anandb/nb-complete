@@ -9,7 +9,9 @@ import static org.apache.commons.lang3.StringUtils.left;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.FontMetrics;
 import java.awt.Desktop;
 
@@ -94,7 +96,6 @@ import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.platform.AssistantUiBridge;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.export.HtmlConversationExporter;
 import github.anandb.netbeans.ui.components.export.ConversationExporter;
@@ -138,7 +139,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private static final RequestProcessor IO_RP = new RequestProcessor("ACP-AssistantIO", 2);
     private final SessionService sessionService = PlatformBridge.sessionServiceSafe();
     private final ProjectContext projectContext = PlatformBridge.projectContextSafe();
-    private final AssistantUiBridge assistantUiBridge = AssistantUiBridge.get();
     private final ChatThreadPanel chatPanel;
     private final PlaceholderTextArea inputArea;
     private final JButton sendBtn;
@@ -241,16 +241,28 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         mainSplitPane.setContinuousLayout(true);
         mainSplitPane.setBorder(null);
         // Divider position is not persisted across restarts.
-        add(mainSplitPane, BorderLayout.CENTER);
+        JButton restoreHeaderBtn = layoutBuilder.getHeaderRestoreBtn();
+        JPanel mainArea = new JPanel(null) {
+            @Override
+            public void doLayout() {
+                mainSplitPane.setBounds(0, 0, getWidth(), getHeight());
+                if (restoreHeaderBtn != null) {
+                    Dimension d = restoreHeaderBtn.getPreferredSize();
+                    restoreHeaderBtn.setBounds(getWidth() - d.width - 4, 4, d.width, d.height);
+                }
+            }
+        };
+        mainArea.setOpaque(false);
+        mainArea.add(mainSplitPane);
+        mainArea.add(restoreHeaderBtn);
+        mainArea.setComponentZOrder(restoreHeaderBtn, 0);
+        add(mainArea, BorderLayout.CENTER);
 
         statusController = new StatusController(statusLabel, sendBtn, stopBtn, inputArea, toggleOptionsBtn, layoutBuilder.getContextUsageMeter());
         statusController.setProcessingListener(
                 processing -> {
                     this.processing = processing;
                     configPanelController.setProcessing(processing);
-                    if (assistantUiBridge != null) {
-                        assistantUiBridge.onProcessingChanged(processing);
-                    }
                     // updateNewSessionBtnState() gates on !processing but is
                     // otherwise only refreshed on session/project changes — a
                     // refresh firing mid-turn disables the button and nothing
@@ -552,6 +564,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         if (inputArea != null) {
             inputArea.requestFocusInWindow();
         }
+    }
+
+    /** True when keyboard focus is currently anywhere inside the assistant panel. */
+    public boolean isFocusInside() {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        return owner != null && SwingUtilities.isDescendingFrom(owner, this);
     }
 
     public static void copyToInput(String text) {
@@ -1142,7 +1160,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     public void addNotify() {
         super.addNotify();
         componentLifecycleHandler.registerKeyEventDispatchers();
-        layoutBuilder.registerMiniAssistantPrefListener();
         // Re-layout the outer hierarchy (header, split pane, bottom bar)
         // after a hide/show cycle to prevent blank panels.
         // Force layout recalculation on the split pane and its children
