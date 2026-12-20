@@ -479,7 +479,7 @@ class SessionLifecycleHandlerTest {
         assertEquals(-1, sessionDropdown.getSelectedIndex());
         verify(chatPanel).setSessionList(any(), any(), any(), any());
         // The archived current session must be dropped, not left as a stale id:
-        // every later reload path (dismissHarnessChooser, reconnect ready-handler,
+        // every later reload path (harness chooser dismiss, reconnect ready-handler,
         // doRestart) would otherwise re-open the archived session while the
         // dropdown — which filters it out — stays empty.
         verify(sessionControl).closeSession();

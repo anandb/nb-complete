@@ -1084,7 +1084,7 @@ public final class ChatLayoutBuilder {
         JMenuItem chooseAgentItem = UIUtils.createMenuItem("LBL_HelpChooseAgent", ev ->
             CompletableFuture.runAsync(() -> {
                 List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
-                topComponent.showHarnessChooser(found);
+                topComponent.harnessChooser().show(found);
             }, SCAN_RP));
         chooseAgentItem.setIcon(ThemeManager.getIcon("run-harness.svg", 16));
         helpPopup.add(chooseAgentItem);
