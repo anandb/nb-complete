@@ -12,6 +12,7 @@ import github.anandb.netbeans.json.Json;
 import github.anandb.netbeans.contract.EditorContextQuery;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.ProjectPaths;
 import github.anandb.netbeans.stereotype.McpToolProvider;
 
@@ -37,6 +38,7 @@ import org.openide.text.Line;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +51,12 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 public class EditorToolProvider {
 
     private static final Logger LOG = Logger.from(EditorToolProvider.class);
+
+    private volatile BooleanSupplier breakModeSupplier = PermissionAutoAllow::isEnabled;
+
+    void setBreakModeSupplier(BooleanSupplier supplier) {
+        this.breakModeSupplier = supplier != null ? supplier : PermissionAutoAllow::isEnabled;
+    }
 
     public void registerTools(McpTools mcpTools) {
         registerGetCurrentFileContext(mcpTools);
@@ -217,6 +225,13 @@ public class EditorToolProvider {
                 new ToolExecutor<FixImportsInput, Map<String, Object>>(FixImportsInput.class) {
                     @Override
                     public Map<String, Object> execute(FixImportsInput args) throws Exception {
+                        // Ambiguous imports open a resolution dialog nobody is there to
+                        // answer in break mode, and ambiguity cannot be ruled out without
+                        // running the analysis — refuse up front instead of stalling.
+                        if (breakModeSupplier.getAsBoolean()) {
+                            return ToolResults.error(
+                                    "fix_imports is temporarily unavailable in break mode");
+                        }
                         // EditorRegistry reads and Document lookups are safe off the EDT
                         // (CopyOnWriteArrayList + model objects, as in get_tabs), and
                         // JavaFixAllImports schedules its own analysis off the EDT, so the

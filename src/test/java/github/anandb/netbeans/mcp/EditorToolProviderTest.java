@@ -97,6 +97,7 @@ class EditorToolProviderTest {
     private MockedStatic<EditorRegistry> editorRegistryMock;
     private MockedStatic<JavaSource> javaSourceMock;
     private Map<String, ToolExecutor> executors;
+    private EditorToolProvider provider;
 
     @BeforeEach
     void setUp() {
@@ -114,7 +115,8 @@ class EditorToolProviderTest {
         editorRegistryMock = mockStatic(EditorRegistry.class);
         javaSourceMock = mockStatic(JavaSource.class);
 
-        EditorToolProvider provider = new EditorToolProvider();
+        provider = new EditorToolProvider();
+        provider.setBreakModeSupplier(() -> false);
         provider.registerTools(mcpTools);
         executors = captureExecutors();
     }
@@ -601,6 +603,23 @@ class EditorToolProviderTest {
 
         assertEquals("error", result.get("status"));
         assertEquals("Failed to run Fix Imports", result.get("message"));
+    }
+
+    @Test
+    void fixImportsIsUnavailableInBreakMode() throws Exception {
+        provider.setBreakModeSupplier(() -> true);
+        JTextComponent editor = editorWithDocument();
+        Action action = mock(Action.class);
+        ActionMap actionMap = mock(ActionMap.class);
+        when(editor.getActionMap()).thenReturn(actionMap);
+        when(actionMap.get("fix-imports")).thenReturn(action);
+        editorRegistryMock.when(EditorRegistry::lastFocusedComponent).thenReturn(editor);
+
+        Map<String, Object> result = fixImports().execute(new FixImportsInput(null));
+
+        assertEquals("error", result.get("status"));
+        assertEquals("fix_imports is temporarily unavailable in break mode", result.get("message"));
+        verify(action, never()).actionPerformed(any());
     }
 
     @Test
