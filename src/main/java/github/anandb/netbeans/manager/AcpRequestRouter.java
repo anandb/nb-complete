@@ -53,7 +53,6 @@ import static github.anandb.netbeans.json.Json.toJsonNode;
 import static github.anandb.netbeans.json.Json.val;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import github.anandb.netbeans.json.Json;
 import github.anandb.netbeans.json.ObjectBuilder;
@@ -66,7 +65,6 @@ import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.FileAccessGuard;
 import github.anandb.netbeans.support.JsonFields;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.ProtectedPaths;
@@ -75,7 +73,6 @@ import github.anandb.netbeans.support.ToolDataExtractor;
 
 class AcpRequestRouter {
     private static final Logger LOG = Logger.from(AcpRequestRouter.class);
-    private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     /** Filesystem reads/writes for the fs/* tools; keeps them off the shared default pool. */
     private static final RequestProcessor FS_RP = new RequestProcessor("ACP-FsTools", 2);

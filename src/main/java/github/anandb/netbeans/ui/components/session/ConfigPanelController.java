@@ -108,7 +108,6 @@ public class ConfigPanelController {
     private volatile boolean agentEnabled = false;
     private volatile boolean thinkingEnabled = false;
     private volatile boolean booleanEnabled = false;
-    private JPopupMenu activeCustomPopup;
 
     private final JButton copyModelBtn;
 
@@ -235,26 +234,6 @@ public class ConfigPanelController {
 
         JPopupMenu popup = new JPopupMenu();
         ConfigItem currentSel = (ConfigItem) combo.getSelectedItem();
-
-        activeCustomPopup = popup;
-        popup.addPopupMenuListener(new PopupMenuListener() {
-            @Override
-            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {}
-
-            @Override
-            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                if (activeCustomPopup == popup) {
-                    activeCustomPopup = null;
-                }
-            }
-
-            @Override
-            public void popupMenuCanceled(PopupMenuEvent e) {
-                if (activeCustomPopup == popup) {
-                    activeCustomPopup = null;
-                }
-            }
-        });
 
         for (int i = 0; i < combo.getItemCount(); i++) {
             ConfigItem item = combo.getItemAt(i);
@@ -565,23 +544,6 @@ public class ConfigPanelController {
     }
 
 
-
-    public boolean isAnyPopupVisible() {
-        if (activeCustomPopup != null && activeCustomPopup.isVisible()) {
-            return true;
-        }
-        return modeCombo.isPopupVisible() || modelCombo.isPopupVisible() || thinkingCombo.isPopupVisible();
-    }
-
-    public void closeAnyPopup() {
-        if (activeCustomPopup != null) {
-            activeCustomPopup.setVisible(false);
-            activeCustomPopup = null;
-        }
-        if (modeCombo.isPopupVisible()) modeCombo.setPopupVisible(false);
-        if (modelCombo.isPopupVisible()) modelCombo.setPopupVisible(false);
-        if (thinkingCombo.isPopupVisible()) thinkingCombo.setPopupVisible(false);
-    }
 
     public void updateConfigControls(List<SessionConfigOption> options, boolean forceStartupDefaults) {
         // Skip repopulation while the config-confirm panel is active — the user

@@ -59,8 +59,7 @@ class LayerDependencyTest {
                     "support/PluginSettings.java",
                     "support/PromptUsageRows.java",
                     "support/TaskTxtCodec.java",
-                    "support/ToolDataExtractor.java",
-                    "support/TurnTokenCounter.java"),
+                    "support/ToolDataExtractor.java"),
             "manager -> mcp", Set.of("manager/ProcessManager.java"),
             "tasks -> ui", Set.of(
                     "tasks/TaskIssueController.java",

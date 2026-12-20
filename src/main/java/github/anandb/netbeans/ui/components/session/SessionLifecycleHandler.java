@@ -326,14 +326,6 @@ public class SessionLifecycleHandler implements SessionListener {
     }
 
 
-    boolean isSwitchingSessionDropdown() {
-        return isSwitchingSessionDropdown;
-    }
-
-    void setSwitchingSessionDropdown(boolean switching) {
-        isSwitchingSessionDropdown = switching;
-    }
-
     /**
      * Switches to {@code sessionId}. When the chat panel holds an unexpired (4-minute)
      * cached snapshot for the current server generation and the session is still live,
@@ -1109,10 +1101,6 @@ public class SessionLifecycleHandler implements SessionListener {
         SwingUtilities.invokeLater(() -> {
             inputArea.setText("");
             cwdLabelUpdater.accept("");
-            // Closing the workspace's last project closes the sidebar's session, but
-            // must NOT tear the mini assistant down: the dialog is a live chat that
-            // survives the sidebar, and dispose() nulls its singleton and removes
-            // its key dispatcher, killing Alt+L and every later send from it.
         });
     }
 

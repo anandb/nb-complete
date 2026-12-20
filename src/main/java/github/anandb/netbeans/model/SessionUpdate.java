@@ -382,16 +382,6 @@ public record SessionUpdate(
         String hint
     ) {}
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record RawInput(
-        String command,
-        String description,
-        String tool,
-        String path,
-        String filePath,
-        String filePattern
-    ) {}
-
     // Convenience methods to maintain backward compatibility in some logic if needed
     public String type() {
         UpdateData ud = update();

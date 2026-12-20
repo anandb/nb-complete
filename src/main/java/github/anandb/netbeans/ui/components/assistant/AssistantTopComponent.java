@@ -17,7 +17,6 @@ import java.awt.Desktop;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import github.anandb.netbeans.model.AttachedFile;
 import java.util.Properties;
@@ -730,25 +729,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     /**
-     * Sends the composer text plus externally-held attachments (Mini Assistant).
-     * The given files are merged into the composer attachment list, honoring its
-     * caps; files that do not fit are returned so the caller can keep them.
-     */
-    public List<AttachedFile> sendMessageWithAttachments(
-            List<AttachedFile> extras) {
-        List<AttachedFile> leftover = new ArrayList<>();
-        if (extras != null) {
-            for (AttachedFile file : extras) {
-                if (!attachmentManager.add(file)) {
-                    leftover.add(file);
-                }
-            }
-        }
-        sendMessage();
-        return leftover;
-    }
-
-    /**
      * Attaches an external (outside-project) file as an embedded attachment.
      * The bytes are read on a background thread; on cap rejection or read
      * failure the file's path is inserted into the input instead (the old
@@ -784,21 +764,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
         if (messageSender != null) {
             messageSender.stopMessage();
-        }
-    }
-
-    /** True while a permission request is awaiting a decision. The mini-assistant uses
-     *  this to block new sends (keeping the typed text) instead of superseding it. */
-    public boolean isPermissionPending() {
-        return permissionDialogManager != null && permissionDialogManager.isPermissionPending();
-    }
-
-    /** Re-surfaces a pending permission request (which may have been missed) and brings
-     *  the assistant to the front so the user can answer it. Used when a new message
-     *  send is blocked while a permission is pending. */
-    public void resurfacePendingPermission() {
-        if (permissionDialogManager != null) {
-            permissionDialogManager.buzzPermissionPanel();
         }
     }
 
@@ -845,10 +810,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
      * Shows or hides the options panel and adjusts the mainSplitPane divider
      * so that the options panel takes space from the chat panel, not the textarea.
      */
-    public ConfigPanelController getConfigPanelController() {
-        return configPanelController;
-    }
-
     void setOptionsPanelVisible(boolean visible) {
         if (sessionLifecycleHandler == null) return;
         boolean collapsed = !visible;
@@ -1080,10 +1041,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     @Override
     public Dimension getMinimumSize() {
         return new Dimension(50, 50);
-    }
-
-    public ChatThreadPanel getChatThreadPanel() {
-        return chatPanel;
     }
 
     private void updateCwdLabel(String path) {

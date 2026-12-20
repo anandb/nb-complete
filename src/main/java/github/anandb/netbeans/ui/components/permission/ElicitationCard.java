@@ -30,11 +30,10 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
  * One {@code elicitation/create} request as a pair of parts: the field panel (null when the
  * request is a single-choice fast path, and a URL block in URL mode) and the answer buttons.
  *
- * <p>Both surfaces that can show an interactive request — the sidebar
- * {@link PermissionRequestPanel} and the {@code MiniAssistantDialog} strip — place these
- * parts in their own hosts, so the schema validation, button labels and completion
- * semantics exist once. The card never completes the protocol future itself; it hands the
- * outcome to the handler its host installed, which knows how to close that surface.
+ * <p>The sidebar {@link PermissionRequestPanel} places these parts in its host, so the schema
+ * validation, button labels and completion semantics exist once. The card never completes
+ * the protocol future itself; it hands the outcome to the handler its host installed, which
+ * knows how to close the surface.
  */
 public final class ElicitationCard {
 

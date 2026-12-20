@@ -48,10 +48,6 @@ public record PermissionOption(String id, String name, String kind) {
      * order those scopes. The global variant takes {@code 'P'} from "all projects"
      * rather than {@code 'G'} for global, so its label can underline the letter.
      * <p>
-     * {@code 'L'} is deliberately avoided for the always-reject button: the plugin
-     * binds Alt+L to toggle the mini assistant, and a destructive "stop asking me"
-     * button must not sit on the same keystroke.
-     * <p>
      * A reject button labelled "Deny" deliberately keeps {@code 'R'} rather than
      * {@code 'D'}: "Show Diff" sits in the same button row and has always used
      * Alt+D, and the two would collide on every edit request.

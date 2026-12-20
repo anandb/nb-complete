@@ -44,7 +44,7 @@ public class ThemeManager {
     }
 
     /**
-     * Monospace for the permission surfaces (request panel, mini assistant and permission bubble):
+     * Monospace for the permission surfaces (request panel and permission bubble):
      * the diff font while <em>Use a smaller font size on diffs</em> is on, the editor monospace
      * otherwise, so permission dialogs read exactly like the diff windows they preview.
      */

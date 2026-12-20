@@ -57,12 +57,11 @@ Active debt — four entries, verified against the current tree by
 `src/test/.../architecture/LayerDependencyTest`, which fails on any edge not listed here:
 
 - **support/ → model/ (ACCEPTED)**: `support/` types itself against `model/` records in
-  seven files. Five are pure static utilities (string/pattern parsing, binary discovery,
-  todo.txt codec, usage rows, token counting) rather than data classes, so they do not
+  six files. Four are pure static utilities (string/pattern parsing, binary discovery,
+  todo.txt codec, usage rows) rather than data classes, so they do not
   belong in `model/`: `ToolDataExtractor` (`MessageClassification`, `MessageType`,
   `SessionUpdate`), `BinaryResolver` (`HarnessCatalog`), `TaskTxtCodec` (`TaskRecord`),
-  `PromptUsageRows` (`UsageRecords.Attribution`, `UsageRecords.PromptUsageRow`) and
-  `TurnTokenCounter` (`MessageType`, `ProcessedMessage`). The other two resolve a harness
+  `PromptUsageRows` (`UsageRecords.Attribution`, `UsageRecords.PromptUsageRow`). The other two resolve a harness
   rather than carrying record data: `HarnessSelection` maps the configured executable to a
   catalog `Harness`, and `PluginSettings` validates a stored id against
   `HarnessCatalog.UNKNOWN` and resolves it to a `Harness`.
