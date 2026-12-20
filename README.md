@@ -42,7 +42,7 @@ between applications.
 | **Agentic, not autocomplete** | Agents read project context, navigate the editor, run tools and return diffs instead of suggesting a few lines. |
 | **The IDE is the toolbelt** | An embedded MCP server exposes open projects, editor context, file search, Git/Mercurial and stash diffs to the agent. |
 | **Understand what it costs** | Per-turn usage that the harness reports is persisted locally and broken down by model and agent. |
-| **Stays out of the way** | Streaming chat, collapsible tool/thought panes, a mini assistant, and a compact layout. |
+| **Stays out of the way** | Streaming chat, collapsible tool/thought panes, and a compact layout. |
 | **Local data, your harness** | BeanBot does not call model APIs itself; credentials and configuration stay with the harness you already use. |
 
 ## Features
@@ -77,7 +77,7 @@ reports a monetary value.
   `id:`, `estimate:`, `consumed:` and `upd:` tokens on top of `@tag`/`+project`/`due:` syntax. The
   full grammar is in the bundled user guide (*Todo.txt Format*).
 - Markdown project support.
-- File search, editor actions and a mini assistant window.
+- File search and editor actions.
 - Light and dark themes with configurable chat colours and fonts.
 
 ## Supported coding harnesses
@@ -163,10 +163,9 @@ More detail: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Screenshots
 
-| | |
-| :---: | :---: |
-| <img src="screenshots/mini-assistant.png" alt="Mini assistant window" height="230"> | <img src="screenshots/tool-permission-request.png" alt="Tool permission request" height="230"> |
-| Mini assistant | Tool permission request |
+<img src="screenshots/tool-permission-request.png" alt="Tool permission request" height="230">
+
+Tool permission request
 
 ## FAQ
 
