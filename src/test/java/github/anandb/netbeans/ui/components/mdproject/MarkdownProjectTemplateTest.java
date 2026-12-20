@@ -1,8 +1,6 @@
 package github.anandb.netbeans.ui.components.mdproject;
 
-
-
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,7 +33,6 @@ import org.openide.filesystems.XMLFileSystem;
 import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.platform.PrefStore;
 
 /**
@@ -121,7 +118,7 @@ class MarkdownProjectTemplateTest {
 
         FileObject category = configFs.getRoot().getFileObject(MarkdownProjectTemplate.CATEGORY);
         assertNotNull(category, "the category folder must be mounted");
-        assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_ProjectCategory"),
+        assertEquals(UIUtils.msg("LBL_ProjectCategory"),
                 category.getAttribute("displayName"));
         assertEquals(9900, category.getAttribute("position"));
 

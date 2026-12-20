@@ -36,8 +36,6 @@ import java.util.regex.Pattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.UIBundle;
-import org.openide.util.NbBundle;
 
 // DSL-LEAF: keep imperative, wrap via UI.of(...) — paintComponent placeholder overlay + word-wise undo. Not ported to withStyle.
 public class PlaceholderTextArea extends JTextArea implements Scrollable {
@@ -70,8 +68,8 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
     /** Names the field for screen readers; both constructors need the same two strings. */
     private void installAccessibleText() {
         UIUtils.setAccessible(this,
-                NbBundle.getMessage(UIBundle.class, "ACR_ChatInput"),
-                NbBundle.getMessage(UIBundle.class, "ACR_ChatInputDesc"));
+                UIUtils.msg("ACR_ChatInput"),
+                UIUtils.msg("ACR_ChatInputDesc"));
     }
 
     private void initDocumentListener() {

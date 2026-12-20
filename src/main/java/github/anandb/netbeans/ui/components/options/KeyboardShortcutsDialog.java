@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -36,12 +38,10 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumnModel;
 
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.support.XmlUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
-import github.anandb.netbeans.ui.UIBundle;
 import java.util.Arrays;
 
 /**
@@ -61,7 +61,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
     private ShortcutSection[] sections;
 
     private KeyboardShortcutsDialog(Frame owner) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "TITLE_KeyboardShortcuts"), false);
+        super(owner, UIUtils.msg("TITLE_KeyboardShortcuts"), false);
         setResizable(true);
         initComponents();
         pack();
@@ -101,13 +101,13 @@ public final class KeyboardShortcutsDialog extends JDialog {
         // Header: title + search
         JPanel headerPanel = new JPanel(new BorderLayout(8, 0));
         headerPanel.setOpaque(false);
-        JLabel titleLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "TITLE_KeyboardShortcuts"));
+        JLabel titleLabel = new JLabel(UIUtils.msg("TITLE_KeyboardShortcuts"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, titleLabel.getFont().getSize() + 3f));
         headerPanel.add(titleLabel, BorderLayout.WEST);
 
         searchField = new JTextField(16);
         searchField.putClientProperty("JTextField.placeholderText",
-                NbBundle.getMessage(UIBundle.class, "LBL_FilterShortcuts"));
+                UIUtils.msg("LBL_FilterShortcuts"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { rebuildContent(); }
@@ -133,7 +133,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
         root.add(scrollPane, BorderLayout.CENTER);
 
         // Close hint
-        JLabel closeHint = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_CloseHint"));
+        JLabel closeHint = new JLabel(UIUtils.msg("LBL_CloseHint"));
         closeHint.setFont(closeHint.getFont().deriveFont(Font.ITALIC, closeHint.getFont().getSize() - 1f));
         closeHint.setForeground(closeHint.getForeground().brighter());
         closeHint.setHorizontalAlignment(SwingConstants.CENTER);
@@ -253,7 +253,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
                 String key = val != null ? val.toString() : "";
                 if (isUnassigned(key)) {
                     setText("<html><i style='color:" + unassignedFg + ";'>"
-                            + NbBundle.getMessage(UIBundle.class, "LBL_Unassigned") + "</i></html>");
+                            + UIUtils.msg("LBL_Unassigned") + "</i></html>");
                 } else {
                     setText("<html>" + renderKbdBadge(key, kbdBg, kbdFg, unassignedFg) + "</html>");
                 }
@@ -327,11 +327,11 @@ public final class KeyboardShortcutsDialog extends JDialog {
 
         // Summary label — full width, looks like a table row
         String actionWord = unassigned.size() == 1
-                ? NbBundle.getMessage(UIBundle.class, "LBL_Action")
-                : NbBundle.getMessage(UIBundle.class, "LBL_Actions");
+                ? UIUtils.msg("LBL_Action")
+                : UIUtils.msg("LBL_Actions");
         String count = unassigned.size() + actionWord;
         String baseSummary = "  "
-                + NbBundle.getMessage(UIBundle.class, "LBL_Unassigned")
+                + UIUtils.msg("LBL_Unassigned")
                 + " \u00a0\u00a0\u00a0 " + count;
         JLabel summary = new JLabel();
         summary.setHorizontalTextPosition(SwingConstants.LEADING);

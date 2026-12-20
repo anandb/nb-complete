@@ -28,7 +28,6 @@ import javax.swing.ListCellRenderer;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.model.Harness;
@@ -38,7 +37,6 @@ import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
@@ -140,7 +138,7 @@ final class HarnessSettingsPanel {
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
 
         browseButton = new JButton();
-        browseButton.setText(NbBundle.getMessage(UIBundle.class, "BTN_Browse"));
+        browseButton.setText(UIUtils.msg("BTN_Browse"));
         browseButton.setToolTipText(OptionsUiSupport.tooltip("TT_BrowseExecutable"));
         browseButton.addActionListener(evt -> browseButtonActionPerformed());
         servicePanel.add(browseButton, UIUtils.createGbc(2, row, 0.0, 0, GridBagConstraints.NONE,
@@ -261,7 +259,7 @@ final class HarnessSettingsPanel {
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
 
         saveDirectoryBrowseButton = new JButton();
-        saveDirectoryBrowseButton.setText(NbBundle.getMessage(UIBundle.class, "BTN_Browse"));
+        saveDirectoryBrowseButton.setText(UIUtils.msg("BTN_Browse"));
         saveDirectoryBrowseButton.setToolTipText(OptionsUiSupport.tooltip("TT_SaveDirectory"));
         saveDirectoryBrowseButton.addActionListener(evt -> saveDirectoryBrowseButtonActionPerformed());
         savePanel.add(saveDirectoryBrowseButton, UIUtils.createGbc(2, 0, 0.0, 0,
@@ -386,7 +384,7 @@ final class HarnessSettingsPanel {
         }
         String path = getExecutablePath();
         if (isBlank(path)) {
-            setPathError(NbBundle.getMessage(UIBundle.class, "ERR_EmptyPath"));
+            setPathError(UIUtils.msg("ERR_EmptyPath"));
             pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
             return false;
         }
@@ -397,7 +395,7 @@ final class HarnessSettingsPanel {
         boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
         if (path.startsWith("/") && isWindows) {
             if (!BinaryResolver.isWslAvailable()) {
-                setPathError(NbBundle.getMessage(UIBundle.class, "ERR_WslNotAvailable"));
+                setPathError(UIUtils.msg("ERR_WslNotAvailable"));
                 pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
                 return false;
             }
@@ -406,24 +404,24 @@ final class HarnessSettingsPanel {
         }
         File f = new File(path.trim());
         if (!f.exists()) {
-            setPathError(NbBundle.getMessage(UIBundle.class, "ERR_PathNotFound"));
+            setPathError(UIUtils.msg("ERR_PathNotFound"));
             pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
             return false;
         }
         if (!f.isFile()) {
-            setPathError(NbBundle.getMessage(UIBundle.class, "ERR_PathNotFile"));
+            setPathError(UIUtils.msg("ERR_PathNotFile"));
             pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
             return false;
         }
         if (!f.canExecute()) {
-            setPathError(NbBundle.getMessage(UIBundle.class, "ERR_PathNotExecutable"));
+            setPathError(UIUtils.msg("ERR_PathNotExecutable"));
             pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
             return false;
         }
         if (isWindows) {
             String lower = path.toLowerCase();
             if (!lower.endsWith(".exe") && !lower.endsWith(".cmd") && !lower.endsWith(".bat")) {
-                setPathError(NbBundle.getMessage(UIBundle.class, "ERR_MissingExeExtension"));
+                setPathError(UIUtils.msg("ERR_MissingExeExtension"));
                 pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
                 return false;
             }
@@ -441,7 +439,7 @@ final class HarnessSettingsPanel {
                 chooser.setSelectedFile(currentFile);
             }
         }
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_SelectExecutable"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_SelectExecutable"));
         if (chooser.showOpenDialog(page) == JFileChooser.APPROVE_OPTION) {
             userEditedPath = true;
             pathCombo.getEditor().setItem(chooser.getSelectedFile().getAbsolutePath());
@@ -452,7 +450,7 @@ final class HarnessSettingsPanel {
     private void saveDirectoryBrowseButtonActionPerformed() {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_SelectSaveDirectory"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_SelectSaveDirectory"));
         String currentPath = saveDirectoryField.getText().trim();
         if (!currentPath.isEmpty()) {
             File currentDir = new File(currentPath);
@@ -524,11 +522,10 @@ final class HarnessSettingsPanel {
     private void updateGeminiModelHint() {
         Harness h = effectiveHarness();
         if (h != null && h.requiresModelInSettings()) {
-            argsHintLabel.setText(NbBundle.getMessage(UIBundle.class,
-                    "MSG_ModelRequiredInSettings", h.displayName()));
+            argsHintLabel.setText(UIUtils.msg("MSG_ModelRequiredInSettings", h.displayName()));
             argsHintLabel.setVisible(true);
         } else if (h != null && HarnessCatalog.GEMINI.id().equals(h.id())) {
-            argsHintLabel.setText(NbBundle.getMessage(UIBundle.class, "MSG_GeminiDefaultModel"));
+            argsHintLabel.setText(UIUtils.msg("MSG_GeminiDefaultModel"));
             argsHintLabel.setVisible(true);
         } else {
             argsHintLabel.setText("");
@@ -573,13 +570,13 @@ final class HarnessSettingsPanel {
         if (!selection.auto()) {
             Harness harness = selection.harness();
             return harness.hasLimitedSupport()
-                    ? NbBundle.getMessage(UIBundle.class, "OPT_Harness_Limited", harness.displayName())
+                    ? UIUtils.msg("OPT_Harness_Limited", harness.displayName())
                     : harness.displayName();
         }
         Harness detected = detectedHarness();
         return detected == HarnessCatalog.UNKNOWN
-                ? NbBundle.getMessage(UIBundle.class, "OPT_Harness_AutoDetectUnknown")
-                : NbBundle.getMessage(UIBundle.class, "OPT_Harness_AutoDetect", detected.displayName());
+                ? UIUtils.msg("OPT_Harness_AutoDetectUnknown")
+                : UIUtils.msg("OPT_Harness_AutoDetect", detected.displayName());
     }
 
     /**
@@ -597,18 +594,17 @@ final class HarnessSettingsPanel {
         boolean auto = selection == null || selection.auto();
         boolean conflict = !auto && detected != HarnessCatalog.UNKNOWN && detected != selection.harness();
         if (conflict) {
-            harnessHintLabel.setText(NbBundle.getMessage(UIBundle.class, "HLP_HarnessConflict",
+            harnessHintLabel.setText(UIUtils.msg("HLP_HarnessConflict",
                     detected.displayName(), selection.harness().displayName()));
-            harnessUseDetectedButton.setText(NbBundle.getMessage(UIBundle.class,
-                    "BTN_HarnessUseDetected", detected.displayName()));
+            harnessUseDetectedButton.setText(UIUtils.msg("BTN_HarnessUseDetected", detected.displayName()));
         } else if (!auto) {
-            harnessHintLabel.setText(NbBundle.getMessage(UIBundle.class, "HLP_HarnessManual"));
+            harnessHintLabel.setText(UIUtils.msg("HLP_HarnessManual"));
         } else if (detected != HarnessCatalog.UNKNOWN) {
-            harnessHintLabel.setText(NbBundle.getMessage(UIBundle.class, "HLP_HarnessDetected"));
+            harnessHintLabel.setText(UIUtils.msg("HLP_HarnessDetected"));
         } else if (HarnessSelection.launcherKind(binaryName) == HarnessSelection.Launcher.CONTAINER) {
-            harnessHintLabel.setText(NbBundle.getMessage(UIBundle.class, "HLP_HarnessContainer"));
+            harnessHintLabel.setText(UIUtils.msg("HLP_HarnessContainer"));
         } else {
-            harnessHintLabel.setText(NbBundle.getMessage(UIBundle.class, "HLP_HarnessNotDetected"));
+            harnessHintLabel.setText(UIUtils.msg("HLP_HarnessNotDetected"));
         }
         harnessUseDetectedButton.setVisible(conflict);
         harnessHintRow.revalidate();

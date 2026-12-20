@@ -1,12 +1,10 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import javax.swing.Action;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,7 +19,7 @@ class ShowAnnotationsActionTest {
     void exposesDisplayNameSoKeymapCanListIt() {
         ShowAnnotationsAction action = new ShowAnnotationsAction();
 
-        assertEquals(NbBundle.getMessage(UIBundle.class, "CTL_ShowAnnotationsAction"),
+        assertEquals(UIUtils.msg("CTL_ShowAnnotationsAction"),
                 action.getValue(Action.NAME));
         assertFalse(((String) action.getValue(Action.NAME)).isBlank());
     }

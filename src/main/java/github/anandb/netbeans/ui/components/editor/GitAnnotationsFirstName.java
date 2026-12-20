@@ -1,8 +1,9 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -24,7 +25,6 @@ import javax.swing.text.Element;
 import javax.swing.text.JTextComponent;
 
 import org.openide.awt.NotificationDisplayer;
-import org.openide.util.NbBundle;
 
 /**
  * Shows the commit author's first name in git blame annotations.
@@ -418,8 +418,8 @@ public final class GitAnnotationsFirstName {
         // A log line alone is invisible; tell the user the option silently stopped working.
         // Resolve the strings outside the try: a typo in a bundle key must fail loud
         // (and BundleKeysConsistencyTest guards it), not hide inside the best-effort catch.
-        String title = NbBundle.getMessage(UIBundle.class, "MSG_GitFirstNameUnavailableTitle");
-        String text = NbBundle.getMessage(UIBundle.class, "MSG_GitFirstNameUnavailableText");
+        String title = UIUtils.msg("MSG_GitFirstNameUnavailableTitle");
+        String text = UIUtils.msg("MSG_GitFirstNameUnavailableText");
         SwingUtilities.invokeLater(() -> {
             try {
                 NotificationDisplayer.getDefault().notify(

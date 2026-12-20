@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.permission;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.util.LinkedList;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
@@ -9,8 +11,6 @@ import github.anandb.netbeans.pattern.WhitespacePattern;
 
 import javax.swing.SwingUtilities;
 
-import org.openide.util.NbBundle;
-
 import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.contract.SessionControl;
@@ -19,7 +19,6 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PermissionAutoAllow;
 import github.anandb.netbeans.support.ToolContextExtractor;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
@@ -165,7 +164,7 @@ public final class PermissionDialogManager {
         }
 
         JsonNode toolCall = null;
-        String prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionRequested");
+        String prompt = UIUtils.msg("MSG_PermissionRequested");
         if (params.has("message")) {
             prompt = params.get("message").asText();
         } else if (params.has("content")) {
@@ -194,10 +193,10 @@ public final class PermissionDialogManager {
             }
 
             if (context != null) {
-                prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionToolWithContext",
-                        title, "", NbBundle.getMessage(UIBundle.class, "LBL_ContextLabel"));
+                prompt = UIUtils.msg("MSG_PermissionToolWithContext",
+                        title, "", UIUtils.msg("LBL_ContextLabel"));
             } else {
-                prompt = NbBundle.getMessage(UIBundle.class, "MSG_PermissionTool", title);
+                prompt = UIUtils.msg("MSG_PermissionTool", title);
             }
         }
 
@@ -440,7 +439,7 @@ public final class PermissionDialogManager {
                 new Object[] { sessionId, autoOption });
         String label = PermissionOption.autoAllowName(options, autoOption);
         addResultToChat(label != null ? label
-                : NbBundle.getMessage(UIBundle.class, "MSG_PermissionAutoAllowed"), true, autoOption);
+                : UIUtils.msg("MSG_PermissionAutoAllowed"), true, autoOption);
         return autoOption;
     }
 

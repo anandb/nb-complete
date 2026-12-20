@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.session;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -12,12 +14,10 @@ import javax.swing.SwingUtilities;
 
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionItem;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.platform.SessionService;
 
 /**
@@ -80,8 +80,8 @@ public final class SessionActionsController {
         }
         String title = sc.getCustomTitle(sessionId, sessionId);
         NotifyDescriptor confirm = new NotifyDescriptor.Confirmation(
-                NbBundle.getMessage(UIBundle.class, "MSG_ConfirmDeleteSession", title),
-                NbBundle.getMessage(UIBundle.class, "LBL_DeleteSession"),
+                UIUtils.msg("MSG_ConfirmDeleteSession", title),
+                UIUtils.msg("LBL_DeleteSession"),
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.WARNING_MESSAGE);
         if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION) {
             return;
@@ -120,7 +120,7 @@ public final class SessionActionsController {
     }
 
     private String selectedIdToTitle(Session session) {
-        String title = defaultIfBlank(session.title(), NbBundle.getMessage(UIBundle.class, "LBL_ChatDefault", left(session.id(), 8)));
+        String title = defaultIfBlank(session.title(), UIUtils.msg("LBL_ChatDefault", left(session.id(), 8)));
         return sessionService.get().getCustomTitle(session.id(), title);
     }
 }

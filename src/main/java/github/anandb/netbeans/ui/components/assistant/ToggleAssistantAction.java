@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.assistant;
 
-
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 
@@ -8,10 +7,8 @@ import javax.swing.AbstractAction;
 import javax.swing.JButton;
 
 import org.openide.awt.ActionID;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -29,8 +26,8 @@ public class ToggleAssistantAction extends AbstractAction implements Presenter.T
     private static final int MENU_ICON_SIZE = 16;
 
     public ToggleAssistantAction() {
-        putValue(NAME, NbBundle.getMessage(UIBundle.class, "CTL_ToggleAssistantAction"));
-        putValue(SHORT_DESCRIPTION, NbBundle.getMessage(UIBundle.class, "CTL_ToggleAssistantAction_Tip"));
+        putValue(NAME, UIUtils.msg("CTL_ToggleAssistantAction"));
+        putValue(SHORT_DESCRIPTION, UIUtils.msg("CTL_ToggleAssistantAction_Tip"));
         putValue(SMALL_ICON, ThemeManager.getIcon(ICON_FILE, MENU_ICON_SIZE));
     }
 
@@ -45,7 +42,7 @@ public class ToggleAssistantAction extends AbstractAction implements Presenter.T
     @Override
     public Component getToolbarPresenter() {
         JButton button = UIUtils.createToolbarButton(ICON_FILE,
-                NbBundle.getMessage(UIBundle.class, "CTL_ToggleAssistantAction_Tip"), this);
+                UIUtils.msg("CTL_ToggleAssistantAction_Tip"), this);
         UIUtils.useLafToolbarSize(button);
         return button;
     }

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.rendering;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.Color;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,8 +16,6 @@ import github.anandb.netbeans.model.ColorKey;
 import github.anandb.netbeans.model.ColorRegistry;
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Centralized color definitions for the ACP NetBeans plugin.
@@ -208,11 +208,11 @@ public final class ColorTheme {
     private static JsonNode loadColorConfig() {
         try (InputStream in = ColorTheme.class.getResourceAsStream("colors.json")) {
             if (in == null) {
-                throw new IllegalStateException(NbBundle.getMessage(UIBundle.class, "ERR_ColorsNotFound"));
+                throw new IllegalStateException(UIUtils.msg("ERR_ColorsNotFound"));
             }
             return MapperSupplier.get().readTree(in);
         } catch (IOException e) {
-            throw new IllegalStateException(NbBundle.getMessage(UIBundle.class, "ERR_LoadColorsFailed"), e);
+            throw new IllegalStateException(UIUtils.msg("ERR_LoadColorsFailed"), e);
         }
     }
 }

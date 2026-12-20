@@ -1,7 +1,5 @@
 package github.anandb.netbeans.ui.components.assistant;
 
-
-
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -53,7 +51,6 @@ import javax.swing.border.EmptyBorder;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.ImageUtilities;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.AcpFsPolicy;
@@ -84,7 +81,6 @@ import github.anandb.netbeans.ui.components.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.RaisedIcon;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.options.KeyboardShortcutsDialog;
 import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
 import github.anandb.netbeans.ui.common.PulsingToggleButton;
@@ -197,8 +193,8 @@ public final class ChatLayoutBuilder {
 
         sessionDropdown = new UIUtils.WrappingComboBox<>();
         UIUtils.setAccessible(sessionDropdown,
-                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelector"),
-                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelectorDesc"));
+                UIUtils.msg("ACR_SessionSelector"),
+                UIUtils.msg("ACR_SessionSelectorDesc"));
         sessionDropdown.addActionListener(e -> {
             if (!sessionDropdown.isPopupVisible()) {
                 Object sel = sessionDropdown.getSelectedItem();
@@ -229,8 +225,7 @@ public final class ChatLayoutBuilder {
 
                     if (tmpSc != null) {
                         boolean hidden = tmpSc.isHidden(sessionId);
-                        String archiveText = NbBundle.getMessage(UIBundle.class,
-                                hidden ? "LBL_Unarchive" : "LBL_Archive");
+                        String archiveText = UIUtils.msg(hidden ? "LBL_Unarchive" : "LBL_Archive");
                         JMenuItem archive = UIUtils.createMenuItemWithText(archiveText, ev -> {
                             var archSc = PlatformBridge.sessionControl();
                             if (archSc == null) {
@@ -285,7 +280,7 @@ public final class ChatLayoutBuilder {
 
         // Archive/Unarchive toggle for current session (debounced to prevent accidental double-click)
         final JButton[] hbRef = new JButton[1];
-        JButton hb = UIUtils.createToolbarButton("archive.svg", NbBundle.getMessage(UIBundle.class, "HINT_ArchiveSession"), e -> {
+        JButton hb = UIUtils.createToolbarButton("archive.svg", UIUtils.msg("HINT_ArchiveSession"), e -> {
             JButton btn = hbRef[0];
             btn.setEnabled(false);
             Timer timer = new Timer(500, ev -> {
@@ -311,13 +306,13 @@ public final class ChatLayoutBuilder {
 
         // Show/hidden sessions filter toggle
         final JButton[] shbRef = new JButton[1];
-        JButton shb = UIUtils.createToolbarButton("show.svg", NbBundle.getMessage(UIBundle.class, "HINT_ShowArchivedSessions"), e -> {
+        JButton shb = UIUtils.createToolbarButton("show.svg", UIUtils.msg("HINT_ShowArchivedSessions"), e -> {
             boolean showing = !isShowingHidden();
             PluginSettings.setShowHiddenSessions(showing);
             shbRef[0].setIcon(ThemeManager.getIcon(showing ? "hide.svg" : "show.svg", PluginSettings.getToolbarIconSize()));
             shbRef[0].setToolTipText(showing
-                ? NbBundle.getMessage(UIBundle.class, "HINT_HideArchivedSessions")
-                : NbBundle.getMessage(UIBundle.class, "HINT_ShowArchivedSessions"));
+                ? UIUtils.msg("HINT_HideArchivedSessions")
+                : UIUtils.msg("HINT_ShowArchivedSessions"));
             var sc = PlatformBridge.sessionControl();
             if (sc != null) {
                 sc.refreshSessionList();
@@ -330,23 +325,23 @@ public final class ChatLayoutBuilder {
         // Restore icon state from preference
         if (isShowingHidden()) {
             shb.setIcon(ThemeManager.getIcon("hide.svg", PluginSettings.getToolbarIconSize()));
-            shb.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_HideArchivedSessions"));
+            shb.setToolTipText(UIUtils.msg("HINT_HideArchivedSessions"));
         }
 
         newSessionBtn = UIUtils.createAttentionToolbarButton(
                 "new.svg",
                 PluginSettings.getToolbarIconSize(),
-                NbBundle.getMessage(UIBundle.class, "HINT_NewSession"),
+                UIUtils.msg("HINT_NewSession"),
                 e -> newSessionDebounceTimer.restart()
         );
-        String renameHint = NbBundle.getMessage(UIBundle.class, "HINT_RenameSession");
+        String renameHint = UIUtils.msg("HINT_RenameSession");
         renameSessionBtn = UIUtils.createToolbarButton("rename.svg", renameHint, e -> topComponent.renameCurrentSession());
         refreshBtn = UIUtils.createToolbarButton("reload.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_ReloadConversation"), e -> {
+                UIUtils.msg("HINT_ReloadConversation"), e -> {
             topComponent.reloadCurrentSession();
         });
 
-        String exportHint = NbBundle.getMessage(UIBundle.class, "HINT_ExportConversation");
+        String exportHint = UIUtils.msg("HINT_ExportConversation");
         exportBtn = UIUtils.createToolbarButton("export.svg", exportHint, e -> {
             JPopupMenu exportPopup = new JPopupMenu();
             exportPopup.add(UIUtils.createMenuItem("LBL_ExportMarkDown",
@@ -355,20 +350,20 @@ public final class ChatLayoutBuilder {
                     ev -> topComponent.exportConversationAs("html")));
             exportPopup.show(exportBtn, 0, exportBtn.getHeight());
         });
-        String restartHint = NbBundle.getMessage(UIBundle.class, "HINT_RestartServer");
+        String restartHint = UIUtils.msg("HINT_RestartServer");
         restartServerBtn = UIUtils.createToolbarButton("restart.svg", restartHint, e -> {
             topComponent.promptRestartServer();
         });
 
-        JButton tb = UIUtils.createToolbarButton("expand.svg", NbBundle.getMessage(UIBundle.class, "HINT_ExpandAll"), null);
+        JButton tb = UIUtils.createToolbarButton("expand.svg", UIUtils.msg("HINT_ExpandAll"), null);
         tb.addActionListener(e -> {
             boolean expanded = !chatPanel.isAllBlocksExpanded();
             chatPanel.toggleAllBlocks(expanded);
             String newState = expanded ? "collapse" : "expand";
             tb.putClientProperty("state", newState);
             tb.setToolTipText(expanded
-                ? NbBundle.getMessage(UIBundle.class, "HINT_CollapseAll")
-                : NbBundle.getMessage(UIBundle.class, "HINT_ExpandAll"));
+                ? UIUtils.msg("HINT_CollapseAll")
+                : UIUtils.msg("HINT_ExpandAll"));
             tb.setIcon(ThemeManager.getIcon(expanded ? "collapse.svg" : "expand.svg", PluginSettings.getToolbarIconSize()));
         });
         toggleBlocksBtn = tb;
@@ -377,15 +372,15 @@ public final class ChatLayoutBuilder {
         final boolean savedKeepState = PluginSettings.isKeepOlderMessages();
         chatPanel.setKeepOlderMessages(savedKeepState);
         JButton forgetBtn = UIUtils.createToolbarButton(savedKeepState ? "forget.svg" : "remember.svg",
-                NbBundle.getMessage(UIBundle.class, savedKeepState ? "HINT_TruncateMessages" : "HINT_KeepMessages"), null);
+                UIUtils.msg(savedKeepState ? "HINT_TruncateMessages" : "HINT_KeepMessages"), null);
         forgetBtn.addActionListener(e -> {
             boolean keep = !chatPanel.isKeepOlderMessages();
             chatPanel.setKeepOlderMessages(keep);
             PluginSettings.setKeepOlderMessages(keep);
             forgetBtn.setIcon(ThemeManager.getIcon(keep ? "forget.svg" : "remember.svg", PluginSettings.getToolbarIconSize()));
             forgetBtn.setToolTipText(keep
-                ? NbBundle.getMessage(UIBundle.class, "HINT_TruncateMessages")
-                : NbBundle.getMessage(UIBundle.class, "HINT_KeepMessages"));
+                ? UIUtils.msg("HINT_TruncateMessages")
+                : UIUtils.msg("HINT_KeepMessages"));
         });
         keepBtn = forgetBtn;
         keepBtn.putClientProperty("state", savedKeepState ? "forget" : "remember");
@@ -435,23 +430,23 @@ public final class ChatLayoutBuilder {
         String customGuideUrl = AppLinks.userGuideUrl();
 
         helpBtn = UIUtils.createToolbarButton("help.svg",
-            NbBundle.getMessage(UIBundle.class, "HINT_QuickstartGuide"), null);
+            UIUtils.msg("HINT_QuickstartGuide"), null);
         UIUtils.flattenButton(helpBtn);
         wireLeftAndRightClick(helpBtn, () -> showHelpPopup(customGuideUrl));
 
         headerCollapseBtn = UIUtils.createToolbarButton("arrow-up.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_CollapseHeader"), null);
+                UIUtils.msg("HINT_CollapseHeader"), null);
         UIUtils.flattenButton(headerCollapseBtn);
         headerCollapseBtn.addActionListener(e -> toggleHeaderCollapsed());
 
         headerRestoreBtn = UIUtils.createToolbarButton("arrow-down.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_ExpandHeader"), null);
+                UIUtils.msg("HINT_ExpandHeader"), null);
         UIUtils.flattenButton(headerRestoreBtn);
         headerRestoreBtn.setVisible(false);
         headerRestoreBtn.addActionListener(e -> toggleHeaderCollapsed());
 
         PulsingToggleButton breakModeBtn = UIUtils.createToggleToolbarButton("lock.svg", "take-break.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_BreakModeOff"));
+                UIUtils.msg("HINT_BreakModeOff"));
         applyLockIcon(breakModeBtn);
         breakModeBtn.setSelected(PermissionAutoAllow.isEnabled());
         updateBreakModeTooltip(breakModeBtn);
@@ -498,7 +493,7 @@ public final class ChatLayoutBuilder {
         statusPanel.setBorder(new EmptyBorder(4, 12, 4, 12));
         statusPanel.setOpaque(false);
 
-        statusLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "STATUS_Ready"));
+        statusLabel = new JLabel(UIUtils.msg("STATUS_Ready"));
         statusLabel.setFont(statusLabel.getFont().deriveFont(12f));
         GridBagConstraints statusGbc = new GridBagConstraints();
         statusGbc.gridx = 0;
@@ -540,7 +535,7 @@ public final class ChatLayoutBuilder {
 
         int tsz = PluginSettings.getToolbarIconSize();
         toggleOptionsBtn = UIUtils.createToolbarButton("settings.svg", tsz,
-                NbBundle.getMessage(UIBundle.class, "HINT_Options"), null);
+                UIUtils.msg("HINT_Options"), null);
 
         rightStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         rightStatusPanel.setOpaque(false);
@@ -580,7 +575,7 @@ public final class ChatLayoutBuilder {
         inputMainPanel.add(inputScrollPane, BorderLayout.CENTER);
 
         JPanel btnCard = UIUtils.createTransparentPanel(new CardLayout());
-        String goText = NbBundle.getMessage(UIBundle.class, "BTN_Go");
+        String goText = UIUtils.msg("BTN_Go");
         sendBtn = UIUtils.createTextButton(goText, null, true);
         applyHarnessIcon(sendBtn, goText);
         String agentName = BinaryResolver.resolveDisplayName();
@@ -588,7 +583,7 @@ public final class ChatLayoutBuilder {
         sendBtn.setToolTipText(goText + " (" + harnessLabel + ")");
         sendBtn.setMnemonic(KeyEvent.VK_G);
         sendBtn.setDisplayedMnemonicIndex(0);
-        String stopText = NbBundle.getMessage(UIBundle.class, "BTN_Stop");
+        String stopText = UIUtils.msg("BTN_Stop");
         stopBtn = UIUtils.createTextButton(stopText, null);
         stopBtn.setToolTipText(stopText + " (" + harnessLabel + ")");
         stopBtn.setPreferredSize(new Dimension(100, sendBtn.getPreferredSize().height));
@@ -605,7 +600,7 @@ public final class ChatLayoutBuilder {
         versionLabel.setFont(versionLabel.getFont().deriveFont(labelFont != null ? labelFont.getSize() - 1f : 9f));
         versionLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         versionLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        versionLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "LBL_ViewReleaseNotes"));
+        versionLabel.setToolTipText(UIUtils.msg("LBL_ViewReleaseNotes"));
         versionLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         versionLabel.addMouseListener(new MouseAdapter() {
             @Override
@@ -638,7 +633,7 @@ public final class ChatLayoutBuilder {
         int tsz = PluginSettings.getToolbarIconSize();
         final JButton[] btnRef = new JButton[1];
         JButton btn = UIUtils.createToolbarButton("filter.svg", tsz,
-                NbBundle.getMessage(UIBundle.class, "HINT_FilterMessages"), e -> {
+                UIUtils.msg("HINT_FilterMessages"), e -> {
             JPopupMenu popup = new JPopupMenu();
             for (String type : MessageFilterManager.getEffectiveMessageTypes()) {
                 JCheckBoxMenuItem item = new JCheckBoxMenuItem(type, !MessageFilterManager.isTypeHidden(type));
@@ -672,7 +667,7 @@ public final class ChatLayoutBuilder {
 
     private void buildToolBarItems(JPopupMenu popup) {
         JCheckBoxMenuItem editItem = new JCheckBoxMenuItem(
-                NbBundle.getMessage(UIBundle.class, "CTL_EditToolBar"), true);
+                UIUtils.msg("CTL_EditToolBar"), true);
         editItem.setEnabled(false);
         popup.add(editItem);
         popup.addSeparator();
@@ -754,7 +749,7 @@ public final class ChatLayoutBuilder {
 
     Action[] getActions(Action[] base) {
         Action toggleToolbars = new AbstractAction(
-                NbBundle.getMessage(UIBundle.class, "CTL_ToggleToolbars")) {
+                UIUtils.msg("CTL_ToggleToolbars")) {
             @Override
             public void actionPerformed(ActionEvent e) {
                 toggleHeaderCollapsed();
@@ -862,7 +857,7 @@ public final class ChatLayoutBuilder {
         if (shortcut == null || shortcut.isEmpty()) {
             shortcut = "Ctrl+R";
         }
-        return NbBundle.getMessage(UIBundle.class, "LBL_TypeMessage", shortcut);
+        return UIUtils.msg("LBL_TypeMessage", shortcut);
     }
 
     JScrollPane getInputScrollPane() { return inputScrollPane; }
@@ -948,9 +943,9 @@ public final class ChatLayoutBuilder {
             case READ_ANY_WRITE_PROJECT -> "MSG_ConfirmBreakModeFsReadExternal";
             case READ_ONLY -> "MSG_ConfirmBreakModeFsReadOnly";
         };
-        String policyLabel = NbBundle.getMessage(UIBundle.class, labelKey);
-        String policyEffect = NbBundle.getMessage(UIBundle.class, effectKey);
-        return NbBundle.getMessage(UIBundle.class, "MSG_ConfirmBreakMode", policyLabel, policyEffect);
+        String policyLabel = UIUtils.msg(labelKey);
+        String policyEffect = UIUtils.msg(effectKey);
+        return UIUtils.msg("MSG_ConfirmBreakMode", policyLabel, policyEffect);
     }
 
     private boolean confirmBreakMode() {
@@ -961,7 +956,7 @@ public final class ChatLayoutBuilder {
         Component focusBefore = kfm.getFocusOwner();
         NotifyDescriptor.Confirmation confirm = new NotifyDescriptor.Confirmation(
                 breakModeConfirmationMessage(PluginSettings.getAcpFsPolicy()),
-                NbBundle.getMessage(UIBundle.class, "TITLE_ConfirmBreakMode"),
+                UIUtils.msg("TITLE_ConfirmBreakMode"),
                 NotifyDescriptor.YES_NO_OPTION,
                 NotifyDescriptor.WARNING_MESSAGE);
         boolean confirmed = DialogDisplayer.getDefault().notify(confirm) == NotifyDescriptor.YES_OPTION;
@@ -999,8 +994,7 @@ public final class ChatLayoutBuilder {
     }
 
     private void updateBreakModeTooltip(JToggleButton btn) {
-        String text = NbBundle.getMessage(UIBundle.class,
-                btn.isSelected() ? "HINT_BreakModeOn" : "HINT_BreakModeOff");
+        String text = UIUtils.msg(btn.isSelected() ? "HINT_BreakModeOn" : "HINT_BreakModeOff");
         UIUtils.setToolTip(btn, text);
     }
 
@@ -1082,7 +1076,7 @@ public final class ChatLayoutBuilder {
                 ev -> UIUtils.openInFileManager(wireLogDir));
         if (wireLogDir == null) {
             wireLogsItem.setEnabled(false);
-            wireLogsItem.setToolTipText(NbBundle.getMessage(UIBundle.class, "TT_OpenWireLogsNotConfigured"));
+            wireLogsItem.setToolTipText(UIUtils.msg("TT_OpenWireLogsNotConfigured"));
         }
         helpPopup.add(wireLogsItem);
         helpPopup.add(UIUtils.createMenuItem("CTL_ReportIssue", ev -> BrowserUtils.openOrCopyUrl(

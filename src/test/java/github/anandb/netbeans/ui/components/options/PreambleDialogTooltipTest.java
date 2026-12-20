@@ -1,14 +1,13 @@
 package github.anandb.netbeans.ui.components.options;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Dimension;
 import javax.swing.JLabel;
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.TestUiUtils;
 
 /**
@@ -42,7 +41,7 @@ class PreambleDialogTooltipTest {
 
     @Test
     void bundleTextRendersLeadPlusTwoFollowUpParagraphs() {
-        String text = NbBundle.getMessage(UIBundle.class, "TT_PreambleCopySystem");
+        String text = UIUtils.msg("TT_PreambleCopySystem");
 
         String html = PreambleDialog.copyTooltipHtml(text);
 
@@ -55,7 +54,7 @@ class PreambleDialogTooltipTest {
     @Test
     void renderedTooltipWrapsInsideTheGivenWidth() {
         TestUiUtils.setupTestUIManager();
-        String text = NbBundle.getMessage(UIBundle.class, "TT_PreambleCopySystem");
+        String text = UIUtils.msg("TT_PreambleCopySystem");
 
         JLabel tip = new JLabel(PreambleDialog.copyTooltipHtml(text));
         Dimension preferred = tip.getPreferredSize();

@@ -1,8 +1,8 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.ui.history.FakeLogEntries;
 
@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Message recovery and popup injection for the Show History "Copy Message"
@@ -76,7 +75,7 @@ class ShowHistoryCopyMessageHookTest {
     void injectAddsOneItemAfterASeparator() {
         JPopupMenu popup = new JPopupMenu();
         popup.add(new JMenuItem("Diff Previous"));
-        String label = NbBundle.getMessage(UIBundle.class, "CTL_CopyMessage");
+        String label = UIUtils.msg("CTL_CopyMessage");
 
         ShowHistoryCopyMessageHook.inject(popup, List.of("first commit"));
 

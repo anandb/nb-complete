@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.session;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -17,7 +18,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.openide.util.NbBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
@@ -116,7 +115,7 @@ class ConfigPanelControllerModeLabelTest {
 
     /** The bundle text for {@code key}, so assertions track the key rather than its copy. */
     private static String message(String key) {
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 
     @AfterEach

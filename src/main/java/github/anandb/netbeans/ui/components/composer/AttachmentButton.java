@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.composer;
 
-
 import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
@@ -21,10 +20,8 @@ import javax.swing.text.JTextComponent;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.ImageUtilities;
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.gotofile.GoToFileDialog;
@@ -60,7 +57,7 @@ public class AttachmentButton {
         this.parentWindow = parentWindow;
 
         this.paperclipBtn = UIUtils.createToolbarButton("paperclip.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_AttachFiles"), null);
+                UIUtils.msg("HINT_AttachFiles"), null);
         this.paperclipBtn.addActionListener(this::showPaperclipMenu);
         updateTooltip();
     }
@@ -105,14 +102,14 @@ public class AttachmentButton {
     /** Updates the paperclip button tooltip and icon based on attachment count. */
     public void updateTooltip() {
         if (attachmentManager.getAttachments().isEmpty()) {
-            paperclipBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_AttachFiles"));
+            paperclipBtn.setToolTipText(UIUtils.msg("HINT_AttachFiles"));
             Icon icon = ThemeManager.getIcon("paperclip.svg", PluginSettings.getToolbarIconSize());
             paperclipBtn.setIcon(icon);
             if (icon != null) {
                 paperclipBtn.setDisabledIcon(ImageUtilities.createDisabledIcon(icon));
             }
         } else {
-            paperclipBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_FilesAttached", attachmentManager.size()));
+            paperclipBtn.setToolTipText(UIUtils.msg("HINT_FilesAttached", attachmentManager.size()));
             Icon base = ThemeManager.getIcon("paperclip.svg", PluginSettings.getToolbarIconSize());
             Icon icon = new AttachmentBadgeIcon(base, attachmentManager.size());
             paperclipBtn.setIcon(icon);

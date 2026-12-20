@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.assistant;
 
-
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -30,7 +29,6 @@ import javax.swing.SwingUtilities;
 
 import org.netbeans.api.settings.ConvertAsProperties;
 import org.openide.awt.ActionID;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
@@ -75,14 +73,12 @@ import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.tokenusage.TokenUsageDialog;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.platform.PrefStore;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.Harness;
-
 
 @ConvertAsProperties(
     dtd = "-//github.anandb.netbeans.ui//Assistant//EN",
@@ -170,7 +166,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private transient Timer turnEndFlushTimer;
 
     public AssistantTopComponent() {
-        setName(NbBundle.getMessage(UIBundle.class, "CTL_AssistantTopComponent"));
+        setName(UIUtils.msg("CTL_AssistantTopComponent"));
 
         setLayout(new BorderLayout());
         chatPanel = new ChatThreadPanel();
@@ -287,7 +283,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         // Add token usage button (visible only when the
         // harness supports the stats subprocess — see applyHarnessCapabilities)
         tokenUsageBtn = UIUtils.createToolbarButton("currency.svg", iconSize,
-                NbBundle.getMessage(UIBundle.class, "TT_TokenStats"), e -> {
+                UIUtils.msg("TT_TokenStats"), e -> {
             Window win = SwingUtilities.getWindowAncestor(AssistantTopComponent.this);
             if (win instanceof Frame frame) {
                 TokenUsageDialog.show(frame);
@@ -537,7 +533,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
         JButton sBtn = layoutBuilder.getSendBtn();
         if (sBtn != null) {
-            String goText = NbBundle.getMessage(UIBundle.class, "BTN_Go");
+            String goText = UIUtils.msg("BTN_Go");
             sBtn.setToolTipText(goText + " (" + caps.displayName() + ")");
         }
     }
@@ -738,7 +734,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             if (modelName != null && !modelName.isEmpty()) {
                 setName(modelName);
             } else {
-                setName(NbBundle.getMessage(UIBundle.class, "CTL_AssistantTopComponent"));
+                setName(UIUtils.msg("CTL_AssistantTopComponent"));
             }
         });
     }

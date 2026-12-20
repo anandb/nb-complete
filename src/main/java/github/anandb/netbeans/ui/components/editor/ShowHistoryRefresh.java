@@ -1,7 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
 import org.openide.modules.OnStart;
-import org.openide.util.NbBundle;
 import org.openide.windows.TopComponent;
 
 import java.awt.Component;
@@ -20,7 +19,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 import github.anandb.netbeans.ui.common.UIUtils;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Adds a refresh button to the IDE's git and Mercurial "Show History" windows,
@@ -151,7 +149,7 @@ public class ShowHistoryRefresh implements Runnable, PropertyChangeListener {
                 : toolbar.getComponentCount();
         ActionListener onRefresh = e -> runSearch(searchPanel);
         JButton refresh = UIUtils.createToolbarButton("refresh.svg",
-                NbBundle.getMessage(UIBundle.class, "HINT_ShowHistoryRefresh"), onRefresh);
+                UIUtils.msg("HINT_ShowHistoryRefresh"), onRefresh);
         refresh.setName(REFRESH_BUTTON_NAME);
         refresh.setFocusable(false);
 

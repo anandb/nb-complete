@@ -37,12 +37,10 @@ import github.anandb.netbeans.ui.common.UIUtils;
 
 import net.openhft.hashing.LongHashFunction;
 
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TempImageDir;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * One inline {@code ![image](data:image/...;base64,...)} segment of an assistant bubble.
@@ -79,7 +77,7 @@ final class EmbeddedImagePane extends JPanel {
     private final JLabel label = new JLabel();
     private final JMenuItem openInBrowserItem = UIUtils.createMenuItem("LBL_OpenImageInBrowser", null);
     private final JCheckBoxMenuItem fitWidthItem = new JCheckBoxMenuItem(
-            NbBundle.getMessage(UIBundle.class, "LBL_FitImageWidth"));
+            UIUtils.msg("LBL_FitImageWidth"));
 
     /** Decoded raster at full size; display fitting copies it smaller. */
     private BufferedImage source;

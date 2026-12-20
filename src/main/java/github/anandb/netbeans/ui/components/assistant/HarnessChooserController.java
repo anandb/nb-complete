@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.assistant;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -9,7 +11,6 @@ import javax.swing.SwingUtilities;
 
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.ui.platform.PrefStore;
@@ -19,7 +20,6 @@ import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.session.StatusController;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -205,7 +205,7 @@ final class HarnessChooserController {
             String key = HarnessCatalog.GEMINI.id().equals(harnessId)
                     ? "MSG_GeminiDefaultModel" : "MSG_ModelRequiredInSettings";
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                    NbBundle.getMessage(UIBundle.class, key,
+                    UIUtils.msg(key,
                             harness.displayName()),
                     NotifyDescriptor.INFORMATION_MESSAGE));
         }

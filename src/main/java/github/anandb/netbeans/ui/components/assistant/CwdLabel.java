@@ -13,9 +13,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.SessionService;
@@ -103,7 +100,7 @@ final class CwdLabel extends JLabel {
         }
         JFileChooser chooser = new JFileChooser(currentCwd);
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_ChangeWorkingDir"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_ChangeWorkingDir"));
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION
                 || chooser.getSelectedFile() == null) {
             return;

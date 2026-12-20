@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.Component;
 import java.awt.Dimension;
 import java.util.List;
@@ -10,11 +12,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -25,7 +24,7 @@ final class PendingRestartBar {
 
     private final JPanel bar = new JPanel();
     private final JLabel title = new JLabel();
-    private final JLabel body = new JLabel(NbBundle.getMessage(UIBundle.class, "RST_Pending_Body"));
+    private final JLabel body = new JLabel(UIUtils.msg("RST_Pending_Body"));
 
     PendingRestartBar() {
         ColorTheme theme = ThemeManager.getCurrentTheme();
@@ -72,9 +71,9 @@ final class PendingRestartBar {
     private static String pendingBarText(List<String> keys) {
         String first = pendingItemLabel(keys.get(0));
         if (keys.size() == 1) {
-            return NbBundle.getMessage(UIBundle.class, "RST_Pending_Single", first);
+            return UIUtils.msg("RST_Pending_Single", first);
         }
-        return NbBundle.getMessage(UIBundle.class, "RST_Pending_Multiple", first, keys.size() - 1);
+        return UIUtils.msg("RST_Pending_Multiple", first, keys.size() - 1);
     }
 
     /** Short display name for a restart-scoped preference inside the bar. */
@@ -89,6 +88,6 @@ final class PendingRestartBar {
             case PreferenceKeys.MCP_SERVER_PORT -> "RST_Item_McpPort";
             default -> null;
         };
-        return bundleKey == null ? key : NbBundle.getMessage(UIBundle.class, bundleKey);
+        return bundleKey == null ? key : UIUtils.msg(bundleKey);
     }
 }

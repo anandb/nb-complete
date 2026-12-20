@@ -2,7 +2,6 @@ package github.anandb.netbeans.ui.common;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.ContainerAdapter;
@@ -24,7 +23,6 @@ import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 import org.openide.modules.OnStart;
-import org.openide.util.NbBundle;
 import org.openide.windows.TopComponent;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.PrefStore;
@@ -287,7 +285,7 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
             return null;
         }
         JButton button = UIUtils.createToolbarButton("copy-action-items.svg", 16,
-                NbBundle.getMessage(UIBundle.class, "TT_ActionItemsCopyAll"),
+                UIUtils.msg("TT_ActionItemsCopyAll"),
                 event -> onCopy.run());
         button.setName(BUTTON_NAME);
         button.setFocusable(false);

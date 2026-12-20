@@ -1,12 +1,10 @@
 package github.anandb.netbeans.ui.components.messagebubble;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import github.anandb.netbeans.model.MessageType;
 
-import org.openide.util.NbBundle;
-
 import java.util.logging.Level;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Factory for creating MessageBubble instances.
@@ -28,7 +26,7 @@ public final class BubbleFactory {
     public static MessageBubble createToolThoughtBubble(MessageType type, String text,
             String messageId, String toolTitle, boolean streaming) {
         if (type.isThought() && (toolTitle == null || toolTitle.isEmpty())) {
-            toolTitle = NbBundle.getMessage(UIBundle.class, "LBL_ThinkingProcess");
+            toolTitle = UIUtils.msg("LBL_ThinkingProcess");
         }
         return new MessageBubble(type, text, messageId, toolTitle,
                 MessageBubble.AvatarPosition.NONE, streaming, null);

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.collapsible;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Color;
 import java.util.logging.Level;
@@ -7,9 +8,6 @@ import java.util.logging.Level;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.messagebubble.BubbleThemeApplier;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -53,9 +51,9 @@ public class CollapsibleNoticePane extends CollapsibleActivityPane {
         }
         int lines = countLines(content);
         if (lines > 1) {
-            return "notice " + NbBundle.getMessage(UIBundle.class, "LBL_NoticeLines", lines);
+            return "notice " + UIUtils.msg("LBL_NoticeLines", lines);
         }
-        return NbBundle.getMessage(UIBundle.class, "LBL_TagNotice");
+        return UIUtils.msg("LBL_TagNotice");
     }
 
     private static int countLines(String text) {

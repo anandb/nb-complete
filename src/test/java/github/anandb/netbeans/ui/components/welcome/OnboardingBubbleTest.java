@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.welcome;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.BinaryResolver;
 
@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.ui.TestUiUtils;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /** Headless construction tests for the multi-harness onboarding bubble. */
@@ -69,8 +68,7 @@ class OnboardingBubbleTest {
 
     @Test
     void closeButtonPresentOnlyWhenDismissable() {
-        String closeLabel = NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Button.Close");
+        String closeLabel = UIUtils.msg("OnboardingBubble.Button.Close");
 
         OnboardingBubble dismissable = new OnboardingBubble(List.of(),
                 (id, path) -> { }, () -> { });
@@ -131,12 +129,12 @@ class OnboardingBubbleTest {
                     "onboarding UI must not contain emoji codepoints: " + text);
         }
 
-        String activeLabel = NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active");
+        String activeLabel = UIUtils.msg("OnboardingBubble.Badge.Active");
         JButton activeBtn = findButtonContaining(bubble, activeLabel);
         assertNotNull(activeBtn, "Active badge button must appear for active harness");
         assertNotNull(activeBtn.getIcon(), "Active badge must carry check.svg icon");
 
-        String noteTitle = NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note.Title");
+        String noteTitle = UIUtils.msg("OnboardingBubble.Note.Title");
         JButton noteBtn = findButtonContaining(bubble, noteTitle);
         assertNotNull(noteBtn, "Post-activation note must appear");
         assertNotNull(noteBtn.getIcon(), "Post-activation note must carry warning.svg icon");

@@ -41,8 +41,6 @@ import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.apache.commons.lang3.StringUtils.left;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.BrowserUtils;
@@ -54,7 +52,6 @@ import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.editor.EditorContextCapture;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.assistant.ChatLayoutBuilder;
 
 // DSL-LEAF: not a controller — static factory that builds the welcome/session
@@ -161,13 +158,13 @@ public final class WelcomeScreen {
         card.add(Box.createVerticalStrut(24));
 
         if (!firstRun) {
-            card.add(sectionLabel(NbBundle.getMessage(UIBundle.class, "LBL_RecentChats"), palette));
+            card.add(sectionLabel(UIUtils.msg("LBL_RecentChats"), palette));
             addRecentSection(card, palette, sessions, onSessionSelected);
             card.add(Box.createVerticalStrut(22));
         }
 
         if (onStarterPrompt != null) {
-            card.add(sectionLabel(NbBundle.getMessage(UIBundle.class, "LBL_JumpRightIn"), palette));
+            card.add(sectionLabel(UIUtils.msg("LBL_JumpRightIn"), palette));
             card.add(Box.createVerticalStrut(10));
             addStarterCards(card, palette, columns, onStarterPrompt);
             card.add(Box.createVerticalStrut(24));
@@ -215,15 +212,15 @@ public final class WelcomeScreen {
         titles.setOpaque(false);
 
         JLabel title = new JLabel(firstRun
-            ? NbBundle.getMessage(UIBundle.class, "LBL_WelcomeToACP")
-            : NbBundle.getMessage(UIBundle.class, "LBL_WelcomeBack"));
+            ? UIUtils.msg("LBL_WelcomeToACP")
+            : UIUtils.msg("LBL_WelcomeBack"));
         title.setFont(ThemeManager.getFont().deriveFont(Font.BOLD, titleSize()));
         title.setForeground(palette.heading());
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         titles.add(title);
         titles.add(Box.createVerticalStrut(3));
 
-        JLabel valueProp = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ValueProp"));
+        JLabel valueProp = new JLabel(UIUtils.msg("LBL_ValueProp"));
         valueProp.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN, bodySize()));
         valueProp.setForeground(palette.muted());
         valueProp.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -240,7 +237,7 @@ public final class WelcomeScreen {
 
     /** Big question, the one-line answer, and the primary action. */
     private static JComponent addHero(JPanel container, Palette palette, Runnable onNewChat) {
-        JLabel heading = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_WelcomeHeading"));
+        JLabel heading = new JLabel(UIUtils.msg("LBL_WelcomeHeading"));
         heading.setFont(ThemeManager.getFont().deriveFont(Font.BOLD, headingSize()));
         heading.setForeground(palette.heading());
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -248,13 +245,13 @@ public final class WelcomeScreen {
         container.add(Box.createVerticalStrut(6));
 
         JComponent sub = new WrappingText(
-            NbBundle.getMessage(UIBundle.class, "LBL_WelcomeSubheading"), palette.muted(), 0,
+            UIUtils.msg("LBL_WelcomeSubheading"), palette.muted(), 0,
             ThemeManager.getFont().deriveFont(Font.PLAIN, bodySize()));
         container.add(sub);
         container.add(Box.createVerticalStrut(16));
 
         JButton newChatBtn = new PrimaryActionButton(
-            NbBundle.getMessage(UIBundle.class, "BTN_StartNewChat"), palette);
+            UIUtils.msg("BTN_StartNewChat"), palette);
         newChatBtn.addActionListener(e -> onNewChat.run());
         newChatBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         newChatBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, newChatBtn.getPreferredSize().height));
@@ -278,7 +275,7 @@ public final class WelcomeScreen {
         }
 
         for (Session s : visible) {
-            String fallback = NbBundle.getMessage(UIBundle.class, "LBL_ChatDefault", left(s.id(), 8));
+            String fallback = UIUtils.msg("LBL_ChatDefault", left(s.id(), 8));
             String title = defaultIfBlank(s.title(), fallback);
             String label = svc.get().getCustomTitle(s.id(), title);
             JButton sessionBtn = createSelectionButton(label, s.effectiveDirectory(), palette);
@@ -293,7 +290,7 @@ public final class WelcomeScreen {
         info.setVerticalAlignment(JLabel.TOP);
 
         JComponent hint = new WrappingText(
-            NbBundle.getMessage(UIBundle.class, "LBL_HarnessSelectionHint"), palette.muted(),
+            UIUtils.msg("LBL_HarnessSelectionHint"), palette.muted(),
             22, ThemeManager.getFont().deriveFont(Font.PLAIN, smallSize()));
 
         JPanel row = new JPanel(new BorderLayout(8, 0));
@@ -308,7 +305,7 @@ public final class WelcomeScreen {
 
     /** Funding nudge on the left, the project's independence note on the right. */
     private static void addFooter(JPanel container, Palette palette) {
-        JButton support = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_EnjoyingBeanBot")) {
+        JButton support = new JButton(UIUtils.msg("LBL_EnjoyingBeanBot")) {
             @Override
             public Dimension getMaximumSize() {
                 return getPreferredSize();
@@ -336,7 +333,7 @@ public final class WelcomeScreen {
         });
 
         JLabel developed = new JLabel(
-            NbBundle.getMessage(UIBundle.class, "LBL_IndependentlyDeveloped"));
+            UIUtils.msg("LBL_IndependentlyDeveloped"));
         developed.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN, smallSize()));
         developed.setForeground(palette.muted());
 
@@ -398,9 +395,9 @@ public final class WelcomeScreen {
                                        String descriptionKey, String promptKey, String projectPromptKey,
                                        Consumer<String> onStarterPrompt) {
         StarterCard card = new StarterCard(
-            NbBundle.getMessage(UIBundle.class, labelKey),
-            NbBundle.getMessage(UIBundle.class, descriptionKey), accent, palette);
-        card.setToolTipText(NbBundle.getMessage(UIBundle.class, labelKey));
+            UIUtils.msg(labelKey),
+            UIUtils.msg(descriptionKey), accent, palette);
+        card.setToolTipText(UIUtils.msg(labelKey));
         card.addActionListener(e -> onStarterPrompt.accept(starterPrompt(promptKey, projectPromptKey)));
         grid.add(card);
     }
@@ -409,7 +406,7 @@ public final class WelcomeScreen {
     private static String starterPrompt(String promptKey, String projectPromptKey) {
         boolean hasFile = EditorContextCapture.capture() != null;
         String key = hasFile || projectPromptKey == null ? promptKey : projectPromptKey;
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 
     /** Small muted section heading ("Recent", "Or jump right in"). */
@@ -795,7 +792,7 @@ public final class WelcomeScreen {
 
         if (isNotBlank(subtext)) {
             String folder = new File(subtext).getName();
-            JLabel subLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_InFolder", folder));
+            JLabel subLabel = new JLabel(UIUtils.msg("LBL_InFolder", folder));
             subLabel.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN));
             subLabel.setForeground(palette.muted());
             textPanel.add(subLabel);

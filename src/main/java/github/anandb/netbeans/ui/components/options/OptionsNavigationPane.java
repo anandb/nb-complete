@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -20,10 +22,6 @@ import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
-
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Master/detail navigation shell: a category tree on the left and one settings page at a
@@ -78,7 +76,7 @@ final class OptionsNavigationPane {
 
         JPanel navColumn = new JPanel(new BorderLayout(0, 4));
         navColumn.setOpaque(false);
-        JLabel categoriesLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_Categories"));
+        JLabel categoriesLabel = new JLabel(UIUtils.msg("LBL_Categories"));
         categoriesLabel.setFont(categoriesLabel.getFont().deriveFont(Font.BOLD));
         JPanel navHeader = new JPanel(new BorderLayout(4, 0));
         navHeader.setOpaque(false);
@@ -133,10 +131,10 @@ final class OptionsNavigationPane {
 
     private static DefaultMutableTreeNode categoryNode(String labelKey, List<Page> pages) {
         DefaultMutableTreeNode node = new DefaultMutableTreeNode(
-                new NavNode(NbBundle.getMessage(UIBundle.class, labelKey), null));
+                new NavNode(UIUtils.msg(labelKey), null));
         for (Page page : pages) {
             node.add(new DefaultMutableTreeNode(
-                    new NavNode(NbBundle.getMessage(UIBundle.class, page.labelKey()), page.cardKey())));
+                    new NavNode(UIUtils.msg(page.labelKey()), page.cardKey())));
         }
         return node;
     }
@@ -153,7 +151,7 @@ final class OptionsNavigationPane {
 
     /** Shows the page and names it in the header above the detail pane. */
     private void showPage(NavNode nav) {
-        detailHeader.setText(NbBundle.getMessage(UIBundle.class, "LBL_SettingsHeader", nav.label()));
+        detailHeader.setText(UIUtils.msg("LBL_SettingsHeader", nav.label()));
         ((CardLayout) detailCards.getLayout()).show(detailCards, nav.cardKey());
         detailCards.revalidate();
         if (detailScroll != null) {

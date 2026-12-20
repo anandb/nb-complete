@@ -16,9 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import org.openide.util.NbBundle;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -37,7 +35,7 @@ public final class RenameSessionDialog extends JDialog {
     private final JTextField titleField;
 
     private RenameSessionDialog(Window owner, String currentTitle) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "HINT_RenameSession"),
+        super(owner, UIUtils.msg("HINT_RenameSession"),
                 ModalityType.APPLICATION_MODAL);
         setLayout(new BorderLayout());
         getRootPane().setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
@@ -46,13 +44,13 @@ public final class RenameSessionDialog extends JDialog {
         titleField.selectAll();
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.add(new JLabel(NbBundle.getMessage(UIBundle.class, "MSG_EnterTitle")),
+        content.add(new JLabel(UIUtils.msg("MSG_EnterTitle")),
                 BorderLayout.NORTH);
         content.add(titleField, BorderLayout.CENTER);
 
-        String suggestHint = NbBundle.getMessage(UIBundle.class, "HINT_SuggestTitle");
+        String suggestHint = UIUtils.msg("HINT_SuggestTitle");
         JButton suggestButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "BTN_SuggestTitle"),
+                UIUtils.msg("BTN_SuggestTitle"),
                 ThemeManager.getIcon("magic-wand.svg", 18));
         UIUtils.setToolTip(suggestButton, suggestHint);
         ColorTheme theme = ThemeManager.getCurrentTheme();
@@ -64,12 +62,12 @@ public final class RenameSessionDialog extends JDialog {
             dispose();
         });
 
-        JButton okButton = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_OK"));
+        JButton okButton = new JButton(UIUtils.msg("LBL_OK"));
         okButton.addActionListener(evt -> {
             choice = Choice.RENAME;
             dispose();
         });
-        JButton cancelButton = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Cancel"));
+        JButton cancelButton = new JButton(UIUtils.msg("BTN_Cancel"));
         cancelButton.addActionListener(evt -> dispose());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));

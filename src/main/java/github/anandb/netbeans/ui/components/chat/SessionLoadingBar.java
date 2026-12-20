@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.chat;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -13,9 +15,6 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.border.EmptyBorder;
 
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -60,11 +59,11 @@ final class SessionLoadingBar extends JPanel {
         Font baseFont = ThemeManager.getFont();
         float smallSize = Math.max(10f, baseFont.getSize() - 1f);
 
-        titleLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_LoadingSession"));
+        titleLabel = new JLabel(UIUtils.msg("LBL_LoadingSession"));
         titleLabel.setForeground(theme.foreground());
         titleLabel.setFont(baseFont.deriveFont(Font.BOLD, smallSize));
 
-        detailLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_LoadingSessionWaiting"));
+        detailLabel = new JLabel(UIUtils.msg("LBL_LoadingSessionWaiting"));
         detailLabel.setForeground(theme.secondary2());
         detailLabel.setFont(baseFont.deriveFont(Font.PLAIN, smallSize));
 
@@ -81,8 +80,8 @@ final class SessionLoadingBar extends JPanel {
         buffering = true;
         lastRenderedTokens = -1;
         lastTokenUpdateNanos = 0L;
-        titleLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_LoadingSession"));
-        detailLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_LoadingSessionWaiting"));
+        titleLabel.setText(UIUtils.msg("LBL_LoadingSession"));
+        detailLabel.setText(UIUtils.msg("LBL_LoadingSessionWaiting"));
         progressBar.setIndeterminate(true);
         setVisible(true);
     }
@@ -98,7 +97,7 @@ final class SessionLoadingBar extends JPanel {
         }
         lastTokenUpdateNanos = now;
         lastRenderedTokens = tokens;
-        detailLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_LoadingSessionTokens",
+        detailLabel.setText(UIUtils.msg("LBL_LoadingSessionTokens",
                 NumberFormat.getIntegerInstance().format(tokens)));
     }
 
@@ -123,11 +122,11 @@ final class SessionLoadingBar extends JPanel {
         }
         buffering = false;
         int clamped = Math.max(0, Math.min(rendered, total));
-        titleLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_RenderingSession"));
+        titleLabel.setText(UIUtils.msg("LBL_RenderingSession"));
         progressBar.setIndeterminate(false);
         progressBar.setMaximum(total);
         progressBar.setValue(clamped);
-        detailLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_RenderingSessionCount",
+        detailLabel.setText(UIUtils.msg("LBL_RenderingSessionCount",
                 clamped, total));
         setVisible(true);
     }

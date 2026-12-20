@@ -1,16 +1,15 @@
 package github.anandb.netbeans.ui.components.welcome;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.model.McpSessionStatus;
-import github.anandb.netbeans.ui.UIBundle;
 
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Kind;
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Row;
-
-import org.openide.util.NbBundle;
 
 /**
  * Turns the MCP receipt into {@link McpCardView} — the rows the startup card draws — and into the
@@ -194,6 +193,6 @@ public final class McpStatusText {
     }
 
     private static String message(String key, Object... args) {
-        return NbBundle.getMessage(UIBundle.class, key, args);
+        return UIUtils.msg(key, args);
     }
 }

@@ -1,8 +1,5 @@
 package github.anandb.netbeans.ui.components.options;
 
-
-
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -24,12 +21,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openide.awt.ColorComboBox;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -238,7 +233,7 @@ class ACPOptionsPanelAppearanceTest {
 
         assertFalse(combo.isEditable(), "values are picked, not typed");
         assertEquals(2, combo.getItemCount(), "the Default entry plus the Custom entry");
-        assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_DefaultEntry"),
+        assertEquals(UIUtils.msg("LBL_DefaultEntry"),
                 combo.getItemAt(0).toString());
     }
 
@@ -288,8 +283,8 @@ class ACPOptionsPanelAppearanceTest {
     void lightAndDarkHeadersAppearOnce() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
 
-        assertEquals(1, countLabels(panel, NbBundle.getMessage(UIBundle.class, "LBL_Light")));
-        assertEquals(1, countLabels(panel, NbBundle.getMessage(UIBundle.class, "LBL_Dark")));
+        assertEquals(1, countLabels(panel, UIUtils.msg("LBL_Light")));
+        assertEquals(1, countLabels(panel, UIUtils.msg("LBL_Dark")));
     }
 
     private static int countLabels(Container parent, String text) {

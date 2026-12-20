@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.session;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.util.HashMap;
 import java.util.List;
@@ -35,8 +36,6 @@ import github.anandb.netbeans.model.TurnEndDecision;
 import github.anandb.netbeans.model.TurnState;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TempImageDir;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.plan.PlanPanel;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
@@ -173,12 +172,12 @@ public class SessionLifecycleHandler implements SessionListener {
         long seconds = secondsUntil(nextRetryAt);
         if (seconds > 0) {
             return hasDetail
-                    ? NbBundle.getMessage(UIBundle.class, "STATUS_RetryingInDetail", seconds, attempt, detail)
-                    : NbBundle.getMessage(UIBundle.class, "STATUS_RetryingIn", seconds, attempt);
+                    ? UIUtils.msg("STATUS_RetryingInDetail", seconds, attempt, detail)
+                    : UIUtils.msg("STATUS_RetryingIn", seconds, attempt);
         }
         return hasDetail
-                ? NbBundle.getMessage(UIBundle.class, "STATUS_RetryingDetail", attempt, detail)
-                : NbBundle.getMessage(UIBundle.class, "STATUS_Retrying", attempt);
+                ? UIUtils.msg("STATUS_RetryingDetail", attempt, detail)
+                : UIUtils.msg("STATUS_Retrying", attempt);
     }
 
     /** Seconds until an ISO-8601 instant, or -1 when absent, unparseable or already past. */
@@ -589,7 +588,7 @@ public class SessionLifecycleHandler implements SessionListener {
                     statusController.startThinking();
                 } else {
                     String current = statusController.getStatusText();
-                    String thinking = NbBundle.getMessage(UIBundle.class, "STATUS_Thinking");
+                    String thinking = UIUtils.msg("STATUS_Thinking");
                     if (current != null && current.contains(thinking.replace(".", "").trim())) {
                         statusController.setStatus("STATUS_Responding");
                     }
@@ -701,8 +700,8 @@ public class SessionLifecycleHandler implements SessionListener {
                     boolean hidden = hiddenById.getOrDefault(currentId, false);
                     hideBtn.setIcon(ThemeManager.getIcon(hidden ? "unarchive.svg" : "archive.svg", PluginSettings.getToolbarIconSize()));
                     hideBtn.setToolTipText(hidden
-                        ? NbBundle.getMessage(UIBundle.class, "HINT_UnarchiveSession")
-                        : NbBundle.getMessage(UIBundle.class, "HINT_ArchiveSession"));
+                        ? UIUtils.msg("HINT_UnarchiveSession")
+                        : UIUtils.msg("HINT_ArchiveSession"));
                 }
                 newSessionBtn.setEnabled(hasProjects);
                 renameSessionBtn.setEnabled(hasSessions);
@@ -1016,8 +1015,8 @@ public class SessionLifecycleHandler implements SessionListener {
             boolean hidden = sessionService.get().isHidden(sessionId);
             hideBtn.setIcon(ThemeManager.getIcon(hidden ? "unarchive.svg" : "archive.svg", PluginSettings.getToolbarIconSize()));
             hideBtn.setToolTipText(hidden
-                ? NbBundle.getMessage(UIBundle.class, "HINT_UnarchiveSession")
-                : NbBundle.getMessage(UIBundle.class, "HINT_ArchiveSession"));
+                ? UIUtils.msg("HINT_UnarchiveSession")
+                : UIUtils.msg("HINT_ArchiveSession"));
             // Sync the dropdown to the loaded session so it always reflects what's displayed.
             boolean found = false;
             for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
@@ -1097,7 +1096,7 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onSessionLoadFailed(String sessionId, String reason) {
-        String text = NbBundle.getMessage(UIBundle.class, "MSG_SessionLoadFailed", reason);
+        String text = UIUtils.msg("MSG_SessionLoadFailed", reason);
         runForSession(sessionId, () -> {
             // The load future completes anyway (the session may still be live on the
             // server), so this is a notice inside the thread, rendered in the calm info
@@ -1137,7 +1136,7 @@ public class SessionLifecycleHandler implements SessionListener {
             chatPanel.settleStartupCard();
             chatPanel.addMessage(ProcessedMessage.createError(
                 MessageType.error_response,
-                NbBundle.getMessage(UIBundle.class, "STATUS_Error", message),
+                UIUtils.msg("STATUS_Error", message),
                 null, null
             ));
             // On server crash/error, dismiss any stuck permission/config-confirm

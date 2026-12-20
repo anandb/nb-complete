@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -27,9 +29,6 @@ import javax.swing.event.DocumentListener;
 
 import github.anandb.netbeans.support.RunCommandPolicy;
 
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
-
 /**
  * Modal editor for the {@code run_command} allow/deny lists. Two text areas keep
  * the editor explicit without growing the System section of the options panel;
@@ -46,15 +45,15 @@ final class RunCommandPolicyDialog extends JDialog {
     private Result result;
 
     private RunCommandPolicyDialog(Window owner, String allowlist, String denylist) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "TITLE_RunCommandPolicy"),
+        super(owner, UIUtils.msg("TITLE_RunCommandPolicy"),
                 ModalityType.APPLICATION_MODAL);
         setLayout(new BorderLayout(0, 8));
         getRootPane().setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JPanel lists = new JPanel(new GridBagLayout());
-        lists.add(new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_DeniedBinaries")),
+        lists.add(new JLabel(UIUtils.msg("LBL_DeniedBinaries")),
                 gbc(0, 0, true, new Insets(0, 0, 4, 8)));
-        lists.add(new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_AllowedBinaries")),
+        lists.add(new JLabel(UIUtils.msg("LBL_AllowedBinaries")),
                 gbc(1, 0, true, new Insets(0, 0, 4, 0)));
         allowArea.setText(asLines(allowlist));
         denyArea.setText(asLines(denylist));
@@ -67,13 +66,13 @@ final class RunCommandPolicyDialog extends JDialog {
         add(lists, BorderLayout.CENTER);
 
         JLabel hint = new JLabel("<html><body style='width:420px'>"
-                + NbBundle.getMessage(UIBundle.class, "HINT_RunCommandPolicy")
+                + UIUtils.msg("HINT_RunCommandPolicy")
                 + "</body></html>");
         hint.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
         add(hint, BorderLayout.NORTH);
 
-        JButton ok = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_OK"));
-        JButton cancel = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Cancel"));
+        JButton ok = new JButton(UIUtils.msg("LBL_OK"));
+        JButton cancel = new JButton(UIUtils.msg("BTN_Cancel"));
         ok.addActionListener(evt -> {
             result = new Result(asSetting(allowArea.getText()), asSetting(denyArea.getText()));
             dispose();
@@ -118,8 +117,8 @@ final class RunCommandPolicyDialog extends JDialog {
 
     /** One button that merges the PHP toolchain into the allowlist without touching the rest. */
     private JPanel presetRow() {
-        JButton php = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_AddPhpPreset"));
-        php.setToolTipText(NbBundle.getMessage(UIBundle.class, "TT_AddPhpPreset"));
+        JButton php = new JButton(UIUtils.msg("BTN_AddPhpPreset"));
+        php.setToolTipText(UIUtils.msg("TT_AddPhpPreset"));
         php.addActionListener(evt -> {
             allowArea.setText(phpPresetLines(allowArea.getText()));
             updateStatus();
@@ -139,9 +138,9 @@ final class RunCommandPolicyDialog extends JDialog {
         String allow = asSetting(allowArea.getText());
         String deny = asSetting(denyArea.getText());
         if (RunCommandPolicy.deniesAllCommands(allow, deny)) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_RunPolicyAllDenied"));
+            statusLabel.setText(UIUtils.msg("LBL_RunPolicyAllDenied"));
         } else if (RunCommandPolicy.allowsAllCommands(allow, deny)) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_RunPolicyAllAllowed"));
+            statusLabel.setText(UIUtils.msg("LBL_RunPolicyAllAllowed"));
         } else {
             statusLabel.setText(" ");
         }

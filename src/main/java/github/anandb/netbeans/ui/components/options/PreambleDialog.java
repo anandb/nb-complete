@@ -29,10 +29,8 @@ import javax.swing.border.Border;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rtextarea.RTextScrollPane;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -54,7 +52,7 @@ final class PreambleDialog extends JDialog {
     private boolean confirmed;
 
     PreambleDialog(Window owner, String currentText) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "TITLE_PreambleDialog"), Dialog.ModalityType.APPLICATION_MODAL);
+        super(owner, UIUtils.msg("TITLE_PreambleDialog"), Dialog.ModalityType.APPLICATION_MODAL);
         this.confirmed = false;
 
         preambleArea = new RSyntaxTextArea(15, 50);
@@ -75,7 +73,7 @@ final class PreambleDialog extends JDialog {
         preambleArea.setCaretPosition(0);
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
-        copySystemButton = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_PreambleCopySystem"));
+        copySystemButton = new JButton(UIUtils.msg("LBL_PreambleCopySystem"));
         // Standard tooltip is dismissed too quickly for the long text; a
         // persistent popup above the button replaces it (hidden on dialog
         // close or mouse exit).
@@ -87,17 +85,17 @@ final class PreambleDialog extends JDialog {
         });
         copySystemButton.addActionListener(e -> copyConsolidatedPrompt());
 
-        JButton resetButton = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_PreambleReset"));
+        JButton resetButton = new JButton(UIUtils.msg("LBL_PreambleReset"));
         resetButton.addActionListener(e ->
                 SyntaxAreaEdits.replaceAll(preambleArea, PluginSettings.getDefaultPreamble()));
 
-        JButton clearButton = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_PreambleClear"));
+        JButton clearButton = new JButton(UIUtils.msg("LBL_PreambleClear"));
         clearButton.addActionListener(e -> SyntaxAreaEdits.replaceAll(preambleArea, ""));
 
-        JButton cancelButton = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Cancel"));
+        JButton cancelButton = new JButton(UIUtils.msg("BTN_Cancel"));
         cancelButton.addActionListener(e -> dispose());
 
-        JButton okButton = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Ok"));
+        JButton okButton = new JButton(UIUtils.msg("BTN_Ok"));
         okButton.addActionListener(e -> {
             confirmed = true;
             dispose();
@@ -111,7 +109,7 @@ final class PreambleDialog extends JDialog {
 
         JPanel contentPanel = new JPanel(new BorderLayout());
 
-        JLabel descLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_PreambleDescription"));
+        JLabel descLabel = new JLabel(UIUtils.msg("LBL_PreambleDescription"));
         descLabel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
         contentPanel.add(descLabel, BorderLayout.NORTH);
 
@@ -144,7 +142,7 @@ final class PreambleDialog extends JDialog {
         if (copyTipPopup != null || !SwingUtilities.isEventDispatchThread()) {
             return;
         }
-        String text = NbBundle.getMessage(UIBundle.class, "TT_PreambleCopySystem");
+        String text = UIUtils.msg("TT_PreambleCopySystem");
         JLabel tip = new JLabel(copyTooltipHtml(text));
         tip.setOpaque(true);
         tip.setBackground(UIManager.getColor("ToolTip.background"));

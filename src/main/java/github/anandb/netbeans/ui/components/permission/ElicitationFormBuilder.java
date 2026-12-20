@@ -37,13 +37,10 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -243,7 +240,7 @@ final class ElicitationFormBuilder {
     }
 
     private static String message(String key, Object... args) {
-        return NbBundle.getMessage(UIBundle.class, key, args);
+        return UIUtils.msg(key, args);
     }
 
     private static String requiredMessage() {

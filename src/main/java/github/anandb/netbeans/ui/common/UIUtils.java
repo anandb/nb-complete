@@ -540,9 +540,15 @@ public class UIUtils {
         });
     }
 
-    /** Bundle message from {@link UIBundle}; shorthand for {@code NbBundle.getMessage(UIBundle.class, ...)}. */
+    /**
+     * Bundle message from {@link UIBundle}; shorthand for {@code NbBundle.getMessage(UIBundle.class, ...)}.
+     * Zero-arg calls use the non-formatting overload so apostrophes in bundle text survive
+     * (the varargs overload runs MessageFormat, which treats a lone apostrophe as a quote).
+     */
     public static String msg(String key, Object... args) {
-        return NbBundle.getMessage(UIBundle.class, key, args);
+        return args.length == 0
+                ? NbBundle.getMessage(UIBundle.class, key)
+                : NbBundle.getMessage(UIBundle.class, key, args);
     }
 
     /** Panel with the given layout, already transparent. */

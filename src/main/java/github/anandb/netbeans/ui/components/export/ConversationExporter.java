@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.export;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.Component;
 import java.io.File;
 import java.io.IOException;
@@ -28,13 +30,11 @@ import org.openide.cookies.EditorCookie;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.NotifyDescriptor;
 import org.openide.DialogDisplayer;
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleToolPane;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Stateless utility for exporting conversation history to Markdown files.
@@ -185,21 +185,21 @@ public final class ConversationExporter {
 
     /** Headings are user-facing text in the exported document, so they come from the bundle. */
     private static String thoughtHeading() {
-        return NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleThought");
+        return UIUtils.msg("LBL_ExportRoleThought");
     }
 
     private static String toolHeading() {
-        return NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleTool");
+        return UIUtils.msg("LBL_ExportRoleTool");
     }
 
     private static String thinkingHeading() {
-        return NbBundle.getMessage(UIBundle.class, "LBL_ExportThinking");
+        return UIUtils.msg("LBL_ExportThinking");
     }
 
     /** YAML frontmatter and page heading shared by both export sources. */
     private static void appendHeader(StringBuilder sb, String sessionTitle) {
         String title = isBlank(sessionTitle)
-                ? NbBundle.getMessage(UIBundle.class, "LBL_ExportUntitledSession")
+                ? UIUtils.msg("LBL_ExportUntitledSession")
                 : sessionTitle;
         sb.append("---\n");
         sb.append("title: \"").append(escYaml(title)).append("\"\n");
@@ -358,7 +358,7 @@ public final class ConversationExporter {
     static void export(Component parent, String markdown, String defaultName, boolean openAfter,
                        ExportListener listener) {
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_ExportConv"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_ExportConv"));
         chooser.setSelectedFile(new File(defaultName));
         if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
             if (listener != null) {
@@ -369,8 +369,8 @@ public final class ConversationExporter {
         File file = chooser.getSelectedFile();
         if (file.exists()) {
             Object confirm = DialogDisplayer.getDefault().notify(new NotifyDescriptor.Confirmation(
-                    NbBundle.getMessage(UIBundle.class, "MSG_OverwriteConfirm", file.getName()),
-                    NbBundle.getMessage(UIBundle.class, "TITLE_ExportConv"),
+                    UIUtils.msg("MSG_OverwriteConfirm", file.getName()),
+                    UIUtils.msg("TITLE_ExportConv"),
                     NotifyDescriptor.YES_NO_OPTION,
                     NotifyDescriptor.WARNING_MESSAGE));
             if (confirm != NotifyDescriptor.YES_OPTION) {

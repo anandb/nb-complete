@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.diffviewer;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -9,7 +10,6 @@ import javax.swing.SwingUtilities;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.openide.awt.NotificationDisplayer;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.util.lookup.ServiceProvider;
 
@@ -18,7 +18,6 @@ import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.VcsCommandException;
 import github.anandb.netbeans.support.VcsDiffRanges;
 import github.anandb.netbeans.support.VcsUtils;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.diffviewer.StashDiffAction.FileDiff;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -123,8 +122,7 @@ public final class DiffRangeViewer implements DiffRangeControl {
                 String detail = e.getMessage();
                 String reason = detail != null && !detail.isBlank() ? detail
                         : ExceptionUtils.getMessage(e);
-                String message = NbBundle.getMessage(UIBundle.class,
-                        "MSG_DiffRangeLoadFailed", reason == null ? "" : reason);
+                String message = UIUtils.msg("MSG_DiffRangeLoadFailed", reason == null ? "" : reason);
                 SwingUtilities.invokeLater(() -> {
                     NotificationDisplayer displayer = NotificationDisplayer.getDefault();
                     if (displayer != null) {

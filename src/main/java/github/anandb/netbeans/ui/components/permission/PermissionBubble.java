@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.permission;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -26,8 +28,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleCodePane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -54,7 +54,7 @@ public class PermissionBubble extends JPanel {
             BorderFactory.createEmptyBorder(12, 16, 12, 16)
         ));
 
-        String permTitle = NbBundle.getMessage(UIBundle.class, "LBL_PermissionRequired");
+        String permTitle = UIUtils.msg("LBL_PermissionRequired");
         JLabel titleLabel = new JLabel(permTitle, ThemeManager.getIcon("shield.svg", 18), SwingConstants.LEFT);
         titleLabel.setIconTextGap(8);
         titleLabel.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
@@ -154,7 +154,7 @@ public class PermissionBubble extends JPanel {
         buttons.setOpaque(false);
 
         if (hasChanges) {
-            JButton showDiffBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff"));
+            JButton showDiffBtn = new JButton(UIUtils.msg("BTN_ShowDiff"));
             showDiffBtn.setFocusPainted(false);
             showDiffBtn.addActionListener(e -> PermissionRequestPanel.openDiffView(changes));
             buttons.add(showDiffBtn);
@@ -180,21 +180,21 @@ public class PermissionBubble extends JPanel {
                 buttons.add(btn);
             }
         } else {
-            JButton allowBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Allow"));
+            JButton allowBtn = new JButton(UIUtils.msg("BTN_Allow"));
             allowBtn.setFocusPainted(false);
 
-            JButton denyBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Deny"));
+            JButton denyBtn = new JButton(UIUtils.msg("BTN_Deny"));
             denyBtn.setFocusPainted(false);
 
             allowBtn.addActionListener(e -> {
                 responseFuture.complete("allow");
-                collapse(content, NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), ThemeManager.getIcon("check.svg", 16),
+                collapse(content, UIUtils.msg("MSG_PermissionGranted"), ThemeManager.getIcon("check.svg", 16),
                          theme.permissionGrantFg(), theme.permissionGrantBg(), theme.permissionGrantBorder());
             });
 
             denyBtn.addActionListener(e -> {
                 responseFuture.complete("reject");
-                collapse(content, NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), ThemeManager.getIcon("x.svg", 16),
+                collapse(content, UIUtils.msg("MSG_PermissionDenied"), ThemeManager.getIcon("x.svg", 16),
                         theme.permissionDenyFg(), theme.permissionDenyBg(), theme.permissionDenyBorder());
             });
 

@@ -21,8 +21,6 @@ import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -85,7 +83,7 @@ public class ScrollController implements KeyEventDispatcher {
         UIUtils.flattenButton(btn);
         btn.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        UIUtils.setToolTip(btn, NbBundle.getMessage(UIBundle.class, "HINT_ScrollToBottom"));
+        UIUtils.setToolTip(btn, UIUtils.msg("HINT_ScrollToBottom"));
         btn.setVisible(false);
         btn.addActionListener(e -> {
             scrollToBottom(true);

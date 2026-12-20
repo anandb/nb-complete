@@ -1,7 +1,6 @@
 package github.anandb.netbeans.ui.components.chat;
 
-
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import github.anandb.netbeans.ui.components.messagebubble.BubbleContentRenderer;
 import java.util.ArrayList;
@@ -16,7 +15,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.PinnedMessageControl;
 import github.anandb.netbeans.model.Message;
@@ -25,7 +23,6 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble;
 import github.anandb.netbeans.ui.common.ScrollablePanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -361,7 +358,7 @@ final class SessionReplayCoordinator {
                         continue;
                     }
                     pm = ProcessedMessage.createInfo(
-                            NbBundle.getMessage(UIBundle.class, "INFO_PostingPreamble"));
+                            UIUtils.msg("INFO_PostingPreamble"));
                     text = pm.text();
                 } else if (pm.messageType().isUser()) {
                     seenFirstUserMsg[0] = true;

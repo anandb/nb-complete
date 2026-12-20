@@ -33,8 +33,6 @@ import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.support.AssistantMessageSaver;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.session.MessageQueueManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -154,8 +152,7 @@ class BubbleActionBar {
         this.pinned = (pinStore != null && pinStore.isPinned(sessionId, messageId));
 
         pinBtn = UIUtils.createToolbarButton("pin.svg", ACTION_ICON_SIZE,
-                NbBundle.getMessage(UIBundle.class,
-                        pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"),
+                UIUtils.msg(pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"),
                 e -> flipPin(pinStore));
         pinBtn.setBorder(BorderFactory.createEmptyBorder());
         UIUtils.flattenButton(pinBtn);
@@ -169,7 +166,7 @@ class BubbleActionBar {
         }
 
         copyBtn = UIUtils.createToolbarButton("copy.svg", ACTION_ICON_SIZE,
-                NbBundle.getMessage(UIBundle.class, "HINT_CopyAssistantMessage"),
+                UIUtils.msg("HINT_CopyAssistantMessage"),
                 e -> copyMessageToClipboard());
         copyBtn.setBorder(BorderFactory.createEmptyBorder());
         UIUtils.flattenButton(copyBtn);
@@ -203,7 +200,7 @@ class BubbleActionBar {
 
     private void setupCopyOnlyButton(ColorTheme theme) {
         copyBtn = UIUtils.createToolbarButton("copy.svg", ACTION_ICON_SIZE,
-                NbBundle.getMessage(UIBundle.class, "HINT_CopyAssistantMessage"),
+                UIUtils.msg("HINT_CopyAssistantMessage"),
                 e -> copyMessageToClipboard());
         copyBtn.setBorder(BorderFactory.createEmptyBorder());
         UIUtils.flattenButton(copyBtn);
@@ -256,7 +253,7 @@ class BubbleActionBar {
         btn.setEnabled(configured);
         String hint = configured
                 ? AssistantMessageSaver.saveTooltip(directory)
-                : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
+                : UIUtils.msg("HINT_SaveDirectoryNotConfigured");
         UIUtils.setToolTip(btn, hint);
     }
 
@@ -572,8 +569,7 @@ class BubbleActionBar {
             saveBtn.setIcon(flashIcon);
         }
         if (success && file != null) {
-            saveBtn.setToolTipText(NbBundle.getMessage(UIBundle.class,
-                    "HINT_SavedAssistantMessage", file.getFileName().toString()));
+            saveBtn.setToolTipText(UIUtils.msg("HINT_SavedAssistantMessage", file.getFileName().toString()));
         }
         if (saveRevertTimer != null) {
             saveRevertTimer.stop();
@@ -609,8 +605,7 @@ class BubbleActionBar {
     private void applyPinVisual() {
         pinBtn.setIcon(ThemeManager.getIcon(
                 pinned ? "pinned.svg" : "pin.svg", ACTION_ICON_SIZE));
-        UIUtils.setToolTip(pinBtn, NbBundle.getMessage(UIBundle.class,
-                pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"));
+        UIUtils.setToolTip(pinBtn, UIUtils.msg(pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"));
         applyPinAccent(pinned);
     }
 

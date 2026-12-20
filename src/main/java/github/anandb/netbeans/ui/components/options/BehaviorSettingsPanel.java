@@ -14,12 +14,10 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import org.openide.awt.NotificationDisplayer;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -69,15 +67,15 @@ final class BehaviorSettingsPanel {
         // Scroll speed shares the first row's right-hand columns with the preamble
         // button below it, so it no longer splits the checkbox rhythm.
         JLabel scrollSpeedLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeed"), OptionsUiSupport.tooltip("TT_ScrollSpeed"));
+                UIUtils.msg("LBL_ScrollSpeed"), OptionsUiSupport.tooltip("TT_ScrollSpeed"));
         behaviorPanel.add(scrollSpeedLabel, UIUtils.createGbc(2, row, 0.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.EAST, new Insets(0, 0, 5, 5)));
 
         scrollSpeedCombo = new JComboBox<>(new String[]{
-            NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeedSlow"),
-            NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeedNormal"),
-            NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeedFast"),
-            NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeedFastest")
+            UIUtils.msg("LBL_ScrollSpeedSlow"),
+            UIUtils.msg("LBL_ScrollSpeedNormal"),
+            UIUtils.msg("LBL_ScrollSpeedFast"),
+            UIUtils.msg("LBL_ScrollSpeedFastest")
         });
         scrollSpeedCombo.setToolTipText(OptionsUiSupport.tooltip("TT_ScrollSpeed"));
         scrollSpeedCombo.addActionListener(evt -> onChange.run());
@@ -91,7 +89,7 @@ final class BehaviorSettingsPanel {
 
         editPreambleButton = new JButton();
         editPreambleButton.setIcon(ThemeManager.getIcon("pencil.svg", 16));
-        editPreambleButton.setText(NbBundle.getMessage(UIBundle.class, "LBL_EditPreamble"));
+        editPreambleButton.setText(UIUtils.msg("LBL_EditPreamble"));
         editPreambleButton.setToolTipText(OptionsUiSupport.tooltip("TT_PreambleEditor"));
         editPreambleButton.addActionListener(evt -> openPreambleDialog());
         // Match the dropdown to the preamble button so the right-hand column reads as
@@ -165,8 +163,8 @@ final class BehaviorSettingsPanel {
      * the rest of the Options save still applies, and the previous preamble is kept.
      */
     private void warnPreambleTooLong(int length) {
-        String title = NbBundle.getMessage(UIBundle.class, "LBL_PreambleTooLong");
-        String message = NbBundle.getMessage(UIBundle.class, "MSG_PreambleTooLong",
+        String title = UIUtils.msg("LBL_PreambleTooLong");
+        String message = UIUtils.msg("MSG_PreambleTooLong",
                 length, PluginSettings.MAX_PREAMBLE_LENGTH);
         LOG.log(Level.WARNING, "Session preamble not saved: {0} characters", length);
         SwingUtilities.invokeLater(() -> NotificationDisplayer.getDefault().notify(

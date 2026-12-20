@@ -10,10 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.TitledBorder;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.Effect;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -29,7 +26,7 @@ final class OptionsUiSupport {
         JPanel panel = new JPanel();
         TitledBorder border = BorderFactory.createTitledBorder(
                 BorderFactory.createEtchedBorder(),
-                NbBundle.getMessage(UIBundle.class, headerKey),
+                UIUtils.msg(headerKey),
                 TitledBorder.LEADING,
                 TitledBorder.TOP,
                 panel.getFont().deriveFont(Font.BOLD),
@@ -39,12 +36,12 @@ final class OptionsUiSupport {
     }
 
     static JLabel caption(String key) {
-        return new JLabel(NbBundle.getMessage(UIBundle.class, key));
+        return new JLabel(UIUtils.msg(key));
     }
 
     /** Bundle-backed tooltip, wrapped so long hints stay readable. */
     static String tooltip(String key) {
-        return UIUtils.wrapTooltip(NbBundle.getMessage(UIBundle.class, key));
+        return UIUtils.wrapTooltip(UIUtils.msg(key));
     }
 
     /**
@@ -55,16 +52,16 @@ final class OptionsUiSupport {
      */
     static String scopeSuffix(Effect effect) {
         return switch (effect) {
-            case IDE_RESTART -> NbBundle.getMessage(UIBundle.class, "SCOPE_Restart");
-            case NEW_SESSION -> NbBundle.getMessage(UIBundle.class, "SCOPE_NewSession");
-            case SESSION_RELOAD -> NbBundle.getMessage(UIBundle.class, "SCOPE_SessionReload");
+            case IDE_RESTART -> UIUtils.msg("SCOPE_Restart");
+            case NEW_SESSION -> UIUtils.msg("SCOPE_NewSession");
+            case SESSION_RELOAD -> UIUtils.msg("SCOPE_SessionReload");
             case IMMEDIATE -> "";
         };
     }
 
     /** Info icon whose tooltip explains the footnote markers appended by {@link #scopedLabel}. */
     static JLabel createScopeLegendIcon() {
-        String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
+        String legend = UIUtils.msg("SCOPE_Legend");
         JLabel icon = new JLabel(ThemeManager.getIcon("info.svg", 14));
         icon.setToolTipText(UIUtils.wrapTooltip(legend));
         icon.getAccessibleContext().setAccessibleName(legend);
@@ -73,7 +70,7 @@ final class OptionsUiSupport {
 
     /** Bundle label plus its permanent scope marker. */
     static String scopedLabel(String key, Effect effect) {
-        return NbBundle.getMessage(UIBundle.class, key) + scopeSuffix(effect);
+        return UIUtils.msg(key) + scopeSuffix(effect);
     }
 
     static JCheckBox addCheckBox(JPanel panel, int row, String label, String tooltipKey,
@@ -86,6 +83,6 @@ final class OptionsUiSupport {
 
     static JCheckBox addActionToggle(JPanel panel, int row, String labelKey, String tooltipKey,
             Runnable onChange) {
-        return addCheckBox(panel, row, NbBundle.getMessage(UIBundle.class, labelKey), tooltipKey, onChange);
+        return addCheckBox(panel, row, UIUtils.msg(labelKey), tooltipKey, onChange);
     }
 }
