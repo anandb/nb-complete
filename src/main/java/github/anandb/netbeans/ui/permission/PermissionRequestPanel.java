@@ -10,9 +10,7 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
-import java.awt.Taskbar;
 import java.awt.Toolkit;
-import java.awt.Window;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
@@ -25,7 +23,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -37,7 +34,6 @@ import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.support.WobbleAnimator;
 import org.openide.util.NbBundle;
-import org.openide.windows.WindowManager;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -53,15 +49,13 @@ public final class PermissionRequestPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.from(PermissionRequestPanel.class);
 
-    private static final int SLIDE_STEPS = 8;
-    private static final int SLIDE_INTERVAL_MS = 20;
-
     /** Max prompt lines shown before truncating with a "Show more" toggle. */
     private static final int MAX_PROMPT_LINES = 5;
 
     private final FitEditorPane promptLabel;
     private final JPanel buttonPanel;
     private final PermissionActionRow actionRow;
+    private final PermissionSlideAnimator slideAnimator;
     private final JPanel contentBody;
     private final JPanel contentBlocks;
     private final JScrollPane contentScroll;
@@ -83,17 +77,6 @@ public final class PermissionRequestPanel extends JPanel {
     /** "Show more"/"Show less" toggle, present only when the prompt was clamped. */
     private JButton promptToggle;
 
-    /** Active slide animation timer. Stored so {@link #slideOpen()} and
-     *  {@link #slideClose()} can stop any running animation before starting a
-     *  new one, preventing two timers from fighting over the panel height.
-     *  EDT-only: every mutation must happen on the Event Dispatch Thread. */
-    private Timer slideTimer;
-
-    /** True while {@link #slideClose()} animation is running. Guards against
-     *  the redundant second close call (button handler + response.whenComplete)
-     *  restarting the close animation from a partially-collapsed height. */
-    private boolean slideClosing;
-
     // Wobble animation state
     private final WobbleAnimator wobbleAnimator = new WobbleAnimator(this);
 
@@ -111,6 +94,7 @@ public final class PermissionRequestPanel extends JPanel {
     public PermissionRequestPanel() {
         setLayout(new BorderLayout());
         setVisible(false);
+        slideAnimator = new PermissionSlideAnimator(this, this::stopWobble);
 
         ColorTheme theme = ThemeManager.getCurrentTheme();
         content = new JPanel(new BorderLayout(0, 6));
@@ -386,7 +370,7 @@ public final class PermissionRequestPanel extends JPanel {
         contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
 
         // Show the panel immediately so the user sees the prompt + buttons
-        slideOpen();
+        slideAnimator.open();
         wobbleAnimator.scheduleStart();
 
         // Load content blocks asynchronously to avoid blocking EDT with file I/O
@@ -445,7 +429,7 @@ public final class PermissionRequestPanel extends JPanel {
         contentScroll.repaint();
         contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
 
-        slideOpen();
+        slideAnimator.open();
         wobbleAnimator.scheduleStart();
     }
 
@@ -577,30 +561,6 @@ public final class PermissionRequestPanel extends JPanel {
         return PermissionDiffLoader.displayPath(filePath);
     }
 
-    /** Flashes the OS taskbar to draw attention to the permission request. */
-    private static void flashTaskbar() {
-        try {
-            if (!Taskbar.isTaskbarSupported()) return;
-            Window w = WindowManager.getDefault().getMainWindow();
-            if (w == null) return;
-            Taskbar tb = Taskbar.getTaskbar();
-            // requestWindowUserAttention (Java 20+) or requestWindowFocus (Java 9-17)
-            try {
-                tb.getClass().getMethod("requestWindowUserAttention", Window.class)
-                        .invoke(tb, w);
-            } catch (NoSuchMethodException e) {
-                try {
-                    tb.getClass().getMethod("requestWindowFocus", Window.class)
-                            .invoke(tb, w);
-                } catch (NoSuchMethodException e2) {
-                    // Neither method available — skip
-                }
-            }
-        } catch (Exception ex) {
-            // Silently ignore — taskbar flash is best-effort
-        }
-    }
-
     /** Opens a TopComponent with file list + side-by-side diff (delegates to StashDiffAction). */
     public static void openDiffView(List<FileChange> changes) {
         StashDiffAction.openPermissionDiffView(changes);
@@ -613,80 +573,8 @@ public final class PermissionRequestPanel extends JPanel {
         }
     }
 
-    private void slideOpen() {
-        assert SwingUtilities.isEventDispatchThread();
-        stopSlideTimer();
-        slideClosing = false;
-        setVisible(true);
-        // Clear any stale preferred-size override from previous slideClose()
-        // so getPreferredSize() returns the natural layout height.
-        setPreferredSize(null);
-
-        int expectedWidth = getParent() != null ? getParent().getWidth() : 400;
-        if (expectedWidth > 0) {
-            setSize(new Dimension(expectedWidth, Short.MAX_VALUE));
-            doLayout();
-        }
-
-        revalidate();
-        int targetHeight = getPreferredSize().height;
-        setPreferredSize(new Dimension(expectedWidth, 0));
-        revalidate();
-
-        flashTaskbar();
-
-        slideTimer = new Timer(SLIDE_INTERVAL_MS, null);
-        final int[] step = {0};
-        slideTimer.addActionListener(e -> {
-            step[0]++;
-            int h = targetHeight * step[0] / SLIDE_STEPS;
-            setPreferredSize(new Dimension(getParent() != null ? getParent().getWidth() : 400, h));
-            setSize(new Dimension(getWidth(), h));
-            revalidate();
-            if (step[0] >= SLIDE_STEPS) {
-                slideTimer.stop();
-                slideTimer = null;
-                // Release preferred-size override so layout uses natural height
-                setPreferredSize(null);
-                revalidate();
-            }
-        });
-        slideTimer.start();
-    }
-
     void slideClose() {
-        assert SwingUtilities.isEventDispatchThread();
-        if (!isVisible()) return;
-        if (slideClosing) return; // close animation already running
-        stopSlideTimer();
-        slideClosing = true;
-        stopWobble();
-        int startHeight = getHeight();
-        slideTimer = new Timer(SLIDE_INTERVAL_MS, null);
-        final int[] step = {SLIDE_STEPS};
-        slideTimer.addActionListener(e -> {
-            step[0]--;
-            int h = startHeight * step[0] / SLIDE_STEPS;
-            setPreferredSize(new Dimension(getParent() != null ? getParent().getWidth() : 400, h));
-            revalidate();
-            if (step[0] <= 0) {
-                slideTimer.stop();
-                slideTimer = null;
-                slideClosing = false;
-                setVisible(false);
-                setPreferredSize(new Dimension(0, 0));
-                revalidate();
-            }
-        });
-        slideTimer.start();
-    }
-
-    /** Stops the running slide animation, if any. EDT-only. */
-    private void stopSlideTimer() {
-        if (slideTimer != null) {
-            slideTimer.stop();
-            slideTimer = null;
-        }
+        slideAnimator.close();
     }
 
     /**
@@ -715,7 +603,7 @@ public final class PermissionRequestPanel extends JPanel {
         buttonPanel.revalidate();
         buttonPanel.repaint();
 
-        slideOpen();
+        slideAnimator.open();
         wobbleAnimator.scheduleStart();
     }
 
@@ -733,8 +621,7 @@ public final class PermissionRequestPanel extends JPanel {
 
     @Override
     public void removeNotify() {
-        stopSlideTimer();
-        slideClosing = false;
+        slideAnimator.cancel();
         wobbleAnimator.stop();
         super.removeNotify();
     }
@@ -778,7 +665,7 @@ public final class PermissionRequestPanel extends JPanel {
         if (!requestActive) return;
         // Already fully shown (non-zero height) — nothing to recover.
         if (isVisible() && getHeight() > 0) return;
-        slideOpen();
+        slideAnimator.open();
         wobbleAnimator.scheduleStart();
     }
 
