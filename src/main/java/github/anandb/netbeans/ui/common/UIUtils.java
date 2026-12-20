@@ -10,11 +10,15 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.HeadlessException;
 import java.awt.GridBagConstraints;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Point;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
 import java.awt.BorderLayout;
 import java.awt.RenderingHints;
@@ -47,6 +51,10 @@ import javax.swing.JTextArea;
 import javax.swing.JToolTip;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
+import javax.swing.Popup;
+import javax.swing.PopupFactory;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
@@ -504,6 +512,77 @@ public class UIUtils {
             return;
         }
         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+    }
+
+    /** Delay before a copied-tip popup starts fading out (milliseconds). */
+    private static final int COPY_POPUP_MS = 1200;
+
+    /** Shows a brief tooltip-style popup above the anchor, fading out after a moment. */
+    public static void showCopiedTip(Component anchor, String text) {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        JLabel tip = new JLabel(text);
+        tip.setOpaque(true);
+        tip.setBackground(theme.isDark() ? new Color(0x2A2B33) : new Color(0xFFFFE1));
+        tip.setForeground(theme.foreground());
+        tip.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(theme.bubbleBorder()),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        Point p = anchor.getLocationOnScreen();
+        int x = p.x + 16;
+        int y = p.y - tip.getPreferredSize().height - 4;
+        Popup popup = PopupFactory.getSharedInstance().getPopup(anchor, tip, x, y);
+        popup.show();
+        resetCopiedTipOpacity(tip);
+        Timer fadeTimer = new Timer(COPY_POPUP_MS, e -> fadeOutCopiedTip(popup, tip));
+        fadeTimer.setRepeats(false);
+        fadeTimer.start();
+    }
+
+    /** Restores full opacity on the tip's window (PopupFactory may reuse it;
+     *  a previously faded window would make the next tip start out faded). */
+    private static void resetCopiedTipOpacity(Component content) {
+        Window window = SwingUtilities.getWindowAncestor(content);
+        if (window != null) {
+            try {
+                window.setOpacity(1.0f);
+            } catch (UnsupportedOperationException e) {
+                // translucency unsupported — leave as-is
+            }
+        }
+    }
+
+    /** Fades the copied-tip window out (where translucency is supported) and hides it. */
+    private static void fadeOutCopiedTip(Popup popup, Component content) {
+        Window window = SwingUtilities.getWindowAncestor(content);
+        if (window == null) {
+            popup.hide();
+            return;
+        }
+        try {
+            boolean translucent = !GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    .getDefaultScreenDevice()
+                    .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT);
+            if (translucent) {
+                popup.hide();
+                return;
+            }
+        } catch (HeadlessException e) {
+            popup.hide();
+            return;
+        }
+        Timer fade = new Timer(30, null);
+        final float[] alpha = {1.0f};
+        fade.addActionListener(e -> {
+            alpha[0] -= 0.12f;
+            if (alpha[0] <= 0.05f) {
+                fade.stop();
+                window.setOpacity(1.0f);
+                popup.hide();
+            } else {
+                window.setOpacity(alpha[0]);
+            }
+        });
+        fade.start();
     }
 
     /** Blends {@code from} towards {@code to} by {@code ratio} (clamped to 0..1). */
