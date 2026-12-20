@@ -40,7 +40,6 @@ import javax.swing.PopupFactory;
 import javax.swing.Timer;
 
 import org.netbeans.api.options.OptionsDisplayer;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.BinaryResolver;
@@ -49,7 +48,6 @@ import github.anandb.netbeans.ui.components.options.ACPOptionsPanelController;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.IconResourceManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.model.Harness;
 
@@ -61,6 +59,8 @@ import github.anandb.netbeans.model.Harness;
  */
 public class OnboardingBubble extends JPanel {
     private static final long serialVersionUID = 1L;
+
+    private final ColorTheme theme;
 
     /** Callback for "Use this harness": receives the harness id and the found path. */
     public interface SelectionCallback {
@@ -111,27 +111,23 @@ public class OnboardingBubble extends JPanel {
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        ColorTheme theme = ThemeManager.getCurrentTheme();
+        theme = ThemeManager.getCurrentTheme();
         JPanel content = UIUtils.createBubbleContentPanel();
 
         // Header: punchy title + single-line subtitle
-        JPanel headerPanel = new JPanel();
-        headerPanel.setOpaque(false);
-        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
+        JPanel headerPanel = UIUtils.boxPanel(BoxLayout.Y_AXIS);
         headerPanel.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
         JLabel titleLabel = new JLabel(
-                NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Title"));
+                UIUtils.msg("OnboardingBubble.Title"));
         titleLabel.setFont(ThemeManager.getFont().deriveFont(Font.BOLD,
                 ThemeManager.getFont().getSize() + 4f));
         titleLabel.setForeground(theme.foreground());
         titleLabel.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        String subtitleText = NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Subtitle",
-                NbBundle.getMessage(UIBundle.class, "LBL_HarnessSelectionHint"));
-        JTextAreaNoWrap subtitle = new JTextAreaNoWrap(subtitleText);
-        subtitle.setForeground(theme.mutedForeground());
+        String subtitleText = UIUtils.msg("OnboardingBubble.Subtitle",
+                UIUtils.msg("LBL_HarnessSelectionHint"));
+        JTextAreaNoWrap subtitle = mutedText(subtitleText);
         subtitle.setBorder(BorderFactory.createEmptyBorder(2, 0, 10, 0));
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         headerPanel.add(titleLabel);
         headerPanel.add(subtitle);
         content.add(headerPanel, BorderLayout.NORTH);
@@ -158,8 +154,7 @@ public class OnboardingBubble extends JPanel {
         String activeHarnessId = activePath != null ? activeHarnessIdFor(activePath) : null;
 
         // Grouped sections: active card, installed rows, uninstalled rows, note
-        rowsPanel = new JPanel(new GridBagLayout());
-        rowsPanel.setOpaque(false);
+        rowsPanel = UIUtils.transparentPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.gridy = GridBagConstraints.RELATIVE;
@@ -168,7 +163,7 @@ public class OnboardingBubble extends JPanel {
         gbc.anchor = GridBagConstraints.NORTHWEST;
         gbc.insets = new Insets(0, 0, 12, 0);
         if (activePath != null) {
-            rowsPanel.add(createActiveCard(activeHarnessId, activePath, theme), gbc);
+            rowsPanel.add(createActiveCard(activeHarnessId, activePath), gbc);
         }
         List<Harness> switchable = new ArrayList<>();
         for (Harness h : installed) {
@@ -176,45 +171,31 @@ public class OnboardingBubble extends JPanel {
                 switchable.add(h);
             }
         }
-        rowsPanel.add(createSectionLabel(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Section.Installed", switchable.size()), theme), gbc);
+        rowsPanel.add(createSectionLabel(UIUtils.msg("OnboardingBubble.Section.Installed", switchable.size())), gbc);
         for (Harness harness : switchable) {
-            rowsPanel.add(createInstalledRow(harness, false, theme), gbc);
+            rowsPanel.add(createInstalledRow(harness, false), gbc);
         }
-        rowsPanel.add(createSectionLabel(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Section.Uninstalled", uninstalled.size()), theme), gbc);
+        rowsPanel.add(createSectionLabel(UIUtils.msg("OnboardingBubble.Section.Uninstalled", uninstalled.size())), gbc);
         for (Harness harness : uninstalled) {
-            rowsPanel.add(createUninstalledRow(harness, theme), gbc);
+            rowsPanel.add(createUninstalledRow(harness), gbc);
         }
-        JPanel limitedSection = createLimitedSection(limited, activeHarnessId, theme);
+        JPanel limitedSection = createLimitedSection(limited, activeHarnessId);
         if (limitedSection != null) {
             rowsPanel.add(limitedSection, gbc);
         }
         gbc.insets = new Insets(0, 0, 0, 0);
-        rowsPanel.add(createPostActivationNote(theme), gbc);
+        rowsPanel.add(createPostActivationNote(), gbc);
         content.add(rowsPanel, BorderLayout.CENTER);
 
         // Buttons: manual configuration (gear icon) + restart
-        buttonsPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        buttonsPanel.setOpaque(false);
-        JButton manualSetupBtn = new JButton(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Button.ManualSetup"));
-        manualSetupBtn.setFocusPainted(false);
-        manualSetupBtn.setIcon(ThemeManager.getIcon("settings.svg", 16));
-        manualSetupBtn.setIconTextGap(6);
-        manualSetupBtn.addActionListener(e -> OptionsDisplayer.getDefault()
-                .open(ACPOptionsPanelController.OPTIONS_CATEGORY_ID));
-        buttonsPanel.add(manualSetupBtn);
+        buttonsPanel = UIUtils.transparentPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        buttonsPanel.add(actionButton("OnboardingBubble.Button.ManualSetup", "settings.svg", 16,
+                () -> OptionsDisplayer.getDefault().open(ACPOptionsPanelController.OPTIONS_CATEGORY_ID)));
         if (dismissCallback != null) {
-            JButton closeBtn = new JButton(NbBundle.getMessage(
-                    UIBundle.class, "OnboardingBubble.Button.Close"));
-            closeBtn.setFocusPainted(false);
-            closeBtn.addActionListener(e -> dismissCallback.run());
-            buttonsPanel.add(closeBtn);
+            buttonsPanel.add(actionButton("OnboardingBubble.Button.Close", null, 0, dismissCallback));
         }
 
-        JPanel outer = new JPanel(new BorderLayout(0, 8));
-        outer.setOpaque(false);
+        JPanel outer = UIUtils.transparentPanel(new BorderLayout(0, 8));
         outer.add(content, BorderLayout.NORTH);
         outer.add(buttonsPanel, BorderLayout.SOUTH);
         add(outer, BorderLayout.CENTER);
@@ -231,7 +212,7 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Section header label, e.g. "INSTALLED HARNESSES (6 Available)". */
-    private static JLabel createSectionLabel(String text, ColorTheme theme) {
+    private JLabel createSectionLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
         label.setForeground(theme.mutedForeground());
@@ -239,8 +220,48 @@ public class OnboardingBubble extends JPanel {
         return label;
     }
 
+    /** Muted small body text; callers keep only their border line. */
+    private JTextAreaNoWrap mutedText(String text, float fontSize) {
+        JTextAreaNoWrap area = new JTextAreaNoWrap(text, fontSize);
+        area.setForeground(theme.mutedForeground());
+        area.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return area;
+    }
+
+    private JTextAreaNoWrap mutedText(String text) {
+        return mutedText(text, ThemeManager.getFont().getSize() + 1f);
+    }
+
+    /** Flat action button with optional icon; {@code iconName} null for text-only. */
+    private static JButton actionButton(String key, String iconName, int iconSize, Runnable onClick) {
+        JButton btn = new JButton(UIUtils.msg(key));
+        btn.setFocusPainted(false);
+        if (iconName != null) {
+            btn.setIcon(ThemeManager.getIcon(iconName, iconSize));
+            btn.setIconTextGap(6);
+        }
+        btn.addActionListener(e -> onClick.run());
+        return btn;
+    }
+
+    private static JButton activeBadge() {
+        JButton btn = new JButton(UIUtils.msg("OnboardingBubble.Badge.Active"));
+        btn.setIcon(ThemeManager.getIcon("check.svg", 14));
+        btn.setIconTextGap(6);
+        btn.setEnabled(false);
+        btn.setFocusPainted(false);
+        return btn;
+    }
+
+    private JLabel pathLabel(String path) {
+        JLabel label = new JLabel(path);
+        label.setFont(IconResourceManager.getMonospaceFont().deriveFont(11f));
+        label.setForeground(theme.mutedForeground());
+        return label;
+    }
+
     /** Clickable section header for the collapsed limited-support group. */
-    private static JButton createCollapsibleSectionHeader(String text, ColorTheme theme) {
+    private JButton createCollapsibleSectionHeader(String text) {
         JButton header = new JButton(text);
         header.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
         header.setForeground(theme.mutedForeground());
@@ -257,8 +278,7 @@ public class OnboardingBubble extends JPanel {
      * of the main chooser's installed/available lists, but the user still sees it.
      * Returns {@code null} when there is nothing left to list.
      */
-    private JPanel createLimitedSection(List<Harness> limited,
-            String activeHarnessId, ColorTheme theme) {
+    private JPanel createLimitedSection(List<Harness> limited, String activeHarnessId) {
         List<Harness> rows = new ArrayList<>();
         for (Harness harness : limited) {
             if (!harness.id().equals(activeHarnessId)) {
@@ -268,31 +288,22 @@ public class OnboardingBubble extends JPanel {
         if (rows.isEmpty()) {
             return null;
         }
-        JPanel section = new JPanel(new BorderLayout(0, 4));
-        section.setOpaque(false);
-        String headerText = NbBundle.getMessage(UIBundle.class,
-                "OnboardingBubble.Section.Limited", rows.size());
-        JButton header = createCollapsibleSectionHeader("v " + headerText, theme);
+        JPanel section = UIUtils.transparentPanel(new BorderLayout(0, 4));
+        String headerText = UIUtils.msg("OnboardingBubble.Section.Limited", rows.size());
+        JButton header = createCollapsibleSectionHeader("v " + headerText);
         // One muted line so "limited" reads as a property of these harnesses, not the plugin.
-        JTextAreaNoWrap scopeHint = new JTextAreaNoWrap(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Hint.LimitedSection"), 10f);
-        scopeHint.setForeground(theme.mutedForeground());
+        JTextAreaNoWrap scopeHint = mutedText(UIUtils.msg("OnboardingBubble.Hint.LimitedSection"), 10f);
         scopeHint.setBorder(BorderFactory.createEmptyBorder(2, 0, 4, 0));
-        scopeHint.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
+        JPanel heading = UIUtils.boxPanel(BoxLayout.Y_AXIS);
         header.setAlignmentX(Component.LEFT_ALIGNMENT);
         heading.add(header);
         heading.add(scopeHint);
-        JPanel rowContainer = new JPanel();
-        rowContainer.setOpaque(false);
-        rowContainer.setLayout(new BoxLayout(rowContainer, BoxLayout.Y_AXIS));
+        JPanel rowContainer = UIUtils.boxPanel(BoxLayout.Y_AXIS);
         rowContainer.setVisible(true);
         for (Harness harness : rows) {
             JPanel row = findFoundBinary(harness.id()) != null
-                    ? createInstalledRow(harness, false, theme)
-                    : createUninstalledRow(harness, theme);
+                    ? createInstalledRow(harness, false)
+                    : createUninstalledRow(harness);
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
             rowContainer.add(row);
             rowContainer.add(Box.createVerticalStrut(8));
@@ -310,24 +321,22 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Harness name plus a "Limited" pill when the plugin's support is partial. */
-    private static JPanel nameWithBadge(Harness harness, ColorTheme theme) {
-        JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        line.setOpaque(false);
+    private JPanel nameWithBadge(Harness harness) {
+        JPanel line = UIUtils.transparentPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         line.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel name = new JLabel(harness.displayName());
         name.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
         name.setForeground(theme.foreground());
         line.add(name);
         if (harness.hasLimitedSupport()) {
-            line.add(limitedBadge(harness, theme));
+            line.add(limitedBadge(harness));
         }
         return line;
     }
 
     /** Muted, non-alarming pill; the word "Limited" carries the meaning without color. */
-    private static JLabel limitedBadge(Harness harness, ColorTheme theme) {
-        JLabel badge = new JLabel(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Badge.Limited"));
+    private JLabel limitedBadge(Harness harness) {
+        JLabel badge = new JLabel(UIUtils.msg("OnboardingBubble.Badge.Limited"));
         badge.setFont(ThemeManager.getFont().deriveFont(Font.BOLD,
                 Math.max(9f, ThemeManager.getFont().getSize() - 2f)));
         badge.setForeground(theme.mutedForeground());
@@ -336,14 +345,13 @@ public class OnboardingBubble extends JPanel {
                 BorderFactory.createEmptyBorder(1, 5, 1, 5)));
         String limitations = harness.limitations();
         if (!limitations.isBlank()) {
-            badge.setToolTipText(NbBundle.getMessage(UIBundle.class,
-                    "OnboardingBubble.Hint.Limited", limitations));
+            badge.setToolTipText(UIUtils.msg("OnboardingBubble.Hint.Limited", limitations));
         }
         return badge;
     }
 
     /** Prominent card for the currently configured harness with a disabled Active badge. */
-    private JPanel createActiveCard(String harnessId, String path, ColorTheme theme) {
+    private JPanel createActiveCard(String harnessId, String path) {
         Harness harness = harnessId != null ? HarnessCatalog.byId(harnessId) : HarnessCatalog.UNKNOWN;
         JPanel card = new JPanel(new BorderLayout(8, 4));
         card.setOpaque(true);
@@ -351,34 +359,20 @@ public class OnboardingBubble extends JPanel {
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(theme.bubbleBorder()),
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)));
-        card.add(createSectionLabel(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Section.Active"), theme), BorderLayout.NORTH);
-        JPanel row = new JPanel(new BorderLayout(8, 0));
-        row.setOpaque(false);
+        card.add(createSectionLabel(UIUtils.msg("OnboardingBubble.Section.Active")), BorderLayout.NORTH);
+        JPanel row = UIUtils.transparentPanel(new BorderLayout(8, 0));
         row.add(harnessIconLabel(harness), BorderLayout.WEST);
-        JPanel textPanel = new JPanel();
-        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
-        textPanel.setOpaque(false);
-        JLabel pathLabel = new JLabel(path);
-        pathLabel.setFont(IconResourceManager.getMonospaceFont().deriveFont(11f));
-        pathLabel.setForeground(theme.mutedForeground());
-        textPanel.add(nameWithBadge(harness, theme));
-        textPanel.add(pathLabel);
+        JPanel textPanel = UIUtils.boxPanel(BoxLayout.Y_AXIS);
+        textPanel.add(nameWithBadge(harness));
+        textPanel.add(pathLabel(path));
         row.add(textPanel, BorderLayout.CENTER);
-        JButton activeBtn = new JButton(
-                NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
-        activeBtn.setIcon(ThemeManager.getIcon("check.svg", 14));
-        activeBtn.setIconTextGap(6);
-        activeBtn.setEnabled(false);
-        activeBtn.setFocusPainted(false);
-        row.add(activeBtn, BorderLayout.EAST);
+        row.add(activeBadge(), BorderLayout.EAST);
         card.add(row, BorderLayout.CENTER);
-        JPanel activation = createActivationPanel(harness, theme, false, true);
+        JPanel activation = createActivationPanel(harness, false, true);
         if (activation != null) {
             card.add(activation, BorderLayout.SOUTH);
         } else {
-            JLabel auth = new JLabel(NbBundle.getMessage(
-                    UIBundle.class, "OnboardingBubble.AuthWarning"));
+            JLabel auth = new JLabel(UIUtils.msg("OnboardingBubble.AuthWarning"));
             auth.setIcon(ThemeManager.getIcon("info.svg", 13));
             auth.setIconTextGap(5);
             auth.setFont(ThemeManager.getFont().deriveFont(11f));
@@ -390,68 +384,49 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Installed row: disclosure triangle hides the path; Use button, or Active badge when current. */
-    private JPanel createInstalledRow(Harness harness, boolean isActive, ColorTheme theme) {
+    private JPanel createInstalledRow(Harness harness, boolean isActive) {
         BinaryResolver.FoundBinary foundBinary = findFoundBinary(harness.id());
         String path = foundBinary != null ? foundBinary.path() : "";
-        JPanel cell = new JPanel(new BorderLayout(0, 2));
-        cell.setOpaque(false);
-        JPanel row = new JPanel(new BorderLayout(8, 0));
-        row.setOpaque(false);
-        JLabel pathLabel = new JLabel(path);
-        pathLabel.setFont(IconResourceManager.getMonospaceFont().deriveFont(11f));
-        pathLabel.setForeground(theme.mutedForeground());
+        JPanel cell = UIUtils.transparentPanel(new BorderLayout(0, 2));
+        JPanel row = UIUtils.transparentPanel(new BorderLayout(8, 0));
+        JLabel pathLabel = pathLabel(path);
         pathLabel.setVisible(false);
         JButton disclosure = new JButton(">");
         disclosure.setFocusPainted(false);
         disclosure.setMargin(new Insets(0, 2, 0, 2));
-        disclosure.setToolTipText(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Hint.Expand"));
+        disclosure.setToolTipText(UIUtils.msg("OnboardingBubble.Hint.Expand"));
         disclosure.addActionListener(e -> {
             boolean showing = !pathLabel.isVisible();
             pathLabel.setVisible(showing);
             disclosure.setText(showing ? "v" : ">");
-            disclosure.setToolTipText(NbBundle.getMessage(UIBundle.class,
+            disclosure.setToolTipText(UIUtils.msg(
                     showing ? "OnboardingBubble.Hint.Collapse" : "OnboardingBubble.Hint.Expand"));
             revalidate();
             repaint();
         });
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        left.setOpaque(false);
+        JPanel left = UIUtils.transparentPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         left.add(disclosure);
         left.add(harnessIconLabel(harness));
         row.add(left, BorderLayout.WEST);
-        JPanel textPanel = new JPanel();
-        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
-        textPanel.setOpaque(false);
-        textPanel.add(nameWithBadge(harness, theme));
+        JPanel textPanel = UIUtils.boxPanel(BoxLayout.Y_AXIS);
+        textPanel.add(nameWithBadge(harness));
         textPanel.add(pathLabel);
-        JPanel activation = createActivationPanel(harness, theme, false, false);
+        JPanel activation = createActivationPanel(harness, false, false);
         if (activation != null) {
             textPanel.add(activation);
         }
         row.add(textPanel, BorderLayout.CENTER);
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        btnPanel.setOpaque(false);
+        JPanel btnPanel = UIUtils.transparentPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         if (isActive) {
-            JButton activeBtn = new JButton(
-                    NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Badge.Active"));
-            activeBtn.setIcon(ThemeManager.getIcon("check.svg", 14));
-            activeBtn.setIconTextGap(6);
-            activeBtn.setEnabled(false);
-            activeBtn.setFocusPainted(false);
-            btnPanel.add(activeBtn);
+            btnPanel.add(activeBadge());
         } else {
-            JButton useBtn = new JButton(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Button.Use"));
-            useBtn.setFocusPainted(false);
-            useBtn.setIcon(ThemeManager.getIcon("check.svg", 14));
-            useBtn.setIconTextGap(6);
             String id = harness.id();
-            useBtn.addActionListener(e -> {
+            btnPanel.add(actionButton("OnboardingBubble.Button.Use", "check.svg", 14, () -> {
                 disableButtons();
                 if (selectionCallback != null) {
                     selectionCallback.onUse(id, path);
                 }
-            });
-            btnPanel.add(useBtn);
+            }));
         }
         row.add(btnPanel, BorderLayout.EAST);
         cell.add(row, BorderLayout.NORTH);
@@ -459,35 +434,27 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Uninstalled row: Get Plugin button toggles the copy-command install panel. */
-    private JPanel createUninstalledRow(Harness harness, ColorTheme theme) {
-        JPanel cell = new JPanel(new BorderLayout(0, 2));
-        cell.setOpaque(false);
-        JPanel row = new JPanel(new BorderLayout(8, 0));
-        row.setOpaque(false);
+    private JPanel createUninstalledRow(Harness harness) {
+        JPanel cell = UIUtils.transparentPanel(new BorderLayout(0, 2));
+        JPanel row = UIUtils.transparentPanel(new BorderLayout(8, 0));
         row.add(harnessIconLabel(harness), BorderLayout.WEST);
-        row.add(nameWithBadge(harness, theme), BorderLayout.CENTER);
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        btnPanel.setOpaque(false);
-        JButton installBtn = new JButton(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Button.GetPlugin"));
-        installBtn.setFocusPainted(false);
-        installBtn.setIcon(ThemeManager.getIcon("download.svg", 14));
-        installBtn.setIconTextGap(6);
-        styleSecondaryButton(installBtn, theme);
-        btnPanel.add(installBtn);
-        row.add(btnPanel, BorderLayout.EAST);
-        cell.add(row, BorderLayout.NORTH);
-        JPanel installPanel = createInstallPanel(harness, theme);
+        row.add(nameWithBadge(harness), BorderLayout.CENTER);
+        JPanel installPanel = createInstallPanel(harness);
         installPanel.setVisible(false);
         installPanels.put(harness.id(), installPanel);
-        cell.add(installPanel, BorderLayout.CENTER);
-        installBtn.addActionListener(e -> {
+        JButton installBtn = actionButton("OnboardingBubble.Button.GetPlugin", "download.svg", 14, () -> {
             boolean showing = installPanel.isVisible();
             hideAllInstallPanels();
             installPanel.setVisible(!showing);
             revalidate();
             repaint();
         });
+        styleSecondaryButton(installBtn);
+        JPanel btnPanel = UIUtils.transparentPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        btnPanel.add(installBtn);
+        row.add(btnPanel, BorderLayout.EAST);
+        cell.add(row, BorderLayout.NORTH);
+        cell.add(installPanel, BorderLayout.CENTER);
         return cell;
     }
 
@@ -496,57 +463,46 @@ public class OnboardingBubble extends JPanel {
      * and — in an install panel — the PATH/restart caveat. Returns {@code null}
      * when the harness has no guidance (and no title is requested).
      */
-    private JPanel createActivationPanel(Harness harness, ColorTheme theme,
-            boolean afterInstall, boolean withTitle) {
+    private JPanel createActivationPanel(Harness harness, boolean afterInstall, boolean withTitle) {
         HarnessCatalog.Activation activation = HarnessCatalog.activation(harness.id());
         if (withTitle == false && activation.hint().isBlank() && activation.hasCommand() == false) {
             return null;
         }
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setOpaque(false);
+        JPanel panel = UIUtils.boxPanel(BoxLayout.Y_AXIS);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.setBorder(BorderFactory.createEmptyBorder(withTitle ? 8 : 2, 0, 0, 0));
         if (withTitle) {
-            JLabel title = new JLabel(NbBundle.getMessage(
-                    UIBundle.class, "OnboardingBubble.Activation.BeforeFirstChat"));
+            JLabel title = new JLabel(UIUtils.msg("OnboardingBubble.Activation.BeforeFirstChat"));
             title.setFont(ThemeManager.getFont().deriveFont(Font.BOLD, 11f));
             title.setForeground(theme.foreground());
             title.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(title);
         }
         if (activation.hasCommand()) {
-            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-            line.setOpaque(false);
+            JPanel line = UIUtils.transparentPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
             line.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JLabel prompt = new JLabel(NbBundle.getMessage(
-                    UIBundle.class, "OnboardingBubble.Activation.SignIn"));
+            JLabel prompt = new JLabel(UIUtils.msg("OnboardingBubble.Activation.SignIn"));
             prompt.setFont(ThemeManager.getFont().deriveFont(11f));
             prompt.setForeground(theme.mutedForeground());
             line.add(prompt);
-            line.add(createCommandChip(activation.command(), theme));
+            line.add(createCommandChip(activation.command()));
             panel.add(line);
         }
         if (!activation.hint().isBlank()) {
-            JTextAreaNoWrap hint = new JTextAreaNoWrap(activation.hint(), 10f);
-            hint.setForeground(theme.mutedForeground());
+            JTextAreaNoWrap hint = mutedText(activation.hint(), 10f);
             hint.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-            hint.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(hint);
         }
         if (afterInstall) {
-            JTextAreaNoWrap restart = new JTextAreaNoWrap(NbBundle.getMessage(
-                    UIBundle.class, "OnboardingBubble.Activation.AfterInstall"), 10f);
-            restart.setForeground(theme.mutedForeground());
+            JTextAreaNoWrap restart = mutedText(UIUtils.msg("OnboardingBubble.Activation.AfterInstall"), 10f);
             restart.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-            restart.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(restart);
         }
         return panel;
     }
 
     /** Monospace command chip that copies the command when clicked. */
-    private JLabel createCommandChip(String command, ColorTheme theme) {
+    private JLabel createCommandChip(String command) {
         JLabel chip = new JLabel(command);
         chip.setFont(IconResourceManager.getMonospaceFont().deriveFont(10f));
         chip.setForeground(theme.isDark() ? new Color(0xA1EFE4) : new Color(0x0B6E4F));
@@ -554,7 +510,7 @@ public class OnboardingBubble extends JPanel {
         chip.setBackground(theme.isDark() ? new Color(0x1A1B26) : new Color(0xF0F0F0));
         chip.setBorder(BorderFactory.createEmptyBorder(1, 6, 1, 6));
         chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        chip.setToolTipText(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Hint.Copy"));
+        chip.setToolTipText(UIUtils.msg("OnboardingBubble.Hint.Copy"));
         chip.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -565,7 +521,7 @@ public class OnboardingBubble extends JPanel {
     }
 
     /** Collapsible post-activation note: pre-authenticated environment/CLI + IDE restart. */
-    private JPanel createPostActivationNote(ColorTheme theme) {
+    private JPanel createPostActivationNote() {
         JPanel note = new JPanel(new BorderLayout(4, 4));
         note.setOpaque(true);
         note.setBackground(theme.isDark() ? new Color(0x2A2B33) : new Color(0xF5F3EC));
@@ -573,14 +529,13 @@ public class OnboardingBubble extends JPanel {
                 BorderFactory.createLineBorder(theme.bubbleBorder()),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
         JButton header = new JButton(
-                NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note") + "  "
-                + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note.Title"));
+                UIUtils.msg("OnboardingBubble.Note") + "  "
+                + UIUtils.msg("OnboardingBubble.Note.Title"));
         header.setIcon(ThemeManager.getIcon("warning.svg", 14));
         header.setIconTextGap(6);
         UIUtils.flattenButton(header);
         header.setHorizontalAlignment(JButton.LEFT);
-        JTextAreaNoWrap body = new JTextAreaNoWrap(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Note.Body"));
+        JTextAreaNoWrap body = new JTextAreaNoWrap(UIUtils.msg("OnboardingBubble.Note.Body"));
         body.setForeground(theme.mutedForeground());
         body.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
         body.setVisible(true);
@@ -607,10 +562,8 @@ public class OnboardingBubble extends JPanel {
 
     /** Show-and-copy install panel: per-OS command, copy-on-click, prerequisites note,
      *  and a documentation link. Hidden by default; toggled by the Install button. */
-    private JPanel createInstallPanel(Harness harness, ColorTheme theme) {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setOpaque(false);
+    private JPanel createInstallPanel(Harness harness) {
+        JPanel panel = UIUtils.boxPanel(BoxLayout.Y_AXIS);
         // Indent to align with the harness name (icon width + row gap) and add
         // breathing room above the command.
         panel.setBorder(BorderFactory.createEmptyBorder(10, 40, 4, 0));
@@ -627,7 +580,7 @@ public class OnboardingBubble extends JPanel {
         cmdLabel.setFont(IconResourceManager.getMonospaceFont());
         cmdLabel.setForeground(cmdFg);
         cmdLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        cmdLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Hint.Copy"));
+        cmdLabel.setToolTipText(UIUtils.msg("OnboardingBubble.Hint.Copy"));
         JPanel cmdPanel = new JPanel(new BorderLayout());
         cmdPanel.setOpaque(true);
         cmdPanel.setBackground(cmdBg);
@@ -649,14 +602,12 @@ public class OnboardingBubble extends JPanel {
         panel.add(cmdPanel);
 
         if (!harness.prerequisites().isBlank()) {
-            JTextAreaNoWrap prereq = new JTextAreaNoWrap(harness.prerequisites(), 10f);
-            prereq.setForeground(theme.mutedForeground());
+            JTextAreaNoWrap prereq = mutedText(harness.prerequisites(), 10f);
             prereq.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
-            prereq.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(prereq);
         }
 
-        JPanel activation = createActivationPanel(harness, theme, true, true);
+        JPanel activation = createActivationPanel(harness, true, true);
         if (activation != null) {
             panel.add(activation);
         }
@@ -667,22 +618,14 @@ public class OnboardingBubble extends JPanel {
         if (harness.requiresModelInSettings()) {
             String key = HarnessCatalog.GEMINI.id().equals(harness.id())
                     ? "MSG_GeminiDefaultModel" : "MSG_ModelRequiredInSettingsOnboarding";
-            JTextAreaNoWrap modelHint = new JTextAreaNoWrap(
-                    NbBundle.getMessage(UIBundle.class, key,
-                            harness.displayName()), 10f);
-            modelHint.setForeground(theme.mutedForeground());
+            JTextAreaNoWrap modelHint = mutedText(UIUtils.msg(key, harness.displayName()), 10f);
             modelHint.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
-            modelHint.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(modelHint);
         }
 
-        JButton docsBtn = new JButton(NbBundle.getMessage(
-                UIBundle.class, "OnboardingBubble.Button.Docs"));
-        docsBtn.setFocusPainted(false);
-        docsBtn.addActionListener(e ->
-                BrowserUtils.openOrCopyUrl(harness.docsUrl(), null, null));
-        JPanel docsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        docsRow.setOpaque(false);
+        JButton docsBtn = actionButton("OnboardingBubble.Button.Docs", null, 0,
+                () -> BrowserUtils.openOrCopyUrl(harness.docsUrl(), null, null));
+        JPanel docsRow = UIUtils.transparentPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         docsRow.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
         docsRow.add(docsBtn);
         panel.add(docsRow);
@@ -707,7 +650,7 @@ public class OnboardingBubble extends JPanel {
      *  given anchor, fading out after a moment. */
     private void showCopiedTip(Component anchor) {
         ColorTheme theme = ThemeManager.getCurrentTheme();
-        JLabel tip = new JLabel(NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Copied"));
+        JLabel tip = new JLabel(UIUtils.msg("OnboardingBubble.Copied"));
         tip.setOpaque(true);
         tip.setBackground(theme.isDark() ? new Color(0x2A2B33) : new Color(0xFFFFE1));
         tip.setForeground(theme.foreground());
@@ -804,7 +747,7 @@ public class OnboardingBubble extends JPanel {
 
     /** Styles a button as secondary action: subtle border + hover tint, matching
      *  the Use button's icon+text treatment but without filled brand color. */
-    private static void styleSecondaryButton(JButton btn, ColorTheme theme) {
+    private void styleSecondaryButton(JButton btn) {
         Color border = theme.isDark() ? new Color(0x5A5A5A) : new Color(0xCCCCCC);
         Color fg = theme.foreground();
         Color hoverBg = theme.isDark() ? new Color(0x2A2A2A) : new Color(0xF5F5F5);
