@@ -101,7 +101,7 @@ class ACPOptionsPanelTooltipTest {
         UiTestSupport.assumeGraphicsStack();
 
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        JCheckBox mcp = (JCheckBox) field(panel, "mcpServerCheckbox");
+        JCheckBox mcp = panel.generalSettingsPanel().mcpServerCheckbox();
         String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
 
         assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_EnableMcpServers") + " \u00b9",

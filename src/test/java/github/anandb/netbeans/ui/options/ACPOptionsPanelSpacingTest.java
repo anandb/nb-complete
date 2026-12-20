@@ -180,8 +180,28 @@ class ACPOptionsPanelSpacingTest {
         return gaps;
     }
 
-    private static Component field(Object owner, String name) throws Exception {
-        Field f = ACPOptionsPanel.class.getDeclaredField(name);
+    private static Component field(ACPOptionsPanel panel, String name) throws Exception {
+        Object owner = panel;
+        Class<?> type = ACPOptionsPanel.class;
+        if (name.equals("pathCombo") || name.equals("argsField")
+                || name.equals("harnessCombo") || name.equals("harnessHintRow")
+                || name.equals("pathErrorLabel")) {
+            owner = panel.harnessSettings();
+            type = HarnessSettingsPanel.class;
+        } else if (name.equals("idleTimeoutSpinner") || name.equals("maxMessagesSpinner")
+                || name.equals("processWarmupSpinner")) {
+            owner = panel.limitsSettings();
+            type = LimitsSettingsPanel.class;
+        } else if (name.equals("iconPreviewLabel") || name.equals("iconPreviewBox")
+                || name.equals("iconBrowseButton") || name.equals("iconPathField")
+                || name.equals("toolbarIconCombo") || name.equals("chatFontCombo")) {
+            owner = panel.appearanceSettings();
+            type = AppearanceSettingsPanel.class;
+        } else if (name.equals("scrollSpeedCombo") || name.equals("editPreambleButton")) {
+            owner = panel.behaviorSettings();
+            type = BehaviorSettingsPanel.class;
+        }
+        Field f = type.getDeclaredField(name);
         f.setAccessible(true);
         return (Component) f.get(owner);
     }

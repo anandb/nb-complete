@@ -323,8 +323,8 @@ class ACPOptionsPanelAppearanceTest {
     }
 
     private static Component component(ACPOptionsPanel panel, String name) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField(name);
+        Field field = AppearanceSettingsPanel.class.getDeclaredField(name);
         field.setAccessible(true);
-        return (Component) field.get(panel);
+        return (Component) field.get(panel.appearanceSettings());
     }
 }

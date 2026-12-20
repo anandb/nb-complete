@@ -6,13 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.prefs.Preferences;
 
 import javax.swing.JComboBox;
-import javax.swing.JLabel;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,19 +130,13 @@ class ACPOptionsPanelHarnessTest {
         return panel;
     }
 
-    private static HarnessSelection.Selection selectedChoice(ACPOptionsPanel panel) throws Exception {
-        JComboBox<?> combo = (JComboBox<?>) field(panel, "harnessCombo");
+    private static HarnessSelection.Selection selectedChoice(ACPOptionsPanel panel) {
+        JComboBox<?> combo = panel.harnessSettings().harnessCombo();
         assertNotNull(combo.getSelectedItem(), "the selector must never be empty");
         return (HarnessSelection.Selection) combo.getSelectedItem();
     }
 
-    private static String hintText(ACPOptionsPanel panel) throws Exception {
-        return ((JLabel) field(panel, "harnessHintLabel")).getText();
-    }
-
-    private static Object field(Object owner, String name) throws Exception {
-        Field f = ACPOptionsPanel.class.getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(owner);
+    private static String hintText(ACPOptionsPanel panel) {
+        return panel.harnessSettings().harnessHintLabel().getText();
     }
 }

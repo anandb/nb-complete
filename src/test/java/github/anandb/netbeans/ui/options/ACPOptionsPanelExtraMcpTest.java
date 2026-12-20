@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -217,26 +216,20 @@ class ACPOptionsPanelExtraMcpTest {
         assertTrue(labels.contains(NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample")));
     }
 
-    private static RSyntaxTextArea area(ACPOptionsPanel panel) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField("extraMcpServersArea");
-        field.setAccessible(true);
-        RSyntaxTextArea area = (RSyntaxTextArea) field.get(panel);
+    private static RSyntaxTextArea area(ACPOptionsPanel panel) {
+        RSyntaxTextArea area = panel.extraMcpEditor().area();
         assertNotNull(area);
         return area;
     }
 
-    private static RTextScrollPane scroll(ACPOptionsPanel panel) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField("extraMcpScroll");
-        field.setAccessible(true);
-        RTextScrollPane scroll = (RTextScrollPane) field.get(panel);
+    private static RTextScrollPane scroll(ACPOptionsPanel panel) {
+        RTextScrollPane scroll = panel.extraMcpEditor().scroll();
         assertNotNull(scroll);
         return scroll;
     }
 
-    private static JLabel validationLabel(ACPOptionsPanel panel) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField("extraMcpValidationLabel");
-        field.setAccessible(true);
-        JLabel label = (JLabel) field.get(panel);
+    private static JLabel validationLabel(ACPOptionsPanel panel) {
+        JLabel label = panel.extraMcpEditor().validationLabel();
         assertNotNull(label);
         return label;
     }

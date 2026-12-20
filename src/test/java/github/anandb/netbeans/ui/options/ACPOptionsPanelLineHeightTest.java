@@ -46,15 +46,15 @@ class ACPOptionsPanelLineHeightTest {
     }
 
     private static JSpinner getLineHeightSpinner(ACPOptionsPanel panel) throws Exception {
-        Field f = ACPOptionsPanel.class.getDeclaredField("lineHeightCorrectionSpinner");
+        Field f = GeneralSettingsPanel.class.getDeclaredField("lineHeightCorrectionSpinner");
         f.setAccessible(true);
-        return (JSpinner) f.get(panel);
+        return (JSpinner) f.get(panel.generalSettingsPanel());
     }
 
     private static JCheckBox getCheckbox(ACPOptionsPanel panel, String field) throws Exception {
-        Field f = ACPOptionsPanel.class.getDeclaredField(field);
+        Field f = GeneralSettingsPanel.class.getDeclaredField(field);
         f.setAccessible(true);
-        return (JCheckBox) f.get(panel);
+        return (JCheckBox) f.get(panel.generalSettingsPanel());
     }
 
     @Test

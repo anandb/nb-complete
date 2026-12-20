@@ -51,8 +51,8 @@ class ACPOptionsPanelSaveDirectoryTest {
     }
 
     private static JTextField saveDirectoryField(ACPOptionsPanel panel) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField("saveDirectoryField");
+        Field field = HarnessSettingsPanel.class.getDeclaredField("saveDirectoryField");
         field.setAccessible(true);
-        return (JTextField) field.get(panel);
+        return (JTextField) field.get(panel.harnessSettings());
     }
 }

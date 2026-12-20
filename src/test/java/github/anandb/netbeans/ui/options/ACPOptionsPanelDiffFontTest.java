@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
-
 import javax.swing.JCheckBox;
 import javax.swing.SwingUtilities;
 
@@ -65,9 +63,7 @@ class ACPOptionsPanelDiffFontTest {
         assertTrue(box.getToolTipText().contains("diff font"), box.getToolTipText());
     }
 
-    private static JCheckBox checkbox(ACPOptionsPanel panel) throws Exception {
-        Field field = ACPOptionsPanel.class.getDeclaredField("diffIdeFontCheckbox");
-        field.setAccessible(true);
-        return (JCheckBox) field.get(panel);
+    private static JCheckBox checkbox(ACPOptionsPanel panel) {
+        return panel.extensionsSettingsPanel().diffIdeFontCheckbox();
     }
 }
