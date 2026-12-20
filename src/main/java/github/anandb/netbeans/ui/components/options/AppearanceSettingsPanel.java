@@ -26,6 +26,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.openide.awt.ColorComboBox;
 import org.openide.util.NbBundle;
 
+import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.UIBundle;
@@ -182,7 +183,7 @@ final class AppearanceSettingsPanel {
         appearancePanel.add(previewColumn, BorderLayout.EAST);
         row++;
         JLabel toolbarIconLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ToolbarIconSize",
-                PluginSettings.Effect.IDE_RESTART));
+                Effect.IDE_RESTART));
         toolbarIconLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ToolbarIconSize"));
         appearanceForm.add(toolbarIconLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -196,7 +197,7 @@ final class AppearanceSettingsPanel {
 
         row++;
         JLabel chatFontLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ChatFontSize",
-                PluginSettings.Effect.SESSION_RELOAD));
+                Effect.SESSION_RELOAD));
         chatFontLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ChatFontSize"));
         appearanceForm.add(chatFontLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -230,7 +231,7 @@ final class AppearanceSettingsPanel {
                 chatBackgroundLightCombo, chatBackgroundDarkCombo);
 
         JLabel chatFontFamilyLabel = new JLabel(OptionsUiSupport.scopedLabel("LBL_ChatFontFamily",
-                PluginSettings.Effect.SESSION_RELOAD));
+                Effect.SESSION_RELOAD));
         chatFontFamilyLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ChatFontFamily"));
         appearanceForm.add(chatFontFamilyLabel, UIUtils.createGbc(0, ++row, 0.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -343,7 +344,7 @@ final class AppearanceSettingsPanel {
     /** One bubble type: label, then the light and dark colour pickers side by side. */
     private void addColorRow(JPanel panel, int row, String labelKey,
             ColorComboBox light, ColorComboBox dark) {
-        JLabel label = new JLabel(OptionsUiSupport.scopedLabel(labelKey, PluginSettings.Effect.SESSION_RELOAD));
+        JLabel label = new JLabel(OptionsUiSupport.scopedLabel(labelKey, Effect.SESSION_RELOAD));
         panel.add(label, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
 

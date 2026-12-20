@@ -31,7 +31,7 @@ class PluginSettingsRestartPendingTest {
     @BeforeEach
     void setUp() {
         prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
-        for (String key : PluginSettings.getRestartScopedKeys()) {
+        for (String key : IdeRestartKeys.getRestartScopedKeys()) {
             saved.put(key, prefs.get(key, null));
         }
         clearSnapshots();
@@ -91,7 +91,7 @@ class PluginSettingsRestartPendingTest {
 
     /** Only the test-owned snapshot keys are touched; stored values stay live. */
     private void clearSnapshots() {
-        for (String key : PluginSettings.getRestartScopedKeys()) {
+        for (String key : IdeRestartKeys.getRestartScopedKeys()) {
             prefs.remove(PreferenceKeys.EFFECTIVE_SNAPSHOT + key);
         }
     }

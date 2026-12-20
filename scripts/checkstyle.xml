@@ -7,6 +7,9 @@
     <property name="charset" value="UTF-8"/>
     <property name="fileExtensions" value="java"/>
     
+    <!-- Soft limit: 120 columns; small overruns are fine. Hard limit: 150 columns,
+         enforced below. Prefer keeping statements and chained calls on one line;
+         wrap only when necessary to stay within the hard limit. -->
     <module name="LineLength">
         <property name="max" value="150"/>
         <property name="ignorePattern" value="^package .*|^import .*|http://|https://"/>
