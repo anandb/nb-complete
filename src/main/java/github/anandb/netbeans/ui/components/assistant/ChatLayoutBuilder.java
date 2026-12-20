@@ -117,7 +117,7 @@ public final class ChatLayoutBuilder {
     private JButton toggleOptionsBtn;
     private JLabel statusLabel;
     private JLabel versionLabel;
-    private JLabel cwdLabel;
+    private CwdLabel cwdLabel;
     private PlaceholderTextArea inputArea;
     private JScrollPane inputScrollPane;
     private JPanel header;
@@ -423,20 +423,7 @@ public final class ChatLayoutBuilder {
         topBar.add(dropdownWrapper, BorderLayout.CENTER);
         topBar.add(sessionControls, BorderLayout.EAST);
 
-        cwdLabel = new JLabel("");
-        cwdLabel.setFont(cwdLabel.getFont().deriveFont(Font.BOLD));
-
-        cwdLabel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                topComponent.showCwdContextMenu(e);
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                topComponent.showCwdContextMenu(e);
-            }
-        });
+        cwdLabel = new CwdLabel(key -> topComponent.setStatus(key));
 
         JPanel headerContent = new JPanel(new BorderLayout(0, 4));
         headerContent.setOpaque(false);
@@ -865,7 +852,7 @@ public final class ChatLayoutBuilder {
 
     JLabel getVersionLabel() { return versionLabel; }
 
-    JLabel getCwdLabel() { return cwdLabel; }
+    CwdLabel getCwdLabel() { return cwdLabel; }
 
     PlaceholderTextArea getInputArea() { return inputArea; }
 

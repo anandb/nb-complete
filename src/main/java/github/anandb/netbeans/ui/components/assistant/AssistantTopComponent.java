@@ -1,19 +1,11 @@
 package github.anandb.netbeans.ui.components.assistant;
 
-import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble;
-import github.anandb.netbeans.ui.components.session.RenameSessionDialog;
-import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
-import static org.apache.commons.lang3.StringUtils.isBlank;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static org.apache.commons.lang3.StringUtils.left;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.KeyboardFocusManager;
-import java.awt.FontMetrics;
-import java.awt.Desktop;
 import javax.swing.Action;
 
 import java.io.File;
@@ -25,11 +17,9 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import java.util.logging.Level;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -40,8 +30,6 @@ import javax.swing.SwingUtilities;
 
 import org.netbeans.api.settings.ConvertAsProperties;
 import org.openide.awt.ActionID;
-import org.openide.DialogDisplayer;
-import org.openide.NotifyDescriptor;
 import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.windows.TopComponent;
@@ -51,23 +39,17 @@ import org.openide.windows.Mode;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.contract.PermissionHandler;
-import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.HarnessCatalog;
-import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.support.SystemLauncher;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;
 
 import java.awt.Frame;
 import java.awt.Window;
 import java.awt.Rectangle;
-import java.awt.event.MouseEvent;
-import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import org.netbeans.api.project.Project;
@@ -85,6 +67,7 @@ import github.anandb.netbeans.ui.components.session.SessionDropdownHandler;
 import github.anandb.netbeans.ui.components.session.SessionLifecycleHandler;
 import github.anandb.netbeans.ui.components.session.MessageQueueManager;
 import github.anandb.netbeans.ui.components.session.MessageSender;
+import github.anandb.netbeans.ui.components.session.SessionActionsController;
 import github.anandb.netbeans.ui.components.permission.PermissionDialogManager;
 import github.anandb.netbeans.ui.components.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -150,7 +133,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final MessageQueueManager queueManager;
     private final JLabel statusLabel;
     private final JLabel versionLabel;
-    private final JLabel cwdLabel;
+    private final CwdLabel cwdLabel;
 
     private final JScrollPane inputScrollPane;
     private final JPanel header;
@@ -163,6 +146,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final transient SessionLifecycleHandler sessionLifecycleHandler;
     private final transient HarnessChooserController harnessChooserController;
     private final transient ConversationExportController conversationExportController;
+    private final transient SessionActionsController sessionActionsController;
     private final transient MessageSender messageSender;
 
     private final transient AttachmentManager attachmentManager = new AttachmentManager();
@@ -329,7 +313,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         sessionLifecycleHandler = new SessionLifecycleHandler(
             chatPanel, sessionDropdown, hideBtn, newSessionBtn, renameSessionBtn,
             configPanelController, inputArea, statusController, planPanel,
-            this::startNewSession, this::updateTabName, this::updateCwdLabel,
+            this::startNewSession, this::updateTabName, cwdLabel::updatePath,
             sessionActiveCallback,
             this::setOptionsPanelVisible,
             this::dismissPendingPermissionUi
@@ -346,84 +330,11 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         // Register handler that opens the options panel (agent/model/level)
         // and shows a slide-in confirmation bar (like the permission UI)
         // after session/new, before the preamble.
-        sessionService.get().setBeforePreambleHandler((sessionId, configOptions) -> {
-            CompletableFuture<Void> configFuture = new CompletableFuture<>();
-            try {
-                SwingUtilities.invokeLater(() -> {
-                    newSessionBtn.setEnabled(false);
-
-                    // Populate the bottom config panel combos with the options
-                    configPanelController.updateConfigControls(configOptions);
-                    // Open the options panel so the user can see/change selections
-                    setOptionsPanelVisible(true);
-                    statusController.setStatus("STATUS_LoadingModels");
-
-                    // Show a slide-in confirm bar below the session dropdown,
-                    // reusing the permission-panel look and slide animation.
-                    CompletableFuture<String> uiFuture = new CompletableFuture<>();
-                    ProcessControl currentPc = PlatformBridge.processControl();
-                    Harness caps = currentPc == null ? null : currentPc.getCapabilities();
-                    // The model is fixed in settings (Gemini's default in
-                    // its launch args; Muse's per process via muse acp
-                    // --model), so the panel offers no model choice.
-                    boolean noModelChoice = caps != null && caps.requiresModelInSettings();
-                    String promptMsg = noModelChoice
-                        ? NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentLevel")
-                        : NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentModelLevel");
-                    layoutBuilder.getConfigConfirmPanel().showConfigConfirm(promptMsg, uiFuture);
-                    // Lock combos — SSE/RPC config_option_update must not
-                    // repopulate while the user is choosing model/level.
-                    configPanelController.setConfigConfirmActive(true);
-
-                    uiFuture.whenComplete((res, ex) -> {
-                        // Continue was clicked: open the composer here, first, on every outcome.
-                        // Nothing downstream (config sends, the preamble request, a failure) may
-                        // be able to keep Go dead — and running on the click itself means the
-                        // release can never be lost.
-                        statusController.setComposerLocked(false);
-                        // Hop to the EDT no matter which thread completes the
-                        // future (normally the Continue button on the EDT).
-                        SwingUtilities.invokeLater(() -> {
-                            configPanelController.setConfigConfirmActive(false);
-                            statusController.setStatus("STATUS_Ready");
-                            setOptionsPanelVisible(false);
-                            updateNewSessionBtnState();
-                            if (ex != null) {
-                                configFuture.completeExceptionally(ex);
-                                return;
-                            }
-                            if (sessionId.equals(sessionService.get().getCurrentSessionId())) {
-                                chatPanel.startupCard().setSelection(new StartupInfoBubble.Selection(
-                                        configPanelController.selectedModeName(),
-                                        configPanelController.selectedModelName(),
-                                        configPanelController.selectedThinkingName()));
-                            }
-                            // setSessionConfigOption performs pipe I/O — keep it
-                            // off the EDT. Complete the gate only after the sends
-                            // finish so the preamble starts with config applied.
-                            CompletableFuture.runAsync(() -> {
-                                try {
-                                    configPanelController.sendCurrentSelections(sessionId, configOptions);
-                                    configFuture.complete(null);
-                                } catch (Exception e) {
-                                    configFuture.completeExceptionally(e);
-                                }
-                            });
-                        });
-                    });
-
-                    // Hold Go and the composer shut until Continue: a prompt sent before the
-                    // preamble would land first and make the preamble a second session/prompt.
-                    // Locked AFTER the release hook is registered, so a click can never find the
-                    // composer locked with nothing left to open it.
-                    statusController.setComposerLocked(true);
-                });
-            } catch (Exception e) {
-                LOG.log(Level.WARNING, "Config confirmation interrupted", e);
-                configFuture.completeExceptionally(e);
-            }
-            return configFuture;
-        });
+        PreambleConfigConfirmController preambleConfigConfirm = new PreambleConfigConfirmController(
+                chatPanel, configPanelController, statusController, sessionService, newSessionBtn,
+                layoutBuilder.getConfigConfirmPanel(), this::setOptionsPanelVisible,
+                this::updateNewSessionBtnState);
+        sessionService.get().setBeforePreambleHandler(preambleConfigConfirm::onBeforePreamble);
 
         messageSender = new MessageSender(
             inputArea, chatPanel, attachmentManager, messageHistory,
@@ -435,6 +346,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         messageSender.setOnUserMessageSentCallback(chatPanel::recordUserMessageSent);
         messageSender.setQueueManager(queueManager);
         messageSender.setTurnEndedCheck(sessionLifecycleHandler::isTurnEnded);
+        sessionActionsController = new SessionActionsController(this, sessionDropdown,
+                sessionService, statusController, messageSender);
 
         // Turn-end callback: flush queued messages as a single combined prompt.
         // Returns true if messages were flushed (callers must NOT set Ready/Go).
@@ -586,26 +499,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     public void renameCurrentSession() {
-        String currentId = sessionService.get().getCurrentSessionId();
-        if (currentId == null) {
-            return;
-        }
-
-        SessionItem selectedItem = (SessionItem) sessionDropdown.getSelectedItem();
-        if (selectedItem == null) {
-            return;
-        }
-
-        String currentTitle = selectedIdToTitle(selectedItem.session());
-        RenameSessionDialog.Result result = RenameSessionDialog.prompt(this, currentTitle);
-        if (result.choice() == RenameSessionDialog.Choice.SUGGEST) {
-            if (messageSender != null) {
-                messageSender.sendTitleCommand();
-            }
-        } else if (result.choice() == RenameSessionDialog.Choice.RENAME
-                && isNotBlank(result.title())) {
-            sessionService.get().renameSession(currentId, result.title().trim());
-        }
+        sessionActionsController.renameCurrentSession();
     }
 
     /**
@@ -614,25 +508,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
      * failed call instead of removing the row optimistically.
      */
     void deleteSession(String sessionId) {
-        if (isBlank(sessionId)) {
-            return;
-        }
-        SessionControl sc = sessionService.get();
-        if (!sc.canDeleteSession()) {
-            setStatus("STATUS_DeleteSessionUnsupported");
-            return;
-        }
-        String title = sc.getCustomTitle(sessionId, sessionId);
-        NotifyDescriptor confirm = new NotifyDescriptor.Confirmation(
-                NbBundle.getMessage(UIBundle.class, "MSG_ConfirmDeleteSession", title),
-                NbBundle.getMessage(UIBundle.class, "LBL_DeleteSession"),
-                NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.WARNING_MESSAGE);
-        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION) {
-            return;
-        }
-        sessionService.get().deleteSession(sessionId).thenAccept(deleted ->
-                SwingUtilities.invokeLater(() ->
-                        setStatus(deleted ? "STATUS_SessionDeleted" : "STATUS_DeleteSessionFailed")));
+        sessionActionsController.deleteSession(sessionId);
     }
 
     /**
@@ -641,31 +517,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
      * refused or failed call is reported instead of switching.
      */
     void forkSession(String sessionId) {
-        if (isBlank(sessionId)) {
-            return;
-        }
-        SessionControl sc = sessionService.get();
-        if (!sc.canForkSession()) {
-            setStatus("STATUS_ForkSessionUnsupported");
-            return;
-        }
-        String projectDir = sc.getSessionDirectory(sessionId);
-        sc.forkSession(sessionId).thenAccept(forkedId ->
-                SwingUtilities.invokeLater(() -> {
-                    if (forkedId == null) {
-                        setStatus("STATUS_ForkSessionFailed");
-                        return;
-                    }
-                    setStatus("STATUS_SessionForked");
-                    Session target = Session.builder()
-                            .id(forkedId).title(forkedId).cwd(projectDir).build();
-                    sessionService.get().loadSession(target);
-                }));
-    }
-
-    private String selectedIdToTitle(Session session) {
-        String title = defaultIfBlank(session.title(), NbBundle.getMessage(UIBundle.class, "LBL_ChatDefault", left(session.id(), 8)));
-        return sessionService.get().getCustomTitle(session.id(), title);
+        sessionActionsController.forkSession(sessionId);
     }
 
     /** Enable the new-session button only when the binary is available, at
@@ -896,34 +748,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         return new Dimension(50, 50);
     }
 
-    private void updateCwdLabel(String path) {
-        SwingUtilities.invokeLater(() -> {
-            String effectivePath = path;
-
-            if (effectivePath == null || effectivePath.isEmpty()) {
-                effectivePath = sessionService.get().getCurrentSessionDirectory();
-            }
-
-            if (effectivePath == null || effectivePath.isEmpty()) {
-                cwdLabel.setText("");
-                cwdLabel.setToolTipText(null);
-            } else {
-                FontMetrics fm = cwdLabel.getFontMetrics(cwdLabel.getFont());
-                int availableWidth = cwdLabel.getWidth() - 10;
-                String displayPath = effectivePath;
-
-                if (availableWidth > 30 && fm.stringWidth(effectivePath) > availableWidth) {
-                    while (displayPath.length() > 5 && fm.stringWidth("..." + displayPath) > availableWidth) {
-                        displayPath = displayPath.substring(1);
-                    }
-                    displayPath = "..." + displayPath;
-                }
-                cwdLabel.setText(displayPath);
-                cwdLabel.setToolTipText(effectivePath);
-            }
-        });
-    }
-
     @Override
     public void componentActivated() {
         inputArea.setPlaceholder(ChatLayoutBuilder.inputPlaceholderText());
@@ -1059,67 +883,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     public PermissionRequestPanel getPermissionPanel() {
         return permissionPanel;
-    }
-
-    void showCwdContextMenu(MouseEvent e) {
-        if (!e.isPopupTrigger()) return;
-        String cwd = cwdLabel.getToolTipText();
-        if (cwd == null || cwd.isEmpty()) return;
-
-        JPopupMenu popup = new JPopupMenu();
-        JMenuItem locateItem = UIUtils.createMenuItem("CTL_LocateInSystem", ev -> openCwdInSystemBrowser(cwd));
-        popup.add(locateItem);
-
-        // Live cwd move for a harness that supports it: no restart, no terminated sessions.
-        JMenuItem changeDir = UIUtils.createMenuItem("LBL_ChangeWorkingDir", ev -> changeWorkingDirectory(cwd));
-        changeDir.setEnabled(sessionService.get().canChangeWorkingDirectory());
-        popup.add(changeDir);
-
-        popup.show(cwdLabel, e.getX(), e.getY());
-    }
-
-    /** Picks a directory and moves the current session there without restarting the harness. */
-    private void changeWorkingDirectory(String currentCwd) {
-        String sessionId = sessionService.get().getCurrentSessionId();
-        if (sessionId == null) {
-            return;
-        }
-        JFileChooser chooser = new JFileChooser(currentCwd);
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_ChangeWorkingDir"));
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION
-                || chooser.getSelectedFile() == null) {
-            return;
-        }
-        String directory = chooser.getSelectedFile().getAbsolutePath();
-        String targetSession = sessionId;
-        sessionService.get().changeWorkingDirectory(targetSession, directory).thenAccept(changed ->
-                SwingUtilities.invokeLater(() -> {
-                    if (!changed) {
-                        setStatus("STATUS_WorkingDirUnsupported");
-                        return;
-                    }
-                    if (targetSession.equals(sessionService.get().getCurrentSessionId())) {
-                        updateCwdLabel(directory);
-                    }
-                    setStatus("STATUS_WorkingDirChanged");
-                }));
-    }
-
-    private void openCwdInSystemBrowser(String path) {
-        File dir = new File(path);
-        // Desktop.open forks the file manager: local I/O that can stall, never on the EDT.
-        SystemLauncher.launch("open the working directory", () -> {
-            if (dir.exists() && dir.isDirectory()
-                    && Desktop.isDesktopSupported()
-                    && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                try {
-                    Desktop.getDesktop().open(dir);
-                } catch (Exception ex) {
-                    LOG.log(Level.WARNING, "Failed to open directory in system browser: {0}", ex);
-                }
-            }
-        });
     }
 
     private void applyInitialTheme() {

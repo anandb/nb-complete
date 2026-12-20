@@ -45,6 +45,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JTextArea;
 import javax.swing.JToolTip;
+import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
@@ -537,6 +538,26 @@ public class UIUtils {
                 }
             }
         });
+    }
+
+    /** Bundle message from {@link UIBundle}; shorthand for {@code NbBundle.getMessage(UIBundle.class, ...)}. */
+    public static String msg(String key, Object... args) {
+        return NbBundle.getMessage(UIBundle.class, key, args);
+    }
+
+    /** Panel with the given layout, already transparent. */
+    public static JPanel transparentPanel(LayoutManager layout) {
+        JPanel panel = new JPanel(layout);
+        panel.setOpaque(false);
+        return panel;
+    }
+
+    /** Box panel along the given axis ({@code BoxLayout.X_AXIS/Y_AXIS}), already transparent. */
+    public static JPanel boxPanel(int axis) {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, axis));
+        panel.setOpaque(false);
+        return panel;
     }
 
     /** Makes a button flat while leaving its colours, cursor and border to callers. */
