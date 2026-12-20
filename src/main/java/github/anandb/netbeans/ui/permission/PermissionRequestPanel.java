@@ -4,22 +4,18 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -31,16 +27,13 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
-import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.support.WobbleAnimator;
 import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.UIBundle;
-import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.assistant.AssistantTopComponent;
 import github.anandb.netbeans.ui.components.ButtonRowLayout;
-import github.anandb.netbeans.ui.components.StartTruncatingLabel;
 import github.anandb.netbeans.ui.editor.StashDiffAction;
 
 // DSL-LEAF: fixed permission request panel below session dropdown, slides open/closed.
@@ -49,10 +42,7 @@ public final class PermissionRequestPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.from(PermissionRequestPanel.class);
 
-    /** Max prompt lines shown before truncating with a "Show more" toggle. */
-    private static final int MAX_PROMPT_LINES = 5;
-
-    private final FitEditorPane promptLabel;
+    private final PermissionPromptView promptView;
     private final JPanel buttonPanel;
     private final PermissionActionRow actionRow;
     private final PermissionSlideAnimator slideAnimator;
@@ -67,15 +57,6 @@ public final class PermissionRequestPanel extends JPanel {
     private CompletableFuture<List<FileChange>> fileChangesFuture;
     private Runnable allowAction;
     private boolean requestActive = false;
-
-    /** Full, untruncated prompt text for the active request. */
-    private String promptFullText = "";
-
-    /** True when the truncated prompt has been expanded via the toggle. */
-    private boolean promptExpanded;
-
-    /** "Show more"/"Show less" toggle, present only when the prompt was clamped. */
-    private JButton promptToggle;
 
     // Wobble animation state
     private final WobbleAnimator wobbleAnimator = new WobbleAnimator(this);
@@ -110,29 +91,7 @@ public final class PermissionRequestPanel extends JPanel {
         ));
 
         // Row 1: icon + prompt message (full width, no truncation)
-        JPanel messageRow = new JPanel(new BorderLayout(8, 0)) {
-            @Override
-            public Dimension getMinimumSize() {
-                return getPreferredSize();
-            }
-        };
-        messageRow.setOpaque(false);
-        JLabel iconLabel = new JLabel(ThemeManager.getIcon("shield.svg", 18));
-        iconLabel.setAlignmentY(TOP_ALIGNMENT);
-        messageRow.add(iconLabel, BorderLayout.WEST);
-
-        promptLabel = FitEditorPane.createHtmlPane(" ", null, "system", false);
-        promptLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-        promptLabel.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN));
-        promptLabel.setForeground(theme.permissionTitle());
-        promptLabel.setAlignmentY(TOP_ALIGNMENT);
-
-        JPanel promptWrapper = new JPanel();
-        promptWrapper.setLayout(new BoxLayout(promptWrapper, BoxLayout.Y_AXIS));
-        promptWrapper.setOpaque(false);
-        promptWrapper.add(promptLabel);
-        messageRow.add(promptWrapper, BorderLayout.CENTER);
-        messageRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        promptView = new PermissionPromptView();
 
         // Row 1b + body: the prompt and the content blocks/form share one scrollable
         // viewport so a tall prompt cannot overlap or swallow the button row below.
@@ -144,7 +103,7 @@ public final class PermissionRequestPanel extends JPanel {
         contentBody = new PermissionScrollablePanel();
         contentBody.setLayout(new BoxLayout(contentBody, BoxLayout.Y_AXIS));
         contentBody.setOpaque(false);
-        contentBody.add(messageRow);
+        contentBody.add(promptView.component());
         contentBody.add(Box.createVerticalStrut(4));
         contentBody.add(contentBlocks);
 
@@ -206,93 +165,6 @@ public final class PermissionRequestPanel extends JPanel {
         this.onResult = onResult;
     }
 
-    /**
-     * Sets the prompt text, truncating it to {@link #MAX_PROMPT_LINES} lines with a
-     * "Show more" toggle when the message is longer. Keeps a verbose agent prompt
-     * from crowding out the body and the decision buttons.
-     */
-    private void setPrompt(String text) {
-        promptFullText = text == null ? "" : text;
-        promptExpanded = false;
-        removePromptToggle();
-        if (countPromptLines(promptFullText) > MAX_PROMPT_LINES) {
-            setPromptHtml(clampedPromptText());
-            addPromptToggle();
-        } else {
-            setPromptHtml(promptFullText);
-        }
-    }
-
-    private static int countPromptLines(String text) {
-        int lines = 1;
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '\n') {
-                lines++;
-            }
-        }
-        return lines;
-    }
-
-    /** First {@link #MAX_PROMPT_LINES} source lines with a trailing ellipsis. */
-    private String clampedPromptText() {
-        StringBuilder sb = new StringBuilder();
-        int line = 0;
-        for (int i = 0; i < promptFullText.length() && line < MAX_PROMPT_LINES; i++) {
-            char c = promptFullText.charAt(i);
-            sb.append(c);
-            if (c == '\n') {
-                line++;
-            }
-        }
-        return sb.toString().stripTrailing() + " \u2026";
-    }
-
-    private void setPromptHtml(String plainText) {
-        promptLabel.setText("<html>" + plainText.replace("\n", "<br>") + "</html>");
-    }
-
-    private void addPromptToggle() {
-        promptToggle = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowMorePrompt"));
-        promptToggle.setBorder(BorderFactory.createEmptyBorder(2, 0, 4, 0));
-        promptToggle.setContentAreaFilled(false);
-        promptToggle.setBorderPainted(false);
-        promptToggle.setFocusPainted(false);
-        promptToggle.setOpaque(false);
-        promptToggle.setForeground(ThemeManager.getCurrentTheme().permissionAccent());
-        promptToggle.setFont(promptLabel.getFont().deriveFont(Font.PLAIN));
-        promptToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        promptToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        promptToggle.addActionListener(e -> togglePromptExpanded());
-        JPanel wrapper = (JPanel) promptLabel.getParent();
-        wrapper.add(promptToggle, 1);
-    }
-
-    private void removePromptToggle() {
-        if (promptToggle != null) {
-            Container parent = promptToggle.getParent();
-            if (parent != null) {
-                parent.remove(promptToggle);
-            }
-            promptToggle = null;
-        }
-    }
-
-    private void togglePromptExpanded() {
-        promptExpanded = !promptExpanded;
-        if (promptExpanded) {
-            setPromptHtml(promptFullText);
-            promptToggle.setText(NbBundle.getMessage(UIBundle.class, "BTN_ShowLessPrompt"));
-        } else {
-            setPromptHtml(clampedPromptText());
-            promptToggle.setText(NbBundle.getMessage(UIBundle.class, "BTN_ShowMorePrompt"));
-        }
-        Container wrapper = promptLabel.getParent();
-        if (wrapper != null) {
-            wrapper.revalidate();
-            wrapper.repaint();
-        }
-    }
-
     List<FileChange> getCurrentFileChanges() {
         return currentFileChanges;
     }
@@ -312,49 +184,7 @@ public final class PermissionRequestPanel extends JPanel {
         this.elicitationRequest = null;
         this.requestActive = true;
 
-        JPanel promptWrapper = (JPanel) promptLabel.getParent();
-        while (promptWrapper.getComponentCount() > 1) {
-            promptWrapper.remove(1); // remove old context label
-        }
-
-        String context = toolCall != null ?
-            ToolContextExtractor.extractToolContext(toolCall, Integer.MAX_VALUE) : null;
-        String contextLabelText = NbBundle.getMessage(UIBundle.class, "LBL_ContextLabel");
-        String splitToken = "\n<b>" + contextLabelText
-                + ":</b> <font face=\"monospace\" color=\"#F44336\"></font>\n";
-
-        if (context != null && !context.isEmpty() && prompt.contains(splitToken)) {
-            // Split the prompt to inject the context label
-            String[] parts = prompt.split(Pattern.quote(splitToken));
-            setPrompt(parts[0]);
-
-            JPanel contextRow = new JPanel(new BorderLayout(4, 0));
-            contextRow.setOpaque(false);
-            contextRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JLabel prefixLabel = new JLabel("<html><b>" + contextLabelText + ":</b> </html>");
-            prefixLabel.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN));
-            prefixLabel.setForeground(ThemeManager.getCurrentTheme().permissionTitle());
-            contextRow.add(prefixLabel, BorderLayout.WEST);
-
-            StartTruncatingLabel contextLabel = new StartTruncatingLabel(context);
-            contextLabel.setFont(ThemeManager.getPermissionMonospaceFont().deriveFont(Font.PLAIN));
-            contextLabel.setForeground(new Color(0xF44336));
-            contextRow.add(contextLabel, BorderLayout.CENTER);
-
-            promptWrapper.add(contextRow);
-
-            if (parts.length > 1) {
-                String suffixHtml = "<html>" + parts[1].replace("\n", "<br>") + "</html>";
-                FitEditorPane suffixLabel = FitEditorPane.createHtmlPane(suffixHtml, null, "system", false);
-                suffixLabel.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
-                suffixLabel.setFont(ThemeManager.getFont().deriveFont(Font.PLAIN));
-                suffixLabel.setForeground(ThemeManager.getCurrentTheme().permissionTitle());
-                promptWrapper.add(suffixLabel);
-            }
-        } else {
-            setPrompt(prompt);
-        }
+        promptView.setPrompt(prompt, toolCall);
 
         contentBlocks.removeAll();
         currentFileChanges = null;
@@ -405,7 +235,7 @@ public final class PermissionRequestPanel extends JPanel {
             prompt = request.schema() != null && request.schema().title() != null
                     ? request.schema().title() : NbBundle.getMessage(UIBundle.class, "MSG_ElicitationRequested");
         }
-        setPrompt(prompt);
+        promptView.setPrompt(prompt);
 
         contentBlocks.removeAll();
         currentFileChanges = null;
@@ -589,7 +419,7 @@ public final class PermissionRequestPanel extends JPanel {
         this.elicitationRequest = null;
         this.requestActive = true;
 
-        setPrompt(prompt);
+        promptView.setPrompt(prompt);
 
         buttonPanel.removeAll();
         JButton continueBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Continue"));
