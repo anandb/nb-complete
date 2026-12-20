@@ -157,7 +157,7 @@ public class ComponentLifecycleHandler {
             if (!available) {
                 LIFECYCLE_RP.post(() -> {
                     List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
-                    topComponent.showHarnessChooser(found);
+                    topComponent.harnessChooser().show(found);
                 });
                 return;
             }
@@ -458,7 +458,7 @@ public class ComponentLifecycleHandler {
         // When no server process is running (binary-not-found install flow),
         // re-check whether the binary is now available. If it is, restart; if
         // not, stay on the current screen so the user can try again.
-        if (topComponent.isBinaryNotFound()) {
+        if (topComponent.harnessChooser().isBinaryNotFound()) {
             if (BinaryResolver.isAvailable()) {
                 if (onRestarted != null) onRestarted.run();
                 restartServer();
@@ -523,7 +523,7 @@ public class ComponentLifecycleHandler {
                 cooldown.start();
                 statusController.setStatus("STATUS_ServerRestarted");
                 // Clear binary-not-found state on successful restart
-                topComponent.setBinaryNotFoundState(false);
+                topComponent.harnessChooser().setBinaryNotFoundState(false);
                 if (currentSessionId != null) {
                     sessionService.get().loadSession(currentSessionId);
                 } else {
@@ -540,7 +540,7 @@ public class ComponentLifecycleHandler {
                 }
                 if (cause instanceof IllegalStateException && ExceptionUtils.getMessage(cause) != null
                         && ExceptionUtils.getMessage(cause).contains("not found")) {
-                    topComponent.setBinaryNotFoundState(true);
+                    topComponent.harnessChooser().setBinaryNotFoundState(true);
                 } else {
                     String msg = ExceptionUtils.getMessage(ex) != null ? ExceptionUtils.getMessage(ex) : ex.getClass().getSimpleName();
                     statusController.setStatus("STATUS_RestartFailed", msg);
@@ -564,7 +564,7 @@ public class ComponentLifecycleHandler {
             }
             if (cause instanceof IllegalStateException && ExceptionUtils.getMessage(cause) != null
                     && ExceptionUtils.getMessage(cause).contains("not found")) {
-                topComponent.setBinaryNotFoundState(true);
+                topComponent.harnessChooser().setBinaryNotFoundState(true);
             }
             return null;
         });

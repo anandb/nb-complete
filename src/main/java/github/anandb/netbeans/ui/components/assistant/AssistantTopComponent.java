@@ -62,7 +62,6 @@ import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.SystemLauncher;
-import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;
 
@@ -170,6 +169,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final transient ComponentLifecycleHandler componentLifecycleHandler;
     private final transient InputHandler inputHandler;
     private final transient SessionLifecycleHandler sessionLifecycleHandler;
+    private final transient HarnessChooserController harnessChooserController;
     private final transient MessageSender messageSender;
 
     private final transient AttachmentManager attachmentManager = new AttachmentManager();
@@ -184,7 +184,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     private volatile boolean sessionActive = false;
     private volatile boolean processing = false;
-    private volatile boolean binaryNotFound = false;
 
     /** Enables/disables all session toolbar controls. Used by session lifecycle and processing listener. */
     private Consumer<Boolean> sessionActiveCallback;
@@ -322,6 +321,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             }
         });
         layoutBuilder.getRightStatusPanel().add(tokenUsageBtn, 2);
+
+        harnessChooserController = new HarnessChooserController(chatPanel, statusController,
+                sessionService, projectContext,
+                sessionDropdown, hideBtn, newSessionBtn, renameSessionBtn, toggleBlocksBtn, keepBtn,
+                filterBtn, refreshBtn, exportBtn, tokenUsageBtn, helpBtn,
+                this::updateNewSessionBtnState, this::updateTokenStatsButton);
 
         if (pc != null) {
             pc.setHarnessListener(caps -> SwingUtilities.invokeLater(
@@ -674,7 +679,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
      *  least one project is open, and not processing. */
     private void updateNewSessionBtnState() {
         Project[] projects = projectContext.getAllOpenProjects();
-        newSessionBtn.setEnabled(!binaryNotFound && projects != null && projects.length > 0 && !processing);
+        newSessionBtn.setEnabled(!harnessChooserController.isBinaryNotFound()
+                && projects != null && projects.length > 0 && !processing);
     }
 
     /** Applies harness capability flags to queueing, token-stats, and tooltip. */
@@ -1311,163 +1317,13 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         componentLifecycleHandler.promptRestartServer(null);
     }
 
-    /** Dismisses the manual harness-chooser (Close button) and puts the chat thread back
-     *  exactly as it was, without a session reload: reloading the loaded session resumes it
-     *  and replays no history, so the chooser used to stay on screen. */
-    void dismissHarnessChooser() {
-        showHarnessChooser(null);
-        if (sessionService.get().getCurrentSessionId() != null) {
-            statusController.setStatus("STATUS_Ready");
-        } else {
-            statusController.setStatus(projectContext.getAllOpenProjects().length == 0
-                    ? "STATUS_OpenProject" : "STATUS_NewChat");
-        }
-    }
-
     void promptRestartServer(Runnable onRestarted) {
         componentLifecycleHandler.promptRestartServer(onRestarted);
     }
 
-    /**
-     * Enters or exits the "binary not found" state. When entered, all toolbar
-     * buttons except restart are disabled, a warning message is shown in the
-     * chat panel, and the status bar displays the error. When exited, buttons
-     * are restored to their normal session-aware state.
-     */
-    /** Returns true when the agent binary could not be located. */
-    boolean isBinaryNotFound() {
-        return binaryNotFound;
-    }
-
-    void setBinaryNotFoundState(boolean notFound) {
-        showHarnessChooser(notFound ? List.of() : null);
-    }
-
-    /**
-     * Enters or exits the harness-chooser (binary-not-found) state. When
-     * entered with a non-null list, the onboarding bubble lists each catalog
-     * harness with its detection status; an empty list means nothing was
-     * found (install-only view). When exited (null), buttons are restored to
-     * their normal session-aware state.
-     */
-    void showHarnessChooser(List<BinaryResolver.FoundBinary> foundBinaries) {
-        boolean notFound = foundBinaries != null;
-        boolean wasNotFound = binaryNotFound;
-        // Publish the volatile flag synchronously so any concurrently queued
-        // EDT task (e.g. updateNewSessionBtnState) sees the new value instead
-        // of a stale "binary available" state.
-        binaryNotFound = notFound;
-        // Pre-compute availability OFF the EDT to avoid preference reads and
-        // file existence checks blocking the UI thread during install.
-        boolean available = BinaryResolver.isAvailable();
-        SwingUtilities.invokeLater(() -> {
-            if (notFound) {
-                // Disable all session toolbar buttons — only restart stays enabled
-                sessionDropdown.setEnabled(false);
-                hideBtn.setEnabled(false);
-                newSessionBtn.setEnabled(false);
-                renameSessionBtn.setEnabled(false);
-                toggleBlocksBtn.setEnabled(false);
-                keepBtn.setEnabled(false);
-                filterBtn.setEnabled(false);
-                refreshBtn.setEnabled(false);
-                exportBtn.setEnabled(false);
-                // No harness configured — token stats cannot be available.
-                tokenUsageBtn.setEnabled(false);
-                // restartServerBtn stays enabled so user can retry after installing
-
-                // Disable input area
-                statusController.setInputEnabled(false);
-
-                // Show the harness chooser / install wizard in chat panel.
-                // A Close button is offered only when a harness is already
-                // configured (help-menu launch) — the first-install view must
-                // be non-dismissable.
-                // Freeze the turn before the bubble takes the thread; the bubble
-                // stashes the thread itself so Close can restore it.
-                chatPanel.stopStreaming();
-                Runnable dismiss = available
-                        ? () -> dismissHarnessChooser()
-                        : null;
-                chatPanel.addOnboardingBubble(foundBinaries,
-                    this::onHarnessSelected,
-                    dismiss
-                );
-                statusController.setStatus(foundBinaries.isEmpty()
-                        ? "STATUS_BinaryNotFound" : "STATUS_ChooseAgent");
-            } else {
-                // Only a chooser that was on screen has a thread to put back; a plain
-                // server restart calls this with the flag already false.
-                if (wasNotFound) {
-                    chatPanel.restoreThreadAfterOnboarding();
-                }
-                // Restore normal session-aware state. Do not touch the status
-                // bar — the caller (e.g. restartServer success) manages it.
-                boolean hasSession = sessionService.get().getCurrentSessionId() != null;
-                sessionDropdown.setEnabled(hasSession);
-                hideBtn.setEnabled(hasSession);
-                updateNewSessionBtnState();
-                renameSessionBtn.setEnabled(hasSession);
-                toggleBlocksBtn.setEnabled(hasSession);
-                keepBtn.setEnabled(hasSession);
-                filterBtn.setEnabled(hasSession);
-                refreshBtn.setEnabled(hasSession);
-                exportBtn.setEnabled(hasSession);
-                helpBtn.setEnabled(true);
-                // Restore the unconditional token-stats button.
-                updateTokenStatsButton();
-
-                // updateButtonState derives the Go button from sessionActive;
-                // setInputEnabled no longer touches buttons.
-                statusController.updateButtonState(false);
-                statusController.setInputEnabled(true);
-            }
-        });
-    }
-
-    /**
-     * Persists the user's harness choice (executable path + harness-specific
-     * launch arguments) on a background thread, then shows the restart hint on
-     * the status line. Called from the onboarding bubble's "Use" button.
-     *
-     * <p>The server is deliberately NOT restarted here: a harness switch takes
-     * effect when the IDE starts, and the user may still have to sign in to the
-     * new harness's CLI. Restarting the server now would launch the new harness
-     * immediately, into an unauthenticated session.
-     */
-    private void onHarnessSelected(String harnessId, String path) {
-        Harness harness = HarnessCatalog.byId(harnessId);
-        if (harness == null) {
-            LOG.severe("Unknown harness id in onboarding selection: {0}", harnessId);
-            return;
-        }
-        if (harness.requiresModelInSettings()) {
-            // Gemini's model is a default baked into its launch args in
-            // settings; Muse has no model choice at all and must be given
-            // one via `muse acp --model`.
-            String key = HarnessCatalog.GEMINI.id().equals(harnessId)
-                    ? "MSG_GeminiDefaultModel" : "MSG_ModelRequiredInSettings";
-            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                    NbBundle.getMessage(UIBundle.class, key,
-                            harness.displayName()),
-                    NotifyDescriptor.INFORMATION_MESSAGE));
-        }
-        PrefStore prefs = PlatformBridge.prefStoreSafe();
-        CompletableFuture.runAsync(() -> {
-            prefs.put("acpExecutablePath", path);
-            prefs.put(PreferenceKeys.PROCESS_ARGUMENTS, harness.launchArgs());
-            prefs.put(PreferenceKeys.ACP_HARNESS_ID, harnessId);
-            prefs.put(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, harness.displayName());
-            LOG.info("Harness selected during onboarding: {0} at {1}", harnessId, path);
-            // Fresh detection so the rebuilt chooser shows the new harness as
-            // Active; showHarnessChooser() computes availability here (off the
-            // EDT) and marshals its own UI update. Then show the restart hint
-            // that applies the choice.
-            List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
-            showHarnessChooser(found);
-            SwingUtilities.invokeLater(
-                    () -> statusController.setStatus("STATUS_RestartIdeToApply", harness.displayName()));
-        }, IO_RP);
+    /** The harness-chooser (binary-not-found) state machine. */
+    HarnessChooserController harnessChooser() {
+        return harnessChooserController;
     }
 
     @Override
