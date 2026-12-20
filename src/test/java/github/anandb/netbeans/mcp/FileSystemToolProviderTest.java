@@ -31,12 +31,17 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -144,6 +149,58 @@ class FileSystemToolProviderTest {
         return f;
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Map<String, Object> execute(String tool, Object input) throws Exception {
+        return (Map<String, Object>) ((ToolExecutor) executors.get(tool)).execute(input);
+    }
+
+    private void assertToolError(String tool, Object input, String expectedMessage) throws Exception {
+        Map<String, Object> result = execute(tool, input);
+        assertEquals("error", result.get("status"));
+        assertEquals(expectedMessage, result.get("message"));
+    }
+
+    static Stream<Arguments> invalidInputCases() {
+        return Stream.of(
+                Arguments.of("read_file", new ReadFileInput("  ", null, null), "filePath is required"),
+                Arguments.of("write_to_file", new WriteToFileInput(null, "x"), "filePath is required"),
+                Arguments.of("write_to_file", new WriteToFileInput("/tmp/x", null), "content is required"),
+                Arguments.of("search_project", new SearchProjectInput("  ", null, null), "query is required"),
+                Arguments.of("list_directory", new ListDirectoryInput(null, false), "dirPath is required"),
+                Arguments.of("run_command", new RunCommandInput("  ", null, 30), "command is required"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidInputCases")
+    void rejectsInvalidInput(String tool, Object input, String expectedMessage) throws Exception {
+        assertToolError(tool, input, expectedMessage);
+    }
+
+    private record MissingPathCase(String tool, Function<Path, Object> input,
+            Function<Path, String> expectedMessage) {
+    }
+
+    static Stream<MissingPathCase> missingPathCases() {
+        return Stream.of(
+                new MissingPathCase("read_file",
+                        dir -> new ReadFileInput(dir.resolve("nope.txt").toString(), null, null),
+                        dir -> "File not found: " + dir.resolve("nope.txt")),
+                new MissingPathCase("delete_lines",
+                        dir -> new DeleteLinesInput(dir.resolve("nope.txt").toString(), 1, 1),
+                        dir -> "File not found: " + dir.resolve("nope.txt")),
+                new MissingPathCase("list_directory",
+                        dir -> new ListDirectoryInput(dir.resolve("nope").toString(), false),
+                        dir -> "Directory not found: " + dir.resolve("nope")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("missingPathCases")
+    void rejectsMissingPath(MissingPathCase testCase) throws Exception {
+        openProjectAt(tempDir.toFile());
+        assertToolError(testCase.tool(), testCase.input().apply(tempDir),
+                testCase.expectedMessage().apply(tempDir));
+    }
+
     // ---- read_file ----------------------------------------------------------
 
     @SuppressWarnings("unchecked")
@@ -178,33 +235,10 @@ class FileSystemToolProviderTest {
     }
 
     @Test
-    void readFileRejectsBlankPath() throws Exception {
-        Map<String, Object> result = readFile().execute(new ReadFileInput("  ", null, null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("filePath is required", result.get("message"));
-    }
-
-    @Test
-    void readFileRejectsMissingFile() throws Exception {
-        openProjectAt(tempDir.toFile());
-        String missing = tempDir.resolve("nope.txt").toString();
-
-        Map<String, Object> result = readFile().execute(new ReadFileInput(missing, null, null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("File not found: " + missing, result.get("message"));
-    }
-
-    @Test
     void readFileRejectsDirectory() throws Exception {
         openProjectAt(tempDir.toFile());
-        String dir = tempDir.toString();
-
-        Map<String, Object> result = readFile().execute(new ReadFileInput(dir, null, null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("Not a file: " + dir, result.get("message"));
+        assertToolError("read_file", new ReadFileInput(tempDir.toString(), null, null),
+                "Not a file: " + tempDir);
     }
 
     @Test
@@ -265,22 +299,6 @@ class FileSystemToolProviderTest {
             assertTrue(result.get("message").toString().contains("secrets file"), secret);
             assertFalse(new File(target).exists(), secret);
         }
-    }
-
-    @Test
-    void writeToFileRejectsBlankPath() throws Exception {
-        Map<String, Object> result = writeFileTool().execute(new WriteToFileInput(null, "x"));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("filePath is required", result.get("message"));
-    }
-
-    @Test
-    void writeToFileRejectsNullContent() throws Exception {
-        Map<String, Object> result = writeFileTool().execute(new WriteToFileInput("/tmp/x", null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("content is required", result.get("message"));
     }
 
     // ---- containment matrix: every path tool rejects outside paths ----------
@@ -385,12 +403,8 @@ class FileSystemToolProviderTest {
     void replaceLinesRejectsInvertedRange() throws Exception {
         openProjectAt(tempDir.toFile());
         File f = writeFile("r.txt", "a\nb\nc\n");
-
-        Map<String, Object> result = replaceLines()
-                .execute(new ReplaceLinesInput(f.getAbsolutePath(), 3, 1, "x"));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("startLine > endLine", result.get("message"));
+        assertToolError("replace_lines", new ReplaceLinesInput(f.getAbsolutePath(), 3, 1, "x"),
+                "startLine > endLine");
     }
 
     // ---- insert_in_file -----------------------------------------------------
@@ -461,23 +475,8 @@ class FileSystemToolProviderTest {
     void deleteLinesRejectsInvertedRange() throws Exception {
         openProjectAt(tempDir.toFile());
         File f = writeFile("d.txt", "a\nb\nc\n");
-
-        Map<String, Object> result = deleteLines()
-                .execute(new DeleteLinesInput(f.getAbsolutePath(), 3, 1));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("startLine (3) > endLine (1)", result.get("message"));
-    }
-
-    @Test
-    void deleteLinesRejectsMissingFile() throws Exception {
-        openProjectAt(tempDir.toFile());
-        String missing = tempDir.resolve("nope.txt").toString();
-
-        Map<String, Object> result = deleteLines().execute(new DeleteLinesInput(missing, 1, 1));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("File not found: " + missing, result.get("message"));
+        assertToolError("delete_lines", new DeleteLinesInput(f.getAbsolutePath(), 3, 1),
+                "startLine (3) > endLine (1)");
     }
 
     // ---- search_project -----------------------------------------------------
@@ -530,19 +529,8 @@ class FileSystemToolProviderTest {
     @Test
     void searchProjectRejectsEscapingDirectory() throws Exception {
         openProjectAt(tempDir.toFile());
-
-        Map<String, Object> result = searchProject().execute(new SearchProjectInput("x", null, "../../.."));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("directory escapes the project root: ../../..", result.get("message"));
-    }
-
-    @Test
-    void searchProjectRejectsBlankQuery() throws Exception {
-        Map<String, Object> result = searchProject().execute(new SearchProjectInput("  ", null, null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("query is required", result.get("message"));
+        assertToolError("search_project", new SearchProjectInput("x", null, "../../.."),
+                "directory escapes the project root: ../../..");
     }
 
     @Test
@@ -559,11 +547,7 @@ class FileSystemToolProviderTest {
     @Test
     void searchProjectReportsNoOpenProjects() throws Exception {
         when(projectQuery.getAllOpenProjects()).thenReturn(new Project[0]);
-
-        Map<String, Object> result = searchProject().execute(new SearchProjectInput("x", null, null));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("No open projects", result.get("message"));
+        assertToolError("search_project", new SearchProjectInput("x", null, null), "No open projects");
     }
 
     // ---- list_directory -----------------------------------------------------
@@ -609,34 +593,11 @@ class FileSystemToolProviderTest {
     }
 
     @Test
-    void listDirectoryRejectsMissingDirectory() throws Exception {
-        openProjectAt(tempDir.toFile());
-        String missing = tempDir.resolve("nope").toString();
-
-        Map<String, Object> result = listDirectory().execute(new ListDirectoryInput(missing, false));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("Directory not found: " + missing, result.get("message"));
-    }
-
-    @Test
     void listDirectoryRejectsFilePath() throws Exception {
         openProjectAt(tempDir.toFile());
         File f = writeFile("f.txt", "x");
-
-        Map<String, Object> result = listDirectory()
-                .execute(new ListDirectoryInput(f.getAbsolutePath(), false));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("Not a directory: " + f.getAbsolutePath(), result.get("message"));
-    }
-
-    @Test
-    void listDirectoryRejectsBlankPath() throws Exception {
-        Map<String, Object> result = listDirectory().execute(new ListDirectoryInput(null, false));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("dirPath is required", result.get("message"));
+        assertToolError("list_directory", new ListDirectoryInput(f.getAbsolutePath(), false),
+                "Not a directory: " + f.getAbsolutePath());
     }
 
     // ---- run_command --------------------------------------------------------
@@ -712,30 +673,16 @@ class FileSystemToolProviderTest {
     void runCommandRejectsOutsideWorkingDirectory() throws Exception {
         openProjectAt(tempDir.toFile());
         String outside = tempDir.resolveSibling("elsewhere").toString();
-
-        Map<String, Object> result = runCommand().execute(new RunCommandInput("echo hi", outside, 30));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("Path is outside the open projects: " + outside, result.get("message"));
-    }
-
-    @Test
-    void runCommandRejectsBlankCommand() throws Exception {
-        Map<String, Object> result = runCommand().execute(new RunCommandInput("  ", null, 30));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("command is required", result.get("message"));
+        assertToolError("run_command", new RunCommandInput("echo hi", outside, 30),
+                "Path is outside the open projects: " + outside);
     }
 
     @Test
     void runCommandReportsMissingWorkingDirectory() throws Exception {
         openProjectAt(tempDir.toFile());
         when(sessionQuery.getCurrentSessionDirectory()).thenReturn(null);
-
-        Map<String, Object> result = runCommand().execute(new RunCommandInput("echo hi", null, 30));
-
-        assertEquals("error", result.get("status"));
-        assertEquals("No working directory specified and no active session", result.get("message"));
+        assertToolError("run_command", new RunCommandInput("echo hi", null, 30),
+                "No working directory specified and no active session");
     }
 
     @Test

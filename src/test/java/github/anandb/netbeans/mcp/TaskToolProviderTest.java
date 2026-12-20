@@ -87,26 +87,10 @@ class TaskToolProviderTest {
     }
 
     @SuppressWarnings("unchecked")
-    private ToolExecutor<AddTaskInput, Map<String, Object>> registerAndGetExecutor() {
+    private <I> ToolExecutor<I, Map<String, Object>> executor(String toolName) {
         provider.registerTools(mcpTools);
         ArgumentCaptor<ToolExecutor> executorCaptor = ArgumentCaptor.forClass(ToolExecutor.class);
-        verify(mcpTools).registerTool(eq("add_task"), any(), any(), executorCaptor.capture());
-        return executorCaptor.getValue();
-    }
-
-    @SuppressWarnings("unchecked")
-    private ToolExecutor<CloseTaskInput, Map<String, Object>> registerAndGetCloseExecutor() {
-        provider.registerTools(mcpTools);
-        ArgumentCaptor<ToolExecutor> executorCaptor = ArgumentCaptor.forClass(ToolExecutor.class);
-        verify(mcpTools).registerTool(eq("close_task"), any(), any(), executorCaptor.capture());
-        return executorCaptor.getValue();
-    }
-
-    @SuppressWarnings("unchecked")
-    private ToolExecutor<SearchTaskInput, Map<String, Object>> registerAndGetSearchExecutor() {
-        provider.registerTools(mcpTools);
-        ArgumentCaptor<ToolExecutor> executorCaptor = ArgumentCaptor.forClass(ToolExecutor.class);
-        verify(mcpTools).registerTool(eq("search_task"), any(), any(), executorCaptor.capture());
+        verify(mcpTools).registerTool(eq(toolName), any(), any(), executorCaptor.capture());
         return executorCaptor.getValue();
     }
 
@@ -160,7 +144,6 @@ class TaskToolProviderTest {
         assertEquals("summary", schema.get("required").get(0).asText());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void successfulTaskCreation() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -168,7 +151,7 @@ class TaskToolProviderTest {
         createTempCsvFile("repo1");
         when(taskRepositoryControl.add(eq("repo1"), any(TaskInput.class))).thenReturn(mockTaskRecord("t-1", "Fix bug"));
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -181,7 +164,6 @@ class TaskToolProviderTest {
         assertEquals("Fix bug", inputCaptor.getValue().summary());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void createsDefaultRepositoryForCurrentSessionProjectAmongOpenProjects() throws Exception {
         ProjectQuery projectQuery = mock(ProjectQuery.class);
@@ -203,7 +185,7 @@ class TaskToolProviderTest {
         try (MockedStatic<ProjectPaths> paths = mockStatic(ProjectPaths.class)) {
             paths.when(() -> ProjectPaths.nativePath(project)).thenReturn("/workspace/project");
             paths.when(() -> ProjectPaths.nativePath(otherProject)).thenReturn("/workspace/other");
-            ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+            ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
             Map<String, Object> result = executor.execute(
                     new AddTaskInput(null, "Fix bug", null, null, null, null, null, null, null));
 
@@ -214,10 +196,9 @@ class TaskToolProviderTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenSummaryIsBlank() throws Exception {
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "  ", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -225,12 +206,11 @@ class TaskToolProviderTest {
         assertEquals("summary is required", result.get("message"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenNoRepositoriesConfigured() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of());
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -238,14 +218,13 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("current session project"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenMultipleReposAndNoRepoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1", "repo2"));
         when(taskRepositoryControl.displayNameOf("repo1")).thenReturn("Work");
         when(taskRepositoryControl.displayNameOf("repo2")).thenReturn("Personal");
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -257,12 +236,11 @@ class TaskToolProviderTest {
         verify(taskRepositoryControl, never()).add(eq("repo2"), any(TaskInput.class));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenUnknownRepoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("unknown", "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -270,7 +248,6 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("Unknown repository 'unknown'"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void autoSelectsSingleRepository() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("only-repo"));
@@ -278,7 +255,7 @@ class TaskToolProviderTest {
         createTempCsvFile("only-repo");
         when(taskRepositoryControl.add(eq("only-repo"), any(TaskInput.class))).thenReturn(mockTaskRecord("t-1", "Fix bug"));
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -286,7 +263,6 @@ class TaskToolProviderTest {
         verify(taskRepositoryControl).add(eq("only-repo"), any(TaskInput.class));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void passesAllFieldsToTaskInput() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -296,7 +272,7 @@ class TaskToolProviderTest {
             "2026-09-01", 5, 2, "", "", "");
         when(taskRepositoryControl.add(eq("repo1"), any(TaskInput.class))).thenReturn(mockRecord);
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo1", "Critical fix", "open", "A", "backend", "urgent",
             "2026-09-01", 5, 2);
         Map<String, Object> result = executor.execute(input);
@@ -316,7 +292,6 @@ class TaskToolProviderTest {
         assertEquals(2, captured.consumed());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void worksWithExplicitRepoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1", "repo2"));
@@ -324,7 +299,7 @@ class TaskToolProviderTest {
         createTempCsvFile("repo2");
         when(taskRepositoryControl.add(eq("repo2"), any(TaskInput.class))).thenReturn(mockTaskRecord("t-1", "Task"));
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo2", "Task", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -332,7 +307,6 @@ class TaskToolProviderTest {
         verify(taskRepositoryControl).add(eq("repo2"), any(TaskInput.class));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void handlesNullOptionalFields() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -340,7 +314,7 @@ class TaskToolProviderTest {
         createTempCsvFile("repo1");
         when(taskRepositoryControl.add(eq("repo1"), any(TaskInput.class))).thenReturn(mockTaskRecord("t-1", "Minimal task"));
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput(null, "Minimal task", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -359,13 +333,12 @@ class TaskToolProviderTest {
         assertEquals(0, captured.consumed());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenRepositoryFileNotFound() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         when(taskRepositoryControl.tasksPathOf("repo1")).thenReturn("/nonexistent/path/tasks.txt");
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo1", "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -373,13 +346,12 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("Repository file not found"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenRepositoryHasNoFilePath() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         when(taskRepositoryControl.tasksPathOf("repo1")).thenReturn("");
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo1", "Fix bug", null, null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -387,13 +359,12 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("has no file path configured"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenPriorityIsInvalid() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         createTempCsvFile("repo1");
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo1", "Fix bug", null, "URGENT", null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -401,13 +372,12 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("Invalid priority"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void returnsErrorWhenStatusIsInvalid() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         createTempCsvFile("repo1");
 
-        ToolExecutor<AddTaskInput, Map<String, Object>> executor = registerAndGetExecutor();
+        ToolExecutor<AddTaskInput, Map<String, Object>> executor = executor("add_task");
         AddTaskInput input = new AddTaskInput("repo1", "Fix bug", "in-progress", null, null, null, null, null, null);
         Map<String, Object> result = executor.execute(input);
 
@@ -428,7 +398,6 @@ class TaskToolProviderTest {
         assertTrue(descCaptor.getValue().contains("Closes (marks as done)"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskSucceeds() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -436,7 +405,7 @@ class TaskToolProviderTest {
         when(taskRepositoryControl.get("repo1", "t-1")).thenReturn(mockTaskRecord("t-1", "Fix bug"));
         when(taskRepositoryControl.update(eq("repo1"), any(TaskRecord.class))).thenReturn(true);
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "t-1"));
 
         assertEquals("ok", result.get("status"));
@@ -449,7 +418,6 @@ class TaskToolProviderTest {
         assertEquals("Fix bug", captor.getValue().summary());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsOkWhenAlreadyClosed() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -458,7 +426,7 @@ class TaskToolProviderTest {
             "", 0, 0, "", "", "");
         when(taskRepositoryControl.get("repo1", "t-1")).thenReturn(closedTask);
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "t-1"));
 
         assertEquals("ok", result.get("status"));
@@ -466,55 +434,50 @@ class TaskToolProviderTest {
         verify(taskRepositoryControl, never()).update(any(), any());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsErrorWhenTaskNotFound() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         when(taskRepositoryControl.displayNameOf("repo1")).thenReturn("My Tasks");
         when(taskRepositoryControl.get("repo1", "missing")).thenReturn(null);
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "missing"));
 
         assertEquals("error", result.get("status"));
         assertTrue(result.get("message").toString().contains("not found"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsErrorWhenTaskIdBlank() throws Exception {
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "  "));
 
         assertEquals("error", result.get("status"));
         assertEquals("taskId is required", result.get("message"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsErrorWhenNoRepositories() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of());
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "t-1"));
 
         assertEquals("error", result.get("status"));
         assertTrue(result.get("message").toString().contains("No Beanbot Tasks repository configured"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsErrorWhenMultipleReposNoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1", "repo2"));
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "t-1"));
 
         assertEquals("error", result.get("status"));
         assertTrue(result.get("message").toString().contains("Multiple repositories exist"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskPreservesTaskFields() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -524,7 +487,7 @@ class TaskToolProviderTest {
         when(taskRepositoryControl.get("repo1", "t-1")).thenReturn(open);
         when(taskRepositoryControl.update(eq("repo1"), any(TaskRecord.class))).thenReturn(true);
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput("repo1", "t-1"));
 
         assertEquals("ok", result.get("status"));
@@ -542,7 +505,6 @@ class TaskToolProviderTest {
         assertEquals(2, updated.consumed());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void closeTaskReturnsErrorWhenUpdateFails() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -550,7 +512,7 @@ class TaskToolProviderTest {
         when(taskRepositoryControl.get("repo1", "t-1")).thenReturn(mockTaskRecord("t-1", "Fix bug"));
         when(taskRepositoryControl.update(eq("repo1"), any(TaskRecord.class))).thenReturn(false);
 
-        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = registerAndGetCloseExecutor();
+        ToolExecutor<CloseTaskInput, Map<String, Object>> executor = executor("close_task");
         Map<String, Object> result = executor.execute(new CloseTaskInput(null, "t-1"));
 
         assertEquals("error", result.get("status"));
@@ -570,7 +532,6 @@ class TaskToolProviderTest {
         assertTrue(descCaptor.getValue().contains("Searches open tasks"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchMatchesOpenTasksAcrossRepos() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1", "repo2"));
@@ -585,7 +546,7 @@ class TaskToolProviderTest {
         when(taskRepositoryControl.list("repo1")).thenReturn(List.of(openLogin, closedLogin));
         when(taskRepositoryControl.list("repo2")).thenReturn(List.of(openDeploy));
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "login"));
 
         assertEquals("ok", result.get("status"));
@@ -596,14 +557,13 @@ class TaskToolProviderTest {
         assertEquals("Fix the login bug", matches.get(0).get("summary"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchIsCaseInsensitive() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
         when(taskRepositoryControl.displayNameOf("repo1")).thenReturn("My Tasks");
         when(taskRepositoryControl.list("repo1")).thenReturn(List.of(mockTaskRecord("t-1", "FIX THE LOGIN BUG")));
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "login"));
 
         assertEquals("ok", result.get("status"));
@@ -612,7 +572,6 @@ class TaskToolProviderTest {
         assertEquals("t-1", matches.get(0).get("taskId"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchExcludesClosedTasks() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -620,7 +579,7 @@ class TaskToolProviderTest {
             "", 0, 0, "", "", "");
         when(taskRepositoryControl.list("repo1")).thenReturn(List.of(closed));
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "login"));
 
         assertEquals("ok", result.get("status"));
@@ -628,7 +587,6 @@ class TaskToolProviderTest {
         assertEquals(0, matches.size());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchLimitsResultsToTen() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -639,7 +597,7 @@ class TaskToolProviderTest {
         }
         when(taskRepositoryControl.list("repo1")).thenReturn(many);
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "Login"));
 
         assertEquals("ok", result.get("status"));
@@ -647,7 +605,6 @@ class TaskToolProviderTest {
         assertEquals(10, matches.size());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchScopesToExplicitRepoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1", "repo2"));
@@ -655,7 +612,7 @@ class TaskToolProviderTest {
         when(taskRepositoryControl.list("repo1")).thenReturn(List.of(mockTaskRecord("t-1", "Login issue")));
         when(taskRepositoryControl.list("repo2")).thenReturn(List.of(mockTaskRecord("t-2", "Deploy")));
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput("repo1", "Login"));
 
         assertEquals("ok", result.get("status"));
@@ -665,34 +622,31 @@ class TaskToolProviderTest {
         verify(taskRepositoryControl, never()).list("repo2");
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchReturnsErrorWhenQueryBlank() throws Exception {
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "   "));
 
         assertEquals("error", result.get("status"));
         assertEquals("query is required", result.get("message"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchReturnsErrorWhenNoRepositories() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of());
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput(null, "login"));
 
         assertEquals("error", result.get("status"));
         assertTrue(result.get("message").toString().contains("No Beanbot Tasks repository configured"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void searchReturnsErrorWhenUnknownRepoId() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
 
-        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = registerAndGetSearchExecutor();
+        ToolExecutor<SearchTaskInput, Map<String, Object>> executor = executor("search_task");
         Map<String, Object> result = executor.execute(new SearchTaskInput("unknown", "login"));
 
         assertEquals("error", result.get("status"));
@@ -701,15 +655,10 @@ class TaskToolProviderTest {
 
     // --- update_task ---
 
-    @SuppressWarnings("unchecked")
     private ToolExecutor<UpdateTaskInput, Map<String, Object>> updateTaskExecutor() {
-        provider.registerTools(mcpTools);
-        ArgumentCaptor<ToolExecutor> executorCaptor = ArgumentCaptor.forClass(ToolExecutor.class);
-        verify(mcpTools).registerTool(eq("update_task"), any(), any(), executorCaptor.capture());
-        return executorCaptor.getValue();
+        return executor("update_task");
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskChangesOnlyProvidedFields() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -737,7 +686,6 @@ class TaskToolProviderTest {
         assertEquals(1, updated.consumed());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskClearsTagsWithEmptyString() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -759,7 +707,6 @@ class TaskToolProviderTest {
         assertEquals(List.of("backend"), captor.getValue().projects());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskRejectsInvalidPriorityAndStatus() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -781,7 +728,6 @@ class TaskToolProviderTest {
         assertTrue(statusError.get("message").toString().contains("Invalid status"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskReturnsErrorWhenTaskNotFound() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -796,7 +742,6 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("not found"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskRejectsBlankSummary() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -823,7 +768,6 @@ class TaskToolProviderTest {
         assertTrue(descCaptor.getValue().contains("Updates an existing task"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskClosesAndReopensByStatus() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -852,7 +796,6 @@ class TaskToolProviderTest {
         assertEquals("open", reopenCaptor.getValue().status());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskUpdatesNumericAndDateFields() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("repo1"));
@@ -875,7 +818,6 @@ class TaskToolProviderTest {
         assertEquals("Fix bug", captor.getValue().summary());
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskAutoSelectsSingleRepository() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of("only-repo"));
@@ -893,7 +835,6 @@ class TaskToolProviderTest {
         assertTrue(result.get("message").toString().contains("Only Repo"));
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void updateTaskReturnsErrorWhenNoRepositories() throws Exception {
         when(taskRepositoryControl.repositoryIds()).thenReturn(List.of());
