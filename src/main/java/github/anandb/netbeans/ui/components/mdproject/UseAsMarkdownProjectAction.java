@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.mdproject;
 
+import static org.openide.util.NbBundle.getMessage;
 
 import java.awt.Component;
 import java.awt.event.ActionEvent;
@@ -25,7 +26,6 @@ import org.openide.awt.DynamicMenuContent;
 import org.openide.awt.StatusDisplayer;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.util.actions.Presenter;
 import org.openide.windows.WindowManager;
@@ -78,9 +78,9 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
 
     /** Buttons and menu items read these values, not the layer attributes. */
     public UseAsMarkdownProjectAction() {
-        putValue(NAME, NbBundle.getMessage(UseAsMarkdownProjectAction.class, "CTL_UseAsMarkdownProject"));
+        putValue(NAME, getMessage(UseAsMarkdownProjectAction.class, "CTL_UseAsMarkdownProject"));
         putValue(SHORT_DESCRIPTION,
-                NbBundle.getMessage(UseAsMarkdownProjectAction.class, "CTL_UseAsMarkdownProjectTip"));
+                getMessage(UseAsMarkdownProjectAction.class, "CTL_UseAsMarkdownProjectTip"));
         putValue(SMALL_ICON, ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize()));
     }
 
@@ -158,7 +158,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
     /** Shows the folder chooser; must be called on the EDT. */
     private static FileObject chooseFolder() {
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(NbBundle.getMessage(UseAsMarkdownProjectAction.class, "MSG_ChooseFolder"));
+        chooser.setDialogTitle(getMessage(UseAsMarkdownProjectAction.class, "MSG_ChooseFolder"));
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
         if (chooser.showOpenDialog(WindowManager.getDefault().getMainWindow()) != JFileChooser.APPROVE_OPTION) {
@@ -290,7 +290,7 @@ public final class UseAsMarkdownProjectAction extends AbstractAction
 
     /** Status writes are Swing work, whatever thread the conversion finished on. */
     private static void status(String key, Object... args) {
-        String text = NbBundle.getMessage(UseAsMarkdownProjectAction.class, key, args);
+        String text = getMessage(UseAsMarkdownProjectAction.class, key, args);
         SwingUtilities.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(text));
     }
 

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +21,6 @@ import org.netbeans.api.annotations.common.NullAllowed;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.RequestProcessor;
-import org.openide.util.NbBundle;
 import org.openide.util.lookup.ServiceProvider;
 
 import github.anandb.netbeans.model.TaskInput;
@@ -411,7 +412,7 @@ public final class TxtTaskRepository implements TaskRepositoryControl {
             LOG.warn("File {0} changed externally; discard local change", f.getPath());
             loadSync(s, snapshotGen(s));
             DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
-                NbBundle.getMessage(TxtTaskRepository.class, "MSG_FileChangedDiscarded", f.getName()),
+                getMessage(TxtTaskRepository.class, "MSG_FileChangedDiscarded", f.getName()),
                 NotifyDescriptor.WARNING_MESSAGE));
             return;
         }
@@ -438,8 +439,8 @@ public final class TxtTaskRepository implements TaskRepositoryControl {
     /** Prompts (on the EDT, from the background thread) whether to overwrite. */
     private boolean confirmOverwrite(File f) {
         NotifyDescriptor.Confirmation d = new NotifyDescriptor.Confirmation(
-            NbBundle.getMessage(TxtTaskRepository.class, "MSG_FileOverwritePrompt", f.getName()),
-            NbBundle.getMessage(TxtTaskRepository.class, "TITLE_OverwriteTasks"),
+            getMessage(TxtTaskRepository.class, "MSG_FileOverwritePrompt", f.getName()),
+            getMessage(TxtTaskRepository.class, "TITLE_OverwriteTasks"),
             NotifyDescriptor.YES_NO_OPTION,
             NotifyDescriptor.WARNING_MESSAGE);
         Object result = DialogDisplayer.getDefault().notify(d);

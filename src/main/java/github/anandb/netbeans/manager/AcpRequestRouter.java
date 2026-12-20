@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.io.File;
 import java.io.IOException;
@@ -25,14 +27,12 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import javax.swing.text.Document;
 
-
 import org.openide.cookies.EditorCookie;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileSystem;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.contract.SessionControl;
@@ -195,15 +195,15 @@ class AcpRequestRouter {
             case ALLOWED:
                 return null;
             case SECRET_FILE:
-                return NbBundle.getMessage(ProcessManager.class, "ERR_FsSecretFile", filePath);
+                return getMessage(ProcessManager.class, "ERR_FsSecretFile", filePath);
             case PROTECTED_PATH:
-                return NbBundle.getMessage(ProcessManager.class, "ERR_FsProtectedPath", filePath);
+                return getMessage(ProcessManager.class, "ERR_FsProtectedPath", filePath);
             case WRITE_DENIED:
-                return NbBundle.getMessage(ProcessManager.class, "ERR_FsReadOnly");
+                return getMessage(ProcessManager.class, "ERR_FsReadOnly");
             case OUTSIDE_PROJECT:
             default:
                 if (root == null || root.isBlank()) {
-                    return NbBundle.getMessage(ProcessManager.class, "ERR_FsNoProjectDirectory");
+                    return getMessage(ProcessManager.class, "ERR_FsNoProjectDirectory");
                 }
                 if (FileAccessGuard.isEscalatable(policy, denial, write, breakModeSupplier.getAsBoolean())) {
                     String effectiveSessionId = (sessionId != null && !sessionId.isBlank())
@@ -214,10 +214,10 @@ class AcpRequestRouter {
                         return null;
                     }
                     escalationCache.recordPending(effectiveSessionId, filePath, write);
-                    return NbBundle.getMessage(ProcessManager.class, "ERR_FsConfirmOutsideProject",
+                    return getMessage(ProcessManager.class, "ERR_FsConfirmOutsideProject",
                             filePath, root);
                 }
-                return NbBundle.getMessage(ProcessManager.class, "ERR_FsOutsideProject", filePath, root);
+                return getMessage(ProcessManager.class, "ERR_FsOutsideProject", filePath, root);
         }
     }
 
@@ -1057,7 +1057,7 @@ class AcpRequestRouter {
 
         if (filePath == null) {
             return CompletableFuture.failedFuture(new RequestRejectedException(
-                    NbBundle.getMessage(ProcessManager.class, "ERR_MissingFilePath")));
+                    getMessage(ProcessManager.class, "ERR_MissingFilePath")));
         }
 
         String accessError = checkFsAccess(params, filePath, false);
@@ -1069,7 +1069,7 @@ class AcpRequestRouter {
         File file = new File(filePath);
         if (!file.exists()) {
             return CompletableFuture.failedFuture(new RequestRejectedException(
-                    NbBundle.getMessage(ProcessManager.class, "ERR_FileNotFound", filePath)));
+                    getMessage(ProcessManager.class, "ERR_FileNotFound", filePath)));
         }
 
         CompletableFuture<JsonNode> resultFuture = new CompletableFuture<>();
@@ -1169,7 +1169,7 @@ class AcpRequestRouter {
 
         if (filePath == null) {
             return CompletableFuture.failedFuture(new RequestRejectedException(
-                    NbBundle.getMessage(ProcessManager.class, "ERR_MissingFilePath")));
+                    getMessage(ProcessManager.class, "ERR_MissingFilePath")));
         }
 
         String accessError = checkFsAccess(params, filePath, true);
@@ -1237,14 +1237,14 @@ class AcpRequestRouter {
                     LOG.severe("fs/writeTextFile failed: {0}", ExceptionUtils.getMessage(e));
                     LOG.log(Level.FINE, "fs/writeTextFile details", e);
                     result.completeExceptionally(new RequestRejectedException(
-                            NbBundle.getMessage(ProcessManager.class, "ERR_WriteFileFailed", filePath)));
+                            getMessage(ProcessManager.class, "ERR_WriteFileFailed", filePath)));
                 }
             });
         }).exceptionally(ex -> {
             LOG.severe("fs/writeTextFile failed: {0}", ExceptionUtils.getMessage(ex));
             LOG.log(Level.FINE, "fs/writeTextFile details", ex);
             result.completeExceptionally(new RequestRejectedException(
-                    NbBundle.getMessage(ProcessManager.class, "ERR_WriteFileFailed", filePath)));
+                    getMessage(ProcessManager.class, "ERR_WriteFileFailed", filePath)));
             return null;
         });
         return result;

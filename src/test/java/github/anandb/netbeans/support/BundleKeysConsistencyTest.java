@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -91,9 +92,9 @@ class BundleKeysConsistencyTest {
                         + String.join("\n  ", failures));
     }
 
-    /** Direct lookups: NbBundle.getMessage(SomeClass.class, "KEY", ...). */
+    /** Direct lookups: getMessage(SomeClass.class, "KEY", ...) via the NbBundle static import. */
     private static final Pattern DIRECT_LOOKUP =
-            Pattern.compile("NbBundle\\.getMessage\\(\\s*([\\w.]+)\\.class\\s*,\\s*\"([A-Za-z0-9_.]+)\"");
+            Pattern.compile("(?:NbBundle\\.)?getMessage\\(\\s*([\\w.]+)\\.class\\s*,\\s*\"([A-Za-z0-9_.]+)\"");
 
     @Test
     void everyDirectGetMessageKeyExistsInThePropertiesFile() throws IOException {
@@ -103,7 +104,7 @@ class BundleKeysConsistencyTest {
             for (Path javaFile : (Iterable<Path>) javaFiles
                     .filter(p -> p.toString().endsWith(".java"))::iterator) {
                 String source = Files.readString(javaFile, StandardCharsets.UTF_8);
-                if (!source.contains("NbBundle.getMessage")) {
+                if (!source.contains("getMessage(")) {
                     continue;
                 }
                 Matcher m = DIRECT_LOOKUP.matcher(source);

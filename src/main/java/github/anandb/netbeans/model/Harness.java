@@ -1,8 +1,8 @@
 package github.anandb.netbeans.model;
 
-import java.util.List;
+import static org.openide.util.NbBundle.getMessage;
 
-import org.openide.util.NbBundle;
+import java.util.List;
 
 /**
  * One supported harness and everything needed to detect, launch, and use it.
@@ -100,7 +100,7 @@ public record Harness(
     @Override
     public String unsupportedModelSelectionMessage() {
         return unsupportedModelSelectionMessage == null || unsupportedModelSelectionMessage.isEmpty()
-                ? "" : NbBundle.getMessage(Harness.class, unsupportedModelSelectionMessage);
+                ? "" : getMessage(Harness.class, unsupportedModelSelectionMessage);
     }
 
     /** Resolves the placeholder item text for the disabled model dropdown
@@ -108,13 +108,13 @@ public record Harness(
     @Override
     public String unsupportedModelSelectionPlaceholder() {
         return unsupportedModelSelectionPlaceholder == null || unsupportedModelSelectionPlaceholder.isEmpty()
-                ? "" : NbBundle.getMessage(Harness.class, unsupportedModelSelectionPlaceholder);
+                ? "" : getMessage(Harness.class, unsupportedModelSelectionPlaceholder);
     }
 
     /** Resolves what this harness cannot do (empty for a {@code FULL} harness). */
     public String limitations() {
         return limitationsKey == null || limitationsKey.isEmpty()
-                ? "" : NbBundle.getMessage(Harness.class, limitationsKey);
+                ? "" : getMessage(Harness.class, limitationsKey);
     }
 
     /** True when the plugin's support for this harness is partial; see {@link HarnessCatalog.SupportTier}. */

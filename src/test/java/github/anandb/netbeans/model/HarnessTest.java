@@ -1,7 +1,8 @@
 package github.anandb.netbeans.model;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,7 +39,7 @@ class HarnessTest {
                 .build();
 
         assertTrue(harness.hasLimitedSupport());
-        assertEquals(NbBundle.getMessage(Harness.class, "Harness.Limitations.Jcode"),
+        assertEquals(getMessage(Harness.class, "Harness.Limitations.Jcode"),
                 harness.limitations());
     }
 

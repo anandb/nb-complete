@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.openide.util.NbBundle;
+import static org.openide.util.NbBundle.getMessage;
 
 /**
  * Loads the model-facing tool descriptions from {@code descriptions/<tool>.md}.
@@ -28,13 +28,11 @@ final class ToolDescriptions {
         String path = "descriptions/" + toolName + ".md";
         try (InputStream in = ToolDescriptions.class.getResourceAsStream(path)) {
             if (in == null) {
-                throw new IllegalStateException(
-                        NbBundle.getMessage(ToolDescriptions.class, "ERR_DescriptionNotFound", path));
+                throw new IllegalStateException(getMessage(ToolDescriptions.class, "ERR_DescriptionNotFound", path));
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException(
-                    NbBundle.getMessage(ToolDescriptions.class, "ERR_DescriptionLoadFailed", path), e);
+            throw new UncheckedIOException(getMessage(ToolDescriptions.class, "ERR_DescriptionLoadFailed", path), e);
         }
     }
 }

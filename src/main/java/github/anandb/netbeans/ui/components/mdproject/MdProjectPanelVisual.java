@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.mdproject;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -17,7 +19,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import org.openide.WizardDescriptor;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.pattern.ProjectNamePattern;
 
@@ -42,7 +43,7 @@ final class MdProjectPanelVisual extends JPanel {
         // Project Name
         c.gridx = 0;
         c.gridy = 0;
-        add(new JLabel(NbBundle.getMessage(MdProjectPanelVisual.class, "LBL_ProjectName")), c);
+        add(new JLabel(getMessage(MdProjectPanelVisual.class, "LBL_ProjectName")), c);
 
         c.gridx = 1;
         c.gridy = 0;
@@ -56,7 +57,7 @@ final class MdProjectPanelVisual extends JPanel {
         c.gridy = 1;
         c.fill = GridBagConstraints.NONE;
         c.weightx = 0;
-        add(new JLabel(NbBundle.getMessage(MdProjectPanelVisual.class, "LBL_ProjectLocation")), c);
+        add(new JLabel(getMessage(MdProjectPanelVisual.class, "LBL_ProjectLocation")), c);
 
         c.gridx = 1;
         c.gridy = 1;
@@ -70,7 +71,7 @@ final class MdProjectPanelVisual extends JPanel {
         c.gridy = 1;
         c.fill = GridBagConstraints.NONE;
         c.weightx = 0;
-        browseButton = new JButton(NbBundle.getMessage(MdProjectPanelVisual.class, "LBL_Browse"));
+        browseButton = new JButton(getMessage(MdProjectPanelVisual.class, "LBL_Browse"));
         add(browseButton, c);
 
         // Error label
@@ -106,26 +107,26 @@ final class MdProjectPanelVisual extends JPanel {
     boolean valid() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            errorLabel.setText(NbBundle.getMessage(MdProjectPanelVisual.class, "ERR_EmptyName"));
+            errorLabel.setText(getMessage(MdProjectPanelVisual.class, "ERR_EmptyName"));
             return false;
         }
         if (!ProjectNamePattern.matches(name)) {
-            errorLabel.setText(NbBundle.getMessage(MdProjectPanelVisual.class, "ERR_InvalidName"));
+            errorLabel.setText(getMessage(MdProjectPanelVisual.class, "ERR_InvalidName"));
             return false;
         }
         String folder = folderField.getText().trim();
         if (folder.isEmpty()) {
-            errorLabel.setText(NbBundle.getMessage(MdProjectPanelVisual.class, "ERR_EmptyLocation"));
+            errorLabel.setText(getMessage(MdProjectPanelVisual.class, "ERR_EmptyLocation"));
             return false;
         }
         File dir = new File(folder);
         if (!dir.isDirectory()) {
-            errorLabel.setText(NbBundle.getMessage(MdProjectPanelVisual.class, "ERR_InvalidLocation"));
+            errorLabel.setText(getMessage(MdProjectPanelVisual.class, "ERR_InvalidLocation"));
             return false;
         }
         File projectDir = new File(dir, name);
         if (projectDir.exists()) {
-            errorLabel.setText(NbBundle.getMessage(MdProjectPanelVisual.class, "ERR_DirExists"));
+            errorLabel.setText(getMessage(MdProjectPanelVisual.class, "ERR_DirExists"));
             return false;
         }
         errorLabel.setText(" ");

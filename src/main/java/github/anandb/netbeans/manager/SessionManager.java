@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,7 +40,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.util.Lookup;
@@ -331,7 +332,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             turnLifecycle.clearTurnState();
             stateMachine.transitionTo(SessionState.IDLE);
             events.serverRestarted();
-            events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_ServerDisconnected"));
+            events.sessionError(getMessage(SessionManager.class, "ERR_ServerDisconnected"));
         });
 
         // Reset sticky session state on EVERY manual server restart (Restart
@@ -1110,7 +1111,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                     cached != null && cached.configOptionsOnWire());
             if (manualReconnectPending) {
                 manualReconnectPending = false;
-                sendAssistantPrompt(sessionId, NbBundle.getMessage(SessionManager.class,
+                sendAssistantPrompt(sessionId, getMessage(SessionManager.class,
                         "MSG_ReconnectPrompt"), "reconnect prompt");
             }
             return true;
@@ -1135,7 +1136,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                                     effective != null && effective.configOptionsOnWire());
                             if (manualReconnectPending) {
                                 manualReconnectPending = false;
-                                sendAssistantPrompt(sessionId, NbBundle.getMessage(SessionManager.class,
+                                sendAssistantPrompt(sessionId, getMessage(SessionManager.class,
                                         "MSG_ReconnectPrompt"), "reconnect prompt");
                             }
                         }
@@ -1150,7 +1151,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             TempImageDir.setSession(null);
                             stateMachine.transitionTo(SessionState.IDLE);
                             if (!loadSession(sessionId, false, false, projectDir)) {
-                                events.sessionError(NbBundle.getMessage(SessionManager.class,
+                                events.sessionError(getMessage(SessionManager.class,
                                         "ERR_LoadSessionFailed", SessionErrors.rootMessage(ex)));
                                 refreshSessions();
                             }
@@ -1284,7 +1285,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             this.currentSessionId = null;
             TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(NbBundle.getMessage(SessionManager.class,
+            events.sessionError(getMessage(SessionManager.class,
                     "ERR_LoadSessionNoCwd", sessionId));
             return false;
         }
@@ -1312,7 +1313,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
                             if (manualReconnectPending) {
                                 manualReconnectPending = false;
-                                sendAssistantPrompt(sessionId, NbBundle.getMessage(SessionManager.class,
+                                sendAssistantPrompt(sessionId, getMessage(SessionManager.class,
                                         "MSG_ReconnectPrompt"), "reconnect prompt");
                             }
                         }
@@ -1333,7 +1334,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                             if (unsupported) {
                                 notifyLoadUnsupportedOnce();
                             } else {
-                                events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed",
+                                events.sessionError(getMessage(SessionManager.class, "ERR_LoadSessionFailed",
                                         SessionErrors.rootMessage(ex)));
                             }
                             // Re-sync session list from server so the dropdown reflects
@@ -1349,7 +1350,8 @@ public class SessionManager implements SessionQuery, SessionControl,
             this.currentSessionId = null;
             TempImageDir.setSession(null);
             stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionFailed", SessionErrors.rootMessage(ex)));
+            events.sessionError(getMessage(SessionManager.class, "ERR_LoadSessionFailed",
+                    SessionErrors.rootMessage(ex)));
             refreshSessions();
         }
         return true;
@@ -1449,7 +1451,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
         Session parent = cacheManager.getCachedSession(parentId);
         String parentTitle = parent != null && !isBlank(parent.title()) ? parent.title() : parentId;
-        String title = NbBundle.getMessage(SessionManager.class, "LBL_ForkTitle", parentTitle);
+        String title = getMessage(SessionManager.class, "LBL_ForkTitle", parentTitle);
         String directory = cwd != null ? cwd : parent != null ? parent.effectiveDirectory() : null;
         Session reported = null;
         try {
@@ -1635,7 +1637,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         LOG.warn("Failed to send {0}: {1}", label, ExceptionUtils.getRootCauseMessage(ex));
-                        events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_SendFailed",
+                        events.sessionError(getMessage(SessionManager.class, "ERR_SendFailed",
                                 label, ExceptionUtils.getRootCauseMessage(ex)));
                     }
                     if (internalTurnStarted) {
@@ -1774,6 +1776,6 @@ public class SessionManager implements SessionQuery, SessionControl,
             return;
         }
         loadUnsupportedNoticeGeneration = generation;
-        events.sessionError(NbBundle.getMessage(SessionManager.class, "ERR_LoadSessionUnsupported"));
+        events.sessionError(getMessage(SessionManager.class, "ERR_LoadSessionUnsupported"));
     }
 }

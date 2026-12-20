@@ -1,5 +1,7 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -32,7 +34,6 @@ import org.openide.util.HelpCtx;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.support.ProjectPaths;
 import github.anandb.netbeans.support.TasksMetadata;
@@ -194,13 +195,13 @@ public final class TaskRepositoryController implements RepositoryController {
     public String getErrorMessage() {
         ensureBuilt();
         if (nameField.getText().trim().isEmpty()) {
-            return NbBundle.getMessage(TaskRepositoryController.class, "ERR_DisplayNameRequired");
+            return getMessage(TaskRepositoryController.class, "ERR_DisplayNameRequired");
         }
         if (pathField.getText().trim().isEmpty()) {
-            return NbBundle.getMessage(TaskRepositoryController.class, "ERR_TasksFileRequired");
+            return getMessage(TaskRepositoryController.class, "ERR_TasksFileRequired");
         }
         if (duplicatePath()) {
-            return NbBundle.getMessage(TaskRepositoryController.class, "ERR_TasksFileDuplicate");
+            return getMessage(TaskRepositoryController.class, "ERR_TasksFileDuplicate");
         }
         return null;
     }
@@ -266,7 +267,7 @@ public final class TaskRepositoryController implements RepositoryController {
 
         nameField = new JTextField(24);
         pathField = new JTextField(24);
-        JButton browse = new JButton(NbBundle.getMessage(TaskRepositoryController.class, "BTN_Browse"));
+        JButton browse = new JButton(getMessage(TaskRepositoryController.class, "BTN_Browse"));
         browse.addActionListener(ev -> browsePath());
 
         DocumentListener dl = new DocumentListener() {
@@ -290,14 +291,14 @@ public final class TaskRepositoryController implements RepositoryController {
 
         gbc.gridx = 0;
         gbc.gridy = 0;
-        panel.add(new JLabel(NbBundle.getMessage(TaskRepositoryController.class, "LBL_Name")), gbc);
+        panel.add(new JLabel(getMessage(TaskRepositoryController.class, "LBL_Name")), gbc);
         gbc.gridx = 1;
         gbc.weightx = 1;
         panel.add(nameField, gbc);
         gbc.gridx = 0;
         gbc.gridy = 1;
         gbc.weightx = 0;
-        panel.add(new JLabel(NbBundle.getMessage(TaskRepositoryController.class, "LBL_TasksFile")), gbc);
+        panel.add(new JLabel(getMessage(TaskRepositoryController.class, "LBL_TasksFile")), gbc);
         JPanel pathRow = new JPanel(new BorderLayout(4, 0));
         pathRow.add(pathField, BorderLayout.CENTER);
         pathRow.add(browse, BorderLayout.EAST);

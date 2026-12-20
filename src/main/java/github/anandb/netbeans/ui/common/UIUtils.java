@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.common;
 
+import static org.openide.util.NbBundle.getMessage;
+
 
 import java.awt.Color;
 import java.awt.Component;
@@ -68,7 +70,6 @@ import github.anandb.netbeans.support.XmlUtils;
 import github.anandb.netbeans.ui.UIBundle;
 
 import org.openide.util.ImageUtilities;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import github.anandb.netbeans.ui.rendering.RaisedIcon;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -479,7 +480,7 @@ public class UIUtils {
 
     /** Creates a menu item whose label is a {@code UIBundle} key. */
     public static JMenuItem createMenuItem(String labelKey, ActionListener action) {
-        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class, labelKey));
+        JMenuItem item = new JMenuItem(getMessage(UIBundle.class, labelKey));
         if (action != null) {
             item.addActionListener(action);
         }
@@ -626,8 +627,8 @@ public class UIUtils {
      */
     public static String msg(String key, Object... args) {
         return args.length == 0
-                ? NbBundle.getMessage(UIBundle.class, key)
-                : NbBundle.getMessage(UIBundle.class, key, args);
+                ? getMessage(UIBundle.class, key)
+                : getMessage(UIBundle.class, key, args);
     }
 
     /** Panel with the given layout, already transparent. */

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.db;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -15,7 +17,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 
 import org.h2.tools.RunScript;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.pattern.SqlNamePattern;
 import github.anandb.netbeans.pattern.SqlSlotPattern;
@@ -62,7 +63,7 @@ final class Sql {
         try (InputStream in = open(script)) {
             RunScript.execute(conn, new InputStreamReader(in, StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new SQLException(NbBundle.getMessage(Sql.class, "ERR_SqlScriptFailed", script), e);
+            throw new SQLException(getMessage(Sql.class, "ERR_SqlScriptFailed", script), e);
         }
     }
 
@@ -71,7 +72,7 @@ final class Sql {
         String sql = blocks().get(name);
         if (sql == null) {
             throw new IllegalStateException(
-                    NbBundle.getMessage(Sql.class, "ERR_SqlStatementNotFound", name));
+                    getMessage(Sql.class, "ERR_SqlStatementNotFound", name));
         }
         return sql;
     }
@@ -84,7 +85,7 @@ final class Sql {
         List<Object> params = new ArrayList<>();
         String sql = expand(name, get(name), slots, params);
         if (!params.isEmpty()) {
-            throw new IllegalStateException(NbBundle.getMessage(Sql.class, "ERR_SqlSlotParams", name));
+            throw new IllegalStateException(getMessage(Sql.class, "ERR_SqlSlotParams", name));
         }
         return sql;
     }
@@ -98,7 +99,7 @@ final class Sql {
         String sql = expand(name, get(name), slots, params);
         long placeholders = sql.chars().filter(c -> c == '?').count();
         if (placeholders != params.size()) {
-            throw new IllegalStateException(NbBundle.getMessage(Sql.class, "ERR_SqlBindMismatch",
+            throw new IllegalStateException(getMessage(Sql.class, "ERR_SqlBindMismatch",
                     name, placeholders, params.size()));
         }
         return new Statement(sql, Collections.unmodifiableList(params));
@@ -112,7 +113,7 @@ final class Sql {
             Slot slot = slots.get(key);
             if (slot == null) {
                 throw new IllegalStateException(
-                        NbBundle.getMessage(Sql.class, "ERR_SqlSlotUnknown", key, name));
+                        getMessage(Sql.class, "ERR_SqlSlotUnknown", key, name));
             }
             params.addAll(slot.params());
             m.appendReplacement(out, Matcher.quoteReplacement(slot.text()));
@@ -169,14 +170,14 @@ final class Sql {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(
-                    NbBundle.getMessage(Sql.class, "ERR_SqlStatementsMissing", resource), e);
+                    getMessage(Sql.class, "ERR_SqlStatementsMissing", resource), e);
         }
     }
 
     private static InputStream open(String resource) throws IOException {
         InputStream in = Sql.class.getResourceAsStream(resource);
         if (in == null) {
-            throw new IOException(NbBundle.getMessage(Sql.class, "ERR_SqlStatementsMissing", resource));
+            throw new IOException(getMessage(Sql.class, "ERR_SqlStatementsMissing", resource));
         }
         return in;
     }

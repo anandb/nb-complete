@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.mdproject;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -11,7 +13,6 @@ import javax.swing.event.ChangeListener;
 import org.openide.WizardDescriptor;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.project.mdproject.MdProjectMarker;
 
@@ -102,7 +103,7 @@ public final class MdProjectWizardIterator implements WizardDescriptor.Instantia
 
     @Override
     public String name() {
-        return NbBundle.getMessage(MdProjectWizardIterator.class, "LBL_WizardName");
+        return getMessage(MdProjectWizardIterator.class, "LBL_WizardName");
     }
 
     @Override

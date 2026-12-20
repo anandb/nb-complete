@@ -1,8 +1,9 @@
 package github.anandb.netbeans.project;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import org.openide.modules.OnStart;
 import org.openide.awt.NotificationDisplayer;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.windows.Mode;
@@ -96,9 +97,9 @@ public class ACPStartup implements Runnable {
      * on. The skipped entries stay in the preferences for inspection.</p>
      */
     private static void notifySkippedPreferences(MigrationReport report) {
-        String message = NbBundle.getMessage(ACPStartup.class, "MSG_PrefsMigrationSkipped",
+        String message = getMessage(ACPStartup.class, "MSG_PrefsMigrationSkipped",
                 report.skipped(), report.total());
-        String title = NbBundle.getMessage(ACPStartup.class, "LBL_PrefsMigrationTitle");
+        String title = getMessage(ACPStartup.class, "LBL_PrefsMigrationTitle");
         SwingUtilities.invokeLater(() -> NotificationDisplayer.getDefault().notify(
                 title, NotificationDisplayer.Priority.LOW.getIcon(), message, null,
                 NotificationDisplayer.Priority.LOW));

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.project.mdproject;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -21,7 +23,6 @@ import java.awt.event.ActionEvent;
 import org.netbeans.spi.project.ui.support.ProjectCustomizer;
 import org.netbeans.spi.project.ui.support.ProjectCustomizer.Category;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 
 /**
  * Project properties panel for configuring ignored folders/patterns
@@ -41,8 +42,7 @@ public final class MdProjectPropertiesPanel extends JPanel {
         this.project = project;
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        JLabel header = new JLabel(NbBundle.getMessage(
-                MdProjectPropertiesPanel.class, "LBL_IgnoredFiles"));
+        JLabel header = new JLabel(getMessage(MdProjectPropertiesPanel.class, "LBL_IgnoredFiles"));
         add(header, BorderLayout.NORTH);
 
         listModel = new DefaultListModel<>();
@@ -54,11 +54,9 @@ public final class MdProjectPropertiesPanel extends JPanel {
 
         // Buttons
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        JButton addBtn = new JButton(NbBundle.getMessage(
-                MdProjectPropertiesPanel.class, "LBL_AddPattern"));
+        JButton addBtn = new JButton(getMessage(MdProjectPropertiesPanel.class, "LBL_AddPattern"));
         addBtn.addActionListener(e -> onAddPattern());
-        JButton removeBtn = new JButton(NbBundle.getMessage(
-                MdProjectPropertiesPanel.class, "LBL_RemovePattern"));
+        JButton removeBtn = new JButton(getMessage(MdProjectPropertiesPanel.class, "LBL_RemovePattern"));
         removeBtn.addActionListener(e -> onRemovePattern());
         btnPanel.add(addBtn);
         btnPanel.add(removeBtn);
@@ -76,8 +74,8 @@ public final class MdProjectPropertiesPanel extends JPanel {
 
     private void onAddPattern() {
         String input = JOptionPane.showInputDialog(this,
-                NbBundle.getMessage(MdProjectPropertiesPanel.class, "MSG_EnterPattern"),
-                NbBundle.getMessage(MdProjectPropertiesPanel.class, "LBL_AddPatternTitle"),
+                getMessage(MdProjectPropertiesPanel.class, "MSG_EnterPattern"),
+                getMessage(MdProjectPropertiesPanel.class, "LBL_AddPatternTitle"),
                 JOptionPane.PLAIN_MESSAGE);
         if (input != null && !input.trim().isEmpty()) {
             listModel.addElement(input.trim());
@@ -100,9 +98,9 @@ public final class MdProjectPropertiesPanel extends JPanel {
             MdProjectIgnoredFiles.setIgnoredPatterns(project, patterns);
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this,
-                    NbBundle.getMessage(MdProjectPropertiesPanel.class,
+                    getMessage(MdProjectPropertiesPanel.class,
                             "MSG_SaveError", ExceptionUtils.getMessage(ex)),
-                    NbBundle.getMessage(MdProjectPropertiesPanel.class, "TITLE_Error"),
+                    getMessage(MdProjectPropertiesPanel.class, "TITLE_Error"),
                     JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -121,7 +119,7 @@ public final class MdProjectPropertiesPanel extends JPanel {
             }
             return ProjectCustomizer.Category.create(
                     "IgnoredFiles",
-                    NbBundle.getMessage(MdProjectPropertiesPanel.class, "LBL_CategoryIgnoredFiles"),
+                    getMessage(MdProjectPropertiesPanel.class, "LBL_CategoryIgnoredFiles"),
                     null);
         }
 

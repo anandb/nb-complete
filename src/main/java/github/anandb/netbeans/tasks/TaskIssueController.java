@@ -1,5 +1,7 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.time.Instant;
@@ -16,7 +18,6 @@ import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
@@ -81,7 +82,7 @@ public final class TaskIssueController implements IssueController {
         if (form.summary().isEmpty()) {
             // Summary is the only mandatory field; refuse to save a titleless task.
             DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
-                NbBundle.getMessage(TaskIssueController.class, "MSG_SummaryRequired"),
+                getMessage(TaskIssueController.class, "MSG_SummaryRequired"),
                 NotifyDescriptor.WARNING_MESSAGE));
             return false;
         }
