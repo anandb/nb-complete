@@ -18,7 +18,6 @@ import javax.swing.Action;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
 import github.anandb.netbeans.model.AttachedFile;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
@@ -53,9 +52,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import github.anandb.netbeans.contract.PermissionHandler;
 import github.anandb.netbeans.contract.SessionControl;
-import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.contract.ProcessControl;
-import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionItem;
@@ -96,8 +93,6 @@ import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.UIBundle;
-import github.anandb.netbeans.ui.components.export.HtmlConversationExporter;
-import github.anandb.netbeans.ui.components.export.ConversationExporter;
 import github.anandb.netbeans.ui.components.tokenusage.TokenUsageDialog;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.platform.PrefStore;
@@ -130,9 +125,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private static final Logger LOG = Logger.from(AssistantTopComponent.class);
 
     private static final long serialVersionUID = 1L;
-
-    /** How long the "Exported: …" confirmation stays in the status row. */
-    private static final int EXPORT_STATUS_MS = 2000;
 
     /** Attachment reads and harness probes; keeps the common pool free. */
     private static final RequestProcessor IO_RP = new RequestProcessor("ACP-AssistantIO", 2);
@@ -170,6 +162,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final transient InputHandler inputHandler;
     private final transient SessionLifecycleHandler sessionLifecycleHandler;
     private final transient HarnessChooserController harnessChooserController;
+    private final transient ConversationExportController conversationExportController;
     private final transient MessageSender messageSender;
 
     private final transient AttachmentManager attachmentManager = new AttachmentManager();
@@ -182,7 +175,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final transient ChatLayoutBuilder layoutBuilder;
     private final transient PlanPanel planPanel;
 
-    private volatile boolean sessionActive = false;
     private volatile boolean processing = false;
 
     /** Enables/disables all session toolbar controls. Used by session lifecycle and processing listener. */
@@ -259,9 +251,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
         statusController = new StatusController(statusLabel, sendBtn, stopBtn, inputArea, toggleOptionsBtn, layoutBuilder.getContextUsageMeter());
         statusController.setProcessingListener(
-                processing -> {
-                    this.processing = processing;
-                    configPanelController.setProcessing(processing);
+                p -> {
+                    this.processing = p;
+                    configPanelController.setProcessing(p);
                     // updateNewSessionBtnState() gates on !processing but is
                     // otherwise only refreshed on session/project changes — a
                     // refresh firing mid-turn disables the button and nothing
@@ -271,7 +263,6 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         attachmentUiHandler = new AttachmentUiHandler(attachmentManager, statusController, inputArea, AssistantTopComponent.this);
 
         sessionActiveCallback = sessionActive -> {
-            this.sessionActive = sessionActive;
             statusController.setSessionActive(sessionActive);
             // No-sessions / all-archived path disables Go/Stop here; once a session
             // loads, onSessionLoaded's updateButtonState() re-enables them. Not driven
@@ -344,8 +335,10 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             this::dismissPendingPermissionUi
         );
         sessionDropdownHandler = new SessionDropdownHandler(
-            sessionDropdown, inputArea,
-            session -> sessionLifecycleHandler.switchToSession(session));
+                sessionDropdown, inputArea,
+                session -> sessionLifecycleHandler.switchToSession(session));
+        conversationExportController = new ConversationExportController(this, chatPanel,
+                sessionService, statusController, sessionLifecycleHandler::isTurnEnded);
         // Track project open/close to disable new-session button when no projects are open
         projectContext.addProjectChangeListener(this::updateNewSessionBtnState);
         updateNewSessionBtnState();
@@ -448,7 +441,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         Supplier<Boolean> turnEndFlush = () -> {
             // A transcript capture owns the session: keep the queue intact; it
             // flushes at the next turn end instead of racing the capture's load.
-            if (exportCaptureActive()) {
+            if (conversationExportController.exportCaptureActive()) {
                 statusController.setStatus("STATUS_ExportBusy");
                 return false;
             }
@@ -475,7 +468,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         // Wire send-now callback for the queue context menu
         queueManager.setSendNowCallback(() -> {
             // Same gate as turnEndFlush: a capture owns the session, the queue stays.
-            if (exportCaptureActive()) {
+            if (conversationExportController.exportCaptureActive()) {
                 statusController.setStatus("STATUS_ExportBusy");
                 return;
             }
@@ -690,10 +683,10 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         if (caps != HarnessCatalog.UNKNOWN && caps.supportsModelSelection()) {
             configPanelController.seedModelsFromCache(caps.id());
         }
-        JButton sendBtn = layoutBuilder.getSendBtn();
-        if (sendBtn != null) {
+        JButton sBtn = layoutBuilder.getSendBtn();
+        if (sBtn != null) {
             String goText = NbBundle.getMessage(UIBundle.class, "BTN_Go");
-            sendBtn.setToolTipText(goText + " (" + caps.displayName() + ")");
+            sBtn.setToolTipText(goText + " (" + caps.displayName() + ")");
         }
     }
 
@@ -881,164 +874,11 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     public void exportConversation() {
-        exportConversationAs("md");
+        conversationExportController.exportConversation();
     }
 
     void exportConversationAs(String format) {
-        // If messages are being trimmed, ask whether to include all of them.
-        if (!chatPanel.isKeepOlderMessages()) {
-            NotifyDescriptor nd = new NotifyDescriptor(
-                    NbBundle.getMessage(UIBundle.class, "MSG_ExportPrompt"),
-                    NbBundle.getMessage(UIBundle.class, "TITLE_ExportConversation"),
-                    NotifyDescriptor.DEFAULT_OPTION,
-                    NotifyDescriptor.QUESTION_MESSAGE,
-                    new Object[]{
-                        NbBundle.getMessage(UIBundle.class, "BTN_ExportDisplayed"),
-                        NbBundle.getMessage(UIBundle.class, "BTN_ExportAll")
-                    },
-                    NbBundle.getMessage(UIBundle.class, "BTN_ExportDisplayed"));
-            Object choice = DialogDisplayer.getDefault().notify(nd);
-            if (NbBundle.getMessage(UIBundle.class, "BTN_ExportAll").equals(choice)) {
-                exportFullTranscript(format);
-                return;
-            }
-            if (choice == null || choice == NotifyDescriptor.CLOSED_OPTION) return;
-        }
-        exportDisplayedTranscript(format);
-    }
-
-    /** Serializes the messages currently shown in the thread. */
-    private void exportDisplayedTranscript(String format) {
-        String currentId = sessionService.get().getCurrentSessionId();
-        String title = currentId != null ? sessionService.get().getSessionTitle(currentId) : null;
-        if ("html".equals(format)) {
-            String html = chatPanel.getConversationAsHtml(title);
-            if (isBlank(html)) return;
-            HtmlConversationExporter.export(this, html,
-                    HtmlConversationExporter.defaultFileName(title), exportOutcomeListener());
-        } else {
-            String markdown = chatPanel.getConversationAsMarkdown(title);
-            if (isBlank(markdown)) return;
-            ConversationExporter.export(this, markdown,
-                    ConversationExporter.defaultFileName(title), exportOutcomeListener());
-        }
-    }
-
-    /** True while a transcript capture owns the current session; prompt sends must wait. */
-    private boolean exportCaptureActive() {
-        SessionExportControl export = PlatformBridge.serviceSafe(SessionExportControl.class);
-        return export != null
-                && export.isTranscriptCaptureActive(sessionService.get().getCurrentSessionId());
-    }
-
-    /**
-     * Exports the FULL transcript by replaying {@code session/load} in the
-     * background. The thread is left exactly as it is — trim state, scroll
-     * position and pins. The load cancels the session on the server first, so
-     * this refuses while a turn is running; sends are blocked for the (short)
-     * capture window by the send gate.
-     */
-    private void exportFullTranscript(String format) {
-        String currentId = sessionService.get().getCurrentSessionId();
-        if (currentId == null) {
-            statusController.setStatus("STATUS_NoSession");
-            return;
-        }
-        if (!sessionLifecycleHandler.isTurnEnded()) {
-            statusController.setStatus("STATUS_ExportBusyTurn");
-            return;
-        }
-        SessionExportControl export = PlatformBridge.serviceSafe(SessionExportControl.class);
-        if (export == null) {
-            statusController.setStatus("STATUS_ExportFailed",
-                    NbBundle.getMessage(UIBundle.class, "MSG_ExportNoService"));
-            return;
-        }
-        if (export.isTranscriptCaptureActive()) {
-            // One capture at a time: a second would race the first for the
-            // session/load stream and its file chooser.
-            statusController.setStatus("STATUS_ExportBusy");
-            return;
-        }
-        String title = sessionService.get().getSessionTitle(currentId);
-        statusController.setStatus("STATUS_Exporting");
-        export.captureTranscript(currentId).whenComplete((messages, ex) -> {
-            if (ex != null) {
-                String reason = rootReason(ex);
-                LOG.warn("Full-transcript export failed: {0}", reason);
-                SwingUtilities.invokeLater(() ->
-                        statusController.setStatus("STATUS_ExportFailed", reason));
-                return;
-            }
-            if (messages == null || messages.isEmpty()) {
-                SwingUtilities.invokeLater(() ->
-                        statusController.setStatus("STATUS_ExportFailed",
-                                NbBundle.getMessage(UIBundle.class, "MSG_ExportEmptyTranscript")));
-                return;
-            }
-            // Render off the EDT: the HTML pass runs flexmark over every message.
-            String content = renderCapturedTranscript(messages, format, title);
-            SwingUtilities.invokeLater(() -> {
-                if (isBlank(content)) {
-                    statusController.setStatus("STATUS_ExportFailed",
-                            NbBundle.getMessage(UIBundle.class, "MSG_ExportEmptyTranscript"));
-                    return;
-                }
-                if ("html".equals(format)) {
-                    HtmlConversationExporter.export(AssistantTopComponent.this, content,
-                            HtmlConversationExporter.defaultFileName(title), exportOutcomeListener());
-                } else {
-                    ConversationExporter.export(AssistantTopComponent.this, content,
-                            ConversationExporter.defaultFileName(title), exportOutcomeListener());
-                }
-            });
-        });
-    }
-
-    /** Renders the captured transcript; called on the capture future's thread. */
-    private static String renderCapturedTranscript(List<ProcessedMessage> messages, String format,
-            String title) {
-        return "html".equals(format)
-                ? HtmlConversationExporter.generateHtml(messages, title)
-                : ConversationExporter.generateMarkdown(messages, title);
-    }
-
-    /** Unwraps completion layers to the first message worth showing. */
-    private static String rootReason(Throwable ex) {
-        Throwable cause = ex;
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-        String msg = cause.getMessage();
-        return msg != null ? msg : cause.getClass().getSimpleName();
-    }
-
-    /** Status feedback for every export outcome; clears the busy row when nothing is written. */
-    private ConversationExporter.ExportListener exportOutcomeListener() {
-        return new ConversationExporter.ExportListener() {
-            @Override
-            public void exported(File file) {
-                showExported(file);
-            }
-
-            @Override
-            public void cancelled() {
-                SwingUtilities.invokeLater(() ->
-                        statusController.setStatus("STATUS_ExportCancelled"));
-            }
-
-            @Override
-            public void failed(IOException cause) {
-                SwingUtilities.invokeLater(() ->
-                        statusController.setStatus("STATUS_ExportFailed", cause.getMessage()));
-            }
-        };
-    }
-
-    /** Brief confirmation in the status row once an export file was written. */
-    private void showExported(File file) {
-        statusController.setStatus("STATUS_Exported", file.getName());
-        statusController.scheduleReset(EXPORT_STATUS_MS);
+        conversationExportController.exportConversationAs(format);
     }
 
     private void updateTabName(String modelName) {
