@@ -38,6 +38,7 @@ import github.anandb.netbeans.pattern.ContextBlockPattern;
 import github.anandb.netbeans.pattern.ExtensionsBlockPattern;
 import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.RoundedPanel;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.common.WrapLayout;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -536,16 +537,12 @@ public class StartupInfoBubble extends JPanel {
 
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
+                UIUtils.paintAntialiased(g, g2 -> {
                     g2.translate(x, y);
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                     g2.setColor(ink);
                     painter.paint(g2, size);
-                } finally {
-                    g2.dispose();
-                }
+                });
             }
         };
     }

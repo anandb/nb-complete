@@ -1221,15 +1221,12 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         if (cwd == null || cwd.isEmpty()) return;
 
         JPopupMenu popup = new JPopupMenu();
-        JMenuItem locateItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "CTL_LocateInSystem"));
-        locateItem.addActionListener(ev -> openCwdInSystemBrowser(cwd));
+        JMenuItem locateItem = UIUtils.createMenuItem("CTL_LocateInSystem", ev -> openCwdInSystemBrowser(cwd));
         popup.add(locateItem);
 
         // Live cwd move for a harness that supports it: no restart, no terminated sessions.
-        JMenuItem changeDir = new JMenuItem(
-                NbBundle.getMessage(UIBundle.class, "LBL_ChangeWorkingDir"));
+        JMenuItem changeDir = UIUtils.createMenuItem("LBL_ChangeWorkingDir", ev -> changeWorkingDirectory(cwd));
         changeDir.setEnabled(sessionService.get().canChangeWorkingDirectory());
-        changeDir.addActionListener(ev -> changeWorkingDirectory(cwd));
         popup.add(changeDir);
 
         popup.show(cwdLabel, e.getX(), e.getY());

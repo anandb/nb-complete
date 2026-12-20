@@ -41,8 +41,9 @@ final class LimitsSettingsPanel {
         limitsPanel.setLayout(new GridBagLayout());
         int row = 0;
 
-        JLabel idleTimeoutLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_SessionIdleTimeout"));
-        idleTimeoutLabel.setToolTipText(OptionsUiSupport.tooltip("TT_SessionIdleTimeout"));
+        JLabel idleTimeoutLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_SessionIdleTimeout"),
+                OptionsUiSupport.tooltip("TT_SessionIdleTimeout"));
         limitsPanel.add(idleTimeoutLabel, UIUtils.createGbc(0, row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
         SpinnerNumberModel spinnerModel = new SpinnerNumberModel(600, 0, 3600, 5);
@@ -53,8 +54,9 @@ final class LimitsSettingsPanel {
         limitsPanel.add(idleTimeoutSpinner, UIUtils.createGbc(3, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        JLabel maxMessagesLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_MaxMessages"));
-        maxMessagesLabel.setToolTipText(OptionsUiSupport.tooltip("TT_MaxMessages"));
+        JLabel maxMessagesLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_MaxMessages"),
+                OptionsUiSupport.tooltip("TT_MaxMessages"));
         limitsPanel.add(maxMessagesLabel, UIUtils.createGbc(0, ++row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
         SpinnerNumberModel maxMessagesModel = new SpinnerNumberModel(25, 10, 200, 5);
@@ -65,8 +67,9 @@ final class LimitsSettingsPanel {
         limitsPanel.add(maxMessagesSpinner, UIUtils.createGbc(3, row, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        JLabel processWarmupLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"));
-        processWarmupLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ProcessWarmup"));
+        JLabel processWarmupLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"),
+                OptionsUiSupport.tooltip("TT_ProcessWarmup"));
         limitsPanel.add(processWarmupLabel, UIUtils.createGbc(0, ++row, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
         SpinnerNumberModel processWarmupModel = new SpinnerNumberModel(5, 0, 600, 1);

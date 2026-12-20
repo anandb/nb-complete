@@ -76,12 +76,16 @@ final class OptionsUiSupport {
         return NbBundle.getMessage(UIBundle.class, key) + scopeSuffix(effect);
     }
 
-    static void addActionToggle(JPanel panel, int row, JCheckBox box, String labelKey,
-            String tooltipKey, Runnable onChange) {
-        box.setText(NbBundle.getMessage(UIBundle.class, labelKey));
-        box.setToolTipText(tooltip(tooltipKey));
-        box.addActionListener(evt -> onChange.run());
+    static JCheckBox addCheckBox(JPanel panel, int row, String label, String tooltipKey,
+            Runnable onChange) {
+        JCheckBox box = UIUtils.createCheckBox(label, tooltip(tooltipKey), onChange);
         panel.add(box, UIUtils.createGbc(0, row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
+        return box;
+    }
+
+    static JCheckBox addActionToggle(JPanel panel, int row, String labelKey, String tooltipKey,
+            Runnable onChange) {
+        return addCheckBox(panel, row, NbBundle.getMessage(UIBundle.class, labelKey), tooltipKey, onChange);
     }
 }

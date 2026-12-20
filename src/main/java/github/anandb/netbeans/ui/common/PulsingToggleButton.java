@@ -108,8 +108,7 @@ public final class PulsingToggleButton extends JToggleButton {
 
     @Override
     protected void paintComponent(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
+        UIUtils.paintWith(g, g2 -> {
             if (alpha < 1f) {
                 g2.setComposite(AlphaComposite.SrcOver.derive(alpha));
             }
@@ -117,9 +116,7 @@ public final class PulsingToggleButton extends JToggleButton {
                 paintSelectedState(g2);
             }
             super.paintComponent(g2);
-        } finally {
-            g2.dispose();
-        }
+        });
     }
 
     /**

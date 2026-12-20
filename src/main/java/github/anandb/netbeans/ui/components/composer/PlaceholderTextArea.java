@@ -5,7 +5,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
@@ -35,6 +34,7 @@ import javax.swing.undo.UndoableEdit;
 import java.util.regex.Pattern;
 
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.UIBundle;
 import org.openide.util.NbBundle;
@@ -69,9 +69,8 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
 
     /** Names the field for screen readers; both constructors need the same two strings. */
     private void installAccessibleText() {
-        getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACR_ChatInput"));
-        getAccessibleContext().setAccessibleDescription(
+        UIUtils.setAccessible(this,
+                NbBundle.getMessage(UIBundle.class, "ACR_ChatInput"),
                 NbBundle.getMessage(UIBundle.class, "ACR_ChatInputDesc"));
     }
 
@@ -268,22 +267,22 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         if (placeholder != null && !placeholder.isEmpty() && getText().isEmpty() && !hasFocus()) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setColor(ThemeManager.getCurrentTheme().placeholderForeground());
-            g2.setFont(g2.getFont().deriveFont(Font.PLAIN));
-            int x = getInsets().left;
-            int y = getInsets().top + g2.getFontMetrics().getAscent();
-            int lineHeight = g2.getFontMetrics().getHeight();
-            String[] lines = LINE_SPLIT.split(placeholder, -1);
-            for (int i = 0; i < lines.length; i++) {
-                if (i > 0) {
-                    y += lineHeight / 2;
+            UIUtils.paintWith(g, g2 -> {
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(ThemeManager.getCurrentTheme().placeholderForeground());
+                g2.setFont(g2.getFont().deriveFont(Font.PLAIN));
+                int x = getInsets().left;
+                int y = getInsets().top + g2.getFontMetrics().getAscent();
+                int lineHeight = g2.getFontMetrics().getHeight();
+                String[] lines = LINE_SPLIT.split(placeholder, -1);
+                for (int i = 0; i < lines.length; i++) {
+                    if (i > 0) {
+                        y += lineHeight / 2;
+                    }
+                    g2.drawString(lines[i], x, y);
+                    y += lineHeight;
                 }
-                g2.drawString(lines[i], x, y);
-                y += lineHeight;
-            }
-            g2.dispose();
+            });
         }
     }
 

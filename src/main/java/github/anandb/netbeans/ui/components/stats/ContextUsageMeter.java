@@ -12,11 +12,11 @@ import java.util.Locale;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.JComponent;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JToolTip;
 
 import org.openide.util.NbBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.UIBundle;
@@ -73,9 +73,7 @@ public final class ContextUsageMeter extends JComponent {
         initAccessibleContext();
         setRequestFocusEnabled(false);
         JPopupMenu popup = new JPopupMenu();
-        JMenuItem compactItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_CompactContext"));
-        compactItem.addActionListener(event -> compactAction.run());
-        popup.add(compactItem);
+        popup.add(UIUtils.createMenuItem("LBL_CompactContext", event -> compactAction.run()));
         setComponentPopupMenu(popup);
     }
 

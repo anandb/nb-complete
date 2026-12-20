@@ -13,6 +13,7 @@ import javax.swing.JMenuItem;
 import javax.swing.AbstractAction;
 
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 public abstract class BaseSortLinesAction extends AbstractAction implements Presenter.Popup {
 
@@ -27,9 +28,7 @@ public abstract class BaseSortLinesAction extends AbstractAction implements Pres
             item.setVisible(false);
             return item;
         }
-        JMenuItem item = new JMenuItem(getDisplayName());
-        item.addActionListener(this);
-        return item;
+        return UIUtils.createMenuItemWithText(getDisplayName(), this);
     }
 
     @Override

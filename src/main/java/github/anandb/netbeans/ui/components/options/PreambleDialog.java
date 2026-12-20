@@ -1,8 +1,6 @@
 package github.anandb.netbeans.ui.components.options;
 
 import java.awt.BorderLayout;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -64,8 +62,7 @@ final class PreambleDialog extends JDialog {
         preambleArea.setCodeFoldingEnabled(false);
         preambleArea.setHighlightCurrentLine(false);
         preambleArea.setAntiAliasingEnabled(true);
-        preambleArea.setLineWrap(true);
-        preambleArea.setWrapStyleWord(true);
+        UIUtils.configureWrap(preambleArea);
         preambleArea.setTabSize(2);
         preambleArea.setText(currentText);
         preambleArea.discardAllEdits();
@@ -218,7 +215,6 @@ final class PreambleDialog extends JDialog {
             }
             combined.append(preamble);
         }
-        StringSelection selection = new StringSelection(combined.toString());
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
+        UIUtils.copyToClipboard(combined.toString());
     }
 }

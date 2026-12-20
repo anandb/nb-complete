@@ -19,6 +19,7 @@ import javax.swing.SwingUtilities;
 import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -53,9 +54,7 @@ public final class RenameSessionDialog extends JDialog {
         JButton suggestButton = new JButton(
                 NbBundle.getMessage(UIBundle.class, "BTN_SuggestTitle"),
                 ThemeManager.getIcon("magic-wand.svg", 18));
-        suggestButton.setToolTipText(suggestHint);
-        suggestButton.getAccessibleContext().setAccessibleName(suggestHint);
-        suggestButton.getAccessibleContext().setAccessibleDescription(suggestHint);
+        UIUtils.setToolTip(suggestButton, suggestHint);
         ColorTheme theme = ThemeManager.getCurrentTheme();
         suggestButton.setBackground(theme.yellow());
         suggestButton.setForeground(Color.BLACK);

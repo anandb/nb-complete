@@ -12,12 +12,10 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
-import java.awt.Toolkit;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -247,9 +245,7 @@ public class OnboardingBubble extends JPanel {
         header.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
         header.setForeground(theme.mutedForeground());
         header.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
-        header.setBorderPainted(false);
-        header.setContentAreaFilled(false);
-        header.setFocusPainted(false);
+        UIUtils.flattenButton(header);
         header.setHorizontalAlignment(SwingConstants.LEFT);
         header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return header;
@@ -581,10 +577,8 @@ public class OnboardingBubble extends JPanel {
                 + NbBundle.getMessage(UIBundle.class, "OnboardingBubble.Note.Title"));
         header.setIcon(ThemeManager.getIcon("warning.svg", 14));
         header.setIconTextGap(6);
-        header.setFocusPainted(false);
+        UIUtils.flattenButton(header);
         header.setHorizontalAlignment(JButton.LEFT);
-        header.setContentAreaFilled(false);
-        header.setBorderPainted(false);
         JTextAreaNoWrap body = new JTextAreaNoWrap(NbBundle.getMessage(
                 UIBundle.class, "OnboardingBubble.Note.Body"));
         body.setForeground(theme.mutedForeground());
@@ -705,8 +699,7 @@ public class OnboardingBubble extends JPanel {
     /** Copies the command to the clipboard and shows a tooltip-style popup
      *  near the command that fades out after a moment. */
     private void copyCommand(JLabel label, String command) {
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(command), null);
+        UIUtils.copyToClipboard(command);
         showCopiedTip(label);
     }
 
@@ -850,8 +843,7 @@ public class OnboardingBubble extends JPanel {
 
         JTextAreaNoWrap(String text, float fontSize) {
             super(text);
-            setLineWrap(true);
-            setWrapStyleWord(true);
+            UIUtils.configureWrap(this);
             setEditable(false);
             setOpaque(false);
             setFocusable(false);

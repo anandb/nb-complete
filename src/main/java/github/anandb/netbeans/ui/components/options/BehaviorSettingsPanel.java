@@ -63,17 +63,13 @@ final class BehaviorSettingsPanel {
         behaviorPanel.setLayout(new GridBagLayout());
         int row = 0;
 
-        echoCheckbox = new JCheckBox();
-        echoCheckbox.setText(NbBundle.getMessage(UIBundle.class, "LBL_EchoInput"));
-        echoCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_EchoInput"));
-        echoCheckbox.addActionListener(evt -> onChange.run());
-        behaviorPanel.add(echoCheckbox, UIUtils.createGbc(0, row, 1.0, 0,
-                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
+        echoCheckbox = OptionsUiSupport.addActionToggle(behaviorPanel, row,
+                "LBL_EchoInput", "TT_EchoInput", onChange);
 
         // Scroll speed shares the first row's right-hand columns with the preamble
         // button below it, so it no longer splits the checkbox rhythm.
-        JLabel scrollSpeedLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeed"));
-        scrollSpeedLabel.setToolTipText(OptionsUiSupport.tooltip("TT_ScrollSpeed"));
+        JLabel scrollSpeedLabel = UIUtils.createLabel(
+                NbBundle.getMessage(UIBundle.class, "LBL_ScrollSpeed"), OptionsUiSupport.tooltip("TT_ScrollSpeed"));
         behaviorPanel.add(scrollSpeedLabel, UIUtils.createGbc(2, row, 0.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.EAST, new Insets(0, 0, 5, 5)));
 
@@ -89,13 +85,9 @@ final class BehaviorSettingsPanel {
         behaviorPanel.add(scrollSpeedCombo, UIUtils.createGbc(3, row, 0.0, 0,
                 GridBagConstraints.NONE, GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
-        combineCheckbox = new JCheckBox();
-        combineCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_CombineToolThought",
-                Effect.SESSION_RELOAD));
-        combineCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_CombineToolThought"));
-        combineCheckbox.addActionListener(evt -> onChange.run());
-        behaviorPanel.add(combineCheckbox, UIUtils.createGbc(0, ++row, 1.0, 0,
-                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
+        combineCheckbox = OptionsUiSupport.addCheckBox(behaviorPanel, ++row,
+                OptionsUiSupport.scopedLabel("LBL_CombineToolThought", Effect.SESSION_RELOAD),
+                "TT_CombineToolThought", onChange);
 
         editPreambleButton = new JButton();
         editPreambleButton.setIcon(ThemeManager.getIcon("pencil.svg", 16));
@@ -108,16 +100,12 @@ final class BehaviorSettingsPanel {
                 editPreambleButton.getPreferredSize().width,
                 scrollSpeedCombo.getPreferredSize().height));
 
-        preambleEnabledCheckbox = new JCheckBox();
-        preambleEnabledCheckbox.setText(OptionsUiSupport.scopedLabel("LBL_PreambleEnabled",
-                Effect.NEW_SESSION));
-        preambleEnabledCheckbox.setToolTipText(OptionsUiSupport.tooltip("TT_PreambleEnabled"));
-        preambleEnabledCheckbox.addActionListener(evt -> {
-            editPreambleButton.setEnabled(preambleEnabledCheckbox.isSelected());
-            onChange.run();
-        });
-        behaviorPanel.add(preambleEnabledCheckbox, UIUtils.createGbc(0, ++row, 1.0, 0,
-                GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 0)));
+        preambleEnabledCheckbox = OptionsUiSupport.addCheckBox(behaviorPanel, ++row,
+                OptionsUiSupport.scopedLabel("LBL_PreambleEnabled", Effect.NEW_SESSION), "TT_PreambleEnabled",
+                () -> {
+                    editPreambleButton.setEnabled(preambleEnabledCheckbox.isSelected());
+                    onChange.run();
+                });
         behaviorPanel.add(editPreambleButton, UIUtils.createGbc(3, row, 0.0, 0,
                 GridBagConstraints.NONE, GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
         return behaviorPanel;

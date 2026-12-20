@@ -4,7 +4,6 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -17,7 +16,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -212,18 +210,12 @@ public final class MessageQueueManager {
 
     private void showPopupAt(int x, int y) {
         JPopupMenu popup = new JPopupMenu();
-        JMenuItem sendNowItem = new JMenuItem(
-                NbBundle.getMessage(UIBundle.class, "MENU_SendNow"));
-        sendNowItem.addActionListener(ev -> {
+        popup.add(UIUtils.createMenuItem("MENU_SendNow", ev -> {
             if (sendNowCallback != null) {
                 sendNowCallback.run();
             }
-        });
-        popup.add(sendNowItem);
-        JMenuItem cancelItem = new JMenuItem(
-                NbBundle.getMessage(UIBundle.class, "MENU_CancelQueue"));
-        cancelItem.addActionListener(ev -> cancelAll());
-        popup.add(cancelItem);
+        }));
+        popup.add(UIUtils.createMenuItem("MENU_CancelQueue", ev -> cancelAll()));
         popup.show(queueBtn, x, y);
     }
 
@@ -347,14 +339,11 @@ public final class MessageQueueManager {
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             base.paintIcon(c, g, x, y);
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
+            UIUtils.paintWith(g, g2 -> {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
                 g2.setColor(ACCENT_COLOR);
                 g2.fillRect(x, y, getIconWidth(), getIconHeight());
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 
@@ -380,8 +369,7 @@ public final class MessageQueueManager {
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
+            UIUtils.paintWith(g, g2 -> {
                 int w = getIconWidth();
                 int h = getIconHeight();
                 double cx = x + w / 2.0;
@@ -390,9 +378,7 @@ public final class MessageQueueManager {
                 g2.rotate(angle, cx, cy);
                 base.paintIcon(c, g2, x, y);
                 g2.setTransform(old);
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 }

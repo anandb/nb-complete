@@ -4,7 +4,6 @@ package github.anandb.netbeans.ui.components.editor;
 import org.openide.explorer.ExplorerManager;
 import org.openide.modules.OnStart;
 import org.openide.nodes.Node;
-import org.openide.util.NbBundle;
 import org.openide.windows.TopComponent;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.SystemLauncher;
@@ -19,11 +18,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Adds a "Locate in System" item to the right-click (context) menu of the IDE's
@@ -110,10 +108,7 @@ public final class ShowChangesLocateHook implements Runnable {
         }
         popup.putClientProperty(CLIENT_PROP_INJECTED, Boolean.TRUE);
         popup.addSeparator();
-        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class,
-                "CTL_LocateInSystem")); // NOI18N
-        item.addActionListener(e -> revealInSystem(files));
-        popup.add(item);
+        popup.add(UIUtils.createMenuItem("CTL_LocateInSystem", e -> revealInSystem(files)));
         // the menu is already on screen; it must be repacked or the added item is cut off
         popup.pack();
         popup.repaint();

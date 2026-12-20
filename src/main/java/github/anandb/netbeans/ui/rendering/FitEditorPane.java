@@ -5,8 +5,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.StringReader;
@@ -32,14 +30,13 @@ import org.openide.cookies.LineCookie;
 import org.openide.loaders.DataObject;
 import org.openide.text.Line;
 import org.openide.util.RequestProcessor;
-import org.openide.util.NbBundle;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.awt.HtmlBrowser;
 import org.netbeans.api.project.Project;
 import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 // DSL-LEAF: keep imperative, wrap via UI.of(...) — HTML Document reuse via
@@ -428,15 +425,13 @@ public class FitEditorPane extends JTextPane {
     @Override
     public JPopupMenu getComponentPopupMenu() {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem copyItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Copy"));
-        copyItem.setEnabled(getSelectedText() != null);
-        copyItem.addActionListener((ActionEvent e) -> {
+        JMenuItem copyItem = UIUtils.createMenuItem("LBL_Copy", (ActionEvent e) -> {
             String text = getSelectedText();
             if (text != null && !text.isEmpty()) {
-                Toolkit.getDefaultToolkit().getSystemClipboard()
-                        .setContents(new StringSelection(text), null);
+                UIUtils.copyToClipboard(text);
             }
         });
+        copyItem.setEnabled(getSelectedText() != null);
         menu.add(copyItem);
         return menu;
     }

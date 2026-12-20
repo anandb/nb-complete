@@ -4,8 +4,6 @@ package github.anandb.netbeans.ui.components.messagebubble;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.util.function.BiConsumer;
 
 import javax.swing.JPanel;
@@ -17,14 +15,13 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.pattern.EmbeddedImageLinkPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TimingConstants;
 
 import static github.anandb.netbeans.support.TimingConstants.STREAM_DRIP_MAX_CHARS;
-import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -100,22 +97,19 @@ class BubbleStreamer {
             @Override
             public JPopupMenu getComponentPopupMenu() {
                 JPopupMenu menu = new JPopupMenu();
-                JMenuItem copyItem = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Copy"));
-                copyItem.setEnabled(getSelectedText() != null);
-                copyItem.addActionListener(e -> {
+                JMenuItem copyItem = UIUtils.createMenuItem("LBL_Copy", e -> {
                     String t = getSelectedText();
                     if (t != null && !t.isEmpty()) {
-                        Toolkit.getDefaultToolkit().getSystemClipboard()
-                                .setContents(new StringSelection(t), null);
+                        UIUtils.copyToClipboard(t);
                     }
                 });
+                copyItem.setEnabled(getSelectedText() != null);
                 menu.add(copyItem);
                 return menu;
             }
         };
         ta.setEditable(false);
-        ta.setLineWrap(true);
-        ta.setWrapStyleWord(true);
+        UIUtils.configureWrap(ta);
         ta.setOpaque(false);
         ta.setBackground(TRANSPARENT);
         ta.setForeground(theme.foreground());
@@ -296,8 +290,7 @@ class BubbleStreamer {
             if (segments.getComponentCount() == 0 && text.length() > 0) {
                 JTextArea fallback = new JTextArea(text.toString());
                 fallback.setEditable(false);
-                fallback.setLineWrap(true);
-                fallback.setWrapStyleWord(true);
+                UIUtils.configureWrap(fallback);
                 fallback.setOpaque(false);
                 fallback.setBackground(new Color(0, 0, 0, 0));
                 fallback.setFont(ThemeManager.getFont());

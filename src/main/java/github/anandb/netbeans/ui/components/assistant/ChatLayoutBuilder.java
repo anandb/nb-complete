@@ -194,9 +194,8 @@ public final class ChatLayoutBuilder {
         topBar.setOpaque(false);
 
         sessionDropdown = new UIUtils.WrappingComboBox<>();
-        sessionDropdown.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelector"));
-        sessionDropdown.getAccessibleContext().setAccessibleDescription(
+        UIUtils.setAccessible(sessionDropdown,
+                NbBundle.getMessage(UIBundle.class, "ACR_SessionSelector"),
                 NbBundle.getMessage(UIBundle.class, "ACR_SessionSelectorDesc"));
         sessionDropdown.addActionListener(e -> {
             if (!sessionDropdown.isPopupVisible()) {
@@ -218,22 +217,19 @@ public final class ChatLayoutBuilder {
                     String sessionId = item.session().id();
                     var tmpSc = PlatformBridge.sessionControl();
 
-                    JMenuItem rename = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Rename"));
-                    rename.addActionListener(ev -> topComponent.renameCurrentSession());
+                    JMenuItem rename = UIUtils.createMenuItem("LBL_Rename", ev -> topComponent.renameCurrentSession());
                     add(rename);
 
-                    JMenuItem fork = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_ForkSession"));
+                    JMenuItem fork = UIUtils.createMenuItem("LBL_ForkSession", ev -> topComponent.forkSession(sessionId));
                     var forkSc = PlatformBridge.sessionControl();
                     fork.setEnabled(forkSc != null && forkSc.canForkSession());
-                    fork.addActionListener(ev -> topComponent.forkSession(sessionId));
                     add(fork);
 
                     if (tmpSc != null) {
                         boolean hidden = tmpSc.isHidden(sessionId);
                         String archiveText = NbBundle.getMessage(UIBundle.class,
                                 hidden ? "LBL_Unarchive" : "LBL_Archive");
-                        JMenuItem archive = new JMenuItem(archiveText);
-                        archive.addActionListener(ev -> {
+                        JMenuItem archive = UIUtils.createMenuItemWithText(archiveText, ev -> {
                             var archSc = PlatformBridge.sessionControl();
                             if (archSc == null) {
                                 topComponent.setStatus("STATUS_ServiceUnavailable");
@@ -255,30 +251,27 @@ public final class ChatLayoutBuilder {
                         List<String> otherIds = new ArrayList<>(visibleIds);
                         otherIds.remove(sessionId);
 
-                        JMenuItem archiveAll = new JMenuItem(
-                                NbBundle.getMessage(UIBundle.class, "LBL_ArchiveAll"));
+                        JMenuItem archiveAll = UIUtils.createMenuItem("LBL_ArchiveAll",
+                                ev -> archiveSessions(visibleIds));
                         archiveAll.setEnabled(!visibleIds.isEmpty());
-                        archiveAll.addActionListener(ev -> archiveSessions(visibleIds));
                         add(archiveAll);
 
                         // Keeps the session the user is looking at; archives every other one.
-                        JMenuItem archiveOthers = new JMenuItem(
-                                NbBundle.getMessage(UIBundle.class, "LBL_ArchiveOthers"));
+                        JMenuItem archiveOthers = UIUtils.createMenuItem("LBL_ArchiveOthers",
+                                ev -> archiveSessions(otherIds));
                         archiveOthers.setEnabled(!otherIds.isEmpty());
-                        archiveOthers.addActionListener(ev -> archiveSessions(otherIds));
                         add(archiveOthers);
 
                         // ACP session/delete: the row is gone for good, unlike archiving.
-                        JMenuItem delete = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_DeleteSession"));
+                        JMenuItem delete = UIUtils.createMenuItem("LBL_DeleteSession",
+                                ev -> topComponent.deleteSession(sessionId));
                         delete.setEnabled(tmpSc.canDeleteSession());
-                        delete.addActionListener(ev -> topComponent.deleteSession(sessionId));
                         add(delete);
                     }
 
                     addSeparator();
 
-                    JMenuItem reload = new JMenuItem(NbBundle.getMessage(UIBundle.class, "LBL_Reload"));
-                    reload.addActionListener(ev -> topComponent.reloadCurrentSession());
+                    JMenuItem reload = UIUtils.createMenuItem("LBL_Reload", ev -> topComponent.reloadCurrentSession());
                     add(reload);
                 }
                 super.show(invoker, x, y);
@@ -354,14 +347,10 @@ public final class ChatLayoutBuilder {
         String exportHint = NbBundle.getMessage(UIBundle.class, "HINT_ExportConversation");
         exportBtn = UIUtils.createToolbarButton("export.svg", exportHint, e -> {
             JPopupMenu exportPopup = new JPopupMenu();
-            JMenuItem mdItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_ExportMarkDown"));
-            mdItem.addActionListener(ev -> topComponent.exportConversationAs("md"));
-            exportPopup.add(mdItem);
-            JMenuItem htmlItem = new JMenuItem(NbBundle.getMessage(
-                    UIBundle.class, "LBL_ExportHtml"));
-            htmlItem.addActionListener(ev -> topComponent.exportConversationAs("html"));
-            exportPopup.add(htmlItem);
+            exportPopup.add(UIUtils.createMenuItem("LBL_ExportMarkDown",
+                    ev -> topComponent.exportConversationAs("md")));
+            exportPopup.add(UIUtils.createMenuItem("LBL_ExportHtml",
+                    ev -> topComponent.exportConversationAs("html")));
             exportPopup.show(exportBtn, 0, exportBtn.getHeight());
         });
         String restartHint = NbBundle.getMessage(UIBundle.class, "HINT_RestartServer");
@@ -458,20 +447,17 @@ public final class ChatLayoutBuilder {
 
         helpBtn = UIUtils.createToolbarButton("help.svg",
             NbBundle.getMessage(UIBundle.class, "HINT_QuickstartGuide"), null);
-        helpBtn.setContentAreaFilled(false);
-        helpBtn.setBorderPainted(false);
+        UIUtils.flattenButton(helpBtn);
         wireLeftAndRightClick(helpBtn, () -> showHelpPopup(customGuideUrl));
 
         headerCollapseBtn = UIUtils.createToolbarButton("arrow-up.svg",
                 NbBundle.getMessage(UIBundle.class, "HINT_CollapseHeader"), null);
-        headerCollapseBtn.setContentAreaFilled(false);
-        headerCollapseBtn.setBorderPainted(false);
+        UIUtils.flattenButton(headerCollapseBtn);
         headerCollapseBtn.addActionListener(e -> toggleHeaderCollapsed());
 
         headerRestoreBtn = UIUtils.createToolbarButton("arrow-down.svg",
                 NbBundle.getMessage(UIBundle.class, "HINT_ExpandHeader"), null);
-        headerRestoreBtn.setContentAreaFilled(false);
-        headerRestoreBtn.setBorderPainted(false);
+        UIUtils.flattenButton(headerRestoreBtn);
         headerRestoreBtn.setVisible(false);
         headerRestoreBtn.addActionListener(e -> toggleHeaderCollapsed());
 
@@ -585,8 +571,7 @@ public final class ChatLayoutBuilder {
         bottomPanel.add(bottomNorth, BorderLayout.NORTH);
 
         inputArea = new PlaceholderTextArea(inputPlaceholderText());
-        inputArea.setLineWrap(true);
-        inputArea.setWrapStyleWord(true);
+        UIUtils.configureWrap(inputArea);
         inputArea.setBorder(new EmptyBorder(12, 12, 12, 12));
         inputArea.setRows(3);
         int chatFontSize = ThemeManager.getFont().getSize() - 2;
@@ -1027,9 +1012,7 @@ public final class ChatLayoutBuilder {
     private void updateBreakModeTooltip(JToggleButton btn) {
         String text = NbBundle.getMessage(UIBundle.class,
                 btn.isSelected() ? "HINT_BreakModeOn" : "HINT_BreakModeOff");
-        btn.setToolTipText(text);
-        btn.getAccessibleContext().setAccessibleName(text);
-        btn.getAccessibleContext().setAccessibleDescription(text);
+        UIUtils.setToolTip(btn, text);
     }
 
     /**
@@ -1065,15 +1048,12 @@ public final class ChatLayoutBuilder {
                 .put(PreferenceKeys.HELP_FLASH_PENDING, "false");
         JPopupMenu helpPopup = new JPopupMenu();
 
-        JMenuItem openGuideItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "LBL_HelpOpenGuide"));
+        JMenuItem openGuideItem = UIUtils.createMenuItem("LBL_HelpOpenGuide",
+                ev -> UserGuideOpener.open(guideFallback(customGuideUrl)));
         openGuideItem.setIcon(ThemeManager.getIcon("open-guide.svg", 16));
-        openGuideItem.addActionListener(ev -> UserGuideOpener.open(guideFallback(customGuideUrl)));
         helpPopup.add(openGuideItem);
 
-        JMenuItem checkUpdatesItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "LBL_HelpCheckUpdates"));
-        checkUpdatesItem.addActionListener(ev -> {
+        JMenuItem checkUpdatesItem = UIUtils.createMenuItem("LBL_HelpCheckUpdates", ev -> {
             UpdateCheckerControl updateChecker = PlatformBridge.serviceSafe(UpdateCheckerControl.class);
             if (updateChecker == null) {
                 topComponent.setStatus("STATUS_UpdateCheckerUnavailable");
@@ -1096,33 +1076,24 @@ public final class ChatLayoutBuilder {
         });
         helpPopup.add(checkUpdatesItem);
 
-        JMenuItem shortcutsItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "LBL_HelpKeyboardShortcuts"));
-        shortcutsItem.addActionListener(ev -> KeyboardShortcutsDialog.show(topComponent));
-        helpPopup.add(shortcutsItem);
+        helpPopup.add(UIUtils.createMenuItem("LBL_HelpKeyboardShortcuts",
+                ev -> KeyboardShortcutsDialog.show(topComponent)));
 
-        JMenuItem chooseAgentItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "LBL_HelpChooseAgent"));
-        chooseAgentItem.setIcon(ThemeManager.getIcon("run-harness.svg", 16));
-        chooseAgentItem.addActionListener(ev ->
+        JMenuItem chooseAgentItem = UIUtils.createMenuItem("LBL_HelpChooseAgent", ev ->
             CompletableFuture.runAsync(() -> {
                 List<BinaryResolver.FoundBinary> found = BinaryResolver.findAllKnownOnPath();
                 topComponent.showHarnessChooser(found);
             }, SCAN_RP));
+        chooseAgentItem.setIcon(ThemeManager.getIcon("run-harness.svg", 16));
         helpPopup.add(chooseAgentItem);
 
         helpPopup.addSeparator();
-        JMenuItem reportIssueItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "CTL_ReportIssue"));
-        reportIssueItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.issuesUrl(),
-                "STATUS_IssueUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
-        helpPopup.add(reportIssueItem);
+        helpPopup.add(UIUtils.createMenuItem("CTL_ReportIssue", ev -> BrowserUtils.openOrCopyUrl(
+                AppLinks.issuesUrl(), "STATUS_IssueUrlCopied", (url, key) -> topComponent.setStatus(key, url))));
 
-        JMenuItem starOnGitHubItem = new JMenuItem(NbBundle.getMessage(
-                UIBundle.class, "CTL_StarOnGitHub"));
+        JMenuItem starOnGitHubItem = UIUtils.createMenuItem("CTL_StarOnGitHub", ev -> BrowserUtils.openOrCopyUrl(
+                AppLinks.projectUrl(), "STATUS_ProjectUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
         starOnGitHubItem.setIcon(ThemeManager.getIcon("star.svg", 16));
-        starOnGitHubItem.addActionListener(ev -> BrowserUtils.openOrCopyUrl(AppLinks.projectUrl(),
-                "STATUS_ProjectUrlCopied", (url, key) -> topComponent.setStatus(key, url)));
         helpPopup.add(starOnGitHubItem);
 
         helpPopup.show(helpBtn, 0, helpBtn.getHeight());

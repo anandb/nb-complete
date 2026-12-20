@@ -7,7 +7,6 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.IllegalComponentStateException;
 import java.awt.Insets;
@@ -15,8 +14,6 @@ import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.PointerInfo;
 import java.awt.Rectangle;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
@@ -161,7 +158,7 @@ class BubbleActionBar {
                         pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"),
                 e -> flipPin(pinStore));
         pinBtn.setBorder(BorderFactory.createEmptyBorder());
-        pinBtn.setContentAreaFilled(false);
+        UIUtils.flattenButton(pinBtn);
         pinBtn.setOpaque(false);
         pinBtn.setForeground(theme.foreground());
         pinBtn.setVisible(true);
@@ -175,7 +172,7 @@ class BubbleActionBar {
                 NbBundle.getMessage(UIBundle.class, "HINT_CopyAssistantMessage"),
                 e -> copyMessageToClipboard());
         copyBtn.setBorder(BorderFactory.createEmptyBorder());
-        copyBtn.setContentAreaFilled(false);
+        UIUtils.flattenButton(copyBtn);
         copyBtn.setOpaque(false);
         copyBtn.setForeground(theme.foreground());
         this.copyBtnIcon = copyBtn.getIcon();
@@ -209,7 +206,7 @@ class BubbleActionBar {
                 NbBundle.getMessage(UIBundle.class, "HINT_CopyAssistantMessage"),
                 e -> copyMessageToClipboard());
         copyBtn.setBorder(BorderFactory.createEmptyBorder());
-        copyBtn.setContentAreaFilled(false);
+        UIUtils.flattenButton(copyBtn);
         copyBtn.setOpaque(false);
         copyBtn.setForeground(theme.foreground());
         this.copyBtnIcon = copyBtn.getIcon();
@@ -243,7 +240,7 @@ class BubbleActionBar {
                 AssistantMessageSaver.saveTooltip(PluginSettings.getMessageSaveDirectory()),
                 e -> saveMessageToDisk());
         btn.setBorder(BorderFactory.createEmptyBorder());
-        btn.setContentAreaFilled(false);
+        UIUtils.flattenButton(btn);
         btn.setOpaque(false);
         btn.setForeground(theme.foreground());
         this.saveBtnIcon = btn.getIcon();
@@ -260,9 +257,7 @@ class BubbleActionBar {
         String hint = configured
                 ? AssistantMessageSaver.saveTooltip(directory)
                 : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
-        btn.setToolTipText(hint);
-        btn.getAccessibleContext().setAccessibleName(hint);
-        btn.getAccessibleContext().setAccessibleDescription(hint);
+        UIUtils.setToolTip(btn, hint);
     }
 
     /**
@@ -520,8 +515,7 @@ class BubbleActionBar {
             return;
         }
 
-        StringSelection selection = new StringSelection(textToCopy);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
+        UIUtils.copyToClipboard(textToCopy);
 
         Icon originalIcon = copyBtn.getIcon();
         Icon checkIcon = ThemeManager.getIcon("check.svg", 12);
@@ -615,10 +609,8 @@ class BubbleActionBar {
     private void applyPinVisual() {
         pinBtn.setIcon(ThemeManager.getIcon(
                 pinned ? "pinned.svg" : "pin.svg", ACTION_ICON_SIZE));
-        pinBtn.setToolTipText(NbBundle.getMessage(UIBundle.class,
+        UIUtils.setToolTip(pinBtn, NbBundle.getMessage(UIBundle.class,
                 pinned ? "HINT_UnpinMessage" : "HINT_PinMessage"));
-        pinBtn.getAccessibleContext().setAccessibleName(pinBtn.getToolTipText());
-        pinBtn.getAccessibleContext().setAccessibleDescription(pinBtn.getToolTipText());
         applyPinAccent(pinned);
     }
 
@@ -773,13 +765,10 @@ class BubbleActionBar {
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
+            UIUtils.paintWith(g, g2 -> {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
                 delegate.paintIcon(c, g2, x, y);
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 

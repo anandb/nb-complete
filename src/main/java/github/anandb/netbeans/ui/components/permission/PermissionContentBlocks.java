@@ -23,6 +23,7 @@ import org.openide.util.NbBundle;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.XmlUtils;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -135,8 +136,7 @@ final class PermissionContentBlocks {
 
         JTextArea cmdText = new JTextArea(command);
         cmdText.setEditable(false);
-        cmdText.setLineWrap(true);
-        cmdText.setWrapStyleWord(true);
+        UIUtils.configureWrap(cmdText);
         cmdText.setFont(monoFont);
         cmdText.setForeground(theme.permissionFilename());
         cmdText.setOpaque(false);
@@ -159,8 +159,7 @@ final class PermissionContentBlocks {
             String dispWd = PermissionDiffLoader.displayPath(workdir);
             JTextArea wdText = new JTextArea(dispWd);
             wdText.setEditable(false);
-            wdText.setLineWrap(true);
-            wdText.setWrapStyleWord(true);
+            UIUtils.configureWrap(wdText);
             wdText.setFont(monoFont);
             wdText.setForeground(theme.permissionPath());
             wdText.setOpaque(false);

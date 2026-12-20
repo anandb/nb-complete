@@ -6,9 +6,8 @@ import java.awt.Component;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import javax.swing.Icon;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -52,10 +51,7 @@ final class AttachmentBadgeIcon implements Icon {
             return;
         }
 
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
+        UIUtils.paintAntialiased(g, g2 -> {
             int w = getIconWidth();
             int digits = Integer.toString(count).length();
             int badgeSize = (int) Math.round(w * (digits > 1 ? 0.75 : 0.65));
@@ -91,8 +87,6 @@ final class AttachmentBadgeIcon implements Icon {
             int ty = by + (badgeSize - fm.getHeight()) / 2 + fm.getAscent();
             g2.setColor(Color.WHITE);
             g2.drawString(s, tx, ty);
-        } finally {
-            g2.dispose();
-        }
+        });
     }
 }

@@ -1,9 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
 
-import java.awt.Toolkit;
-import java.awt.datatransfer.Clipboard;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
@@ -17,6 +14,7 @@ import org.openide.explorer.ExplorerManager;
 import org.openide.nodes.Node;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 import org.openide.util.NbBundle;
 
 /**
@@ -57,8 +55,7 @@ final class TreePopupSupport {
         // freezes the EDT.
         menu.add(new AbstractAction(NbBundle.getMessage(UIBundle.class, "CTL_Copy")) {
             @Override public void actionPerformed(ActionEvent ev) {
-                Clipboard clip = Toolkit.getDefaultToolkit().getSystemClipboard();
-                clip.setContents(new StringSelection(textBuilder.apply(selected)), null);
+                UIUtils.copyToClipboard(textBuilder.apply(selected));
             }
         });
         AbstractAction send = new AbstractAction(

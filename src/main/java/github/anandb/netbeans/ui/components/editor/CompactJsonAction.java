@@ -21,6 +21,7 @@ import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.awt.StatusDisplayer;
 import github.anandb.netbeans.ui.UIBundle;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 @ActionID(category = "Edit", id = "github.anandb.netbeans.ui.CompactJsonAction")
 @ActionRegistration(displayName = "#CTL_CompactJsonAction", lazy = false)
@@ -36,9 +37,7 @@ public class CompactJsonAction extends AbstractAction implements Presenter.Popup
             item.setVisible(false);
             return item;
         }
-        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class, "CTL_CompactJsonAction"));
-        item.addActionListener(this);
-        return item;
+        return UIUtils.createMenuItem("CTL_CompactJsonAction", this);
     }
 
     @Override

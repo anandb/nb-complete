@@ -8,7 +8,6 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -154,8 +153,7 @@ public class PlanPanel extends JPanel {
         // slideout instead of also expanding/collapsing it.
         closeButton = UIUtils.createToolbarButton("plan-close.svg", ICON_SIZE,
                 NbBundle.getMessage(UIBundle.class, "TT_HidePlan"), e -> hidePlan());
-        closeButton.setContentAreaFilled(false);
-        closeButton.setBorderPainted(false);
+        UIUtils.flattenButton(closeButton);
         closeButton.getAccessibleContext().setAccessibleName(
                 NbBundle.getMessage(UIBundle.class, "ACSN_HidePlan"));
         barSlot.add(Box.createHorizontalStrut(2));
@@ -651,16 +649,13 @@ public class PlanPanel extends JPanel {
             if (displayed.isEmpty()) {
                 return;
             }
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
+            UIUtils.paintWith(g, g2 -> {
                 g2.setFont(getFont());
                 g2.setColor(getForeground());
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                         RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.drawString(displayed, textRect.x, textRect.y + g2.getFontMetrics().getAscent());
-            } finally {
-                g2.dispose();
-            }
+            });
         }
     }
 
@@ -688,10 +683,7 @@ public class PlanPanel extends JPanel {
 
         @Override
         protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-            try {
+            UIUtils.paintAntialiased(g, g2 -> {
                 int w = getWidth();
                 int h = getHeight();
                 g2.setColor(track != null ? track : getBackground());
@@ -701,9 +693,7 @@ public class PlanPanel extends JPanel {
                     g2.setColor(fill != null ? fill : g2.getColor());
                     g2.fillRoundRect(0, (h - BAR_HEIGHT) / 2, filled, BAR_HEIGHT, BAR_HEIGHT, BAR_HEIGHT);
                 }
-            } finally {
-                g2.dispose();
-            }
+            });
         }
 
         @Override

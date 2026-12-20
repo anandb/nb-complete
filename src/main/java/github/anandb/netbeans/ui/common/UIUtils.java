@@ -2,15 +2,19 @@ package github.anandb.netbeans.ui.common;
 
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.BorderLayout;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
@@ -21,6 +25,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,9 +36,12 @@ import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JTextArea;
 import javax.swing.JToolTip;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
@@ -45,8 +53,10 @@ import github.anandb.netbeans.pattern.TableSeparatorPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.XmlUtils;
+import github.anandb.netbeans.ui.UIBundle;
 
 import org.openide.util.ImageUtilities;
+import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import github.anandb.netbeans.ui.rendering.RaisedIcon;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -268,9 +278,7 @@ public class UIUtils {
         if (icon != null) {
             btn.setDisabledIcon(ImageUtilities.createDisabledIcon(icon));
         }
-        btn.setToolTipText(toolTip);
-        btn.getAccessibleContext().setAccessibleName(toolTip);
-        btn.getAccessibleContext().setAccessibleDescription(toolTip);
+        setToolTip(btn, toolTip);
         styleToolbarButton(btn);
         if (l != null) {
             btn.addActionListener(l);
@@ -318,9 +326,7 @@ public class UIUtils {
         if (pressed != null) {
             btn.setDisabledSelectedIcon(ImageUtilities.createDisabledIcon(pressed));
         }
-        btn.setToolTipText(toolTip);
-        btn.getAccessibleContext().setAccessibleName(toolTip);
-        btn.getAccessibleContext().setAccessibleDescription(toolTip);
+        setToolTip(btn, toolTip);
         styleToolbarButton(btn);
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
@@ -334,9 +340,7 @@ public class UIUtils {
         if (icon != null) {
             btn.setDisabledIcon(ImageUtilities.createDisabledIcon(icon));
         }
-        btn.setToolTipText(toolTip);
-        btn.getAccessibleContext().setAccessibleName(toolTip);
-        btn.getAccessibleContext().setAccessibleDescription(toolTip);
+        setToolTip(btn, toolTip);
         styleToolbarButton(btn);
         if (l != null) {
             btn.addActionListener(l);
@@ -349,8 +353,7 @@ public class UIUtils {
         btn.setFocusPainted(false);
         btn.setMargin(new Insets(2, 12, 2, 12));
         btn.setPreferredSize(new Dimension(80, 32));
-        btn.getAccessibleContext().setAccessibleName(text);
-        btn.getAccessibleContext().setAccessibleDescription(text);
+        setAccessibleName(btn, text);
         if (l != null) {
             btn.addActionListener(l);
         }
@@ -380,8 +383,7 @@ public class UIUtils {
         btn.setFocusPainted(false);
         btn.setMargin(new Insets(2, 12, 2, 12));
         btn.setPreferredSize(new Dimension(80, 32));
-        btn.getAccessibleContext().setAccessibleName(text);
-        btn.getAccessibleContext().setAccessibleDescription(text);
+        setAccessibleName(btn, text);
         if (l != null) {
             btn.addActionListener(l);
         }
@@ -423,6 +425,121 @@ public class UIUtils {
         } else {
             btn.setPreferredSize(new Dimension(iw + 8, ih + 8));
         }
+    }
+
+    /** Sets the accessible name and description. */
+    public static void setAccessible(Component c, String name, String description) {
+        c.getAccessibleContext().setAccessibleName(name);
+        c.getAccessibleContext().setAccessibleDescription(description);
+    }
+
+    /** Sets both the accessible name and description to the same text. */
+    public static void setAccessibleName(Component c, String text) {
+        setAccessible(c, text, text);
+    }
+
+    /** Sets the tooltip and mirrors it into the accessible name and description. */
+    public static void setToolTip(JComponent c, String text) {
+        c.setToolTipText(text);
+        setAccessibleName(c, text);
+    }
+
+    /** Creates a label with an optional tooltip. */
+    public static JLabel createLabel(String text, String toolTip) {
+        JLabel label = new JLabel(text);
+        if (toolTip != null) {
+            label.setToolTipText(toolTip);
+        }
+        return label;
+    }
+
+    /** Creates a checkbox with optional tooltip and change callback. */
+    public static JCheckBox createCheckBox(String text, String toolTip, Runnable onChange) {
+        JCheckBox box = new JCheckBox(text);
+        if (toolTip != null) {
+            box.setToolTipText(toolTip);
+        }
+        if (onChange != null) {
+            box.addActionListener(evt -> onChange.run());
+        }
+        return box;
+    }
+
+    /** Creates a menu item whose label is a {@code UIBundle} key. */
+    public static JMenuItem createMenuItem(String labelKey, ActionListener action) {
+        JMenuItem item = new JMenuItem(NbBundle.getMessage(UIBundle.class, labelKey));
+        if (action != null) {
+            item.addActionListener(action);
+        }
+        return item;
+    }
+
+    /** Creates a menu item with already-resolved text (not a bundle key). */
+    public static JMenuItem createMenuItemWithText(String text, ActionListener action) {
+        JMenuItem item = new JMenuItem(text);
+        if (action != null) {
+            item.addActionListener(action);
+        }
+        return item;
+    }
+
+    /** Enables word wrap on a text area. */
+    public static void configureWrap(JTextArea area) {
+        configureWrap(area, true);
+    }
+
+    /** Sets line wrap and word wrap on a text area. */
+    public static void configureWrap(JTextArea area, boolean wrapStyleWord) {
+        area.setLineWrap(true);
+        area.setWrapStyleWord(wrapStyleWord);
+    }
+
+    /** Copies text to the system clipboard; {@code null} is a no-op. */
+    public static void copyToClipboard(String text) {
+        if (text == null) {
+            return;
+        }
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+    }
+
+    /** Blends {@code from} towards {@code to} by {@code ratio} (clamped to 0..1). */
+    public static Color blend(Color from, Color to, double ratio) {
+        double r = Math.max(0, Math.min(1, ratio));
+        return new Color((int) Math.round(from.getRed() + (to.getRed() - from.getRed()) * r),
+                (int) Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * r),
+                (int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * r));
+    }
+
+    /** Black or white, whichever reads better on {@code background}. */
+    public static Color contrastingForeground(Color background) {
+        double luminance = 0.299 * background.getRed() + 0.587 * background.getGreen()
+                + 0.114 * background.getBlue();
+        return luminance > 150 ? Color.BLACK : Color.WHITE;
+    }
+
+    /** Makes a button flat while leaving its colours, cursor and border to callers. */
+    public static void flattenButton(AbstractButton btn) {
+        btn.setContentAreaFilled(false);
+        btn.setBorderPainted(false);
+        btn.setFocusPainted(false);
+    }
+
+    /** Paints through a disposable copy of {@code g}. */
+    public static void paintWith(Graphics g, Consumer<Graphics2D> body) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            body.accept(g2);
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /** Paints through an antialiased, disposable copy of {@code g}. */
+    public static void paintAntialiased(Graphics g, Consumer<Graphics2D> body) {
+        paintWith(g, g2 -> {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            body.accept(g2);
+        });
     }
 
     public static JPanel createPanel(LayoutManager layout, boolean opaque, Color bg, Border border) {
