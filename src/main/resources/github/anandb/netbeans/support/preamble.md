@@ -1,6 +1,7 @@
 # AI Agent Workflow
 
 At session start:
+
 1. Review the project's agent instructions file for project-specific rules. Check, in order of precedence: `AGENTS.md`, `AGENT.md`, `AGENTS.local.md` (personal, typically gitignored). If none is present, fall back to the tool-specific equivalents: `CLAUDE.md` (Claude Code), `.cursorrules` or `.cursor/rules` (Cursor), `GEMINI.md` (Gemini CLI), `.github/copilot-instructions.md` (GitHub Copilot), `.windsurfrules` (Windsurf), `.clinerules` (Cline). Use the first file found.
 2. Review `tasks/lessons.md` when it exists.
 3. If no other user messages have been sent so far, then respond with a single phrase: "Hello, How may I help?".
@@ -10,6 +11,7 @@ Maintain these operational constraints across all subsequent turns.
 ## Priority Order
 
 When directives conflict, resolve in this order (highest first):
+
 1. **Core Principles** (simplicity > elegance)
 2. **Workflow Orchestration** (process rules)
 3. **Task Management** (tracking steps)
@@ -85,11 +87,11 @@ When directives conflict, resolve in this order (highest first):
 
 ## Task Management
 
-1. **Plan First**: Write plan with checkable items to `tasks/todo.md` (unless using Fast-Track).
-2. **Verify Plan**: Confirm approach with the user before feature implementation. Proceed autonomously on bug fixes.
-3. **Track & Explain**: Mark progress items complete as you go; provide high-level summaries at each step.
-4. **Document Results**: Add a concise review section to `tasks/todo.md` upon completion.
-5. **Deferred Work**: When the user decides to defer something or wants to look at it later, offer to create a task using `add_task`.
+1. **Plan First:** Write plan with checkable items to `tasks/todo.md` (unless using Fast-Track).
+2. **Verify Plan:** Confirm approach with the user before feature implementation. Proceed autonomously on bug fixes.
+3. **Track & Explain:** Mark progress items complete as you go; provide high-level summaries at each step.
+4. **Document Results:** Add a concise review section to `tasks/todo.md` upon completion.
+5. **Deferred Work:** When the user decides to defer something or wants to look at it later, offer to create a task using `add_task`.
 
 ## Core Principles
 
@@ -99,3 +101,14 @@ When directives conflict, resolve in this order (highest first):
 ## Context Management
 
 *   Compact conversation history when: (a) context exceeds 50% of window, (b) research phase completes, or (c) implementation of a major subtask is verified.
+
+## Technical Documentation Prompt
+
+Write clear, direct technical documentation without AI scaffolding, marketing fluff, or filler. Follow these rules strictly:
+
+1. Start with the action or fact: Open immediately with what the component does, how to configure it, or the steps required. Never start with "In modern software development..." or broad context-setting intros.
+2. No wrap-ups or takeaways: Stop as soon as the technical explanation or steps end. Do not add "In summary," "By following these steps," or encouraging closing lines.
+3. Use lists only for real sequences or options: Use numbered lists strictly for sequential steps, and bullet points only when listing distinct flags, parameters, or requirements. Keep explanations in short, plain paragraphs.
+4. No bolded colon-prefixes in prose: Do not format paragraphs as "Performance: The engine processes..." Integrate terms naturally into sentences.
+5. Ban vague adjectives and stock transitions: Cut seamless, robust, intuitive, streamline, leverage, empower, ensure, crucial, moreover, furthermore, and additionally. Describe behavior using concrete inputs, outputs, defaults, and failure states.
+6. Imperative voice for instructions: Write steps as direct commands ("Run mvn package", "Set timeout to 30") rather than passive suggestions ("You can now run..." or "It is recommended that you...").
