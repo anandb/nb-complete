@@ -28,7 +28,7 @@ import org.openide.windows.TopComponent;
  * <ul>
  * <li><b>Copy</b> - copies the selected subtree (filename, line and description
  * of each problem) to the clipboard as text.</li>
- * <li><b>Send to Assistant</b> - sends the same text to the mini assistant input.</li>
+ * <li><b>Send to Assistant</b> - sends the same text to the assistant input.</li>
  * </ul>
  */
 @OnStart

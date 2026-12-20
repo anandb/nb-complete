@@ -33,12 +33,12 @@ import github.anandb.netbeans.ui.components.gotofile.GoToFileDialog;
  * Self-contained paperclip attachment control: toolbar button, popup menu
  * (select files, remove attached), file chooser, and paste wiring. Owns its
  * {@link AttachmentManager}; surface-specific status feedback flows through
- * the caller-supplied {@link PasteCallback} so the same control works in the
- * main composer and the Mini Assistant.
+ * the caller-supplied {@link PasteCallback} so the same control works in any
+ * composer host.
  */
 // DSL-LEAF: not a controller — builds the paperclip toolbar button + popup menu
 // for file attachments. The JFileChooser + AttachmentManager state wiring stays
-// imperative; extracted from AttachmentUiHandler for reuse in the Mini dialog.
+// imperative; extracted from AttachmentUiHandler.
 public class AttachmentButton {
 
     private final AttachmentManager attachmentManager;

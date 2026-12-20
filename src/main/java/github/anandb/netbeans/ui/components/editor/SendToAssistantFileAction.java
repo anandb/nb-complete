@@ -16,8 +16,8 @@ import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * Projects / Files window action: sends the selected file to the Mini Assistant
- * input. Files inside an open project travel as a path reference the agent can
+ * Projects / Files window action: sends the selected file to the assistant input.
+ * Files inside an open project travel as a path reference the agent can
  * read via {@code fs/read_text_file}; project-external files travel as embedded
  * attachments (the client reads the bytes), because the path guard rejects
  * external reads.

@@ -272,7 +272,7 @@ public class StatusController {
     private void normalizeStatusWidth() {
         Runnable pad = () -> {
             if (!animatedStatus || statusLabel == null) {
-                // A reset (resetToReady/stopThinking) landed between the off-EDT
+                // A reset (stopThinking) landed between the off-EDT
                 // startThinking() and this hop; padding now would re-pad "Ready".
                 return;
             }
@@ -471,14 +471,6 @@ public class StatusController {
     }
 
     // -- Compound actions --
-
-    public void resetToReady() {
-        SwingUtilities.invokeLater(() -> {
-            setStatus("STATUS_Ready");
-            animatedStatus = false;
-            updateButtonState(false);
-        });
-    }
 
     public void setInputEnabled(boolean enabled) {
         SwingUtilities.invokeLater(() -> {

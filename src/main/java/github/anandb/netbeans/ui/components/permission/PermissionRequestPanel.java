@@ -134,7 +134,6 @@ public final class PermissionRequestPanel extends JPanel {
         // Escape binding fires for ANY Escape press anywhere in the window
         // (input box, editor tab, diff view — same top-level window), silently
         // rejecting a pending tool permission the user never intended to deny.
-        // triggerReject() is kept for programmatic use only.
     }
 
     /**
@@ -168,10 +167,6 @@ public final class PermissionRequestPanel extends JPanel {
 
     public void setOnResult(ResultListener onResult) {
         this.onResult = onResult;
-    }
-
-    List<FileChange> getCurrentFileChanges() {
-        return currentFileChanges;
     }
 
     /** Returns the async future that computes the file changes, if one is in flight. */
@@ -470,16 +465,6 @@ public final class PermissionRequestPanel extends JPanel {
     void triggerAllow() {
         if (requestActive && isVisible() && allowAction != null) {
             allowAction.run();
-        }
-    }
-
-    /** Triggers the "reject" action, e.g. from Escape key. */
-    void triggerReject() {
-        if (requestActive && isVisible() && pendingResponse != null) {
-            LOG.info("Permission rejected via Escape key binding");
-            pendingResponse.complete("reject");
-            slideClose();
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
         }
     }
 

@@ -1,7 +1,6 @@
 package github.anandb.netbeans.ui.components.composer;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -49,7 +48,6 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
     private UndoManager undoManager;
     private WordBoundaryEditListener editListener;
     private transient JPopupMenu contextMenu;
-    private String overlayText;
 
     public PlaceholderTextArea(String placeholder) {
         super();
@@ -266,60 +264,10 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
         return placeholder;
     }
 
-    public void setOverlayText(String text) {
-        this.overlayText = text;
-        repaint();
-    }
-
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        if (overlayText != null && !overlayText.isEmpty() && getText().isEmpty()) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            Color base = ThemeManager.getCurrentTheme().placeholderForeground();
-            g2.setColor(new Color((int)(base.getRed() * 0.85), (int)(base.getGreen() * 0.85), (int)(base.getBlue() * 0.85), base.getAlpha()));
-            Font overlayFont = getFont().deriveFont(Math.max(9f, getFont().getSize() - 2f));
-            g2.setFont(overlayFont);
-            FontMetrics fm = g2.getFontMetrics();
-
-            int availableWidth = getWidth() - getInsets().left - getInsets().right - 8;
-            String[] lines;
-            if (fm.stringWidth(overlayText) > availableWidth) {
-                int midPoint = overlayText.length() / 2;
-                int splitRight = overlayText.indexOf(" | ", midPoint);
-                int splitLeft = overlayText.lastIndexOf(" | ", midPoint);
-
-                int splitIndex = -1;
-                if (splitRight != -1 && splitLeft != -1) {
-                    splitIndex = (splitRight - midPoint) < (midPoint - splitLeft) ? splitRight : splitLeft;
-                } else if (splitRight != -1) {
-                    splitIndex = splitRight;
-                } else {
-                    splitIndex = splitLeft;
-                }
-
-                if (splitIndex != -1) {
-                    lines = new String[] {
-                        overlayText.substring(0, splitIndex).trim(),
-                        overlayText.substring(splitIndex + 3).trim()
-                    };
-                } else {
-                    lines = new String[] { overlayText };
-                }
-            } else {
-                lines = new String[] { overlayText };
-            }
-
-            int y = getInsets().top + fm.getAscent();
-            for (String line : lines) {
-                int lineWidth = fm.stringWidth(line);
-                int x = (getWidth() - lineWidth) / 2;
-                g2.drawString(line, x, y);
-                y += fm.getHeight();
-            }
-            g2.dispose();
-        } else if (placeholder != null && !placeholder.isEmpty() && getText().isEmpty() && !hasFocus()) {
+        if (placeholder != null && !placeholder.isEmpty() && getText().isEmpty() && !hasFocus()) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setColor(ThemeManager.getCurrentTheme().placeholderForeground());
@@ -351,14 +299,7 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
         }
 
         if (getText().isEmpty()) {
-            if (overlayText != null && !overlayText.isEmpty()) {
-                Font overlayFont = getFont().deriveFont(Math.max(9f, getFont().getSize() - 2f));
-                FontMetrics fm = getFontMetrics(overlayFont);
-                int availableWidth = getWidth() > 0 ? getWidth() - getInsets().left - getInsets().right - 8 : 400;
-                int numLines = (fm.stringWidth(overlayText) > availableWidth) ? 2 : 1;
-                int overlayHeight = getInsets().top + getInsets().bottom + (fm.getHeight() * numLines);
-                if (overlayHeight > minHeight) minHeight = overlayHeight;
-            } else if (placeholder != null && !placeholder.isEmpty()) {
+            if (placeholder != null && !placeholder.isEmpty()) {
                 Font placeholderFont = getFont().deriveFont(Font.PLAIN);
                 FontMetrics fm = getFontMetrics(placeholderFont);
                 String[] lines = LINE_SPLIT.split(placeholder, -1);

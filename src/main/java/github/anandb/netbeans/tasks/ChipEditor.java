@@ -142,11 +142,6 @@ class ChipEditor extends JPanel {
         refresh();
     }
 
-    /** Current selection as a comma-separated string of bare values. */
-    String getChips() {
-        return String.join(", ", selected);
-    }
-
     /** Register a listener notified whenever the selection changes. */
     void addChangeListener(Runnable r) {
         changeListeners.add(r);

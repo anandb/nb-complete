@@ -16,8 +16,7 @@ import javax.swing.Timer;
  * Reusable side-to-side "wobble" animation used to draw attention to a panel.
  * Paints a translation offset (via {@link #x()} / {@link #y()} applied in the
  * component's paint method) and repeats every few seconds after a quiet period.
- * Holds no component reference beyond repaint, so it is safe for both the
- * sidebar permission panel and the mini-assistant dialog.
+ * Holds no component reference beyond repaint, so it is safe for any panel.
  *
  * <p>Motion pauses while the pointer is over the panel: a user who is reading or
  * clicking it is already attending to the request, and a moving hit target is

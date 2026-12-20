@@ -140,24 +140,24 @@ public final class ChatLayoutBuilder {
     /**
      * Ink width fraction of each header asset at its own viewBox size, measured by
      * rasterizing the SVG and taking the alpha bounding box (240 px render):
-     * lock 0.75, mini-assistant 0.717.
+     * lock 0.75, help 0.717.
      * <p>
      * The line-art glyphs leave a lot of padding, so at the toolbar size their ink reads
      * narrower than the padlock's solid body. The padlock is drawn from these fractions so
-     * its ink ends up as wide as the mini-assistant glyph at the default toolbar size.
+     * its ink ends up as wide as the help glyph at the default toolbar size.
      */
     private static final double LOCK_INK_WIDTH = 0.75;
-    private static final double MINI_ASSISTANT_INK_WIDTH = 0.717;
+    private static final double HELP_INK_WIDTH = 0.717;
 
     private static int lockIconSize() {
         int base = PluginSettings.getToolbarIconSize();
-        return Math.max(1, Math.round((float) (base * MINI_ASSISTANT_INK_WIDTH / LOCK_INK_WIDTH)));
+        return Math.max(1, Math.round((float) (base * HELP_INK_WIDTH / LOCK_INK_WIDTH)));
     }
 
     /**
      * The padlock's ink fills its square box, so it is geometrically centered yet reads low —
      * the body outweighs the shackle. Lift it by ~8% of its own size for optical centering
-     * with the mini-assistant and help glyphs.
+     * with the help glyph.
      */
     private static int lockRisePx() {
         return Math.max(1, Math.round(lockIconSize() * 0.08f));
@@ -769,8 +769,6 @@ public final class ChatLayoutBuilder {
     JButton getFilterBtn() { return filterBtn; }
 
     JButton getHelpBtn() { return helpBtn; }
-
-    JButton getHeaderCollapseBtn() { return headerCollapseBtn; }
 
     JButton getHeaderRestoreBtn() { return headerRestoreBtn; }
 

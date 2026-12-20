@@ -38,18 +38,8 @@ public class RoundedPanel extends JPanel {
     private Color leftAccent; // null = no accent
     private float borderStrokeWidth = 1f;
     private boolean showBorder = true;
-    private boolean dropShadow; // soft drop shadow drawn behind the rounded fill
-    private final int shadowOffset = 2; // shadow offset (px) down/right of the fill
-
-    /** Shadow pass alphas, outermost first — precomputed so painting allocates no Colors. */
-    private static final Color[] SHADOW_PASS_COLORS = {
-        new Color(0, 0, 0, 20), new Color(0, 0, 0, 40), new Color(0, 0, 0, 60)
-    };
     private RoundRectangle2D.Float cachedShape;
     private RoundRectangle2D.Float cachedBorderShape;
-
-    /** Reused by the shadow passes: painting must not allocate a shape per pass per repaint. */
-    private final RoundRectangle2D.Float shadowShape = new RoundRectangle2D.Float();
 
     /** Left accent fill, clipped to the rounded shape; rebuilt only when the shape changes. */
     private Area cachedAccentArea;
@@ -89,12 +79,6 @@ public class RoundedPanel extends JPanel {
 
     public final void setLeftAccent(Color accent) {
         this.leftAccent = accent;
-        repaint();
-    }
-
-    /** Enables a soft drop shadow behind the rounded fill (used for chat bubbles). */
-    public final void setDropShadow(boolean dropShadow) {
-        this.dropShadow = dropShadow;
         repaint();
     }
 
@@ -178,9 +162,6 @@ public class RoundedPanel extends JPanel {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                if (dropShadow) {
-                    paintDropShadow(g2);
-                }
                 g2.setColor(baseColor);
                 g2.fill(getShape());
             } finally {
@@ -192,33 +173,6 @@ public class RoundedPanel extends JPanel {
             g.fillRect(ins.left, ins.top,
                     getWidth() - ins.left - ins.right,
                     getHeight() - ins.top - ins.bottom);
-        }
-    }
-
-    /**
-     * Draws a soft drop shadow offset down/right of the rounded fill. Multiple
-     * concentric passes with decreasing alpha approximate a blur without the cost
-     * of a real gaussian blur, which would be expensive on every bubble repaint.
-     */
-    private void paintDropShadow(Graphics2D g2) {
-        // Only render the drop shadow in light mode — shadows are barely visible
-        // on dark backgrounds and add visual noise, so skip them when dark.
-        if (ThemeManager.isDark()) {
-            return;
-        }
-        Insets ins = getInsets();
-        int w = getWidth() - ins.left - ins.right;
-        int h = getHeight() - ins.top - ins.bottom;
-        // Inner pass is darkest (closest to the bubble), outer passes fade out.
-        // Spread is kept small (<=3px) so the shadow stays within the bubble's
-        // own border margin (8px bottom/right) and is never clipped at the panel edge.
-        final int passes = 3;
-        for (int i = passes; i >= 1; i--) {
-            int spread = i;
-            g2.setColor(SHADOW_PASS_COLORS[passes - i]);
-            shadowShape.setRoundRect(ins.left + shadowOffset, ins.top + shadowOffset,
-                    w + spread, h + spread, radius, radius);
-            g2.fill(shadowShape);
         }
     }
 

@@ -77,17 +77,6 @@ public final class BinaryResolver {
         return names;
     }
 
-    /** First known harness found on PATH, or {@code null}. */
-    private static String findFirstKnownOnPath() {
-        for (Harness harness : HarnessCatalog.ALL) {
-            String found = findHarnessBinary(harness);
-            if (found != null) {
-                return found;
-            }
-        }
-        return null;
-    }
-
     /**
      * Returns the lowercase basename (with any {@code .exe} suffix stripped) of
      * the configured ACP server binary, or {@code null} when no binary is

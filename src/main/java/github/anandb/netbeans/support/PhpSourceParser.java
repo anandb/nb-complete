@@ -293,14 +293,9 @@ public final class PhpSourceParser {
     }
 
     /**
-     * Reads a name starting at {@code from}, skipping whitespace and newlines. A function name may
-     * be preceded by {@code &} (return by reference).
+     * Reads a qualified name starting at {@code from}. A function name may be preceded by
+     * {@code &} (return by reference).
      */
-    private static String qualifiedName(String text, int from, boolean allowReference) {
-        Name name = qualifiedNameAt(text, from, allowReference);
-        return name == null ? null : name.text();
-    }
-
     private static Name qualifiedNameAt(String text, int from, boolean allowReference) {
         int i = from;
         if (allowReference) {

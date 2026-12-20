@@ -38,9 +38,9 @@ import org.openide.util.NbBundle;
  * <ul>
  * <li><b>Copy</b> - copies the selected node subtree (suite/method/stack frames)
  * to the clipboard as text.</li>
- * <li><b>Send to Assistant</b> - sends the same text to the mini assistant input.</li>
+ * <li><b>Send to Assistant</b> - sends the same text to the assistant input.</li>
  * <li><b>Send Full Output</b> - sends the entire captured output of the selected
- * test session (right-hand pane) to the mini assistant input.</li>
+ * test session (right-hand pane) to the assistant input.</li>
  * </ul>
  * The window is a JTabbedPane (one tab per test session) where each tab is a
  * JSplitPane: left = results tree (BeanTreeView), right = output JEditorPane.

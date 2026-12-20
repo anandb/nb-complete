@@ -250,11 +250,6 @@ public class ChatThreadPanel extends JPanel {
         queuedMessages.setQueued(messageId, queued);
     }
 
-    /** Unregisters a message ID from the queued set (message has been posted). */
-    public void removeQueuedMessageId(String messageId) {
-        queuedMessages.remove(messageId);
-    }
-
     /** Clears all queued message IDs and removes the queued indicator from bubbles. */
     public void clearQueuedMessageIds() {
         queuedMessages.clear();

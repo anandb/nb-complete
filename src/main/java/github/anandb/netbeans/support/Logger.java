@@ -29,11 +29,6 @@ public class Logger {
         currentSessionName = sessionName;
     }
 
-    public static void clearSession() {
-        currentSessionId = null;
-        currentSessionName = null;
-    }
-
     private static String prefix() {
         String sid = currentSessionId;
         String sname = currentSessionName;
