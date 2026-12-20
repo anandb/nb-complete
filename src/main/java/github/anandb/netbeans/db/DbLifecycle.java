@@ -5,7 +5,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -284,12 +283,9 @@ final class DbLifecycle {
     }
 
     /**
-     * Applies the data migrations a stored database needs, one branch per released
-     * version; the statements themselves live in {@code queries.sql}. Version 1 rows
-     * contained replayed duplicates and per-row gross costs whose semantics produced
-     * inflated totals; those rows are unrecoverable, so they are dropped once.
-     * Version 2 rows are valid but store cost_amount as DOUBLE; version 3 keeps the
-     * data and widens the column to NUMERIC(20,6). Runs once per database on open.
+     * Applies the data migrations a stored database needs, one script per released
+     * version in {@code migration-vN.sql}; dynamic model-id normalization stays in
+     * {@link ModelIdNormalizer}. Runs once per database on open.
      *
      * @param dbVersion the version read before any of this ran, so the caller can
      *                  also decide what to do after the tables exist
@@ -302,38 +298,17 @@ final class DbLifecycle {
         }
         boolean dropped = false;
         if (dbVersion < 2) {
-            try (Statement st = conn.createStatement()) {
-                for (String table : CAPTURE_TABLES) {
-                    st.execute(tableSql("drop_capture_table", table));
-                }
-            }
+            Sql.runScript(conn, "migration-v2.sql");
             dropped = true;
         }
         if (dbVersion == 2) {
-            try (Statement st = conn.createStatement()) {
-                st.execute(Sql.get("alter_usage_update_cost"));
-            }
+            Sql.runScript(conn, "migration-v3.sql");
         }
         if (dbVersion == 6) {
-            try (Statement st = conn.createStatement()) {
-                st.execute(Sql.get("add_harness_model_last_seen"));
-            }
-            try (PreparedStatement ps = conn.prepareStatement(Sql.get("backfill_harness_model_last_seen"))) {
-                ps.setLong(1, System.currentTimeMillis());
-                ps.executeUpdate();
-            }
-            try (Statement st = conn.createStatement()) {
-                st.execute(Sql.get("alter_harness_model_last_seen_not_null"));
-            }
+            Sql.runScript(conn, "migration-v7.sql");
         }
         if (dbVersion >= 2 && dbVersion < 8) {
-            // Version-7 rows predate per-execution capture: their call_count is a
-            // turn aggregate and their outcome is unknown, so they keep 'ok' and
-            // duration 0 rather than being rewritten or dropped.
-            try (Statement st = conn.createStatement()) {
-                st.execute(Sql.get("add_tool_call_usage_duration"));
-                st.execute(Sql.get("add_tool_call_usage_status"));
-            }
+            Sql.runScript(conn, "migration-v8.sql");
         }
         try (PreparedStatement ps = conn.prepareStatement(Sql.get("merge_meta_value"))) {
             ps.setString(1, SCHEMA_VERSION_KEY);

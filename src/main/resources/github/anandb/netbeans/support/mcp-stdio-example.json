@@ -1,0 +1,11 @@
+[
+  {
+    "name": "example-stdio",
+    "command": "/absolute/path/to/mcp-server",
+    "args": ["--option", "value"],
+    "env": [
+      { "name": "API_KEY", "value": "YOUR_API_KEY" },
+      { "name": "LOG_LEVEL", "value": "info" }
+    ]
+  }
+]

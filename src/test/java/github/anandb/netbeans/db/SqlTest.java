@@ -25,10 +25,7 @@ class SqlTest {
             "select_session_ordinals", "select_session_ordinal", "select_next_ordinal",
             "select_pins", "delete_pin", "delete_session_pins", "select_models",
             "delete_harness_models", "select_meta_value", "merge_meta_value",
-            "normalize_select_model_ids", "normalize_update_model_id", "drop_capture_table",
-            "alter_usage_update_cost", "add_harness_model_last_seen",
-            "backfill_harness_model_last_seen", "alter_harness_model_last_seen_not_null",
-            "add_tool_call_usage_duration", "add_tool_call_usage_status",
+            "normalize_select_model_ids", "normalize_update_model_id",
             "tool_totals", "count_scope_rows", "count_messages", "count_days",
             "sum_cost", "sum_tokens", "per_session_totals", "grouped_totals",
             "delete_all_capture_rows");
@@ -103,6 +100,14 @@ class SqlTest {
                     "tool_call_usage", "input_history", "session_meta", "pinned_message", "harness_model")) {
                 assertTrue(script.contains("CREATE TABLE IF NOT EXISTS " + table), table);
             }
+        }
+    }
+
+    @Test
+    void migrationScriptsAreBundled() {
+        for (String script : List.of("migration-v2.sql", "migration-v3.sql", "migration-v7.sql",
+                "migration-v8.sql")) {
+            assertTrue(Sql.class.getResourceAsStream(script) != null, script);
         }
     }
 

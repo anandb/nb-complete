@@ -21,8 +21,9 @@ import github.anandb.netbeans.pattern.SqlNamePattern;
 import github.anandb.netbeans.pattern.SqlSlotPattern;
 
 /**
- * The store's SQL, kept out of the Java source: DDL in {@code schema.sql}, statements
- * in {@code queries.sql} (one {@code -- name: <key>} block each).
+ * The store's SQL, kept out of the Java source: DDL in {@code schema.sql},
+ * version upgrades in {@code migration-vN.sql}, and statements in
+ * {@code queries.sql} (one {@code -- name: <key>} block each).
  *
  * <p>Blocks carry {@code ?} for bound data and {@code {{slot}}} for structure the
  * caller supplies. Slot values are code-controlled identifiers (a column name, a
@@ -54,8 +55,8 @@ final class Sql {
     private Sql() {}
 
     /**
-     * Runs a whole SQL script through H2's own parser. {@code schema.sql} is entirely
-     * idempotent DDL, so this is safe on every open.
+     * Runs a whole SQL script through H2's own parser, for {@code schema.sql} and
+     * the {@code migration-vN.sql} upgrade scripts.
      */
     static void runScript(Connection conn, String script) throws SQLException {
         try (InputStream in = open(script)) {

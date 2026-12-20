@@ -1,7 +1,10 @@
 package github.anandb.netbeans.support;
 
 import github.anandb.netbeans.json.MapperSupplier;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,31 +33,19 @@ public final class ExtraMcpServers {
     private static final TypeReference<List<Map<String, Object>>> SERVER_LIST =
             new TypeReference<>() { };
 
-    public static final String HTTP_EXAMPLE = """
-            [
-              {
-                "type": "http",
-                "name": "example-http",
-                "url": "https://mcp.example.com/mcp",
-                "headers": [
-                  { "name": "Authorization", "value": "Bearer YOUR_TOKEN" },
-                  { "name": "X-API-Key", "value": "YOUR_API_KEY" }
-                ]
-              }
-            ]""";
+    public static final String HTTP_EXAMPLE = readExample("mcp-http-example.json");
+    public static final String STDIO_EXAMPLE = readExample("mcp-stdio-example.json");
 
-    public static final String STDIO_EXAMPLE = """
-            [
-              {
-                "name": "example-stdio",
-                "command": "/absolute/path/to/mcp-server",
-                "args": ["--option", "value"],
-                "env": [
-                  { "name": "API_KEY", "value": "YOUR_API_KEY" },
-                  { "name": "LOG_LEVEL", "value": "info" }
-                ]
-              }
-            ]""";
+    private static String readExample(String resource) {
+        try (InputStream in = ExtraMcpServers.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing MCP example resource: " + resource);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).stripTrailing();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read MCP example resource: " + resource, e);
+        }
+    }
 
     /** One built-in server template read from {@code mcp-templates.json}. */
     public record Template(String id, String label, String description, String json) { }
