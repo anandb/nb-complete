@@ -303,19 +303,25 @@ public class ConfigPanelController {
         }
     }
 
-    /** Restores the previous model selection after a rejected switch. Guards
-     *  against SSE-triggered repopulation via {@code isUpdatingConfigControls}
-     *  and no-ops when there is no previous selection to restore. */
-    private void restorePreviousComboSelection(JComboBox<ConfigItem> combo, Object previous, String prevModelId) {
-        if (previous == null || prevModelId == null) return;
+    /** Restores the previous model selection after a rejected switch. The restore
+     *  runs guarded so the combo's action listener cannot re-send the value, which
+     *  also suppresses its tab-label refresh — so the label is rebuilt here. Without
+     *  that, the tab keeps showing the model the server refused. The last selected id
+     *  goes back to the restored item's value: it was already moved to the rejected
+     *  model by the listener that fired when the user picked it. */
+    private void restorePreviousComboSelection(JComboBox<ConfigItem> combo, Object previous) {
+        if (previous == null) return;
         SwingUtilities.invokeLater(() -> {
             isUpdatingConfigControls = true;
             try {
-                modelResolver.setLastSelectedModelId(prevModelId);
+                if (combo == modelCombo && previous instanceof ConfigItem prev && prev.value() != null) {
+                    modelResolver.setLastSelectedModelId(prev.value());
+                }
                 combo.setSelectedItem(previous);
             } finally {
                 isUpdatingConfigControls = false;
             }
+            tabNameUpdater.accept(buildTabLabel());
         });
     }
 
@@ -1182,7 +1188,6 @@ public class ConfigPanelController {
                 if (selected != null && sendConfigId != null
                         && sessionService.get().getCurrentSessionId() != null) {
                     String currentId = sessionService.get().getCurrentSessionId();
-                    String prevModelId = combo == modelCombo ? modelResolver.getLastSelectedModelId() : null;
                     LOG.fine("Config update: {0}={1} for session {2}", new Object[]{sendConfigId, selected.value(), currentId});
                     if (combo == modeCombo && agentSupportsSessionSetMode()) {
                         sessionService.get().setSessionMode(currentId, selected.value())
@@ -1197,14 +1202,14 @@ public class ConfigPanelController {
                         sessionService.get().setSessionModel(currentId, selected.value())
                             .exceptionally(ex -> {
                                 LOG.warn("Failed to set model {0}: {1}", selected.value(), ExceptionUtils.getMessage(ex));
-                                restorePreviousComboSelection(combo, prePopupSelection[0], prevModelId);
+                                restorePreviousComboSelection(combo, prePopupSelection[0]);
                                 return null;
                             });
                     } else {
                         sessionService.get().setSessionConfigOption(currentId, sendConfigId, selected.value())
                             .exceptionally(ex -> {
                                 LOG.warn("Failed to set config {0}: {1}", sendConfigId, ExceptionUtils.getMessage(ex));
-                                restorePreviousComboSelection(combo, prePopupSelection[0], prevModelId);
+                                restorePreviousComboSelection(combo, prePopupSelection[0]);
                                 return null;
                             });
                     }
