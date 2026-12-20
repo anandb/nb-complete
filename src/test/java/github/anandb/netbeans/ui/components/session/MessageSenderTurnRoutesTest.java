@@ -13,6 +13,7 @@ import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.AttachedFile;
+import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
@@ -31,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
@@ -144,6 +148,24 @@ class MessageSenderTurnRoutesTest {
 
     private void drainEdt() throws Exception {
         SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    private void sendAndDrain() throws Exception {
+        sender.sendMessage();
+        drainEdt();
+    }
+
+    private void assertFailedSteerKeepsTurnAlive(boolean bubbleRemoved) {
+        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
+        if (bubbleRemoved) {
+            verify(chatPanel).removeMessageBubble(anyString());
+        }
+        verify(chatPanel, never()).stopStreaming();
+        verify(statusController).updateButtonState(true);
+        verify(statusController, never()).updateButtonState(false);
+        verify(statusController, never()).disarmRunWatchdog();
+        assertFalse(messageDone.get(), "the running turn is not done because of the steer");
+        assertFalse(turnEndedCallbackRan.get());
     }
 
     @Test
@@ -326,17 +348,8 @@ class MessageSenderTurnRoutesTest {
         when(proc.whisperMessage(anyString(), anyString())).thenReturn(false);
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
-
-        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
-        verify(chatPanel).removeMessageBubble(anyString());
-        verify(chatPanel, never()).stopStreaming();
-        verify(statusController).updateButtonState(true);
-        verify(statusController, never()).updateButtonState(false);
-        verify(statusController, never()).disarmRunWatchdog();
-        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
-        assertEquals(false, turnEndedCallbackRan.get());
+        sendAndDrain();
+        assertFailedSteerKeepsTurnAlive(true);
     }
 
     @Test
@@ -348,16 +361,8 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
-
-        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
-        verify(chatPanel, never()).stopStreaming();
-        verify(statusController).updateButtonState(true);
-        verify(statusController, never()).updateButtonState(false);
-        verify(statusController, never()).disarmRunWatchdog();
-        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
-        assertEquals(false, turnEndedCallbackRan.get());
+        sendAndDrain();
+        assertFailedSteerKeepsTurnAlive(false);
     }
 
     @Test
@@ -370,16 +375,9 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
-
-        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
+        sendAndDrain();
         verify(proc).interjectMessage(anyString(), anyString(), any());
-        verify(statusController).updateButtonState(true);
-        verify(statusController, never()).updateButtonState(false);
-        verify(statusController, never()).disarmRunWatchdog();
-        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
-        assertEquals(false, turnEndedCallbackRan.get());
+        assertFailedSteerKeepsTurnAlive(false);
     }
 
     @Test
@@ -392,8 +390,7 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.completedFuture(reply));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         assertEquals("hello", input.toString(), "a steer that missed its turn must not swallow the text");
         verify(queue, never()).enqueue(anyString());
@@ -450,8 +447,7 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.completedFuture(result));
         input.append("follow up");
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         verify(sessionControl).onTurnEnded(SESSION);
         assertEquals("follow up", input.toString());
@@ -501,16 +497,8 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
-
-        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
-        verify(chatPanel, never()).stopStreaming();
-        verify(statusController).updateButtonState(true);
-        verify(statusController, never()).updateButtonState(false);
-        verify(statusController, never()).disarmRunWatchdog();
-        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
-        assertEquals(false, turnEndedCallbackRan.get());
+        sendAndDrain();
+        assertFailedSteerKeepsTurnAlive(false);
     }
 
     @Test
@@ -549,8 +537,7 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         verify(chatPanel).stopStreaming();
         verify(statusController).disarmRunWatchdog();
@@ -568,8 +555,7 @@ class MessageSenderTurnRoutesTest {
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         // The harness's first turn is still running: nothing may end its UI.
         verify(chatPanel, never()).stopStreaming();
@@ -590,8 +576,7 @@ class MessageSenderTurnRoutesTest {
         input.append("hello");
         attachments.add(attachment("a.txt"));
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         assertEquals("a.txt", onlyAttachment(), "the file goes back with the text");
         assertEquals("hello", input.toString());
@@ -606,8 +591,7 @@ class MessageSenderTurnRoutesTest {
         input.append("hello");
         attachments.add(attachment("a.txt"));
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         assertEquals("a.txt", onlyAttachment());
     }
@@ -719,220 +703,78 @@ class MessageSenderTurnRoutesTest {
         assertEquals(0, drawnNotices());
     }
 
-    @Test
-    void anAuthenticationFailureTellsTheUserToSignIn() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.AUTH_REQUIRED, "Authentication required",
-                        Map.of("reason", RpcFailure.REASON_TURN_FAILED))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("Sign in"),
-                "an auth failure must say what to do, not just repeat the server text");
+    private record ErrorCase(String name, Harness caps, Throwable failure,
+            List<String> expected, List<String> absent) {
     }
 
-    @Test
-    void anExhaustedBalanceShowsTheTopUpUrl() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Credits exhausted",
-                        Map.of("reason", RpcFailure.REASON_CREDITS_EXHAUSTED,
-                               "url", "https://example.test/top-up"))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("https://example.test/top-up"),
-                "the top-up link goose sent must reach the user");
+    static Stream<ErrorCase> errorCases() {
+        return Stream.of(
+                new ErrorCase("auth failure says what to do", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.AUTH_REQUIRED, "Authentication required",
+                                Map.of("reason", RpcFailure.REASON_TURN_FAILED)),
+                        List.of("Sign in"), List.of()),
+                new ErrorCase("exhausted balance shows top-up url", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Credits exhausted",
+                                Map.of("reason", RpcFailure.REASON_CREDITS_EXHAUSTED,
+                                        "url", "https://example.test/top-up")),
+                        List.of("https://example.test/top-up"), List.of()),
+                new ErrorCase("rate limit shows provider quota detail", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.RATE_LIMITED, "Rate limited",
+                                Map.of("message", "You've used all the included free usage for grok-4.7")),
+                        List.of("Rate limited", "free usage"), List.of()),
+                new ErrorCase("rate limit without detail keeps server text", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.RATE_LIMITED, "Rate limited", Map.of()),
+                        List.of("Rate limited"), List.of()),
+                new ErrorCase("opencode provider rate limit is named", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
+                                Map.of("errorName", "provider.rate-limit")),
+                        List.of("Rate limited", "Provider rate limit exceeded"), List.of()),
+                new ErrorCase("opencode retry delay becomes wait time", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
+                                Map.of("errorName", "provider.rate-limit"), Map.of("retryAfterMs", 5_000L)),
+                        List.of("5 seconds"), List.of()),
+                new ErrorCase("provider quota with 429 is named", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Too many requests",
+                                Map.of("errorName", "provider.unknown"), Map.of("status", 429L)),
+                        List.of("Rate limited"), List.of()),
+                new ErrorCase("future provider limit name is named", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Server overloaded",
+                                Map.of("errorName", "provider.overloaded")),
+                        List.of("Rate limited"), List.of()),
+                new ErrorCase("non-limit provider name stays generic", HarnessCatalog.OPENCODE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Bad provider credentials",
+                                Map.of("errorName", "provider.auth")),
+                        List.of(), List.of("Rate limited")),
+                new ErrorCase("unclassified failure keeps plain server message", HarnessCatalog.OPENCODE,
+                        new RuntimeException("boom"), List.of("boom"), List.of("Sign in")),
+                new ErrorCase("generic internal error shows textual detail", HarnessCatalog.GOOSE,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Internal error", Map.of(),
+                                "Error getting agent reply: missing required key OPENCODE_API_KEY"),
+                        List.of("missing required key OPENCODE_API_KEY"), List.of()),
+                new ErrorCase("generic internal error shows object details", HarnessCatalog.HERMES,
+                        new FakeRpcFailure(RpcFailure.INTERNAL_ERROR, "Internal error",
+                                Map.of("details", "unknown_execution")),
+                        List.of("unknown_execution"), List.of()));
     }
 
-    @Test
-    void aRateLimitedPromptShowsTheProviderQuotaDetail() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("errorCases")
+    void errorClassification(ErrorCase errorCase) throws Exception {
         session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
+        when(proc.getCapabilities()).thenReturn(errorCase.caps());
         when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.RATE_LIMITED, "Rate limited",
-                        Map.of("message", "You've used all the included free usage for grok-4.7"))));
+                .thenReturn(CompletableFuture.failedFuture(errorCase.failure()));
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
+        sendAndDrain();
 
         String text = lastErrorText();
-        assertTrue(text.contains("Rate limited"), "the failure must be named: " + text);
-        assertTrue(text.contains("free usage"),
-                "grok's quota detail lives in data.message and must reach the user: " + text);
-    }
-
-    @Test
-    void aRateLimitedPromptWithoutDetailFallsBackToTheServerText() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.RATE_LIMITED, "Rate limited", Map.of())));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("Rate limited"), "no detail: keep the server text");
-    }
-
-    @Test
-    void anOpencodeProviderRateLimitIsNamed() throws Exception {
-        // opencode answers every provider failure with -32603 and classifies it in
-        // data.errorName, so the code alone cannot tell a rate limit from a real error.
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
-                        Map.of("errorName", "provider.rate-limit"))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        String text = lastErrorText();
-        assertTrue(text.contains("Rate limited"), "opencode's errorName must classify it: " + text);
-        assertTrue(text.contains("Provider rate limit exceeded"), "the provider text stays: " + text);
-    }
-
-    @Test
-    void anOpencodeRetryDelayBecomesAWaitTime() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Provider rate limit exceeded",
-                        Map.of("errorName", "provider.rate-limit"), Map.of("retryAfterMs", 5_000L))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("5 seconds"),
-                "retryAfterMs must become a wait the user can act on: " + lastErrorText());
-    }
-
-    @Test
-    void aProviderQuotaWithA429StatusIsNamed() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Too many requests",
-                        Map.of("errorName", "provider.unknown"), Map.of("status", 429L))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("Rate limited"),
-                "an HTTP 429 is a rate limit even without a known errorName: " + lastErrorText());
-    }
-
-    @Test
-    void aFutureProviderLimitNameIsNamed() throws Exception {
-        // The errorName vocabulary grows; a limit-like word under provider.* classifies
-        // without an allowlist update.
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Server overloaded",
-                        Map.of("errorName", "provider.overloaded"))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("Rate limited"),
-                "a limit-like provider.* name must classify: " + lastErrorText());
-    }
-
-    @Test
-    void aNonLimitProviderNameStaysGeneric() throws Exception {
-        // The prefix alone must not swallow unrelated provider failures (auth, config).
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Bad provider credentials",
-                        Map.of("errorName", "provider.auth"))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(!lastErrorText().contains("Rate limited"),
-                "a non-limit provider.* name must not classify as a limit: " + lastErrorText());
-    }
-
-    @Test
-    void anUnclassifiedFailureKeepsThePlainServerMessage() throws Exception {
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        assertTrue(lastErrorText().contains("boom"));
-        assertTrue(!lastErrorText().contains("Sign in"), "no auth hint on an unrelated failure");
-    }
-
-    @Test
-    void aGenericInternalErrorShowsTheServersTextualDetail() throws Exception {
-        // goose answers a provider-key failure with -32603 "Internal error" and the cause as a
-        // bare string in error.data; the bubble must carry the cause, not just the generic text.
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Internal error", Map.of(),
-                        "Error getting agent reply: missing required key OPENCODE_API_KEY")));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        String text = lastErrorText();
-        assertTrue(text.contains("missing required key OPENCODE_API_KEY"),
-                "the actionable error.data string must reach the user: " + text);
-    }
-
-    @Test
-    void aGenericInternalErrorShowsTheObjectDetailsToo() throws Exception {
-        // Harnesses that put the cause in error.data.details (Hermes' unknown_execution, a
-        // stored model the server dropped) must not show only the generic message either —
-        // the prompt path and SessionManager.rootMessage read the same field.
-        session(true);
-        when(proc.getCapabilities()).thenReturn(HarnessCatalog.HERMES);
-        when(proc.sendMessage(anyString(), anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new FakeRpcFailure(
-                        RpcFailure.INTERNAL_ERROR, "Internal error",
-                        Map.of("details", "unknown_execution"))));
-        input.append("hello");
-
-        sender.sendMessage();
-        drainEdt();
-
-        String text = lastErrorText();
-        assertTrue(text.contains("unknown_execution"),
-                "the error.data.details cause must reach the user: " + text);
+        for (String expected : errorCase.expected()) {
+            assertTrue(text.contains(expected), expected + " missing from: " + text);
+        }
+        for (String absent : errorCase.absent()) {
+            assertFalse(text.contains(absent), absent + " must not appear in: " + text);
+        }
     }
 
     /** The text of the last error bubble drawn. */
@@ -1056,17 +898,8 @@ class MessageSenderTurnRoutesTest {
         when(proc.kiroSteerMessage(anyString(), anyString())).thenReturn(false);
         input.append("hello");
 
-        sender.sendMessage();
-        drainEdt();
-
-        assertEquals("hello", input.toString(), "the text goes back so it can be resent");
-        verify(chatPanel).removeMessageBubble(anyString());
-        verify(chatPanel, never()).stopStreaming();
-        verify(statusController).updateButtonState(true);
-        verify(statusController, never()).updateButtonState(false);
-        verify(statusController, never()).disarmRunWatchdog();
-        assertEquals(false, messageDone.get(), "the running turn is not done because of the steer");
-        assertEquals(false, turnEndedCallbackRan.get());
+        sendAndDrain();
+        assertFailedSteerKeepsTurnAlive(true);
     }
 
     @Test
