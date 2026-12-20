@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.io.StringReader;
 import java.net.ProxySelector;
@@ -24,7 +26,6 @@ import javax.xml.stream.XMLStreamReader;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.modules.SpecificationVersion;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.util.lookup.ServiceProvider;
@@ -462,7 +463,7 @@ public class UpdateCheckerService implements UpdateCheckerControl {
             String skipBtn = msg("BTN_SkipThisVersion");
             String notesBtn = msg("BTN_ViewReleaseNotes");
 
-            String body = NbBundle.getMessage(UpdateCheckerService.class,
+            String body = getMessage(UpdateCheckerService.class,
                     "MSG_UpdateAvailableBody", latestVersion, currentVersion.get());
 
             List<String> options = new ArrayList<>(List.of(downloadBtn, remindBtn, skipBtn));
@@ -489,7 +490,7 @@ public class UpdateCheckerService implements UpdateCheckerControl {
     }
 
     private static String msg(String key) {
-        return NbBundle.getMessage(UpdateCheckerService.class, key);
+        return getMessage(UpdateCheckerService.class, key);
     }
 
     long getRandomIntervalMillis() {

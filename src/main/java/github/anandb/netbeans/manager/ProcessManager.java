@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,7 +25,6 @@ import java.awt.Cursor;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.LifecycleManager;
 
@@ -203,7 +204,7 @@ public class ProcessManager implements ProcessControl {
         // Two separate instances: one goes into the balloon/popup, the other
         // into the notifications tab — a JComponent can only have one parent.
         NotificationDisplayer.getDefault().notify(
-                NbBundle.getMessage(ProcessManager.class, "MSG_RestartRequired"),
+                getMessage(ProcessManager.class, "MSG_RestartRequired"),
                 NotificationDisplayer.Priority.HIGH.getIcon(),
                 createIdeRestartDetails(),
                 createIdeRestartDetails(),
@@ -215,11 +216,11 @@ public class ProcessManager implements ProcessControl {
     private static JComponent createIdeRestartDetails() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setOpaque(false);
-        JLabel msg = new JLabel(NbBundle.getMessage(ProcessManager.class,
+        JLabel msg = new JLabel(getMessage(ProcessManager.class,
                 "MSG_BinaryPathChanged"));
         panel.add(msg, BorderLayout.NORTH);
         JLabel link = new JLabel("<html><a href=\"#\">"
-                + NbBundle.getMessage(ProcessManager.class, "LNK_RestartIdeNow") + "</a></html>");
+                + getMessage(ProcessManager.class, "LNK_RestartIdeNow") + "</a></html>");
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
             @Override
@@ -720,6 +721,6 @@ public class ProcessManager implements ProcessControl {
     }
 
     private String operationalError() {
-        return NbBundle.getMessage(ProcessManager.class, "ERR_NotStarted");
+        return getMessage(ProcessManager.class, "ERR_NotStarted");
     }
 }

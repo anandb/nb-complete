@@ -1,7 +1,8 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.util.Set;
-import org.openide.util.NbBundle;
 
 /**
  * Tag editor: a {@link ChipEditor} specialized for {@code @}-prefixed tags.
@@ -12,7 +13,7 @@ import org.openide.util.NbBundle;
 final class TagsEditor extends ChipEditor {
 
     TagsEditor() {
-        super("@", NbBundle.getMessage(TagsEditor.class, "LBL_ChipTag"), Set.of());
+        super("@", getMessage(TagsEditor.class, "LBL_ChipTag"), Set.of());
     }
 
     /** Current selection as a set of bare values (legacy API). */

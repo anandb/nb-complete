@@ -1,5 +1,7 @@
 package github.anandb.netbeans.mcp;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import static github.anandb.netbeans.json.Json.obj;
 import static github.anandb.netbeans.json.Json.typedArray;
 
@@ -19,7 +21,6 @@ import github.anandb.netbeans.model.UsageRecords.ToolCallStatus;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.json.MapperSupplier;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 
 public class McpTools {
 
@@ -55,7 +56,7 @@ public class McpTools {
             ToolExecutor<?, ?> executor = name != null ? executors.get(name) : null;
             if (executor == null) {
                 status = ToolCallStatus.NOT_FOUND;
-                throw new IllegalArgumentException(NbBundle.getMessage(McpTools.class, "ERR_ToolNotFound", name));
+                throw new IllegalArgumentException(getMessage(McpTools.class, "ERR_ToolNotFound", name));
             }
             JsonNode response = callToolInternal(executor, arguments);
             status = "error".equals(response.path("status").asText("")) ? ToolCallStatus.ERROR : ToolCallStatus.OK;

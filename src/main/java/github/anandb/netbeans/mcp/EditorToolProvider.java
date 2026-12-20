@@ -1,5 +1,7 @@
 package github.anandb.netbeans.mcp;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import github.anandb.netbeans.mcp.input.EmptyToolInput;
 import github.anandb.netbeans.mcp.input.FixImportsInput;
 import github.anandb.netbeans.mcp.input.OpenFileInput;
@@ -17,7 +19,6 @@ import github.anandb.netbeans.support.ProjectPaths;
 import github.anandb.netbeans.stereotype.McpToolProvider;
 
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 
 import java.awt.event.ActionEvent;
 
@@ -120,9 +121,9 @@ public class EditorToolProvider {
 
     private void registerOpenFileAtLine(McpTools mcpTools) {
         Json schema = ToolSchema.object()
-                .str("filePath", NbBundle.getMessage(EditorToolProvider.class, "DESC_FilePath"))
-                .integer("line", NbBundle.getMessage(EditorToolProvider.class, "DESC_LineNumber"), 1)
-                .bool("focus", NbBundle.getMessage(EditorToolProvider.class, "DESC_Focus"), false)
+                .str("filePath", getMessage(EditorToolProvider.class, "DESC_FilePath"))
+                .integer("line", getMessage(EditorToolProvider.class, "DESC_LineNumber"), 1)
+                .bool("focus", getMessage(EditorToolProvider.class, "DESC_Focus"), false)
                 .require("filePath")
                 .build();
 
@@ -215,7 +216,7 @@ public class EditorToolProvider {
 
     private void registerFixImports(McpTools mcpTools) {
         Json schema = ToolSchema.object()
-                .str("filePath", NbBundle.getMessage(EditorToolProvider.class, "DESC_FixImportsFilePath"))
+                .str("filePath", getMessage(EditorToolProvider.class, "DESC_FixImportsFilePath"))
                 .build();
 
         mcpTools.registerTool(

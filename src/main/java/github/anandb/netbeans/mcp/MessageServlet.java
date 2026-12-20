@@ -1,5 +1,7 @@
 package github.anandb.netbeans.mcp;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import static github.anandb.netbeans.json.Json.arr;
 import static github.anandb.netbeans.json.Json.jsonRpc;
 import static github.anandb.netbeans.json.Json.obj;
@@ -21,7 +23,6 @@ import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.json.ObjectBuilder;
 import github.anandb.netbeans.model.McpAuthMode;
 import github.anandb.netbeans.support.PluginSettings;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
@@ -308,7 +309,7 @@ class MessageServlet extends HttpServlet {
             case "resources/list" -> handleResourcesList(resp);
             case "resources/read" -> handleResourcesRead(params, resp);
             default -> resp.put("error", errorObject(-32601,
-                    NbBundle.getMessage(MessageServlet.class, "MSG_MethodNotFound", method)));
+                    getMessage(MessageServlet.class, "MSG_MethodNotFound", method)));
         }
     }
 

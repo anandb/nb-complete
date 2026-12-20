@@ -1,5 +1,7 @@
 package github.anandb.netbeans.support;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,7 +21,6 @@ import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 import org.apache.commons.exec.CommandLine;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.model.HarnessCatalog;
@@ -154,7 +155,7 @@ public final class BinaryResolver {
         String found = findExecutablePathOrNull();
         if (found == null) {
             LOG.warn("Binary not found: no configured path and not on system PATH");
-            throw new IllegalStateException(NbBundle.getMessage(BinaryResolver.class, "ERR_BinaryNotFound"));
+            throw new IllegalStateException(getMessage(BinaryResolver.class, "ERR_BinaryNotFound"));
         }
         return found;
     }

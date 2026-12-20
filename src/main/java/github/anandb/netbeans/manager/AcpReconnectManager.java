@@ -1,12 +1,13 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.awt.NotificationDisplayer;
 
@@ -158,7 +159,7 @@ class AcpReconnectManager {
                        new Object[]{MAX_RESTARTS, RESTART_RESET_INTERVAL});
             Consumer<String> listener = statusListener.get();
             if (listener != null) {
-                listener.accept(NbBundle.getMessage(ProcessManager.class, "ERR_ServerCrashed", MAX_RESTARTS));
+                listener.accept(getMessage(ProcessManager.class, "ERR_ServerCrashed", MAX_RESTARTS));
             }
         }
     }
@@ -171,10 +172,10 @@ class AcpReconnectManager {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setOpaque(false);
         JLabel msg = new JLabel(detail + " — "
-                + NbBundle.getMessage(ProcessManager.class, "MSG_AttemptingReconnect"));
+                + getMessage(ProcessManager.class, "MSG_AttemptingReconnect"));
         panel.add(msg, BorderLayout.NORTH);
         JLabel link = new JLabel("<html><a href=\"#\">"
-                + NbBundle.getMessage(ProcessManager.class, "LNK_RestartServerNow") + "</a></html>");
+                + getMessage(ProcessManager.class, "LNK_RestartServerNow") + "</a></html>");
         link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         link.addMouseListener(new MouseAdapter() {
             @Override

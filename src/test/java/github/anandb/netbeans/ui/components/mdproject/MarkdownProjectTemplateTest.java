@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.mdproject;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,7 +32,6 @@ import org.openide.filesystems.FileSystem;
 import org.openide.filesystems.FileUtil;
 import org.openide.filesystems.MultiFileSystem;
 import org.openide.filesystems.XMLFileSystem;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.platform.PrefStore;
@@ -127,7 +128,7 @@ class MarkdownProjectTemplateTest {
         assertTrue(entry.getAttribute("instantiatingIterator") instanceof MdProjectWizardIterator,
                 "the wizard needs a live iterator instance");
         assertEquals(Boolean.TRUE, entry.getAttribute("template"));
-        assertEquals(NbBundle.getMessage(MdProjectWizardIterator.class, "LBL_WizardName"),
+        assertEquals(getMessage(MdProjectWizardIterator.class, "LBL_WizardName"),
                 entry.getAttribute("displayName"));
         assertEquals("github/anandb/netbeans/ui/icons/mdproject.svg",
                 entry.getAttribute("iconBase"));

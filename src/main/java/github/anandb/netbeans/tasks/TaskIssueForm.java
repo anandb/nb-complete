@@ -1,5 +1,7 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -23,8 +25,6 @@ import javax.swing.JTextField;
 import javax.swing.ListCellRenderer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.model.TaskRecord;
 import github.anandb.netbeans.model.TaskStatus;
@@ -69,7 +69,7 @@ final class TaskIssueForm {
     }
 
     private static String msg(String key) {
-        return NbBundle.getMessage(TaskIssueForm.class, key);
+        return getMessage(TaskIssueForm.class, key);
     }
 
     String summary() {

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.util.Arrays;
@@ -15,7 +17,6 @@ import java.io.File;
 import java.io.IOException;
 
 import org.apache.commons.exec.CommandLine;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 
@@ -605,7 +606,7 @@ class ServerProcessLifecycle {
             return null;
         }
         return SessionUpdate.syntheticStatusMessage(sessionId,
-                NbBundle.getMessage(ProcessManager.class, bundleKey));
+                getMessage(ProcessManager.class, bundleKey));
     }
 
     /** Identifies this plugin to the agent during the {@code initialize} handshake. */

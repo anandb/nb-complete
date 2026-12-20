@@ -1,7 +1,8 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.util.Set;
-import org.openide.util.NbBundle;
 
 /**
  * Implementation-specific container types used by the generic bugtracking SPI
@@ -22,15 +23,15 @@ public final class TasksModel {
     /** The fixed queries every repository exposes. These are display names only: the
      *  query kind, not the name, identifies a query. */
     public static String defaultQueryName() {
-        return NbBundle.getMessage(TasksModel.class, "LBL_QueryAll");
+        return getMessage(TasksModel.class, "LBL_QueryAll");
     }
 
     public static String openQueryName() {
-        return NbBundle.getMessage(TasksModel.class, "LBL_QueryOpen");
+        return getMessage(TasksModel.class, "LBL_QueryOpen");
     }
 
     public static String closedQueryName() {
-        return NbBundle.getMessage(TasksModel.class, "LBL_QueryClosed");
+        return getMessage(TasksModel.class, "LBL_QueryClosed");
     }
 
     /** RepositoryInfo value key holding the external tasks-file (todo.txt) path. */

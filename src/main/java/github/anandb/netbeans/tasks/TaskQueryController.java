@@ -1,5 +1,7 @@
 package github.anandb.netbeans.tasks;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -18,7 +20,6 @@ import org.netbeans.modules.bugtracking.spi.QueryController;
 import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
 import github.anandb.netbeans.tasks.TasksModel.TaskQuery;
@@ -111,7 +112,7 @@ public final class TaskQueryController implements QueryController {
         g.gridx = 0;
         g.gridy = 0;
         g.weightx = 0;
-        panel.add(new JLabel(NbBundle.getMessage(TaskQueryController.class, "LBL_Tags")), g);
+        panel.add(new JLabel(getMessage(TaskQueryController.class, "LBL_Tags")), g);
 
         g.gridx = 1;
         g.weightx = 1;
@@ -129,7 +130,7 @@ public final class TaskQueryController implements QueryController {
         // action, and saving is a no-op, so this is the visible way to re-run
         // the tag filter.
         JButton searchBtn = new JButton(
-                NbBundle.getMessage(TaskQueryController.class, "BTN_Search"));
+                getMessage(TaskQueryController.class, "BTN_Search"));
         searchBtn.addActionListener(ev -> {
             provider.setTagFilter(query, editor.getSelectedTags());
         });

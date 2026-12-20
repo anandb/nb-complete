@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.platform;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.beans.PropertyChangeEvent;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -11,7 +13,6 @@ import javax.swing.SwingUtilities;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.util.lookup.ServiceProvider;
 
@@ -98,11 +99,11 @@ public final class DefaultPlatformBridge implements PlatformBridge, ProjectQuery
 
     private static final class BundleImpl implements Bundle {
         @Override public String message(Class<?> clazz, String key) {
-            return NbBundle.getMessage(clazz, key);
+            return getMessage(clazz, key);
         }
 
         @Override public String message(Class<?> clazz, String key, Object... params) {
-            return NbBundle.getMessage(clazz, key, params);
+            return getMessage(clazz, key, params);
         }
     }
 

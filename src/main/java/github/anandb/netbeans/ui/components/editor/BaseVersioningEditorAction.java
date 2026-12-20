@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.awt.event.ActionEvent;
 import java.io.File;
 import javax.swing.AbstractAction;
@@ -10,7 +12,6 @@ import org.netbeans.api.editor.EditorRegistry;
 import org.netbeans.modules.editor.NbEditorUtilities;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -39,7 +40,7 @@ public abstract class BaseVersioningEditorAction extends AbstractAction implemen
             return item;
         }
         return UIUtils.createMenuItemWithText(
-                NbBundle.getMessage(getClass(), getDisplayNameKey()), this);
+                getMessage(getClass(), getDisplayNameKey()), this);
     }
 
     @Override

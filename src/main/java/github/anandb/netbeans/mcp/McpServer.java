@@ -1,5 +1,7 @@
 package github.anandb.netbeans.mcp;
 
+import static org.openide.util.NbBundle.getMessage;
+
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.logging.Level;
@@ -10,7 +12,6 @@ import github.anandb.netbeans.stereotype.Boundary;
 import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.Logger;
-import org.openide.util.NbBundle;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
@@ -130,7 +131,7 @@ public class McpServer {
         try {
             server.start();
         } catch (Exception e) {
-            throw new IOException(NbBundle.getMessage(McpServer.class, "ERR_StartJettyFailed"), e);
+            throw new IOException(getMessage(McpServer.class, "ERR_StartJettyFailed"), e);
         }
         int actualPort = connector.getLocalPort();
         LOG.info("MCP server started on port {0}", actualPort);
