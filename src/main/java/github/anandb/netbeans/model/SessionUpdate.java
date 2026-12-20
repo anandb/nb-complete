@@ -383,6 +383,11 @@ public record SessionUpdate(
     ) {}
 
     // Convenience methods to maintain backward compatibility in some logic if needed
+    /** The session this update belongs to, or null when the update carries no session id. */
+    public String sessionId() {
+        return params != null ? params.sessionId() : null;
+    }
+
     public String type() {
         UpdateData ud = update();
         return ud != null && ud.type() != null ? ud.type().name() : null;

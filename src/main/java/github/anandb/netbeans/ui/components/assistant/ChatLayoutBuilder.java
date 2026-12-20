@@ -20,6 +20,7 @@ import java.awt.PointerInfo;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
+import java.nio.file.Path;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -64,6 +65,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.support.UserGuideOpener;
+import github.anandb.netbeans.support.WireLogger;
 
 import github.anandb.netbeans.contract.UpdateCheckerControl;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
@@ -1088,6 +1090,14 @@ public final class ChatLayoutBuilder {
         helpPopup.add(chooseAgentItem);
 
         helpPopup.addSeparator();
+        Path wireLogDir = WireLogger.logDirectory();
+        JMenuItem wireLogsItem = UIUtils.createMenuItem("LBL_OpenWireLogs",
+                ev -> UIUtils.openInFileManager(wireLogDir));
+        if (wireLogDir == null) {
+            wireLogsItem.setEnabled(false);
+            wireLogsItem.setToolTipText(NbBundle.getMessage(UIBundle.class, "TT_OpenWireLogsNotConfigured"));
+        }
+        helpPopup.add(wireLogsItem);
         helpPopup.add(UIUtils.createMenuItem("CTL_ReportIssue", ev -> BrowserUtils.openOrCopyUrl(
                 AppLinks.issuesUrl(), "STATUS_IssueUrlCopied", (url, key) -> topComponent.setStatus(key, url))));
 

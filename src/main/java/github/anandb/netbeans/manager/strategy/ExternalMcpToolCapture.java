@@ -49,22 +49,17 @@ final class ExternalMcpToolCapture {
             "webfetch", "websearch", "write");
 
     /** Start time per session + tool call; a lost terminal event expires instead of leaking. */
-    private static final Cache<String, Long> STARTED = Caffeine.newBuilder()
-            .expireAfterWrite(30, TimeUnit.MINUTES)
-            .maximumSize(10_000)
-            .build();
+    private static final Cache<String, Long> STARTED = newCache();
 
     /** Resolved {@code server/tool} name per session + tool call. */
-    private static final Cache<String, String> PENDING_NAME = Caffeine.newBuilder()
-            .expireAfterWrite(30, TimeUnit.MINUTES)
-            .maximumSize(10_000)
-            .build();
+    private static final Cache<String, String> PENDING_NAME = newCache();
 
     /** Guards against a repeated terminal update for one tool call. */
-    private static final Cache<String, Boolean> RECORDED = Caffeine.newBuilder()
-            .expireAfterWrite(30, TimeUnit.MINUTES)
-            .maximumSize(10_000)
-            .build();
+    private static final Cache<String, Boolean> RECORDED = newCache();
+
+    private static <K, V> Cache<K, V> newCache() {
+        return Caffeine.newBuilder().expireAfterWrite(30, TimeUnit.MINUTES).maximumSize(10_000).build();
+    }
 
     private static volatile ToolCallRecorder recorder;
 
@@ -82,7 +77,7 @@ final class ExternalMcpToolCapture {
         if (data == null) {
             return;
         }
-        String sessionId = update.params() != null ? update.params().sessionId() : null;
+        String sessionId = update.sessionId();
         String toolCallId = data.toolCallId();
         if (isBlank(sessionId) || isBlank(toolCallId)) {
             return;

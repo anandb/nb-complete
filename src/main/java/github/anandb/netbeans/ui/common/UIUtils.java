@@ -4,6 +4,7 @@ package github.anandb.netbeans.ui.common;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -22,6 +23,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -52,6 +54,7 @@ import github.anandb.netbeans.pattern.TableCellSplitPattern;
 import github.anandb.netbeans.pattern.TableSeparatorPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.SystemLauncher;
 import github.anandb.netbeans.support.XmlUtils;
 import github.anandb.netbeans.ui.UIBundle;
 
@@ -515,6 +518,25 @@ public class UIUtils {
         double luminance = 0.299 * background.getRed() + 0.587 * background.getGreen()
                 + 0.114 * background.getBlue();
         return luminance > 150 ? Color.BLACK : Color.WHITE;
+    }
+
+    /** Opens a directory in the platform file manager, off the EDT; null or missing is a no-op. */
+    public static void openInFileManager(Path directory) {
+        if (directory == null) {
+            return;
+        }
+        File dir = directory.toFile();
+        // Desktop.open forks the file manager: local I/O that can stall, never on the EDT.
+        SystemLauncher.launch("open directory in file manager", () -> {
+            if (dir.isDirectory() && Desktop.isDesktopSupported()
+                    && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                try {
+                    Desktop.getDesktop().open(dir);
+                } catch (Exception ex) {
+                    LOG.log(Level.WARNING, "Failed to open directory in file manager: {0}", ex);
+                }
+            }
+        });
     }
 
     /** Makes a button flat while leaving its colours, cursor and border to callers. */

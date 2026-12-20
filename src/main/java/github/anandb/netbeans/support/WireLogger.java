@@ -43,7 +43,22 @@ public final class WireLogger implements Closeable {
      *                  {@code unknown}
      */
     public WireLogger(String harnessId) {
-        this(System.getenv("ACP_WIRE_LOG"), harnessId);
+        this(configuredTemplate(), harnessId);
+    }
+
+    /**
+     * Wire-log location source, in priority order: the Developer setting
+     * ({@link PluginSettings#getWireLogPath()}), then the {@code ACP_WIRE_LOG} system
+     * property, then the {@code ACP_WIRE_LOG} environment variable. Blank at every
+     * level disables logging.
+     */
+    private static String configuredTemplate() {
+        String setting = PluginSettings.getWireLogPath();
+        if (isNotBlank(setting)) {
+            return setting;
+        }
+        String property = System.getProperty("ACP_WIRE_LOG");
+        return isNotBlank(property) ? property : System.getenv("ACP_WIRE_LOG");
     }
 
     /**
@@ -72,6 +87,12 @@ public final class WireLogger implements Closeable {
         }
         this.wireLogWriter = writer;
         this.wireLoggingEnabled = (writer != null);
+    }
+
+    /** Directory the wire log is written to, or null when no wire-log location is configured. */
+    public static Path logDirectory() {
+        String template = configuredTemplate();
+        return isNotBlank(template) ? logDirectory(Paths.get(template)) : null;
     }
 
     /** {@code ACP_WIRE_LOG} locates the log; only its directory is used. */

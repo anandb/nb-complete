@@ -72,39 +72,23 @@ public class StrategyRegistry implements UpdateDispatcher {
             .build();
 
     /** Guards CAP-6 message counting against re-counting the same streamed message id. */
-    private static final Cache<String, Boolean> COUNTED_MESSAGES =
-        Caffeine.newBuilder()
-            .expireAfterAccess(30, TimeUnit.MINUTES)
-            .maximumSize(20_000)
-            .build();
+    private static final Cache<String, Boolean> COUNTED_MESSAGES = newCache(20_000, 30);
 
     /** Guards per-message usage capture against a repeated notification for one message id. */
-    private static final Cache<String, Boolean> CAPTURED_USAGE =
-        Caffeine.newBuilder()
-            .expireAfterAccess(30, TimeUnit.MINUTES)
-            .maximumSize(20_000)
-            .build();
+    private static final Cache<String, Boolean> CAPTURED_USAGE = newCache(20_000, 30);
 
     /** Per-run compaction state (summary text and last status) by session and compaction id. */
-    private static final Cache<String, Map<String, CompactionBuffer>> COMPACTION_SUMMARIES =
-        Caffeine.newBuilder()
-            .expireAfterAccess(60, TimeUnit.MINUTES)
-            .maximumSize(1024)
-            .build();
+    private static final Cache<String, Map<String, CompactionBuffer>> COMPACTION_SUMMARIES = newCache(1024, 60);
 
     /** Active opencode compaction id per session; the meta event carries no id of its own. */
-    private static final Cache<String, String> OPENCODE_COMPACTION_IDS =
-        Caffeine.newBuilder()
-            .expireAfterAccess(60, TimeUnit.MINUTES)
-            .maximumSize(1024)
-            .build();
+    private static final Cache<String, String> OPENCODE_COMPACTION_IDS = newCache(1024, 60);
 
     /** Per-session sequence behind the synthetic opencode compaction ids. */
-    private static final Cache<String, AtomicInteger> OPENCODE_COMPACTION_SEQ =
-        Caffeine.newBuilder()
-            .expireAfterAccess(60, TimeUnit.MINUTES)
-            .maximumSize(1024)
-            .build();
+    private static final Cache<String, AtomicInteger> OPENCODE_COMPACTION_SEQ = newCache(1024, 60);
+
+    private static <K, V> Cache<K, V> newCache(int maximumSize, long minutes) {
+        return Caffeine.newBuilder().expireAfterAccess(minutes, TimeUnit.MINUTES).maximumSize(maximumSize).build();
+    }
 
     public StrategyRegistry() {
     }
@@ -200,178 +184,13 @@ public class StrategyRegistry implements UpdateDispatcher {
                 // nothing to display or update here.
             }
 
-            case "agent_thought_chunk" -> {
-                String text = extractText(update.content());
-                if (isSystemPromptThought(text)) {
-                    LOG.fine("Ignoring harness system-prompt thought");
-                    return;
-                }
-                captureMessage(update, MessageKind.THOUGHT);
-                String tTitle = SubAgentTitleResolver.resolve(null,
-                        update.params() != null ? update.params().sessionId() : null,
-                        "Sub-Agent", "Thinking");
-                handler.displayMessage(new ProcessedMessage.Builder()
-                        .messageType(MessageType.valueOf(update.type()))
-                        .text(text)
-                        .messageId(update.messageId())
-                        .kind(update.kind())
-                        .toolTitle(tTitle)
-                        .rawText(text)
-                        .streaming(true)
-                        .build());
-            }
-
-            case "user_message_chunk" -> {
-                String text = extractText(update.content());
-                if (isBlank(text)) {
-                    LOG.fine("Ignoring user_message_chunk: empty text, update={0}", update);
-                    return;
-                }
-                captureMessage(update, MessageKind.USER);
-                String userSessionId = update.params() != null ? update.params().sessionId() : null;
-                // The echo is the turn consuming the steer: whatever was queued has landed.
-                handler.onSteerQueued(userSessionId, update.messageId(), false);
-                if (SteerEchoes.consume(userSessionId, update.messageId())) {
-                    LOG.fine("Skipping echoed steer {0}: already rendered locally", update.messageId());
-                    return;
-                }
-                // `_session/steering` reports an outcome instead of a message id, so that echo is
-                // matched by text; only the steer we drew locally is registered here.
-                if (SteerEchoes.consumeText(userSessionId, text)) {
-                    LOG.fine("Skipping text-matched echoed steer for session {0}", userSessionId);
-                    return;
-                }
-                // Harness reminders never enter the transcript: they are replay state and
-                // are dropped. Notice blocks are not stripped — ACP notices arrive as
-                // their own update and are rendered as entries.
-                String body = SystemReminderPattern.stripFrom(text);
-                if (isBlank(body)) {
-                    LOG.fine("Ignoring user_message_chunk: only harness reminders, update={0}", update);
-                    return;
-                }
-                handler.displayMessage(buildStreamingMessage(update, body));
-            }
-
-            case "agent_message_chunk" -> {
-                String text = extractMarkdown(update.content());
-                captureMessage(update, MessageKind.ASSISTANT);
-                ProcessedMessage msg = buildStreamingMessage(update, text);
-                if (msg.messageType() != null) {
-                    handler.displayMessage(msg);
-                }
-            }
-
-            case "tool_call_update", "tool_call" -> {
-                ExternalMcpToolCapture.capture(update);
-                if (isPlanToolCall(update)) {
-                    LOG.fine("Ignoring tool_call: plan tool call, update={0}", update);
-                    return;
-                }
-
-                if (ToolDataExtractor.isDetailLessToolCall(update)) {
-                    LOG.fine("Ignoring tool_call: no detail beyond the tool name, update={0}", update);
-                    return;
-                }
-
-                final String sessionId = update.params() != null ? update.params().sessionId() : null;
-                final String messageId = update.messageId();
-                if (isBlank(messageId) || isBlank(sessionId)) {
-                    LOG.fine("Ignoring tool_call: blank messageId or sessionId, update={0}", update);
-                    return;
-                }
-                final String command = update.command();
-                final String kind = update.kind();
-                Map<String, ToolCallData> sessionMap = TOOL_CALL_CACHE.get(sessionId, k -> new ConcurrentHashMap<>());
-                ToolCallData fresh = new ToolCallData(messageId, command);
-                ToolCallData existing = sessionMap.putIfAbsent(messageId, fresh);
-                if (existing == null) {
-                    captureMessage(update, MessageKind.TOOL);
-                }
-                ToolCallData data = existing != null ? existing : fresh;
-                // Wrap isDone() check + process + shouldDisplay under the same
-                // lock to prevent TOCTOU: a concurrent update could set status
-                // to "completed" between the isDone() guard and the process call,
-                // and shouldDisplay() reads lastDisplayedText unsynchronized.
-                // Java's synchronized is reentrant, so the nested lock inside
-                // processToolMessage is safe.
-                synchronized (data) {
-                    if (data.isDone()) {
-                        LOG.fine("Ignoring tool_call: already completed, update={0}", update);
-                        return;
-                    }
-
-                    ProcessedMessage target = processToolMessage(data, command, update, kind, messageId);
-                    if (Strings.CS.contains(target.rawText(), "Could not find oldString in the file.")) {
-                        LOG.fine("Ignoring tool_call: Failed Edit, update={0}", update);
-                        return;
-                    } else if (Strings.CS.contains(target.rawText(), "No changes to apply: oldString and newString are identical")) {
-                        LOG.fine("Ignoring tool_call: Failed Edit, update={0}", update);
-                        return;
-                    }
-
-                    if (data.shouldDisplay(target.text())) {
-                        handler.displayMessage(target);
-                    }
-                }
-            }
-
-            case "message" -> {
-                Message msg = update.message();
-                if (msg == null) {
-                    LOG.fine("Ignoring message: null message object, update={0}", update);
-                    return;
-                }
-                String role = msg.type() != null ? msg.type() : "assistant";
-                StringBuilder sb = new StringBuilder();
-                if ("user".equals(role) && msg.prompt() != null) {
-                    if (msg.prompt().text() != null) sb.append(msg.prompt().text());
-                    appendParts(sb, msg.prompt().parts(), "\n", false);
-                } else if (msg.completion() != null) {
-                    if (msg.completion().text() != null) sb.append(msg.completion().text());
-                    appendParts(sb, msg.completion().parts(), "\n\n", true);
-                }
-                String text = sb.toString().stripTrailing();
-                if (isBlank(text)) {
-                    LOG.warn("Message: empty text for msgId={0}, role={1}, skipping display",
-                        new Object[]{msg.id(), role});
-                    return;
-                }
-                MessageType msgType = "user".equals(role)
-                    ? MessageType.user_message_chunk
-                    : MessageType.agent_message_chunk;
-                ProcessedMessage target = new ProcessedMessage.Builder()
-                        .messageType(msgType)
-                        .text(text)
-                        .messageId(msg.id())
-                        .rawText(text)
-                        .streaming(false)
-                        .build();
-                if (target.messageType() != null) {
-                    handler.displayMessage(target);
-                }
-            }
-
-            case "plan" -> {
-                JsonNode entriesNode = update.update() != null ? update.update().entries() : null;
-                if (entriesNode == null || !entriesNode.isArray()) {
-                    LOG.fine("Ignoring plan update: no entries array, update={0}", update);
-                    return;
-                }
-                List<PlanEntry> entries = sortedPlanEntries(entriesNode);
-                if (entries == null) {
-                    return;
-                }
-                if (entries.isEmpty()) {
-                    LOG.fine("Ignoring plan update: empty entries, update={0}", update);
-                    return;
-                }
-                // The plan renders in the slideout above the message thread
-                // (ui/PlanPanel), not as a chat bubble.
-                handler.updatePlan(entries);
-            }
-
+            case "agent_thought_chunk" -> renderThought(update, handler);
+            case "user_message_chunk" -> renderUserMessage(update, handler);
+            case "agent_message_chunk" -> renderAgentMessage(update, handler);
+            case "tool_call_update", "tool_call" -> renderToolCall(update, handler);
+            case "message" -> renderMessage(update, handler);
+            case "plan" -> renderPlan(update, handler);
             case "plan_update" -> renderPlanUpdate(update, handler);
-
             case "plan_removed" -> renderPlanRemoved(update, handler);
 
             default -> {
@@ -379,6 +198,162 @@ public class StrategyRegistry implements UpdateDispatcher {
                 LOG.fine("Unknown update payload: {0}", update);
             }
         }
+    }
+
+    private static void renderThought(SessionUpdate update, UIHandler handler) {
+        String text = extractText(update.content());
+        if (isSystemPromptThought(text)) {
+            LOG.fine("Ignoring harness system-prompt thought");
+            return;
+        }
+        captureMessage(update, MessageKind.THOUGHT);
+        String tTitle = SubAgentTitleResolver.resolve(null, update.sessionId(), "Sub-Agent", "Thinking");
+        handler.displayMessage(buildStreamingMessage(update, text, tTitle));
+    }
+
+    private static void renderUserMessage(SessionUpdate update, UIHandler handler) {
+        String text = extractText(update.content());
+        if (isBlank(text)) {
+            LOG.fine("Ignoring user_message_chunk: empty text, update={0}", update);
+            return;
+        }
+        captureMessage(update, MessageKind.USER);
+        String userSessionId = update.sessionId();
+        // The echo is the turn consuming the steer: whatever was queued has landed.
+        handler.onSteerQueued(userSessionId, update.messageId(), false);
+        if (SteerEchoes.consume(userSessionId, update.messageId())) {
+            LOG.fine("Skipping echoed steer {0}: already rendered locally", update.messageId());
+            return;
+        }
+        // `_session/steering` reports an outcome instead of a message id, so that echo is
+        // matched by text; only the steer we drew locally is registered here.
+        if (SteerEchoes.consumeText(userSessionId, text)) {
+            LOG.fine("Skipping text-matched echoed steer for session {0}", userSessionId);
+            return;
+        }
+        // Harness reminders never enter the transcript: they are replay state and
+        // are dropped. Notice blocks are not stripped — ACP notices arrive as
+        // their own update and are rendered as entries.
+        String body = SystemReminderPattern.stripFrom(text);
+        if (isBlank(body)) {
+            LOG.fine("Ignoring user_message_chunk: only harness reminders, update={0}", update);
+            return;
+        }
+        handler.displayMessage(buildStreamingMessage(update, body));
+    }
+
+    private static void renderAgentMessage(SessionUpdate update, UIHandler handler) {
+        String text = extractMarkdown(update.content());
+        captureMessage(update, MessageKind.ASSISTANT);
+        ProcessedMessage msg = buildStreamingMessage(update, text);
+        if (msg.messageType() != null) {
+            handler.displayMessage(msg);
+        }
+    }
+
+    private static void renderToolCall(SessionUpdate update, UIHandler handler) {
+        ExternalMcpToolCapture.capture(update);
+        if (isPlanToolCall(update)) {
+            LOG.fine("Ignoring tool_call: plan tool call, update={0}", update);
+            return;
+        }
+        if (ToolDataExtractor.isDetailLessToolCall(update)) {
+            LOG.fine("Ignoring tool_call: no detail beyond the tool name, update={0}", update);
+            return;
+        }
+        final String sessionId = update.sessionId();
+        final String messageId = update.messageId();
+        if (isBlank(messageId) || isBlank(sessionId)) {
+            LOG.fine("Ignoring tool_call: blank messageId or sessionId, update={0}", update);
+            return;
+        }
+        final String command = update.command();
+        final String kind = update.kind();
+        Map<String, ToolCallData> sessionMap = TOOL_CALL_CACHE.get(sessionId, k -> new ConcurrentHashMap<>());
+        ToolCallData fresh = new ToolCallData(messageId, command);
+        ToolCallData existing = sessionMap.putIfAbsent(messageId, fresh);
+        if (existing == null) {
+            captureMessage(update, MessageKind.TOOL);
+        }
+        ToolCallData data = existing != null ? existing : fresh;
+        // Wrap isDone() check + process + shouldDisplay under the same
+        // lock to prevent TOCTOU: a concurrent update could set status
+        // to "completed" between the isDone() guard and the process call,
+        // and shouldDisplay() reads lastDisplayedText unsynchronized.
+        // Java's synchronized is reentrant, so the nested lock inside
+        // processToolMessage is safe.
+        synchronized (data) {
+            if (data.isDone()) {
+                LOG.fine("Ignoring tool_call: already completed, update={0}", update);
+                return;
+            }
+            ProcessedMessage target = processToolMessage(data, command, update, kind, messageId);
+            if (Strings.CS.contains(target.rawText(), "Could not find oldString in the file.")) {
+                LOG.fine("Ignoring tool_call: Failed Edit, update={0}", update);
+                return;
+            } else if (Strings.CS.contains(target.rawText(), "No changes to apply: oldString and newString are identical")) {
+                LOG.fine("Ignoring tool_call: Failed Edit, update={0}", update);
+                return;
+            }
+            if (data.shouldDisplay(target.text())) {
+                handler.displayMessage(target);
+            }
+        }
+    }
+
+    private static void renderMessage(SessionUpdate update, UIHandler handler) {
+        Message msg = update.message();
+        if (msg == null) {
+            LOG.fine("Ignoring message: null message object, update={0}", update);
+            return;
+        }
+        String role = msg.type() != null ? msg.type() : "assistant";
+        StringBuilder sb = new StringBuilder();
+        if ("user".equals(role) && msg.prompt() != null) {
+            if (msg.prompt().text() != null) sb.append(msg.prompt().text());
+            appendParts(sb, msg.prompt().parts(), "\n", false);
+        } else if (msg.completion() != null) {
+            if (msg.completion().text() != null) sb.append(msg.completion().text());
+            appendParts(sb, msg.completion().parts(), "\n\n", true);
+        }
+        String text = sb.toString().stripTrailing();
+        if (isBlank(text)) {
+            LOG.warn("Message: empty text for msgId={0}, role={1}, skipping display",
+                new Object[]{msg.id(), role});
+            return;
+        }
+        MessageType msgType = "user".equals(role)
+            ? MessageType.user_message_chunk
+            : MessageType.agent_message_chunk;
+        ProcessedMessage target = new ProcessedMessage.Builder()
+                .messageType(msgType)
+                .text(text)
+                .messageId(msg.id())
+                .rawText(text)
+                .streaming(false)
+                .build();
+        if (target.messageType() != null) {
+            handler.displayMessage(target);
+        }
+    }
+
+    private static void renderPlan(SessionUpdate update, UIHandler handler) {
+        JsonNode entriesNode = update.update() != null ? update.update().entries() : null;
+        if (entriesNode == null || !entriesNode.isArray()) {
+            LOG.fine("Ignoring plan update: no entries array, update={0}", update);
+            return;
+        }
+        List<PlanEntry> entries = sortedPlanEntries(entriesNode);
+        if (entries == null) {
+            return;
+        }
+        if (entries.isEmpty()) {
+            LOG.fine("Ignoring plan update: empty entries, update={0}", update);
+            return;
+        }
+        // The plan renders in the slideout above the message thread
+        // (ui/PlanPanel), not as a chat bubble.
+        handler.updatePlan(entries);
     }
 
     public boolean hasAnnotationFilter(SessionUpdate update) {
@@ -462,11 +437,17 @@ public class StrategyRegistry implements UpdateDispatcher {
 
     /** Builds a streaming ProcessedMessage from a SessionUpdate and extracted text. */
     private static ProcessedMessage buildStreamingMessage(SessionUpdate update, String text) {
+        return buildStreamingMessage(update, text, null);
+    }
+
+    /** As above, with a tool title (sub-agent thought chunks). */
+    private static ProcessedMessage buildStreamingMessage(SessionUpdate update, String text, String toolTitle) {
         return new ProcessedMessage.Builder()
                 .messageType(MessageType.valueOf(update.type()))
                 .text(text)
                 .messageId(update.messageId())
                 .kind(update.kind())
+                .toolTitle(toolTitle)
                 .rawText(text)
                 .streaming(true)
                 .build();
@@ -619,8 +600,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             m = ToolDataExtractor.classify(update.update().type(), text, kind, update.update().title());
             String extractedTitle = ToolDataExtractor.extractToolTitle(defaultString(messageId), text, m, update);
             extractedTitle = SubAgentTitleResolver.resolve(extractedTitle,
-                    update.params() != null ? update.params().sessionId() : null,
-                    "Sub-Agent", extractedTitle);
+                    update.sessionId(), "Sub-Agent", extractedTitle);
             tt = data.setTitle(titleWithIntent(extractedTitle, update));
             kind = data.setKind(kind);
         }
@@ -658,7 +638,7 @@ public class StrategyRegistry implements UpdateDispatcher {
     }
 
     /** Appends ContentPart display text to a StringBuilder with a separator. */
-    private void appendParts(StringBuilder sb, List<Message.ContentPart> parts, String separator,
+    private static void appendParts(StringBuilder sb, List<Message.ContentPart> parts, String separator,
                              boolean imagesAsMarkdown) {
         if (parts == null) return;
         for (Message.ContentPart part : parts) {
@@ -761,7 +741,7 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (store == null) {
             return;
         }
-        String sessionId = update.params() != null ? update.params().sessionId() : null;
+        String sessionId = update.sessionId();
         if (isBlank(sessionId)) {
             return;
         }
@@ -785,7 +765,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             return;
         }
         JsonNode usage = update.usage();
-        String sessionId = update.params() != null ? update.params().sessionId() : null;
+        String sessionId = update.sessionId();
         if (usage == null || !usage.isObject() || isBlank(sessionId)) {
             return;
         }
@@ -828,7 +808,7 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (store == null) {
             return;
         }
-        String sessionId = update.params() != null ? update.params().sessionId() : null;
+        String sessionId = update.sessionId();
         if (isBlank(sessionId) || !firstCount(sessionId, kind, update.messageId())) {
             return;
         }
@@ -931,7 +911,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             LOG.fine("Ignoring queuedSteer without a messageId: {0}", queued);
             return;
         }
-        handler.onSteerQueued(update.params() != null ? update.params().sessionId() : null, messageId, true);
+        handler.onSteerQueued(update.sessionId(), messageId, true);
     }
 
     /**
@@ -984,8 +964,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             LOG.fine("Ignoring {0} without a compactionId, update={1}", type, update);
             return;
         }
-        String sessionKey = update.params() != null && isNotBlank(update.params().sessionId())
-                ? update.params().sessionId() : "";
+        String sessionKey = defaultString(update.sessionId());
         if (isBlank(sessionKey)) {
             // Without a session the buffers and ids would be shared by every session.
             LOG.fine("Ignoring {0} without a session id, update={1}", type, update);
@@ -1197,8 +1176,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             LOG.fine("Ignoring opencode/compaction without a status: {0}", compaction);
             return;
         }
-        String sessionKey = update.params() != null && isNotBlank(update.params().sessionId())
-                ? update.params().sessionId() : "";
+        String sessionKey = defaultString(update.sessionId());
         if (isBlank(sessionKey)) {
             LOG.fine("Ignoring opencode/compaction without a session id: {0}", compaction);
             return;

@@ -104,6 +104,7 @@ public final class PluginSettings {
     private static final Setting<String> CHAT_BACKGROUND_DARK = stringSetting(PreferenceKeys.CHAT_BACKGROUND_DARK, "");
     private static final Setting<String> CHAT_FONT_FAMILY = stringSetting(PreferenceKeys.CHAT_FONT_FAMILY, "");
     private static final Setting<String> MESSAGE_SAVE_DIRECTORY = stringSetting(PreferenceKeys.MESSAGE_SAVE_DIRECTORY, "");
+    private static final Setting<String> WIRE_LOG_PATH = stringSetting(PreferenceKeys.WIRE_LOG_PATH, "");
     private static final Setting<String> RUN_COMMAND_ALLOWLIST = stringSetting(PreferenceKeys.RUN_COMMAND_ALLOWLIST, "");
     private static final Setting<String> RUN_COMMAND_DENYLIST = stringSetting(PreferenceKeys.RUN_COMMAND_DENYLIST, "");
     private static final Setting<AcpFsPolicy> ACP_FS_POLICY = register(new Setting<>(Setting.Kind.POLICY,
@@ -292,6 +293,18 @@ public final class PluginSettings {
         String value = directory == null ? "" : directory.trim();
         if (!value.equals(MESSAGE_SAVE_DIRECTORY.get())) {
             MESSAGE_SAVE_DIRECTORY.set(value);
+        }
+    }
+
+    /** Path locating the wire log; empty falls through to the ACP_WIRE_LOG property/env. */
+    public static String getWireLogPath() {
+        return WIRE_LOG_PATH.get();
+    }
+
+    public static void setWireLogPath(String path) {
+        String value = path == null ? "" : path.trim();
+        if (!value.equals(WIRE_LOG_PATH.get())) {
+            WIRE_LOG_PATH.set(value);
         }
     }
 
