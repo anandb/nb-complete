@@ -24,12 +24,10 @@ import javax.swing.JTextField;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.openide.awt.ColorComboBox;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -136,7 +134,7 @@ final class AppearanceSettingsPanel {
         int row = 0;
 
         iconLabel = new JLabel();
-        iconLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_UserIcon"));
+        iconLabel.setText(UIUtils.msg("LBL_UserIcon"));
         iconLabel.setToolTipText(OptionsUiSupport.tooltip("TT_UserIcon"));
         appearanceForm.add(iconLabel, UIUtils.createGbc(0, row, 0.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -156,7 +154,7 @@ final class AppearanceSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 5)));
 
         iconBrowseButton = new JButton();
-        iconBrowseButton.setText(NbBundle.getMessage(UIBundle.class, "BTN_Browse"));
+        iconBrowseButton.setText(UIUtils.msg("BTN_Browse"));
         iconBrowseButton.setToolTipText(OptionsUiSupport.tooltip("TT_UserIcon"));
         iconBrowseButton.addActionListener(evt -> iconBrowseButtonActionPerformed());
         appearanceForm.add(iconBrowseButton, UIUtils.createGbc(2, row, 0.0, 0, GridBagConstraints.NONE,
@@ -172,7 +170,7 @@ final class AppearanceSettingsPanel {
         Insets boxInsets = iconPreviewBox.getInsets();
         Font titleFont = iconPreviewBox.getFont().deriveFont(Font.BOLD);
         int titleWidth = iconPreviewBox.getFontMetrics(titleFont)
-                .stringWidth(NbBundle.getMessage(UIBundle.class, "LBL_AvatarPreviewHeader")) + 12;
+                .stringWidth(UIUtils.msg("LBL_AvatarPreviewHeader")) + 12;
         iconPreviewBox.setPreferredSize(new Dimension(
                 Math.max(PREVIEW_SIZE + boxInsets.left + boxInsets.right, titleWidth),
                 PREVIEW_SIZE + boxInsets.top + boxInsets.bottom));
@@ -306,7 +304,7 @@ final class AppearanceSettingsPanel {
     private void iconBrowseButtonActionPerformed() {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileFilter(new FileNameExtensionFilter("PNG Images (*.png)", "png"));
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_SelectIcon"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_SelectIcon"));
         String currentPath = iconPathField.getText();
         if (!currentPath.isEmpty()) {
             File currentFile = new File(currentPath);
@@ -365,9 +363,9 @@ final class AppearanceSettingsPanel {
      */
     private ColorComboBox colorCombo(String tooltipKey, Color themeColor) {
         ColorComboBox combo = new ColorComboBox(new Color[]{themeColor},
-                new String[]{NbBundle.getMessage(UIBundle.class, "LBL_DefaultEntry")}, true);
-        combo.setToolTipText(UIUtils.wrapTooltip(NbBundle.getMessage(UIBundle.class, tooltipKey)
-                + "\n" + NbBundle.getMessage(UIBundle.class, "TT_ColorCombo")));
+                new String[]{UIUtils.msg("LBL_DefaultEntry")}, true);
+        combo.setToolTipText(UIUtils.wrapTooltip(UIUtils.msg(tooltipKey)
+                + "\n" + UIUtils.msg("TT_ColorCombo")));
         combo.addActionListener(evt -> onChange.run());
         combo.setPreferredSize(new Dimension(160, combo.getPreferredSize().height));
         return combo;
@@ -406,7 +404,7 @@ final class AppearanceSettingsPanel {
                 .getAvailableFontFamilyNames(Locale.ROOT);
         Arrays.sort(families);
         String[] items = new String[families.length + 1];
-        items[0] = NbBundle.getMessage(UIBundle.class, "LBL_FontInherited");
+        items[0] = UIUtils.msg("LBL_FontInherited");
         System.arraycopy(families, 0, items, 1, families.length);
         return items;
     }

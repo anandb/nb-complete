@@ -1,6 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.event.ActionEvent;
 import java.io.File;
@@ -18,10 +18,8 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.nodes.Node;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Editor context menu action: toggles the versioning system's annotations
@@ -39,7 +37,7 @@ public final class ShowAnnotationsAction extends BaseVersioningEditorAction {
      * (that dialog drops actions whose NAME is empty) and can be bound there.
      */
     public ShowAnnotationsAction() {
-        putValue(NAME, NbBundle.getMessage(UIBundle.class, "CTL_ShowAnnotationsAction"));
+        putValue(NAME, UIUtils.msg("CTL_ShowAnnotationsAction"));
     }
 
     @Override

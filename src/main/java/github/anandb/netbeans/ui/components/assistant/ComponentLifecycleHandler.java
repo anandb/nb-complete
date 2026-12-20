@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.assistant;
 
-
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.Component;
 import java.awt.KeyEventDispatcher;
@@ -24,7 +23,6 @@ import javax.swing.Timer;
 import org.netbeans.api.project.Project;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SlashCommandCallback;
 import github.anandb.netbeans.contract.ToolExecutor;
@@ -46,7 +44,6 @@ import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.ProcessService;
 import github.anandb.netbeans.ui.platform.SessionService;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -466,8 +463,8 @@ public class ComponentLifecycleHandler {
             return;
         }
         NotifyDescriptor.Confirmation confirm = new NotifyDescriptor.Confirmation(
-            NbBundle.getMessage(UIBundle.class, "MSG_ConfirmRestart"),
-            NbBundle.getMessage(UIBundle.class, "TITLE_RestartServer"),
+            UIUtils.msg("MSG_ConfirmRestart"),
+            UIUtils.msg("TITLE_RestartServer"),
             NotifyDescriptor.YES_NO_OPTION,
             NotifyDescriptor.WARNING_MESSAGE
         );
@@ -546,7 +543,7 @@ public class ComponentLifecycleHandler {
                     statusController.setStatus("STATUS_RestartFailed", msg);
                     chatPanel.stopStreaming();
                     chatPanel.addMessage(ProcessedMessage.createError(
-                        MessageType.error_response, NbBundle.getMessage(UIBundle.class, "STATUS_RestartFailed", msg), null, null
+                        MessageType.error_response, UIUtils.msg("STATUS_RestartFailed", msg), null, null
                     ));
                 }
             });

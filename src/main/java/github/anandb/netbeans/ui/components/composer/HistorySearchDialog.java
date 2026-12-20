@@ -14,7 +14,6 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
-import org.openide.util.NbBundle;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -34,7 +33,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
@@ -58,7 +56,7 @@ final class HistorySearchDialog extends JDialog {
     private JButton clearButton;
 
     private HistorySearchDialog(Frame owner, PlaceholderTextArea inputArea, MessageHistory messageHistory) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "LBL_HistorySearch"), false);
+        super(owner, UIUtils.msg("LBL_HistorySearch"), false);
         this.inputArea = inputArea;
         this.messageHistory = messageHistory;
         this.allEntries = messageHistory.getEntries(); // newest first
@@ -99,7 +97,7 @@ final class HistorySearchDialog extends JDialog {
 
         // Search field
         searchField.setFont(DIALOG_FONT);
-        searchField.putClientProperty("JTextField.placeholderText", NbBundle.getMessage(UIBundle.class, "LBL_TypeToSearchHistory"));
+        searchField.putClientProperty("JTextField.placeholderText", UIUtils.msg("LBL_TypeToSearchHistory"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filterList(); }
 
@@ -235,7 +233,7 @@ final class HistorySearchDialog extends JDialog {
     }
 
     static JButton createClearButton(boolean enabled, Runnable onClear) {
-        String tip = NbBundle.getMessage(UIBundle.class, "HINT_ClearInputHistory");
+        String tip = UIUtils.msg("HINT_ClearInputHistory");
         JButton button = UIUtils.createToolbarButton("stash_drop.svg", 16, tip, e -> onClear.run());
         button.setBorder(new EmptyBorder(2, 4, 2, 2));
         button.setEnabled(enabled);
@@ -247,7 +245,7 @@ final class HistorySearchDialog extends JDialog {
         footer.setOpaque(false);
         footer.setBorder(new EmptyBorder(4, 0, 0, 0));
 
-        JLabel hint = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_HistorySearchHint"));
+        JLabel hint = new JLabel(UIUtils.msg("LBL_HistorySearchHint"));
         hint.setFont(hint.getFont().deriveFont(Font.ITALIC,
                 hint.getFont().getSize() - 1f));
         hint.setForeground(hint.getForeground().brighter());
@@ -263,8 +261,8 @@ final class HistorySearchDialog extends JDialog {
         }
         int choice = JOptionPane.showConfirmDialog(
                 this,
-                NbBundle.getMessage(UIBundle.class, "MSG_ConfirmClearInputHistory"),
-                NbBundle.getMessage(UIBundle.class, "TITLE_ClearInputHistory"),
+                UIUtils.msg("MSG_ConfirmClearInputHistory"),
+                UIUtils.msg("TITLE_ClearInputHistory"),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {

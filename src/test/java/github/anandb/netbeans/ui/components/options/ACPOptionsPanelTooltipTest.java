@@ -1,7 +1,5 @@
 package github.anandb.netbeans.ui.components.options;
 
-
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -16,8 +14,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
 import github.anandb.netbeans.ui.common.UIUtils;
 
@@ -85,7 +81,7 @@ class ACPOptionsPanelTooltipTest {
 
     @Test
     void scopeLegendExplainsEveryMarker() {
-        String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
+        String legend = UIUtils.msg("SCOPE_Legend");
 
         assertTrue(legend.contains("\u00b9"), legend);
         assertTrue(legend.contains("\u00b2"), legend);
@@ -93,7 +89,7 @@ class ACPOptionsPanelTooltipTest {
     }
 
     private static void assertMarker(String key, char glyph) {
-        String marker = NbBundle.getMessage(UIBundle.class, key);
+        String marker = UIUtils.msg(key);
         assertEquals(" " + glyph, marker);
         assertTrue(marker.length() <= 2, "marker must stay a single glyph, was: " + marker);
     }
@@ -104,9 +100,9 @@ class ACPOptionsPanelTooltipTest {
 
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         JCheckBox mcp = panel.generalSettingsPanel().mcpServerCheckbox();
-        String legend = NbBundle.getMessage(UIBundle.class, "SCOPE_Legend");
+        String legend = UIUtils.msg("SCOPE_Legend");
 
-        assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_EnableMcpServers") + " \u00b9",
+        assertEquals(UIUtils.msg("LBL_EnableMcpServers") + " \u00b9",
                 mcp.getText());
         JLabel info = findByAccessibleName(panel, legend);
         assertNotNull(info, "the marker legend must sit behind an info icon tooltip");

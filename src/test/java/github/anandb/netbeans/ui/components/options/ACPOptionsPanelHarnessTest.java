@@ -1,6 +1,6 @@
 package github.anandb.netbeans.ui.components.options;
 
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,13 +17,11 @@ import javax.swing.JComboBox;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Guards the harness selector's prepopulation and store rules: a stored id the path
@@ -70,7 +68,7 @@ class ACPOptionsPanelHarnessTest {
 
         HarnessSelection.Selection selection = selectedChoice(panel);
         assertTrue(selection.auto());
-        assertEquals(NbBundle.getMessage(UIBundle.class, "HLP_HarnessDetected"), hintText(panel));
+        assertEquals(UIUtils.msg("HLP_HarnessDetected"), hintText(panel));
 
         panel.store();
         assertEquals("copilot", prefs.get(PreferenceKeys.ACP_HARNESS_ID, null));
@@ -86,7 +84,7 @@ class ACPOptionsPanelHarnessTest {
         HarnessSelection.Selection selection = selectedChoice(panel);
         assertFalse(selection.auto());
         assertEquals("goose", selection.harness().id());
-        assertEquals(NbBundle.getMessage(UIBundle.class, "HLP_HarnessManual"), hintText(panel));
+        assertEquals(UIUtils.msg("HLP_HarnessManual"), hintText(panel));
 
         panel.store();
         assertEquals("goose", prefs.get(PreferenceKeys.ACP_HARNESS_ID, null));
@@ -116,7 +114,7 @@ class ACPOptionsPanelHarnessTest {
         ACPOptionsPanel panel = loadPanel();
 
         assertTrue(selectedChoice(panel).auto());
-        assertEquals(NbBundle.getMessage(UIBundle.class, "HLP_HarnessContainer"), hintText(panel));
+        assertEquals(UIUtils.msg("HLP_HarnessContainer"), hintText(panel));
     }
 
     private void seed(String path, String harnessId, String args) {

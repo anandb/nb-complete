@@ -31,12 +31,9 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.border.EmptyBorder;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.pattern.BannerPattern;
 import github.anandb.netbeans.pattern.ContextBlockPattern;
 import github.anandb.netbeans.pattern.ExtensionsBlockPattern;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.RoundedPanel;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.common.WrapLayout;
@@ -284,7 +281,7 @@ public class StartupInfoBubble extends JPanel {
         if (promptSent) {
             gap(8);
             card.add(statusRow(filledDot(grant(theme)),
-                    NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.PromptSent"), theme));
+                    UIUtils.msg("StartupInfoBubble.PromptSent"), theme));
         }
         card.revalidate();
         card.repaint();
@@ -293,8 +290,8 @@ public class StartupInfoBubble extends JPanel {
 
     private void addHeader(ColorTheme theme) {
         String title = switch (phase) {
-            case STARTING -> NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Starting");
-            case READY -> NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Ready");
+            case STARTING -> UIUtils.msg("StartupInfoBubble.Starting");
+            case READY -> UIUtils.msg("StartupInfoBubble.Ready");
             case NONE -> bannerLabel;
         };
         if (title == null) {
@@ -354,7 +351,7 @@ public class StartupInfoBubble extends JPanel {
 
     private static void addIfPresent(List<String[]> rows, String labelKey, String value) {
         if (!isBlank(value)) {
-            rows.add(new String[] {NbBundle.getMessage(UIBundle.class, labelKey), value});
+            rows.add(new String[] {UIUtils.msg(labelKey), value});
         }
     }
 
@@ -385,7 +382,7 @@ public class StartupInfoBubble extends JPanel {
             return;
         }
         gap(8);
-        JLabel heading = label(NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Context"),
+        JLabel heading = label(UIUtils.msg("StartupInfoBubble.Context"),
                 small(), theme.secondary2());
         heading.setIcon(contextIcon(orElse(theme.secondary2(), muted(theme))));
         heading.setIconTextGap(5);
@@ -400,7 +397,7 @@ public class StartupInfoBubble extends JPanel {
             return;
         }
         gap(8);
-        JLabel heading = label(NbBundle.getMessage(UIBundle.class, "StartupInfoBubble.Extensions"),
+        JLabel heading = label(UIUtils.msg("StartupInfoBubble.Extensions"),
                 small(), theme.secondary2());
         heading.setIcon(extensionsIcon(orElse(theme.secondary2(), muted(theme))));
         heading.setIconTextGap(5);

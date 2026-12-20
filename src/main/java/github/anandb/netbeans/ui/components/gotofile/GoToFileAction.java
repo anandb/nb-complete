@@ -8,12 +8,10 @@ import javax.swing.AbstractAction;
 import javax.swing.Icon;
 
 import org.openide.awt.ActionID;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.FeatureToolbarButton;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -39,8 +37,8 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
     private static final int MENU_ICON_SIZE = 16;
 
     public GoToFileAction() {
-        putValue(NAME, NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction"));
-        putValue(SHORT_DESCRIPTION, NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip"));
+        putValue(NAME, UIUtils.msg("CTL_GoToFileAction"));
+        putValue(SHORT_DESCRIPTION, UIUtils.msg("CTL_GoToFileAction_Tip"));
         putValue(SMALL_ICON, ThemeManager.getIcon(ICON_FILE, MENU_ICON_SIZE));
     }
 
@@ -71,7 +69,7 @@ public class GoToFileAction extends AbstractAction implements Presenter.Toolbar 
             this.action = action;
             Icon enabledIcon = ThemeManager.getIcon(ICON_FILE, PluginSettings.getToolbarIconSize());
             setIcon(enabledIcon);
-            String tip = NbBundle.getMessage(UIBundle.class, "CTL_GoToFileAction_Tip");
+            String tip = UIUtils.msg("CTL_GoToFileAction_Tip");
             setToolTipText(tip);
             UIUtils.setAccessible(this, action.getValue(NAME).toString(), tip);
             refreshState();

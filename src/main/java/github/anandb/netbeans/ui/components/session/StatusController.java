@@ -11,8 +11,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
@@ -114,7 +112,7 @@ public class StatusController {
         this.thinkingTimer = new Timer(500, e -> animateThinkingTick());
         this.statusResetTimer = new Timer(STATUS_RESET_MS, e -> {
             if (statusLabel != null) {
-                show(NbBundle.getMessage(UIBundle.class, "STATUS_Ready"));
+                show(UIUtils.msg("STATUS_Ready"));
             }
         });
         this.statusResetTimer.setRepeats(false);
@@ -157,7 +155,7 @@ public class StatusController {
     // -- Status text --
 
     public void setStatus(String key, Object... args) {
-        show(NbBundle.getMessage(UIBundle.class, key, args));
+        show(UIUtils.msg(key, args));
     }
 
     public void setStatusText(String text) {
@@ -354,7 +352,7 @@ public class StatusController {
             if (statusLabel != null
                     && statusLabel.getText() != null
                     && statusLabel.getText().startsWith(
-                            NbBundle.getMessage(UIBundle.class, "STATUS_Stalled"))) {
+                            UIUtils.msg("STATUS_Stalled"))) {
                 LOG.info("Clearing Stalled Status during arm");
                 setStatus("STATUS_Thinking");
             }

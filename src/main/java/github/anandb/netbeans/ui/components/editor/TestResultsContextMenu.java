@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -27,8 +28,6 @@ import org.openide.windows.TopComponent;
 
 import github.anandb.netbeans.pattern.HtmlStripPatterns;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.UIBundle;
-import org.openide.util.NbBundle;
 
 /**
  * Adds a right-click context menu to the Test Results window
@@ -214,7 +213,7 @@ public class TestResultsContextMenu implements Runnable, PropertyChangeListener,
             TreePopupSupport.showPopup(e, tree, TestResultsContextMenu::extractSubtreeText, menu -> {
                 if (outputPane != null) {
                     AbstractAction sendOutput = new AbstractAction(
-                            NbBundle.getMessage(UIBundle.class, "CTL_SendFullOutput")) {
+                            UIUtils.msg("CTL_SendFullOutput")) {
                         @Override public void actionPerformed(ActionEvent ev) {
                             // Read at action time so the output isn't a stale snapshot.
                             String fullOutput = stripHtml(outputPane.getText());

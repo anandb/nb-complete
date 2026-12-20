@@ -25,12 +25,10 @@ import javax.swing.SpinnerNumberModel;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.editor.settings.SimpleValueNames;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.util.prefs.Preferences;
@@ -100,7 +98,7 @@ final class GeneralSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
         JLabel lineHeightLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_LineHeightCorrection"),
+                UIUtils.msg("LBL_LineHeightCorrection"),
                 OptionsUiSupport.tooltip("TT_LineHeightCorrection"));
         systemPanel.add(lineHeightLabel, UIUtils.createGbc(2, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
@@ -114,7 +112,7 @@ final class GeneralSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
         JLabel fsLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_FsLabel"), OptionsUiSupport.tooltip("TT_FsNote"));
+                UIUtils.msg("LBL_FsLabel"), OptionsUiSupport.tooltip("TT_FsNote"));
         systemPanel.add(fsLabel, UIUtils.createGbc(2, 2, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 15, 5, 5)));
 
@@ -137,7 +135,7 @@ final class GeneralSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 0, 12)));
 
         runCommandPolicyButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_RunCommandPolicy"));
+                UIUtils.msg("LBL_RunCommandPolicy"));
         runCommandPolicyButton.setToolTipText(OptionsUiSupport.tooltip("TT_RunCommandPolicy"));
         runCommandPolicyButton.addActionListener(evt -> editRunCommandPolicy());
         systemPanel.add(runCommandPolicyButton, UIUtils.createGbc(3, 3, 0.0, 0, GridBagConstraints.NONE,
@@ -167,7 +165,7 @@ final class GeneralSettingsPanel {
         developerPanel.setLayout(new GridBagLayout());
 
         JLabel wireLogLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_WireLogPath"),
+                UIUtils.msg("LBL_WireLogPath"),
                 OptionsUiSupport.tooltip("TT_WireLogPath"));
         developerPanel.add(wireLogLabel, UIUtils.createGbc(0, 0, 0.0, 0, GridBagConstraints.NONE,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -185,7 +183,7 @@ final class GeneralSettingsPanel {
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
 
         JButton wireLogBrowseButton = new JButton();
-        wireLogBrowseButton.setText(NbBundle.getMessage(UIBundle.class, "BTN_Browse"));
+        wireLogBrowseButton.setText(UIUtils.msg("BTN_Browse"));
         wireLogBrowseButton.setToolTipText(OptionsUiSupport.tooltip("TT_WireLogPath"));
         wireLogBrowseButton.addActionListener(evt -> wireLogBrowseButtonActionPerformed());
         developerPanel.add(wireLogBrowseButton, UIUtils.createGbc(2, 0, 0.0, 0,
@@ -196,7 +194,7 @@ final class GeneralSettingsPanel {
     private void wireLogBrowseButtonActionPerformed() {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle(NbBundle.getMessage(UIBundle.class, "TITLE_SelectWireLogDirectory"));
+        chooser.setDialogTitle(UIUtils.msg("TITLE_SelectWireLogDirectory"));
         String currentPath = wireLogPathField.getText().trim();
         if (!currentPath.isEmpty()) {
             File currentDir = new File(currentPath);
@@ -221,7 +219,7 @@ final class GeneralSettingsPanel {
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 12)));
 
         autoBackupChangesCheckbox = UIUtils.createCheckBox(
-                NbBundle.getMessage(UIBundle.class, "LBL_AutoBackupChanges"),
+                UIUtils.msg("LBL_AutoBackupChanges"),
                 OptionsUiSupport.tooltip("TT_AutoBackupChanges"), onChange);
         experimentalPanel.add(autoBackupChangesCheckbox, UIUtils.createGbc(0, 1, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 12)));
@@ -284,7 +282,7 @@ final class GeneralSettingsPanel {
             case READ_ANY_WRITE_PROJECT -> "LBL_FsReadExternalShort";
             case READ_ONLY -> "LBL_FsReadOnlyShort";
         };
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 
     /** Explains the selected policy in the combo's tooltip. */
@@ -312,7 +310,7 @@ final class GeneralSettingsPanel {
 
     /** Summarises the current run_command policy in the button tooltip. */
     private void updateRunCommandTooltip() {
-        String summary = NbBundle.getMessage(UIBundle.class, "TT_RunCommandPolicy")
+        String summary = UIUtils.msg("TT_RunCommandPolicy")
                 + "\nAllowed: " + (runCommandAllowlist.isBlank() ? "(any)" : runCommandAllowlist)
                 + "\nDenied: " + (runCommandDenylist.isBlank() ? "(none)" : runCommandDenylist);
         runCommandPolicyButton.setToolTipText(UIUtils.wrapTooltip(summary));

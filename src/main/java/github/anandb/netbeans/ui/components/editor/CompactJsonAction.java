@@ -12,7 +12,6 @@ import org.netbeans.api.editor.EditorRegistry;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.awt.ActionRegistration;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.Presenter;
 import javax.swing.JMenuItem;
 import javax.swing.AbstractAction;
@@ -20,7 +19,6 @@ import javax.swing.AbstractAction;
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import org.openide.awt.StatusDisplayer;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 @ActionID(category = "Edit", id = "github.anandb.netbeans.ui.CompactJsonAction")
@@ -73,8 +71,7 @@ public class CompactJsonAction extends AbstractAction implements Presenter.Popup
             doc.remove(start, end - start);
             doc.insertString(start, compacted, null);
         } catch (Exception ex) {
-            StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(UIBundle.class,
-                    "ERR_InvalidJson", ExceptionUtils.getMessage(ex)));
+            StatusDisplayer.getDefault().setStatusText(UIUtils.msg("ERR_InvalidJson", ExceptionUtils.getMessage(ex)));
         }
     }
 }

@@ -1,10 +1,5 @@
 package github.anandb.netbeans.ui.components.permission;
 
-
-
-
-
-
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -32,8 +27,6 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.WobbleAnimator;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.components.assistant.AssistantTopComponent;
@@ -233,7 +226,7 @@ public final class PermissionRequestPanel extends JPanel {
         String prompt = request.message();
         if (prompt == null || prompt.isBlank()) {
             prompt = request.schema() != null && request.schema().title() != null
-                    ? request.schema().title() : NbBundle.getMessage(UIBundle.class, "MSG_ElicitationRequested");
+                    ? request.schema().title() : UIUtils.msg("MSG_ElicitationRequested");
         }
         promptView.setPrompt(prompt);
 
@@ -280,10 +273,10 @@ public final class PermissionRequestPanel extends JPanel {
             future.complete(outcome);
         }
         if (outcome.action() == Action.ACCEPT) {
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_ElicitationAnswered", summary),
+            fireResult(UIUtils.msg("MSG_ElicitationAnswered", summary),
                     true, null);
         } else if (outcome.action() == Action.DECLINE) {
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_ElicitationDeclined"), false, null);
+            fireResult(UIUtils.msg("MSG_ElicitationDeclined"), false, null);
         }
         elicitationRequest = null;
     }
@@ -342,7 +335,7 @@ public final class PermissionRequestPanel extends JPanel {
         if (requestActive && pendingResponse != null && !pendingResponse.isDone()) {
             pendingResponse.complete("reject");
             slideClose();
-            fireResult(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
+            fireResult(UIUtils.msg("MSG_PermissionDenied"), false, "reject");
         }
     }
 
@@ -422,7 +415,7 @@ public final class PermissionRequestPanel extends JPanel {
         promptView.setPrompt(prompt);
 
         buttonPanel.removeAll();
-        JButton continueBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Continue"));
+        JButton continueBtn = new JButton(UIUtils.msg("BTN_Continue"));
         continueBtn.setFocusPainted(false);
         continueBtn.addActionListener(e -> {
             pendingResponse.complete("continue");

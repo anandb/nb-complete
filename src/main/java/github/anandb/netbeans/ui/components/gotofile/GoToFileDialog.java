@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.gotofile;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -46,13 +47,11 @@ import javax.swing.event.DocumentListener;
 import org.openide.cookies.OpenCookie;
 import org.openide.filesystems.FileObject;
 import org.openide.loaders.DataObject;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.FileCacheQuery;
 import github.anandb.netbeans.pattern.FileNameMatcher;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 /**
@@ -103,12 +102,12 @@ public class GoToFileDialog extends JDialog {
 
     /** Picker mode: one or more files are handed to {@code selectionConsumer}. */
     public GoToFileDialog(Window owner, Consumer<List<FileObject>> selectionConsumer) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "LBL_GoToFile"), ModalityType.MODELESS);
+        super(owner, UIUtils.msg("LBL_GoToFile"), ModalityType.MODELESS);
         this.selectionConsumer = selectionConsumer;
         if (selectionConsumer != null) {
-            setTitle(NbBundle.getMessage(UIBundle.class, "LBL_SelectProjectFiles"));
+            setTitle(UIUtils.msg("LBL_SelectProjectFiles"));
         }
-        setTitle(getTitle() + " " + NbBundle.getMessage(UIBundle.class, "LBL_EscCloseHint"));
+        setTitle(getTitle() + " " + UIUtils.msg("LBL_EscCloseHint"));
         FileCacheQuery cache = PlatformBridge.serviceSafe(FileCacheQuery.class);
         this.allFiles = new ArrayList<>(cache.getAllFiles());
         this.indexingComplete = cache.isReady();
@@ -121,7 +120,7 @@ public class GoToFileDialog extends JDialog {
         // --- Search field ---
         searchField = new JTextField();
         searchField.setFont(ThemeManager.getMonospaceFont());
-        searchField.putClientProperty("JTextField.placeholderText", NbBundle.getMessage(UIBundle.class, "LBL_SearchHint"));
+        searchField.putClientProperty("JTextField.placeholderText", UIUtils.msg("LBL_SearchHint"));
         searchField.addKeyListener(new ArrowKeyHandler());
         searchField.getDocument().addDocumentListener(new SearchUpdater());
 
@@ -241,18 +240,18 @@ public class GoToFileDialog extends JDialog {
     static String formatSearchMetrics(int hits, long elapsedNanos) {
         String millis = String.format(Locale.ROOT, "%.1f", elapsedNanos / 1_000_000.0);
         if (hits == 1) {
-            return NbBundle.getMessage(UIBundle.class, "LBL_SearchMetricsOne", millis);
+            return UIUtils.msg("LBL_SearchMetricsOne", millis);
         }
-        return NbBundle.getMessage(UIBundle.class, "LBL_SearchMetrics", hits, millis);
+        return UIUtils.msg("LBL_SearchMetrics", hits, millis);
     }
 
     private void updateStatusLabel(String query) {
         List<FileCacheQuery.CachedFile> files = allFiles;
         metricsLabel.setText("");
         if (!indexingComplete) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_Indexing", files.size()));
+            statusLabel.setText(UIUtils.msg("LBL_Indexing", files.size()));
         } else if (query == null || query.trim().isEmpty()) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_FilesFound", files.size()));
+            statusLabel.setText(UIUtils.msg("LBL_FilesFound", files.size()));
         }
     }
 
@@ -279,7 +278,7 @@ public class GoToFileDialog extends JDialog {
         // glob short enough to get here was malformed. Say so: showing the index size here
         // read as a result count and made it look as if the list had been searched.
         if (!result.usable()) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_SearchTooShort",
+            statusLabel.setText(UIUtils.msg("LBL_SearchTooShort",
                     FileNameMatcher.MIN_PLAIN_LENGTH));
             metricsLabel.setText("");
             LOG.fine("Jump-to-file search skipped for ''{0}'': plain query shorter than {1} "
@@ -297,11 +296,11 @@ public class GoToFileDialog extends JDialog {
         metricsLabel.setText(indexingComplete
                 ? formatSearchMetrics(count, result.elapsedNanos()) : "");
         if (count == 0) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_NoMatch"));
+            statusLabel.setText(UIUtils.msg("LBL_NoMatch"));
         } else if (!indexingComplete) {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_Indexing", result.indexedCount()));
+            statusLabel.setText(UIUtils.msg("LBL_Indexing", result.indexedCount()));
         } else {
-            statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_FilesFound", count));
+            statusLabel.setText(UIUtils.msg("LBL_FilesFound", count));
         }
         LOG.fine("Jump-to-file search for ''{0}'': {1} result(s) from {2} indexed file(s) in {3} ms",
                 result.query(), count, result.indexedCount(),
@@ -366,7 +365,7 @@ public class GoToFileDialog extends JDialog {
         }
         resultList.clearSelection();
         selectionConsumer.accept(files);
-        statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PickerAttached", files.size()));
+        statusLabel.setText(UIUtils.msg("LBL_PickerAttached", files.size()));
         metricsLabel.setText("");
         // Everything displayed has been picked (and there was something to pick):
         // start a fresh query. Zero results never clear the typed query.
@@ -427,7 +426,7 @@ public class GoToFileDialog extends JDialog {
                         FileItem clicked = resultList.getModel().getElementAt(index);
                         resultList.clearSelection();
                         selectionConsumer.accept(List.of(clicked.fileObject()));
-                        statusLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PickerAttached", 1));
+                        statusLabel.setText(UIUtils.msg("LBL_PickerAttached", 1));
                         metricsLabel.setText("");
                         if (listModel.size() == 1) {
                             searchField.setText("");

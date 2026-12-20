@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import javax.swing.SwingUtilities;
 import org.netbeans.api.project.FileOwnerQuery;
@@ -9,10 +10,8 @@ import org.openide.awt.ActionReferences;
 import org.openide.awt.ActionRegistration;
 import org.openide.filesystems.FileObject;
 import org.openide.util.HelpCtx;
-import org.openide.util.NbBundle;
 import org.openide.util.actions.NodeAction;
 import org.openide.nodes.Node;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -64,7 +63,7 @@ public final class SendToAssistantFileAction extends NodeAction {
 
     @Override
     public String getName() {
-        return NbBundle.getMessage(UIBundle.class, "CTL_SendToAssistantAction");
+        return UIUtils.msg("CTL_SendToAssistantAction");
     }
 
     @Override

@@ -27,13 +27,11 @@ import javax.swing.Timer;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 
-import org.openide.util.NbBundle;
 import org.apache.commons.lang3.StringUtils;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.AssistantMessageSaver;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.pattern.ToolPrefixPattern;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -127,14 +125,14 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
             BorderFactory.createEmptyBorder(5, 4, 5, 10)
         ));
         UIUtils.setAccessible(header,
-                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeader"),
-                NbBundle.getMessage(UIBundle.class, "ACR_CollapsibleHeaderDesc"));
+                UIUtils.msg("ACR_CollapsibleHeader"),
+                UIUtils.msg("ACR_CollapsibleHeaderDesc"));
 
         headerLabel = new JLabel("");
         headerLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         UIUtils.setAccessible(headerLabel,
-                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitle"),
-                NbBundle.getMessage(UIBundle.class, "ACR_PaneTitleDesc"));
+                UIUtils.msg("ACR_PaneTitle"),
+                UIUtils.msg("ACR_PaneTitleDesc"));
 
         // BorderLayout, not FlowLayout: FlowLayout wraps the parameter onto a second row when it
         // does not fit, and this panel keeps one row's height, so that row painted as a clipped
@@ -193,7 +191,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         header.addMouseListener(toggleListener);
 
         // Copy button — visible only on header hover
-        String hint = NbBundle.getMessage(UIBundle.class, "HINT_CopyContent");
+        String hint = UIUtils.msg("HINT_CopyContent");
         copyButton = UIUtils.createToolbarButton("copy.svg", 20, hint, e -> copyContentToClipboard());
         copyButton.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
         copyButton.setForeground(theme.foreground());
@@ -255,10 +253,10 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         groupToggleBtn.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
         UIUtils.flattenButton(groupToggleBtn);
         groupToggleBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        groupToggleBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
+        groupToggleBtn.setToolTipText(UIUtils.msg("HINT_CollapseExpandAll"));
         UIUtils.setAccessible(groupToggleBtn,
-                NbBundle.getMessage(UIBundle.class, "ACR_CollapseExpandAll"),
-                NbBundle.getMessage(UIBundle.class, "HINT_CollapseExpandAll"));
+                UIUtils.msg("ACR_CollapseExpandAll"),
+                UIUtils.msg("HINT_CollapseExpandAll"));
         groupToggleBtn.setVisible(false);
         groupToggleBtn.addActionListener(e -> {
             AccordionGroup g = getAccordionGroup();
@@ -562,7 +560,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         saveButton.setEnabled(configured);
         String hint = configured
                 ? AssistantMessageSaver.saveTooltip(directory)
-                : NbBundle.getMessage(UIBundle.class, "HINT_SaveDirectoryNotConfigured");
+                : UIUtils.msg("HINT_SaveDirectoryNotConfigured");
         UIUtils.setToolTip(saveButton, hint);
     }
 
@@ -586,8 +584,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         }
         CompletableFuture<Path> write = AssistantMessageSaver.saveAsync(content, dir, "activity");
         write.thenAccept(file -> SwingUtilities.invokeLater(() -> {
-            saveButton.setToolTipText(NbBundle.getMessage(UIBundle.class,
-                    "HINT_SavedAssistantMessage", file.getFileName().toString()));
+            saveButton.setToolTipText(UIUtils.msg("HINT_SavedAssistantMessage", file.getFileName().toString()));
             flashSaveIcon(true);
         })).exceptionally(ex -> {
             LOG.warn("Failed to save pane content to {0}", dir, ex);

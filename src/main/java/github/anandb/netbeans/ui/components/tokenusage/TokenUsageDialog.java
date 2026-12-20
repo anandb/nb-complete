@@ -53,7 +53,6 @@ import javax.swing.text.View;
 import javax.swing.text.html.HTML;
 import javax.swing.text.html.HTMLDocument;
 
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.netbeans.api.project.Project;
 
@@ -77,7 +76,6 @@ import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Token and cost panel. Renders the OVERVIEW and COST &amp; TOKENS blocks from
@@ -136,7 +134,7 @@ public class TokenUsageDialog extends JDialog {
     private static TokenUsageDialog openDialog;
 
     public TokenUsageDialog(Frame owner) {
-        super(owner, NbBundle.getMessage(UIBundle.class, "LBL_TokenStats"), false);
+        super(owner, UIUtils.msg("LBL_TokenStats"), false);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setPreferredSize(new Dimension(DEFAULT_WIDTH, 460));
         setResizable(true);
@@ -147,7 +145,7 @@ public class TokenUsageDialog extends JDialog {
         content.setBackground(theme.background());
 
         // --- Title ---
-        JLabel titleLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_TokenStats"));
+        JLabel titleLabel = new JLabel(UIUtils.msg("LBL_TokenStats"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 16f));
         titleLabel.setBorder(new EmptyBorder(0, 0, 8, 0));
         content.add(titleLabel, BorderLayout.NORTH);
@@ -165,7 +163,7 @@ public class TokenUsageDialog extends JDialog {
         daysSpinner.setPreferredSize(new Dimension(80, 28));
         daysSpinner.setMaximumSize(new Dimension(80, 28));
 
-        JLabel daysLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_Days"));
+        JLabel daysLabel = new JLabel(UIUtils.msg("LBL_Days"));
         daysLabel.setLabelFor(daysSpinner);
         formPanel.add(daysLabel,  new GridBagConstraints(0, 0, 1, 1, 0, 0, GridBagConstraints.WEST, GridBagConstraints.NONE, ins, 0, 0));
         formPanel.add(daysSpinner, new GridBagConstraints(1, 0, 1, 1, 0, 0, GridBagConstraints.WEST, GridBagConstraints.NONE, ins, 0, 0));
@@ -175,28 +173,28 @@ public class TokenUsageDialog extends JDialog {
         // Revert to "All" if "Current Project" is somehow selected when unavailable
         projectCombo.addItemListener(e -> {
             if (e.getStateChange() == ItemEvent.SELECTED
-                    && NbBundle.getMessage(UIBundle.class, "LBL_CurrentProject").equals(e.getItem()) && !isCurrentProjectAvailable()) {
-                projectCombo.setSelectedItem(NbBundle.getMessage(UIBundle.class, "LBL_AllProjects"));
+                    && UIUtils.msg("LBL_CurrentProject").equals(e.getItem()) && !isCurrentProjectAvailable()) {
+                projectCombo.setSelectedItem(UIUtils.msg("LBL_AllProjects"));
             }
         });
         // Default to "All" when "Current Project" is unavailable
         if (!isCurrentProjectAvailable()) {
-            projectCombo.setSelectedItem(NbBundle.getMessage(UIBundle.class, "LBL_AllProjects"));
+            projectCombo.setSelectedItem(UIUtils.msg("LBL_AllProjects"));
         }
 
-        JLabel projectLabel = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_Project"));
+        JLabel projectLabel = new JLabel(UIUtils.msg("LBL_Project"));
         projectLabel.setLabelFor(projectCombo);
         formPanel.add(projectLabel, new GridBagConstraints(2, 0, 1, 1, 0, 0, GridBagConstraints.WEST, GridBagConstraints.NONE, ins, 0, 0));
         formPanel.add(projectCombo, new GridBagConstraints(3, 0, 1, 1, 1.0, 0, GridBagConstraints.WEST, GridBagConstraints.HORIZONTAL, ins, 0, 0));
 
         // Refresh button (fixed, rightmost)
-        refreshBtn = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_Refresh"));
+        refreshBtn = new JButton(UIUtils.msg("LBL_Refresh"));
         refreshBtn.addActionListener(this::onRefresh);
         formPanel.add(refreshBtn, new GridBagConstraints(4, 0, 1, 1, 0, 0, GridBagConstraints.EAST, GridBagConstraints.NONE, ins, 0, 0));
 
         // Reset button: clears the captured rows behind every figure above.
-        resetBtn = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_ResetStats"));
-        resetBtn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_ResetStats"));
+        resetBtn = new JButton(UIUtils.msg("LBL_ResetStats"));
+        resetBtn.setToolTipText(UIUtils.msg("HINT_ResetStats"));
         resetBtn.addActionListener(e -> onReset());
         formPanel.add(resetBtn, new GridBagConstraints(5, 0, 1, 1, 0, 0, GridBagConstraints.EAST,
                 GridBagConstraints.NONE, ins, 0, 0));
@@ -253,7 +251,7 @@ public class TokenUsageDialog extends JDialog {
         // --- Close button (centered) ---
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         btnPanel.setOpaque(false);
-        JButton closeBtn = new JButton(NbBundle.getMessage(UIBundle.class, "LBL_Close"));
+        JButton closeBtn = new JButton(UIUtils.msg("LBL_Close"));
         closeBtn.addActionListener(e -> dispose());
         btnPanel.add(closeBtn);
 
@@ -289,10 +287,10 @@ public class TokenUsageDialog extends JDialog {
      * keeps its natural width wide enough for either label without pinning the height.
      */
     static JComboBox<String> createProjectCombo() {
-        String currentProject = NbBundle.getMessage(UIBundle.class, "LBL_CurrentProject");
+        String currentProject = UIUtils.msg("LBL_CurrentProject");
         JComboBox<String> combo = new JComboBox<>(new String[]{
             currentProject,
-            NbBundle.getMessage(UIBundle.class, "LBL_AllProjects")});
+            UIUtils.msg("LBL_AllProjects")});
         combo.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
             @Override
@@ -345,11 +343,11 @@ public class TokenUsageDialog extends JDialog {
             return;
         }
         int days = (int) daysSpinner.getValue();
-        boolean currentProject = NbBundle.getMessage(UIBundle.class, "LBL_CurrentProject")
+        boolean currentProject = UIUtils.msg("LBL_CurrentProject")
                 .equals(projectCombo.getSelectedItem());
         refreshBtn.setEnabled(false);
         ColorTheme currentTheme = ThemeManager.getCurrentTheme();
-        setSummaryHtml(buildPlaceholderHtml(currentTheme, NbBundle.getMessage(UIBundle.class, "LBL_FetchingStats")));
+        setSummaryHtml(buildPlaceholderHtml(currentTheme, UIUtils.msg("LBL_FetchingStats")));
 
         STATS_RP.post(() -> {
             try {
@@ -394,7 +392,7 @@ public class TokenUsageDialog extends JDialog {
                 LOG.log(Level.WARNING, "Failed to read local token usage stats", ex);
                 SwingUtilities.invokeLater(() -> {
                     setSummaryHtml(buildPlaceholderHtml(currentTheme,
-                            NbBundle.getMessage(UIBundle.class, "ERR_StatsError",
+                            UIUtils.msg("ERR_StatsError",
                                     ExceptionUtils.getMessage(ex))));
                     SwingUtilities.invokeLater(() -> scrollPane.getVerticalScrollBar().setValue(0));
                 });
@@ -418,8 +416,8 @@ public class TokenUsageDialog extends JDialog {
             return;
         }
         int choice = JOptionPane.showConfirmDialog(this,
-                NbBundle.getMessage(UIBundle.class, "MSG_ResetStatsConfirm"),
-                NbBundle.getMessage(UIBundle.class, "LBL_ResetStatsTitle"),
+                UIUtils.msg("MSG_ResetStatsConfirm"),
+                UIUtils.msg("LBL_ResetStatsTitle"),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (choice != JOptionPane.YES_OPTION) {
@@ -430,7 +428,7 @@ public class TokenUsageDialog extends JDialog {
         if (store == null) {
             running.set(false);
             setSummaryHtml(buildPlaceholderHtml(ThemeManager.getCurrentTheme(),
-                    NbBundle.getMessage(UIBundle.class, "ERR_ResetStatsFailed")));
+                    UIUtils.msg("ERR_ResetStatsFailed")));
             return;
         }
         resetBtn.setEnabled(false);
@@ -449,7 +447,7 @@ public class TokenUsageDialog extends JDialog {
                 running.set(false);
                 if (!ok) {
                     setSummaryHtml(buildPlaceholderHtml(ThemeManager.getCurrentTheme(),
-                            NbBundle.getMessage(UIBundle.class, "ERR_ResetStatsFailed")));
+                            UIUtils.msg("ERR_ResetStatsFailed")));
                     return;
                 }
                 onRefresh(null);
@@ -680,7 +678,7 @@ public class TokenUsageDialog extends JDialog {
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[]{"LBL_ContextModel", model});
         rows.add(new String[]{"LBL_ContextUsed", report.providerManagesContext()
-                ? NbBundle.getMessage(UIBundle.class, "LBL_ContextManaged")
+                ? UIUtils.msg("LBL_ContextManaged")
                 : UsageStatsFormat.thousands(report.totalTokens()) + " / "
                         + UsageStatsFormat.thousands(report.contextLimit())
                         + " (" + report.usedPercent() + "%)"});
@@ -704,7 +702,7 @@ public class TokenUsageDialog extends JDialog {
     private static void appendSegmentsTable(StringBuilder sb, ContextReport report,
                                             String headerBg, String altBg) {
         sb.append("<table><tr><th colspan='2'>")
-          .append(XmlUtils.escapeHtml(NbBundle.getMessage(UIBundle.class, "LBL_ContextSegments")))
+          .append(XmlUtils.escapeHtml(UIUtils.msg("LBL_ContextSegments")))
           .append("</th></tr>");
         boolean alt = false;
         for (ContextReport.Segment segment : report.segments()) {
@@ -728,7 +726,7 @@ public class TokenUsageDialog extends JDialog {
     /** A single explanatory line under the context block. */
     private static void appendNote(StringBuilder sb, String key) {
         sb.append("<div style='margin:4px 0;'>")
-          .append(XmlUtils.escapeHtml(NbBundle.getMessage(UIBundle.class, key)))
+          .append(XmlUtils.escapeHtml(UIUtils.msg(key)))
           .append("</div>");
     }
 
@@ -760,7 +758,7 @@ public class TokenUsageDialog extends JDialog {
                                             String altBg) {
         long total = byTool.stream().mapToLong(ToolTotals::calls).sum();
         sb.append("<table><tr><th colspan='3'>")
-          .append(XmlUtils.escapeHtml(NbBundle.getMessage(UIBundle.class, "LBL_McpToolCalls")))
+          .append(XmlUtils.escapeHtml(UIUtils.msg("LBL_McpToolCalls")))
           .append("</th></tr>");
         boolean alt = false;
         for (ToolTotals tool : byTool) {
@@ -794,7 +792,7 @@ public class TokenUsageDialog extends JDialog {
         if (tool.failures() <= 0) {
             return label;
         }
-        return label + " · " + NbBundle.getMessage(UIBundle.class, "LBL_McpToolFailures",
+        return label + " · " + UIUtils.msg("LBL_McpToolFailures",
                 UsageStatsFormat.thousands(tool.failures()));
     }
 
@@ -819,10 +817,10 @@ public class TokenUsageDialog extends JDialog {
      */
     private static void appendGroupTables(StringBuilder sb, String titleKey, List<GroupTotals> rows,
                                           String headerBg, String altBg) {
-        String kind = NbBundle.getMessage(UIBundle.class, titleKey);
+        String kind = UIUtils.msg(titleKey);
         for (GroupTotals row : rows) {
             String label = row.groupKey() == null || row.groupKey().isBlank()
-                    ? NbBundle.getMessage(UIBundle.class, "LBL_NotAttributed")
+                    ? UIUtils.msg("LBL_NotAttributed")
                     : row.groupKey();
             appendTable(sb, kind + " · " + label, headerBg, altBg, new String[][]{
                 {"LBL_Sessions", UsageStatsFormat.thousands(row.sessions())},
@@ -839,7 +837,7 @@ public class TokenUsageDialog extends JDialog {
     /** Renders a two-column metric table titled by a bundle key. */
     private static void appendLocalizedTable(StringBuilder sb, String titleKey, String headerBg,
                                              String altBg, String[][] rows) {
-        appendTable(sb, NbBundle.getMessage(UIBundle.class, titleKey), headerBg, altBg, rows);
+        appendTable(sb, UIUtils.msg(titleKey), headerBg, altBg, rows);
     }
 
     /**
@@ -868,7 +866,7 @@ public class TokenUsageDialog extends JDialog {
             String trAttr = style.isEmpty() ? "" : " style='" + style + "'";
             sb.append("<tr").append(trAttr).append(">")
               .append("<td style='white-space:nowrap;'>")
-              .append(XmlUtils.escapeHtml(NbBundle.getMessage(UIBundle.class, row[0]))).append("</td>")
+              .append(XmlUtils.escapeHtml(UIUtils.msg(row[0]))).append("</td>")
               .append("<td style='text-align:right;'>").append(XmlUtils.escapeHtml(row[1])).append("</td>")
               .append("</tr>");
             alt = !alt;
@@ -878,7 +876,7 @@ public class TokenUsageDialog extends JDialog {
 
     /** Builds a simple placeholder HTML message for the stats pane. */
     private static String buildPlaceholderHtml(ColorTheme theme) {
-        return buildPlaceholderHtml(theme, NbBundle.getMessage(UIBundle.class, "LBL_PressRefreshStats"));
+        return buildPlaceholderHtml(theme, UIUtils.msg("LBL_PressRefreshStats"));
     }
 
     private static String buildPlaceholderHtml(ColorTheme theme, String message) {

@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.export;
 
-
 import java.awt.Component;
 import java.io.File;
 import java.io.IOException;
@@ -14,7 +13,6 @@ import java.util.logging.Level;
 
 import javax.swing.JPanel;
 
-
 import com.vladsch.flexmark.ext.tables.TablesExtension;
 import com.vladsch.flexmark.html.HtmlRenderer;
 import com.vladsch.flexmark.parser.Parser;
@@ -25,8 +23,6 @@ import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.XmlUtils;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 import github.anandb.netbeans.ui.rendering.CssTemplates;
@@ -259,7 +255,7 @@ public final class HtmlConversationExporter {
              + "    <div class=\"bubble user-bubble\">\n"
              + "      <div class=\"bubble-header\">\n"
              + "        <img class=\"avatar\" src=\"" + iconUrl + "\" alt=\""
-             + NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleUser") + "\"/>\n"
+             + UIUtils.msg("LBL_ExportRoleUser") + "\"/>\n"
              + "      </div>\n"
              + "      <div class=\"content\">" + escaped + "</div>\n"
              + "    </div>\n"
@@ -284,7 +280,7 @@ public final class HtmlConversationExporter {
              + "      <div class=\"segment-header\">\n"
              + "        <img src=\"" + brainIcon(theme.isDark())
              + "\" alt=\"\" width=\"16\" height=\"16\"/> "
-             + NbBundle.getMessage(UIBundle.class, "LBL_ExportThinking") + "\n"
+             + UIUtils.msg("LBL_ExportThinking") + "\n"
              + "      </div>\n"
              + "      <div class=\"segment-body\">" + html + "</div>\n"
              + "    </div>\n"
@@ -294,7 +290,7 @@ public final class HtmlConversationExporter {
     private static String buildToolHtml(String text, String toolTitle, boolean dark) {
         String title = toolTitle != null && !toolTitle.isEmpty()
                 ? toolTitle
-                : NbBundle.getMessage(UIBundle.class, "LBL_ExportRoleTool");
+                : UIUtils.msg("LBL_ExportRoleTool");
         String escaped = XmlUtils.escapeHtml(text);
         return "  <div class=\"message tool\">\n"
              + "    <div class=\"activity-segment tool\">\n"

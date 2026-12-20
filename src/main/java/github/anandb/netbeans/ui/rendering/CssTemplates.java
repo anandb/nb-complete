@@ -1,12 +1,10 @@
 package github.anandb.netbeans.ui.rendering;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 /** Loads a package-relative CSS template from the classpath. */
 public final class CssTemplates {
@@ -23,11 +21,11 @@ public final class CssTemplates {
             String notFoundKey, String loadFailedKey) {
         try (InputStream in = anchor.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException(NbBundle.getMessage(UIBundle.class, notFoundKey));
+                throw new IllegalStateException(UIUtils.msg(notFoundKey));
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new IllegalStateException(NbBundle.getMessage(UIBundle.class, loadFailedKey), e);
+            throw new IllegalStateException(UIUtils.msg(loadFailedKey), e);
         }
     }
 }

@@ -10,10 +10,7 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -42,7 +39,7 @@ final class LimitsSettingsPanel {
         int row = 0;
 
         JLabel idleTimeoutLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_SessionIdleTimeout"),
+                UIUtils.msg("LBL_SessionIdleTimeout"),
                 OptionsUiSupport.tooltip("TT_SessionIdleTimeout"));
         limitsPanel.add(idleTimeoutLabel, UIUtils.createGbc(0, row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -55,7 +52,7 @@ final class LimitsSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
         JLabel maxMessagesLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_MaxMessages"),
+                UIUtils.msg("LBL_MaxMessages"),
                 OptionsUiSupport.tooltip("TT_MaxMessages"));
         limitsPanel.add(maxMessagesLabel, UIUtils.createGbc(0, ++row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));
@@ -68,7 +65,7 @@ final class LimitsSettingsPanel {
                 GridBagConstraints.EAST, new Insets(0, 0, 5, 12)));
 
         JLabel processWarmupLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_ProcessWarmup"),
+                UIUtils.msg("LBL_ProcessWarmup"),
                 OptionsUiSupport.tooltip("TT_ProcessWarmup"));
         limitsPanel.add(processWarmupLabel, UIUtils.createGbc(0, ++row, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 12, 5, 5)));

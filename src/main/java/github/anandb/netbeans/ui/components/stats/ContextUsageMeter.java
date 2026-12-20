@@ -15,11 +15,9 @@ import javax.swing.JComponent;
 import javax.swing.JPopupMenu;
 import javax.swing.JToolTip;
 
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Compact, always-visible meter in the bottom status row showing how much of the
@@ -87,11 +85,10 @@ public final class ContextUsageMeter extends JComponent {
             return;
         }
         if (ac.getAccessibleName() == null) {
-            ac.setAccessibleName(NbBundle.getMessage(UIBundle.class,
-                    "LBL_ContextUsage"));
+            ac.setAccessibleName(UIUtils.msg("LBL_ContextUsage"));
         }
         ac.setAccessibleDescription(getToolTipText() != null ? getToolTipText()
-                : NbBundle.getMessage(UIBundle.class, "HINT_ContextUsage"));
+                : UIUtils.msg("HINT_ContextUsage"));
     }
 
     /** Sets used/size and the tooltip. Unknown size (≤ 0) resets to an empty
@@ -100,16 +97,14 @@ public final class ContextUsageMeter extends JComponent {
     public void setUsage(long used, long size) {
         if (size <= 0) {
             fraction = UNKNOWN_FRACTION;
-            setToolTipText(NbBundle.getMessage(UIBundle.class,
-                    "HINT_ContextUsageUnavailable"));
+            setToolTipText(UIUtils.msg("HINT_ContextUsageUnavailable"));
         } else {
             long clamped = Math.max(0, used);
             double f = (double) clamped / (double) size;
             fraction = Math.max(0.0, Math.min(1.0, f));
             NumberFormat nf = NumberFormat.getInstance(Locale.getDefault());
             Object[] args = {nf.format(clamped), nf.format(size)};
-            setToolTipText(NbBundle.getMessage(UIBundle.class,
-                    "HINT_ContextUsage", args));
+            setToolTipText(UIUtils.msg("HINT_ContextUsage", args));
         }
         initAccessibleContext();
         repaint();

@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.assistant;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.awt.Component;
@@ -12,12 +14,10 @@ import javax.swing.SwingUtilities;
 
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.export.ConversationExporter;
 import github.anandb.netbeans.ui.components.export.HtmlConversationExporter;
@@ -61,17 +61,17 @@ final class ConversationExportController {
         // If messages are being trimmed, ask whether to include all of them.
         if (!chatPanel.isKeepOlderMessages()) {
             NotifyDescriptor nd = new NotifyDescriptor(
-                    NbBundle.getMessage(UIBundle.class, "MSG_ExportPrompt"),
-                    NbBundle.getMessage(UIBundle.class, "TITLE_ExportConversation"),
+                    UIUtils.msg("MSG_ExportPrompt"),
+                    UIUtils.msg("TITLE_ExportConversation"),
                     NotifyDescriptor.DEFAULT_OPTION,
                     NotifyDescriptor.QUESTION_MESSAGE,
                     new Object[]{
-                        NbBundle.getMessage(UIBundle.class, "BTN_ExportDisplayed"),
-                        NbBundle.getMessage(UIBundle.class, "BTN_ExportAll")
+                        UIUtils.msg("BTN_ExportDisplayed"),
+                        UIUtils.msg("BTN_ExportAll")
                     },
-                    NbBundle.getMessage(UIBundle.class, "BTN_ExportDisplayed"));
+                    UIUtils.msg("BTN_ExportDisplayed"));
             Object choice = DialogDisplayer.getDefault().notify(nd);
-            if (NbBundle.getMessage(UIBundle.class, "BTN_ExportAll").equals(choice)) {
+            if (UIUtils.msg("BTN_ExportAll").equals(choice)) {
                 exportFullTranscript(format);
                 return;
             }
@@ -124,7 +124,7 @@ final class ConversationExportController {
         SessionExportControl export = PlatformBridge.serviceSafe(SessionExportControl.class);
         if (export == null) {
             statusController.setStatus("STATUS_ExportFailed",
-                    NbBundle.getMessage(UIBundle.class, "MSG_ExportNoService"));
+                    UIUtils.msg("MSG_ExportNoService"));
             return;
         }
         if (export.isTranscriptCaptureActive()) {
@@ -146,7 +146,7 @@ final class ConversationExportController {
             if (messages == null || messages.isEmpty()) {
                 SwingUtilities.invokeLater(() ->
                         statusController.setStatus("STATUS_ExportFailed",
-                                NbBundle.getMessage(UIBundle.class, "MSG_ExportEmptyTranscript")));
+                                UIUtils.msg("MSG_ExportEmptyTranscript")));
                 return;
             }
             // Render off the EDT: the HTML pass runs flexmark over every message.
@@ -154,7 +154,7 @@ final class ConversationExportController {
             SwingUtilities.invokeLater(() -> {
                 if (isBlank(content)) {
                     statusController.setStatus("STATUS_ExportFailed",
-                            NbBundle.getMessage(UIBundle.class, "MSG_ExportEmptyTranscript"));
+                            UIUtils.msg("MSG_ExportEmptyTranscript"));
                     return;
                 }
                 if ("html".equals(format)) {

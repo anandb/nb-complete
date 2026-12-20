@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.editor;
 
-
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
@@ -13,9 +12,7 @@ import javax.swing.SwingUtilities;
 import org.openide.explorer.ExplorerManager;
 import org.openide.nodes.Node;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
-import org.openide.util.NbBundle;
 
 /**
  * Shared popup plumbing for explorer-tree context menus (Inspector, Test
@@ -53,13 +50,13 @@ final class TreePopupSupport {
         // Extract the text lazily on menu action, not while building the popup,
         // so right-clicking a huge subtree (e.g. a large test suite) never
         // freezes the EDT.
-        menu.add(new AbstractAction(NbBundle.getMessage(UIBundle.class, "CTL_Copy")) {
+        menu.add(new AbstractAction(UIUtils.msg("CTL_Copy")) {
             @Override public void actionPerformed(ActionEvent ev) {
                 UIUtils.copyToClipboard(textBuilder.apply(selected));
             }
         });
         AbstractAction send = new AbstractAction(
-                NbBundle.getMessage(UIBundle.class, "CTL_SendToAssistantAction")) {
+                UIUtils.msg("CTL_SendToAssistantAction")) {
             @Override public void actionPerformed(ActionEvent ev) {
                 String text = textBuilder.apply(selected);
                 SwingUtilities.invokeLater(() -> AssistantTarget.showWithText(text));

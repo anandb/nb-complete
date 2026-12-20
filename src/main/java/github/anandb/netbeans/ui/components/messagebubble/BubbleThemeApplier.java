@@ -10,11 +10,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
-import org.openide.util.NbBundle;
-
 import java.util.logging.Level;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -116,7 +113,7 @@ public class BubbleThemeApplier {
         JLabel userLabel = new JLabel(userIcon);
         userLabel.setBorder(new EmptyBorder(10, 8, 0, 10));
         userLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        userLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_CopyToInput"));
+        userLabel.setToolTipText(UIUtils.msg("HINT_CopyToInput"));
 
         userLabel.addMouseListener(new MessageCopyMouseAdapter(
             userLabel,
@@ -135,7 +132,7 @@ public class BubbleThemeApplier {
         if (ms <= 0) return;
         String label = formatElapsed(ms);
         JLabel ttftLabel = UIUtils.createLabel(label,
-                NbBundle.getMessage(UIBundle.class, "HINT_TimeToFirstToken", label));
+                UIUtils.msg("HINT_TimeToFirstToken", label));
         ttftLabel.setFont(ThemeManager.getFont().deriveFont(10f));
         ttftLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         ttftLabel.setBorder(new EmptyBorder(0, 0, 0, 12));

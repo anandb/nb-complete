@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.welcome;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,9 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Starter chips draft a prompt for the composer. File-scoped prompts need the open editor's
@@ -62,7 +60,7 @@ class WelcomeScreenStarterPromptTest {
     }
 
     private static String message(String key) {
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 
     private static void collectButtons(Component c, List<JButton> out) {

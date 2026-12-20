@@ -45,13 +45,11 @@ import org.fife.ui.rsyntaxtextarea.Token;
 import org.fife.ui.rtextarea.RTextScrollPane;
 import org.openide.awt.HtmlBrowser;
 import org.openide.awt.NotificationDisplayer;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -104,15 +102,15 @@ final class ExtraMcpEditor {
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 12, 2, 5)));
 
         JButton httpExampleButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertHttpMcpExample"));
+                UIUtils.msg("LBL_InsertHttpMcpExample"));
         httpExampleButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertHttpMcpExample"));
         httpExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.HTTP_EXAMPLE));
         JButton stdioExampleButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample"));
+                UIUtils.msg("LBL_InsertStdioMcpExample"));
         stdioExampleButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertStdioMcpExample"));
         stdioExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.STDIO_EXAMPLE));
         JButton insertTemplateButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate"));
+                UIUtils.msg("LBL_InsertMcpTemplate"));
         insertTemplateButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertMcpTemplate"));
         insertTemplateButton.addActionListener(evt -> showMcpTemplateChooser());
         JPanel mcpButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -298,7 +296,7 @@ final class ExtraMcpEditor {
         list.setSelectedIndex(0);
 
         JPanel filterRow = new JPanel(new BorderLayout(6, 0));
-        filterRow.add(new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateFilter")),
+        filterRow.add(new JLabel(UIUtils.msg("LBL_McpTemplateFilter")),
                 BorderLayout.WEST);
         filterRow.add(filter, BorderLayout.CENTER);
         JPanel body = new JPanel(new BorderLayout(0, 6));
@@ -316,7 +314,7 @@ final class ExtraMcpEditor {
         body.add(descriptionScroll, BorderLayout.SOUTH);
 
         JButton insertButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateInsert"));
+                UIUtils.msg("LBL_McpTemplateInsert"));
         insertButton.setEnabled(list.getSelectedValue() != null);
         list.addListSelectionListener(evt -> {
             if (!evt.getValueIsAdjusting()) {
@@ -324,12 +322,12 @@ final class ExtraMcpEditor {
             }
         });
         JButton cancelButton = new JButton(
-                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateCancel"));
+                UIUtils.msg("LBL_McpTemplateCancel"));
         JOptionPane pane = new JOptionPane(body, JOptionPane.PLAIN_MESSAGE,
                 JOptionPane.OK_CANCEL_OPTION, null, new Object[]{insertButton, cancelButton},
                 insertButton);
         JDialog dialog = pane.createDialog(panel,
-                NbBundle.getMessage(UIBundle.class, "LBL_McpTemplateDialogTitle"));
+                UIUtils.msg("LBL_McpTemplateDialogTitle"));
         // Components passed in the options array get no JOptionPane listener, so
         // set the value and close the dialog here.
         insertButton.addActionListener(evt -> {
@@ -378,8 +376,8 @@ final class ExtraMcpEditor {
     }
 
     private void warnMcpTemplateInvalid() {
-        String title = NbBundle.getMessage(UIBundle.class, "LBL_InsertMcpTemplate");
-        String message = NbBundle.getMessage(UIBundle.class, "MSG_McpTemplateInvalid");
+        String title = UIUtils.msg("LBL_InsertMcpTemplate");
+        String message = UIUtils.msg("MSG_McpTemplateInvalid");
         SwingUtilities.invokeLater(() -> NotificationDisplayer.getDefault().notify(
                 title, NotificationDisplayer.Priority.LOW.getIcon(), message, null,
                 NotificationDisplayer.Priority.LOW));
@@ -441,7 +439,7 @@ final class ExtraMcpEditor {
         String text = area.getText().trim();
         if (text.isEmpty()) {
             validationLabel.setIcon(null);
-            validationLabel.setText(NbBundle.getMessage(UIBundle.class, "MSG_McpJsonEmpty"));
+            validationLabel.setText(UIUtils.msg("MSG_McpJsonEmpty"));
             validationLabel.setForeground(
                     SyntaxEditorTheme.uiColor("Label.disabledForeground", theme.mutedForeground()));
             validationLabel.setToolTipText(null);
@@ -453,15 +451,13 @@ final class ExtraMcpEditor {
                 // Mirror the store-time limit: a valid but oversized draft shows
                 // the invalid state instead of a green check that cannot be saved.
                 validationLabel.setIcon(ThemeManager.getIcon("x.svg", 14));
-                validationLabel.setText(NbBundle.getMessage(UIBundle.class,
-                        "MSG_McpJsonTooLong", Preferences.MAX_VALUE_LENGTH));
+                validationLabel.setText(UIUtils.msg("MSG_McpJsonTooLong", Preferences.MAX_VALUE_LENGTH));
                 validationLabel.setForeground(invalidColor);
                 validationLabel.setToolTipText(null);
                 return false;
             }
             validationLabel.setIcon(ThemeManager.getIcon("check.svg", 14));
-            validationLabel.setText(NbBundle.getMessage(UIBundle.class,
-                    count == 1 ? "MSG_McpJsonValidOne" : "MSG_McpJsonValidMany", count));
+            validationLabel.setText(UIUtils.msg(count == 1 ? "MSG_McpJsonValidOne" : "MSG_McpJsonValidMany", count));
             validationLabel.setForeground(validColor);
             validationLabel.setToolTipText(null);
             return true;
@@ -472,7 +468,7 @@ final class ExtraMcpEditor {
                 compact = compact.substring(0, 87) + "...";
             }
             validationLabel.setIcon(ThemeManager.getIcon("x.svg", 14));
-            validationLabel.setText(NbBundle.getMessage(UIBundle.class, "MSG_McpJsonInvalid")
+            validationLabel.setText(UIUtils.msg("MSG_McpJsonInvalid")
                     + (compact.isEmpty() ? "" : " \u00b7 " + compact));
             validationLabel.setForeground(invalidColor);
             validationLabel.setToolTipText(reason);
@@ -533,8 +529,8 @@ final class ExtraMcpEditor {
     }
 
     private void warnInvalidExtraMcpServers(String reason) {
-        String title = NbBundle.getMessage(UIBundle.class, "LBL_InvalidExtraMcpServers");
-        String message = NbBundle.getMessage(UIBundle.class, "MSG_InvalidExtraMcpServers", reason);
+        String title = UIUtils.msg("LBL_InvalidExtraMcpServers");
+        String message = UIUtils.msg("MSG_InvalidExtraMcpServers", reason);
         LOG.log(Level.WARNING, "Extra MCP servers not saved: {0}", reason);
         SwingUtilities.invokeLater(() -> NotificationDisplayer.getDefault().notify(
                 title, NotificationDisplayer.Priority.LOW.getIcon(), message, null,

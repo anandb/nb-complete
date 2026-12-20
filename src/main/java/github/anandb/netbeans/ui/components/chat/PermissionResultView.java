@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.chat;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -14,9 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-import org.openide.util.NbBundle;
-
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.RoundedPanel;
 import github.anandb.netbeans.ui.components.permission.PermissionOption;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -51,7 +50,7 @@ final class PermissionResultView {
      */
     void addPermissionResult(String statusText, boolean allowed, String optionId) {
         final String displayStatusText = PermissionOption.isAllowOnceId(optionId)
-                ? NbBundle.getMessage(UIBundle.class, "MSG_PermissionAllowedOnce")
+                ? UIUtils.msg("MSG_PermissionAllowedOnce")
                 : statusText;
 
         SwingUtilities.invokeLater(() -> {

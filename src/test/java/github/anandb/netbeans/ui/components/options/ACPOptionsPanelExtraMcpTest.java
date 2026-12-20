@@ -1,7 +1,5 @@
 package github.anandb.netbeans.ui.components.options;
 
-
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,11 +24,9 @@ import org.fife.ui.rtextarea.RTextScrollPane;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
 import github.anandb.netbeans.ui.common.UIUtils;
 
@@ -175,7 +171,7 @@ class ACPOptionsPanelExtraMcpTest {
         RSyntaxTextArea area = area(panel);
         String before = area.getText();
 
-        String label = NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample");
+        String label = UIUtils.msg("LBL_InsertStdioMcpExample");
         AbstractButton insert = findButton(panel, label);
         assertNotNull(insert, label);
         SwingUtilities.invokeAndWait(insert::doClick);
@@ -214,8 +210,8 @@ class ACPOptionsPanelExtraMcpTest {
         List<String> labels = new ArrayList<>();
         collectButtons(panel, labels);
 
-        assertTrue(labels.contains(NbBundle.getMessage(UIBundle.class, "LBL_InsertHttpMcpExample")));
-        assertTrue(labels.contains(NbBundle.getMessage(UIBundle.class, "LBL_InsertStdioMcpExample")));
+        assertTrue(labels.contains(UIUtils.msg("LBL_InsertHttpMcpExample")));
+        assertTrue(labels.contains(UIUtils.msg("LBL_InsertStdioMcpExample")));
     }
 
     private static RSyntaxTextArea area(ACPOptionsPanel panel) {

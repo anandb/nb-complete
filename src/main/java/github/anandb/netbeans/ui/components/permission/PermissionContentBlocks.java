@@ -18,11 +18,8 @@ import javax.swing.SwingConstants;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import github.anandb.netbeans.support.XmlUtils;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -97,7 +94,7 @@ final class PermissionContentBlocks {
 
     static void showUnparseableDiffMessage(JPanel contentBlocks) {
         JLabel msgLabel = new JLabel(
-                NbBundle.getMessage(UIBundle.class, "MSG_UnparseableDiffPreview"));
+                UIUtils.msg("MSG_UnparseableDiffPreview"));
         msgLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         row.setOpaque(false);

@@ -1,6 +1,6 @@
 package github.anandb.netbeans.ui.components.options;
 
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,10 +12,8 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.UiTestSupport;
 
 /**
@@ -60,7 +58,7 @@ class ACPOptionsPanelDiffFontTest {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         JCheckBox box = checkbox(panel);
 
-        assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_DiffIdeFont") + " \u00b9", box.getText(),
+        assertEquals(UIUtils.msg("LBL_DiffIdeFont") + " \u00b9", box.getText(),
                 "the hook reads the setting at startup, so the label carries the restart marker");
         assertTrue(box.getToolTipText().contains("diff font"), box.getToolTipText());
     }

@@ -33,8 +33,6 @@ import javax.swing.SwingUtilities;
 
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.support.Logger;
-import org.openide.util.NbBundle;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.HtmlContentPreparer;
@@ -152,10 +150,10 @@ public class PlanPanel extends JPanel {
         // Added after the toggle wiring so a click on the close button hides the
         // slideout instead of also expanding/collapsing it.
         closeButton = UIUtils.createToolbarButton("plan-close.svg", ICON_SIZE,
-                NbBundle.getMessage(UIBundle.class, "TT_HidePlan"), e -> hidePlan());
+                UIUtils.msg("TT_HidePlan"), e -> hidePlan());
         UIUtils.flattenButton(closeButton);
         closeButton.getAccessibleContext().setAccessibleName(
-                NbBundle.getMessage(UIBundle.class, "ACSN_HidePlan"));
+                UIUtils.msg("ACSN_HidePlan"));
         barSlot.add(Box.createHorizontalStrut(2));
         barSlot.add(closeButton);
 
@@ -374,7 +372,7 @@ public class PlanPanel extends JPanel {
             if (expanded) {
                 setChevron("plan-chevron-down.svg", "v");
                 badgeIcon.setIcon(null);
-                headerLabel.setFullText(NbBundle.getMessage(UIBundle.class, "LBL_Plan") + count);
+                headerLabel.setFullText(UIUtils.msg("LBL_Plan") + count);
                 rowsScroll.setVisible(true);
                 // Size the viewport from the rows themselves, never from the scrollpane's
                 // own preferred size: that would freeze the slideout at the height of the
@@ -393,13 +391,13 @@ public class PlanPanel extends JPanel {
                 } else {
                     badgeIcon.setIcon(null);
                     headerLabel.setFullText(
-                            NbBundle.getMessage(UIBundle.class, "LBL_PlanCompleted") + count);
+                            UIUtils.msg("LBL_PlanCompleted") + count);
                 }
                 rowsScroll.setVisible(false);
             }
             progressBar.setFraction(done, total, theme.accent(), theme.tableBorder());
             progressBar.getAccessibleContext().setAccessibleName(
-                    NbBundle.getMessage(UIBundle.class, "ACSN_PlanProgress", done, total));
+                    UIUtils.msg("ACSN_PlanProgress", done, total));
         }
         headerLabel.setForeground(theme.foreground());
         chevron.setForeground(theme.mutedForeground());
@@ -421,7 +419,7 @@ public class PlanPanel extends JPanel {
     }
 
     private static String planTitle(String markdown) {
-        String title = NbBundle.getMessage(UIBundle.class, "LBL_Plan");
+        String title = UIUtils.msg("LBL_Plan");
         if (markdown != null) {
             for (String line : markdown.lines().toList()) {
                 String trimmed = line.stripLeading();

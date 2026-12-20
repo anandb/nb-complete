@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.assistant;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -8,13 +10,10 @@ import java.util.logging.Level;
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.components.session.ConfigPanelController;
@@ -80,8 +79,8 @@ final class PreambleConfigConfirmController {
                 // --model), so the panel offers no model choice.
                 boolean noModelChoice = caps != null && caps.requiresModelInSettings();
                 String promptMsg = noModelChoice
-                    ? NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentLevel")
-                    : NbBundle.getMessage(UIBundle.class, "MSG_SelectAgentModelLevel");
+                    ? UIUtils.msg("MSG_SelectAgentLevel")
+                    : UIUtils.msg("MSG_SelectAgentModelLevel");
                 confirmPanel.showConfigConfirm(promptMsg, uiFuture);
                 // Lock combos — SSE/RPC config_option_update must not
                 // repopulate while the user is choosing model/level.

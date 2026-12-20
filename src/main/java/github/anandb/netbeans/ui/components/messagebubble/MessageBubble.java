@@ -1,10 +1,5 @@
 package github.anandb.netbeans.ui.components.messagebubble;
 
-
-
-
-
-
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleToolPane;
 import github.anandb.netbeans.ui.components.collapsible.BaseCollapsiblePane;
 import java.awt.BorderLayout;
@@ -41,19 +36,15 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.TimingConstants;
 import github.anandb.netbeans.support.ToolDataExtractor;
 
-import org.openide.util.NbBundle;
-
 import java.util.logging.Level;
 
 import static org.apache.commons.lang3.StringUtils.length;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.MessageFilterManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.common.RoundedPanel;
-
 
 // DSL-LEAF: keep imperative, wrap via UI.of(...) — Scrollable impl + heavy
 // delegation (segments/codeStates/accordionManager/contentRenderer/streamer/
@@ -214,8 +205,8 @@ public class MessageBubble extends JPanel implements Scrollable {
 
         // Accessible context for screen readers
         UIUtils.setAccessible(this,
-                NbBundle.getMessage(UIBundle.class, "ACR_MessageBubble_" + role),
-                NbBundle.getMessage(UIBundle.class, "ACR_MessageBubbleDesc_" + role));
+                UIUtils.msg("ACR_MessageBubble_" + role),
+                UIUtils.msg("ACR_MessageBubbleDesc_" + role));
 
         segments = new JPanel();
         segments.setLayout(new BoxLayout(segments, BoxLayout.Y_AXIS));
@@ -678,7 +669,7 @@ public class MessageBubble extends JPanel implements Scrollable {
         compositeHeader.setBorder(new EmptyBorder(0, 2, 2, 2));
         compositeHeader.setCursor(new Cursor(Cursor.HAND_CURSOR));
         compositeHeader.setToolTipText(
-                NbBundle.getMessage(UIBundle.class, "HINT_ShowHideExecutionSteps"));
+                UIUtils.msg("HINT_ShowHideExecutionSteps"));
         // CENTER rather than WEST so the label spans the row instead of clamping tightly to
         // preferredSize.width and clipping the trailing ')' under bold metrics.
         compositeHeader.add(compositeHeaderLabel, BorderLayout.CENTER);
@@ -735,7 +726,7 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     /** The combined activity title, e.g. "Execution Steps (3)". */
     public static String executionStepsTitle(int shown) {
-        return NbBundle.getMessage(UIBundle.class, "LBL_ExecutionSteps", shown);
+        return UIUtils.msg("LBL_ExecutionSteps", shown);
     }
 
     /** Refreshes the count caption; count follows the type filter, not the group toggle. */

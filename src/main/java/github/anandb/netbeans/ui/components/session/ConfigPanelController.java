@@ -43,11 +43,9 @@ import github.anandb.netbeans.model.AvailableMode;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ModeAgentMapping;
 import github.anandb.netbeans.support.Logger;
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.contract.ModelListControl;
 import github.anandb.netbeans.contract.ProcessControl;
 import org.openide.util.RequestProcessor;
-
 
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
@@ -55,7 +53,6 @@ import java.util.Locale;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JPopupMenu;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -154,7 +151,7 @@ public class ConfigPanelController {
             }
         };
         thinkingCombo.setPrototypeDisplayValue(new ConfigItem("High (Slow)", "High (Slow)"));
-        thinkingCombo.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_Thinking"));
+        thinkingCombo.setToolTipText(UIUtils.msg("HINT_Thinking"));
         booleanOptionsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         booleanOptionsPanel.setOpaque(false);
         booleanOptionsPanel.setVisible(false);
@@ -173,15 +170,15 @@ public class ConfigPanelController {
         gbc.gridx = 2;
         gbc.weightx = 0;
         JLabel thinkingLabel = UIUtils.createLabel(
-                NbBundle.getMessage(UIBundle.class, "LBL_Thinking"),
-                NbBundle.getMessage(UIBundle.class, "HINT_Thinking"));
+                UIUtils.msg("LBL_Thinking"),
+                UIUtils.msg("HINT_Thinking"));
         configPanel.add(thinkingLabel, gbc);
 
         gbc.gridx = 3;
         gbc.weightx = 0.0;
         configPanel.add(thinkingCombo, gbc);
 
-        String copyHint = NbBundle.getMessage(UIBundle.class, "HINT_CopyModelID");
+        String copyHint = UIUtils.msg("HINT_CopyModelID");
         copyModelBtn = UIUtils.createToolbarButton("copy.svg", 20, copyHint, e -> {
             ConfigItem selected = (ConfigItem) modelCombo.getSelectedItem();
             if (selected != null && selected.value() != null) {
@@ -435,10 +432,10 @@ public class ConfigPanelController {
             }
         }
         modeLabel.setText(label != null ? label
-                : NbBundle.getMessage(UIBundle.class, modesField ? "LBL_Mode" : "LBL_Agent"));
+                : UIUtils.msg(modesField ? "LBL_Mode" : "LBL_Agent"));
         String description = modeConfigOption != null && !modesField ? modeConfigOption.description() : null;
         modeLabel.setToolTipText(description != null && !description.isBlank() ? description
-                : NbBundle.getMessage(UIBundle.class, hintKey));
+                : UIUtils.msg(hintKey));
     }
 
     /** True when model switching must use the dedicated ACP session/set_model RPC (Hermes-style agents). */
@@ -1004,14 +1001,14 @@ public class ConfigPanelController {
     /** Returns the static fallback hint for the given combo category. */
     private String comboFallbackHint(String category) {
         if ("mode".equals(category)) return modeFallbackHint();
-        if (isThinkingCategory(category)) return NbBundle.getMessage(UIBundle.class, "HINT_Thinking");
+        if (isThinkingCategory(category)) return UIUtils.msg("HINT_Thinking");
         return null;
     }
 
     /** Returns the appropriate static fallback hint for the mode/agent combo. */
     private String modeFallbackHint() {
         String key = agentSupportsSessionSetMode() ? "HINT_Mode" : "HINT_Agent";
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 
     /** Sets the combo tooltip to the description of the currently selected option, falling back to {@code fallback}. */

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.session;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,7 +22,6 @@ import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.Logger;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.Harness;
@@ -39,7 +39,6 @@ import github.anandb.netbeans.support.SteeringRequest;
 import github.anandb.netbeans.support.UsageTurnDedup;
 import github.anandb.netbeans.support.VcsUtils;
 import org.openide.util.RequestProcessor;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.composer.AttachmentManager;
 import github.anandb.netbeans.ui.components.composer.MessageHistory;
@@ -486,27 +485,27 @@ public class MessageSender {
     private static String promptFailureText(Throwable ex, String reason) {
         RpcFailure failure = RpcFailure.find(ex);
         if (failure == null) {
-            return NbBundle.getMessage(UIBundle.class, "STATUS_Error", reason);
+            return UIUtils.msg("STATUS_Error", reason);
         }
         if (failure.code() == RpcFailure.AUTH_REQUIRED) {
-            return NbBundle.getMessage(UIBundle.class, "MSG_AuthRequired", reason);
+            return UIUtils.msg("MSG_AuthRequired", reason);
         }
         if (isProviderLimit(failure)) {
             String detail = failure.dataField("message");
             String text = detail != null && !detail.isBlank() ? detail : reason;
             long retryAfterMs = failure.dataLong("retryAfterMs", 0);
             return retryAfterMs > 0
-                    ? NbBundle.getMessage(UIBundle.class, "MSG_RateLimitedRetry", text,
+                    ? UIUtils.msg("MSG_RateLimitedRetry", text,
                             Math.max(1, (retryAfterMs - 1) / 1000 + 1))
-                    : NbBundle.getMessage(UIBundle.class, "MSG_RateLimited", text);
+                    : UIUtils.msg("MSG_RateLimited", text);
         }
         if (RpcFailure.REASON_CREDITS_EXHAUSTED.equals(failure.dataField("reason"))) {
             String url = failure.dataField("url");
             return url == null || url.isBlank()
-                    ? NbBundle.getMessage(UIBundle.class, "MSG_CreditsExhausted", reason)
-                    : NbBundle.getMessage(UIBundle.class, "MSG_CreditsExhaustedWithUrl", reason, url);
+                    ? UIUtils.msg("MSG_CreditsExhausted", reason)
+                    : UIUtils.msg("MSG_CreditsExhaustedWithUrl", reason, url);
         }
-        return NbBundle.getMessage(UIBundle.class, "STATUS_Error", reason);
+        return UIUtils.msg("STATUS_Error", reason);
     }
 
     /**
@@ -539,7 +538,7 @@ public class MessageSender {
             return;
         }
         chatPanel.addMessage(ProcessedMessage.createInfo(
-                NbBundle.getMessage(UIBundle.class, "INFO_ResponseTruncated")));
+                UIUtils.msg("INFO_ResponseTruncated")));
     }
 
     /** Failure path for an accepted prompt, on the EDT. A failed mid-turn send must not end the
@@ -842,7 +841,7 @@ public class MessageSender {
                             statusController.setStatus("STATUS_SteerTurnEnded");
                         } else {
                             statusController.setStatus("STATUS_Error", outcome != null ? outcome
-                                    : NbBundle.getMessage(UIBundle.class, "MSG_NoOutcome"));
+                                    : UIUtils.msg("MSG_NoOutcome"));
                         }
                         restoreFailedSteer(draft);
                         if (!turnGone) {
@@ -1008,9 +1007,9 @@ public class MessageSender {
                 echoBuilder.append("\n");
             }
             for (AttachedFile af : attachedFiles) {
-                String label = af.isImage() ? NbBundle.getMessage(UIBundle.class, "LBL_Image")
-                        : af.reference() ? NbBundle.getMessage(UIBundle.class, "LBL_Reference")
-                        : NbBundle.getMessage(UIBundle.class, "LBL_File");
+                String label = af.isImage() ? UIUtils.msg("LBL_Image")
+                        : af.reference() ? UIUtils.msg("LBL_Reference")
+                        : UIUtils.msg("LBL_File");
                 echoBuilder.append("\n[").append(label).append(": ")
                         .append(af.filename()).append("]");
             }
@@ -1218,7 +1217,7 @@ public class MessageSender {
         if (sessionService == null || processService == null) {
             LOG.severe("sendMessage ignored — platform services unavailable (PlatformBridge missing from Lookup)");
             statusController.setStatus("STATUS_Error",
-                    NbBundle.getMessage(UIBundle.class, "MSG_AssistantServicesUnavailable"));
+                    UIUtils.msg("MSG_AssistantServicesUnavailable"));
             return false;
         }
 

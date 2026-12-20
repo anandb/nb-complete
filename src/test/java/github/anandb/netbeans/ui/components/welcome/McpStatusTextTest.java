@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.welcome;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -8,11 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.model.McpServerStatus;
 import github.anandb.netbeans.model.McpSessionStatus;
-import github.anandb.netbeans.ui.UIBundle;
 
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Kind;
 
@@ -119,7 +118,7 @@ class McpStatusTextTest {
     }
 
     private static String msg(String key, Object... args) {
-        return NbBundle.getMessage(UIBundle.class, key, args);
+        return UIUtils.msg(key, args);
     }
 
     private static McpServerStatus ready(String name, String transport, String detail) {

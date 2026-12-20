@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.composer;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -23,13 +25,11 @@ import javax.swing.TransferHandler;
 import javax.swing.TransferHandler.TransferSupport;
 import javax.swing.text.JTextComponent;
 
-import org.openide.util.NbBundle;
 import javax.swing.SwingUtilities;
 
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.ImagePasteIoProcessor;
 import github.anandb.netbeans.support.TempImageDir;
-import github.anandb.netbeans.ui.UIBundle;
 
 // DSL-CONTROLLER: not a view — image paste background I/O thread pool + EDT
 // bridge to AttachmentManager. Stays imperative; the input area + preview
@@ -112,7 +112,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 }
             }
         } catch (UnsupportedFlavorException | IOException e) {
-            reportError(NbBundle.getMessage(UIBundle.class, "ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
+            reportError(UIUtils.msg("ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
         }
 
         // Fallback: text paste on EDT
@@ -145,7 +145,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
         } catch (Exception e) {
-            reportError(NbBundle.getMessage(UIBundle.class, "ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
+            reportError(UIUtils.msg("ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
         }
     }
 
@@ -156,14 +156,14 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
         } catch (Exception e) {
-            reportError(NbBundle.getMessage(UIBundle.class, "ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
+            reportError(UIUtils.msg("ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
         }
     }
 
     private void processWaylandClipboardAsync(Path targetDir) {
         try {
             if (!isWlPasteAvailable()) {
-                reportError(NbBundle.getMessage(UIBundle.class, "ERR_WlPasteNotFound"));
+                reportError(UIUtils.msg("ERR_WlPasteNotFound"));
                 return;
             }
             AttachedFile attachedFile = fetchWaylandClipboardImageWithRetry(targetDir);
@@ -171,7 +171,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
             }
         } catch (Exception e) {
-            reportError(NbBundle.getMessage(UIBundle.class, "ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
+            reportError(UIUtils.msg("ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
         }
     }
 
@@ -212,7 +212,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 int h = image.getHeight(null);
                 if (w <= 0 || h <= 0) {
                     if (callback != null) {
-                        callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_InvalidDimensions"));
+                        callback.onError(UIUtils.msg("ERR_InvalidDimensions"));
                     }
                     return null;
                 }
@@ -225,7 +225,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
             }
         } catch (IOException | RuntimeException e) {
             if (callback != null) {
-                callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
+                callback.onError(UIUtils.msg("ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
             }
         }
 
@@ -240,7 +240,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         long size = (long) bufferedImage.getWidth() * bufferedImage.getHeight() * 4;
         if (size > MAX_FILE_SIZE) {
             if (callback != null) {
-                callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_FileTooLarge"));
+                callback.onError(UIUtils.msg("ERR_FileTooLarge"));
             }
             return null;
         }
@@ -252,7 +252,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         boolean success = ImageIO.write(bufferedImage, "png", tempFile.toFile());
         if (!success) {
             if (callback != null) {
-                callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_NoPngWriter"));
+                callback.onError(UIUtils.msg("ERR_NoPngWriter"));
             }
             return null;
         }
@@ -338,7 +338,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         try {
             if (file.length() > MAX_FILE_SIZE) {
                 if (callback != null) {
-                    callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_FileTooLarge"));
+                    callback.onError(UIUtils.msg("ERR_FileTooLarge"));
                 }
                 return null;
             }
@@ -365,7 +365,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
         } catch (IOException e) {
             if (callback != null) {
-                callback.onError(NbBundle.getMessage(UIBundle.class, "ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
+                callback.onError(UIUtils.msg("ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
             }
             return null;
         }

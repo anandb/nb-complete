@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.collapsible;
 
-
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -23,9 +22,7 @@ import javax.swing.SwingUtilities;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rsyntaxtextarea.Theme;
-import org.openide.util.NbBundle;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -145,9 +142,9 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
 
     public CollapsibleCodePane(String language, String code, boolean expandedByDefault) {
         super(12, (language != null && !language.isEmpty() ? language
-                : NbBundle.getMessage(UIBundle.class, "LBL_CodeFallback")).toUpperCase(),
+                : UIUtils.msg("LBL_CodeFallback")).toUpperCase(),
                 ThemeManager.getCurrentTheme().codeHeaderBorder(), expandedByDefault);
-        this.language = language != null && !language.isEmpty() ? language : NbBundle.getMessage(UIBundle.class, "LBL_CodeFallback");
+        this.language = language != null && !language.isEmpty() ? language : UIUtils.msg("LBL_CodeFallback");
         this.code = code;
 
         ColorTheme theme = ThemeManager.getCurrentTheme();
@@ -163,7 +160,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         // Remove only the base class hover listener — not all MouseListeners,
         // which would also strip L&F-installed ones (e.g. BasicButtonListener).
         copyButton.removeMouseListener(copyButtonHoverListener);
-        copyButton.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_CopyCode"));
+        copyButton.setToolTipText(UIUtils.msg("HINT_CopyCode"));
         copyButton.setBorder(UIUtils.COPY_BUTTON_BORDER);
         copyButton.setForeground(theme.codeHeaderForeground());
         copyButton.setVisible(true);
@@ -171,7 +168,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         if (expandedByDefault) {
             initCodeTextArea();
         } else {
-            JLabel placeholder = new JLabel(NbBundle.getMessage(UIBundle.class, "LBL_CodeBlockCollapsed"));
+            JLabel placeholder = new JLabel(UIUtils.msg("LBL_CodeBlockCollapsed"));
             placeholder.setForeground(theme.codeHeaderForeground());
             placeholder.setFont(ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN, 11f));
             contentPanel.add(placeholder, BorderLayout.CENTER);
@@ -256,7 +253,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
         if (!code.equals(this.code)) {
             String prevLanguage = this.language;
             this.code = code;
-            this.language = (language != null && !language.isEmpty()) ? language : NbBundle.getMessage(UIBundle.class, "LBL_CodeFallback");
+            this.language = (language != null && !language.isEmpty()) ? language : UIUtils.msg("LBL_CodeFallback");
             boolean languageChanged = !Objects.equals(prevLanguage, this.language);
             if (codeAreaInitialized) {
                 codeTextArea.setText(code);

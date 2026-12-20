@@ -17,12 +17,10 @@ import javax.swing.SwingUtilities;
 import java.awt.Container;
 
 import github.anandb.netbeans.support.Logger;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -62,7 +60,7 @@ public final class IconPreviewManager {
         previewLabel.setMinimumSize(new Dimension(32, 32));
         previewLabel.setHorizontalAlignment(SwingConstants.CENTER);
         previewLabel.setVerticalAlignment(SwingConstants.CENTER);
-        previewLabel.setToolTipText(NbBundle.getMessage(UIBundle.class, "LBL_IconPreview_RightClickClear"));
+        previewLabel.setToolTipText(UIUtils.msg("LBL_IconPreview_RightClickClear"));
         previewLabel.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -121,7 +119,7 @@ public final class IconPreviewManager {
                         originalImage = null;
                         previewLabel.setIcon(null);
                         previewLabel.setText("<html><center>"
-                + NbBundle.getMessage(UIBundle.class, "LBL_IconPreview_SvgNoPreview")
+                + UIUtils.msg("LBL_IconPreview_SvgNoPreview")
                 + "</center></html>");
                     });
                     return;

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.stats;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Point;
 import java.text.NumberFormat;
@@ -9,12 +10,10 @@ import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Headless tests for the context-window usage meter: fill math, thresholds,
@@ -55,8 +54,7 @@ class ContextUsageMeterTest {
     void unknownSizeSetsUnavailableTooltip() {
         ContextUsageMeter m = new ContextUsageMeter();
         m.setUsage(100, 0);
-        assertEquals(NbBundle.getMessage(UIBundle.class,
-                "HINT_ContextUsageUnavailable"), m.getToolTipText());
+        assertEquals(UIUtils.msg("HINT_ContextUsageUnavailable"), m.getToolTipText());
         assertTrue(m.getToolTipText().contains("right-click for options"));
     }
 
@@ -66,9 +64,8 @@ class ContextUsageMeterTest {
         m.setUsage(12400L, 200000L);
         String tip = m.getToolTipText();
         // Existing bundle key: "Context Usage: {0}/{1} tokens"
-        String expected = NbBundle.getMessage(UIBundle.class,
-                "HINT_ContextUsage", NumberFormat.getInstance().format(12400L),
-                NumberFormat.getInstance().format(200000L));
+        String expected = UIUtils.msg("HINT_ContextUsage", NumberFormat.getInstance().format(12400L),
+        NumberFormat.getInstance().format(200000L));
         assertEquals(expected, tip);
         assertTrue(tip.contains("right-click for options"));
     }
@@ -106,7 +103,7 @@ class ContextUsageMeterTest {
     void accessibleNameAndDescriptionSet() {
         ContextUsageMeter m = new ContextUsageMeter();
         if (m.getAccessibleContext() != null) {
-            assertEquals(NbBundle.getMessage(UIBundle.class, "LBL_ContextUsage"),
+            assertEquals(UIUtils.msg("LBL_ContextUsage"),
                     m.getAccessibleContext().getAccessibleName());
         }
         assertTrue(m.getToolTipText() == null || m.getToolTipText().isEmpty());

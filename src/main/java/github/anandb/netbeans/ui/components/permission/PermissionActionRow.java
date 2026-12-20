@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.permission;
 
+import github.anandb.netbeans.ui.common.UIUtils;
+
 import java.awt.Color;
 import java.util.List;
 import java.util.Locale;
@@ -11,10 +13,7 @@ import javax.swing.JPanel;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.ButtonMnemonics;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -50,7 +49,7 @@ final class PermissionActionRow {
 
         // Show Diff button — secondary style, does not dismiss the prompt
         if (currentFileChanges != null && !currentFileChanges.isEmpty()) {
-            JButton showDiffBtn = createButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff"), null, null, null);
+            JButton showDiffBtn = createButton(UIUtils.msg("BTN_ShowDiff"), null, null, null);
             ButtonMnemonics.apply(showDiffBtn, 'D');
             showDiffBtn.addActionListener(e -> {
                 stopWobble.run();
@@ -70,7 +69,7 @@ final class PermissionActionRow {
                             theme.permissionGrantBg(), theme.permissionGrantBorder());
                     applyMnemonic(btn, mnemonic);
                     if (po.name().toLowerCase(Locale.ROOT).contains("always")) {
-                        btn.setToolTipText(NbBundle.getMessage(UIBundle.class, "HINT_AlwaysAllow"));
+                        btn.setToolTipText(UIUtils.msg("HINT_AlwaysAllow"));
                     }
                     // Ctrl+Alt+A is labelled "Allow Once", so it must answer the first
                     // allow option (the plain/once one). Taking the last would turn the
@@ -101,19 +100,19 @@ final class PermissionActionRow {
             }
         } else {
             JButton denyBtn = createButton(
-                    NbBundle.getMessage(UIBundle.class, "BTN_Deny"),
+                    UIUtils.msg("BTN_Deny"),
                     theme.permissionDenyFg(), theme.permissionDenyBg(),
                     theme.permissionDenyBorder());
             ButtonMnemonics.apply(denyBtn, 'R');
             JButton allowBtn = createButton(
-                    NbBundle.getMessage(UIBundle.class, "BTN_Allow"),
+                    UIUtils.msg("BTN_Allow"),
                     theme.permissionGrantFg(), theme.permissionGrantBg(),
                     theme.permissionGrantBorder());
             ButtonMnemonics.apply(allowBtn, 'A');
             allowAction = () -> {
                 responseFuture.complete("allow");
                 slideClose.run();
-                resultSink.fire(NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"), true, "allow");
+                resultSink.fire(UIUtils.msg("MSG_PermissionGranted"), true, "allow");
             };
             Runnable allow = allowAction;
 
@@ -122,7 +121,7 @@ final class PermissionActionRow {
             denyBtn.addActionListener(e -> {
                 responseFuture.complete("reject");
                 slideClose.run();
-                resultSink.fire(NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"), false, "reject");
+                resultSink.fire(UIUtils.msg("MSG_PermissionDenied"), false, "reject");
             });
 
             buttonPanel.add(denyBtn);

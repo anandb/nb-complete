@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.diffviewer;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.awt.Component;
 import java.awt.event.ActionEvent;
@@ -14,14 +15,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.openide.nodes.Node;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 import org.openide.util.lookup.Lookups;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
-import github.anandb.netbeans.ui.UIBundle;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -126,7 +125,7 @@ class StashDiffActionTest {
         assertTrue(button.isVisible());
         assertTrue(button.isEnabled());
         assertTrue(action.isEnabled());
-        assertEquals(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_Tip"),
+        assertEquals(UIUtils.msg("CTL_StashDiffAction_Tip"),
                 button.getToolTipText());
 
         button.doClick();
@@ -143,7 +142,7 @@ class StashDiffActionTest {
         assertFalse(button.isVisible());
         assertFalse(button.isEnabled());
         assertFalse(action.isEnabled());
-        assertEquals(NbBundle.getMessage(UIBundle.class, "CTL_StashDiffAction_DisabledTip"),
+        assertEquals(UIUtils.msg("CTL_StashDiffAction_DisabledTip"),
                 button.getToolTipText());
     }
 

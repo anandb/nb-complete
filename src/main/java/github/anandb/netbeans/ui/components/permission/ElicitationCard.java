@@ -15,13 +15,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.support.BrowserUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -106,7 +103,7 @@ public final class ElicitationCard {
         } else {
             buttons.add(declineButton(theme));
             JButton submit = PermissionRequestPanel.createButton(
-                    NbBundle.getMessage(UIBundle.class, "BTN_Submit"),
+                    UIUtils.msg("BTN_Submit"),
                     theme.permissionGrantFg(), theme.permissionGrantBg(),
                     theme.permissionGrantBorder());
             submit.addActionListener(event -> {
@@ -154,7 +151,7 @@ public final class ElicitationCard {
         body.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
 
         JLabel caption = new JLabel(
-                NbBundle.getMessage(UIBundle.class, "MSG_ElicitationUrlCaption"));
+                UIUtils.msg("MSG_ElicitationUrlCaption"));
         caption.setForeground(theme.mutedForeground());
         caption.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         body.add(caption);
@@ -178,7 +175,7 @@ public final class ElicitationCard {
 
     private JButton openButton(UrlActions actions, String url, ColorTheme theme) {
         JButton open = PermissionRequestPanel.createButton(
-                NbBundle.getMessage(UIBundle.class, "BTN_Open"),
+                UIUtils.msg("BTN_Open"),
                 theme.permissionGrantFg(), theme.permissionGrantBg(),
                 theme.permissionGrantBorder());
         open.setToolTipText(url);
@@ -192,7 +189,7 @@ public final class ElicitationCard {
 
     private JButton copyButton(UrlActions actions, String url, ColorTheme theme) {
         JButton copy = PermissionRequestPanel.createButton(
-                NbBundle.getMessage(UIBundle.class, "BTN_CopyLink"),
+                UIUtils.msg("BTN_CopyLink"),
                 theme.permissionAccent(), null, null);
         copy.setToolTipText(url);
         copy.addActionListener(event -> {
@@ -204,7 +201,7 @@ public final class ElicitationCard {
 
     private JButton declineButton(ColorTheme theme) {
         JButton decline = PermissionRequestPanel.createButton(
-                NbBundle.getMessage(UIBundle.class, "BTN_Decline"),
+                UIUtils.msg("BTN_Decline"),
                 theme.permissionDenyFg(), theme.permissionDenyBg(),
                 theme.permissionDenyBorder());
         decline.addActionListener(event -> answer(ElicitationOutcome.decline()));
@@ -222,7 +219,7 @@ public final class ElicitationCard {
     public static String summaryOf(ElicitationRequest request, ElicitationOutcome outcome) {
         if (request != null && request.isUrlMode()) {
             // URL accept carries no content: the answer is only consent to open the link.
-            return NbBundle.getMessage(UIBundle.class, "MSG_ElicitationUrlAccepted");
+            return UIUtils.msg("MSG_ElicitationUrlAccepted");
         }
         List<String> parts = new ArrayList<>();
         Map<String, Object> content = outcome.content() != null ? outcome.content() : Map.of();

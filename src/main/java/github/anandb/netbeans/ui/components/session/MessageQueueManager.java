@@ -20,10 +20,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.common.UIUtils;
 
@@ -57,7 +54,7 @@ public final class MessageQueueManager {
         int iconSize = Math.max(PluginSettings.getToolbarIconSize(), 32);
         baseIcon = ThemeManager.getIcon("queue.svg", iconSize);
         queueBtn = UIUtils.createToolbarButton("queue.svg", iconSize,
-                NbBundle.getMessage(UIBundle.class, "HINT_MessageQueue", 0), null);
+                UIUtils.msg("HINT_MessageQueue", 0), null);
         queueBtn.setIcon(baseIcon);
         queueBtn.setVisible(false);
         // Show popup on right-click (and platform-native popup trigger).
@@ -193,7 +190,7 @@ public final class MessageQueueManager {
         if (count > 0) {
             queueBtn.setIcon(baseIcon);
             queueBtn.setToolTipText(
-                    NbBundle.getMessage(UIBundle.class, "HINT_MessageQueue", count));
+                    UIUtils.msg("HINT_MessageQueue", count));
             // One-shot flash on first enqueue (0→1 transition).
             if (!wasVisible) {
                 triggerFlash();
@@ -202,7 +199,7 @@ public final class MessageQueueManager {
             stopFlash();
             queueBtn.setIcon(baseIcon);
             queueBtn.setToolTipText(
-                    NbBundle.getMessage(UIBundle.class, "HINT_MessageQueue", 0));
+                    UIUtils.msg("HINT_MessageQueue", 0));
         }
         queueBtn.revalidate();
         queueBtn.repaint();

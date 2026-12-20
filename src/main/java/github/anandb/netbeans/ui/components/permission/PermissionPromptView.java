@@ -17,10 +17,7 @@ import javax.swing.JPanel;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import org.openide.util.NbBundle;
-
 import github.anandb.netbeans.support.ToolContextExtractor;
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.common.StartTruncatingLabel;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -102,7 +99,7 @@ final class PermissionPromptView {
 
         String context = toolCall != null ?
             ToolContextExtractor.extractToolContext(toolCall, Integer.MAX_VALUE) : null;
-        String contextLabelText = NbBundle.getMessage(UIBundle.class, "LBL_ContextLabel");
+        String contextLabelText = UIUtils.msg("LBL_ContextLabel");
         String splitToken = "\n<b>" + contextLabelText
                 + ":</b> <font face=\"monospace\" color=\"#F44336\"></font>\n";
 
@@ -169,7 +166,7 @@ final class PermissionPromptView {
     }
 
     private void addPromptToggle() {
-        promptToggle = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowMorePrompt"));
+        promptToggle = new JButton(UIUtils.msg("BTN_ShowMorePrompt"));
         promptToggle.setBorder(BorderFactory.createEmptyBorder(2, 0, 4, 0));
         UIUtils.flattenButton(promptToggle);
         promptToggle.setOpaque(false);
@@ -195,10 +192,10 @@ final class PermissionPromptView {
         promptExpanded = !promptExpanded;
         if (promptExpanded) {
             setPromptHtml(promptFullText);
-            promptToggle.setText(NbBundle.getMessage(UIBundle.class, "BTN_ShowLessPrompt"));
+            promptToggle.setText(UIUtils.msg("BTN_ShowLessPrompt"));
         } else {
             setPromptHtml(clampedPromptText());
-            promptToggle.setText(NbBundle.getMessage(UIBundle.class, "BTN_ShowMorePrompt"));
+            promptToggle.setText(UIUtils.msg("BTN_ShowMorePrompt"));
         }
         promptWrapper.revalidate();
         promptWrapper.repaint();

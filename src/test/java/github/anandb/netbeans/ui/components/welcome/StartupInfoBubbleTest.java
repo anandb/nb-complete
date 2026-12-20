@@ -1,6 +1,6 @@
 package github.anandb.netbeans.ui.components.welcome;
 
-
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,9 +22,7 @@ import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
-import org.openide.util.NbBundle;
 
-import github.anandb.netbeans.ui.UIBundle;
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Kind;
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Row;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble.Phase;
@@ -255,6 +253,6 @@ class StartupInfoBubbleTest {
     }
 
     private static String msg(String key) {
-        return NbBundle.getMessage(UIBundle.class, key);
+        return UIUtils.msg(key);
     }
 }

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.chat;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleToolPane;
@@ -15,11 +16,9 @@ import javax.swing.Box;
 import javax.swing.JPanel;
 
 import github.anandb.netbeans.support.PluginSettings;
-import org.openide.util.NbBundle;
 
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.pattern.ToolPrefixPattern;
-import github.anandb.netbeans.ui.UIBundle;
 
 /**
  * Combines individual tool/thought bubbles into a single composite
@@ -146,9 +145,9 @@ public final class ToolThoughtCombiner {
                     if (text != null && !text.isEmpty()) {
                         String segTitle = mb.getToolTitle();
                         if ("thought".equals(role) && (segTitle == null || segTitle.isEmpty())) {
-                            segTitle = NbBundle.getMessage(UIBundle.class, "LBL_ThinkingProcess");
+                            segTitle = UIUtils.msg("LBL_ThinkingProcess");
                         } else if ("tool".equals(role) && (segTitle == null || segTitle.isEmpty())) {
-                            segTitle = NbBundle.getMessage(UIBundle.class, "LBL_ToolFallback");
+                            segTitle = UIUtils.msg("LBL_ToolFallback");
                         }
                         // For "read" tool segments, skip body content — show header only
                         if ("tool".equals(role) && segTitle != null) {
@@ -252,8 +251,8 @@ public final class ToolThoughtCombiner {
             String title = seg.title();
             if (title == null || title.isEmpty()) {
                 title = seg.isThought()
-                        ? NbBundle.getMessage(UIBundle.class, "LBL_ThinkingProcess")
-                        : NbBundle.getMessage(UIBundle.class, "LBL_ToolFallback");
+                        ? UIUtils.msg("LBL_ThinkingProcess")
+                        : UIUtils.msg("LBL_ToolFallback");
             }
             CollapsibleActivityPane pane = new CollapsibleActivityPane(
                     title, seg.text() != null ? seg.text() : "", false);

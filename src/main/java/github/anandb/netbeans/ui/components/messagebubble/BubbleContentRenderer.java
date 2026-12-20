@@ -20,10 +20,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
-
-import github.anandb.netbeans.ui.UIBundle;
 
 import github.anandb.netbeans.pattern.CodeFencePattern;
 import github.anandb.netbeans.pattern.EmbeddedImageLinkPattern;
@@ -123,7 +120,7 @@ public class BubbleContentRenderer {
         }
         String displayContent = text.toString();
         String title = toolTitle != null ? toolTitle
-                : NbBundle.getMessage(UIBundle.class, "LBL_ExecutionStepsPlain");
+                : UIUtils.msg("LBL_ExecutionStepsPlain");
         if (segments.getComponentCount() > 0) {
             Component first = segments.getComponent(0);
             if (first instanceof BaseCollapsiblePane pane) {
@@ -169,7 +166,7 @@ public class BubbleContentRenderer {
         }
         String displayContent = text.toString();
         String title = toolTitle != null ? toolTitle
-                : NbBundle.getMessage(UIBundle.class, "LBL_ExecutionStepsPlain");
+                : UIUtils.msg("LBL_ExecutionStepsPlain");
         if (segments.getComponentCount() > 0
                 && segments.getComponent(0) instanceof BaseCollapsiblePane pane) {
             pane.setTitle(title);

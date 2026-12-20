@@ -1,12 +1,11 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.util.Comparator;
-import org.openide.util.NbBundle;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.awt.ActionRegistration;
-import github.anandb.netbeans.ui.UIBundle;
 
 @ActionID(category = "Edit", id = "github.anandb.netbeans.ui.SortLinesAction")
 @ActionRegistration(displayName = "#CTL_SortLinesAction", lazy = false)
@@ -20,6 +19,6 @@ public class SortLinesAction extends BaseSortLinesAction {
 
     @Override
     protected String getDisplayName() {
-        return NbBundle.getMessage(UIBundle.class, "CTL_SortLinesAction");
+        return UIUtils.msg("CTL_SortLinesAction");
     }
 }
