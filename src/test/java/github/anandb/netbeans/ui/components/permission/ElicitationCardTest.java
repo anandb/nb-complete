@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The card is the only place the elicitation UI is wired, so both the sidebar panel and the
- * mini assistant inherit whatever these assertions pin down.
+ * The card is the only place the elicitation UI is wired, so the sidebar panel
+ * inherits whatever these assertions pin down.
  */
 class ElicitationCardTest {
 

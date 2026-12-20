@@ -26,9 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A streamed turn must stay a lightweight {@code JTextArea} and pay HTML
- * rendering exactly once, at finalization. The mini assistant and the main
- * thread both build bubbles through {@link MessageBubble}, so this covers the
- * shared path the review flagged: per-chunk {@code FitEditorPane.setText()}.
+ * rendering exactly once, at finalization. The chat thread builds bubbles
+ * through {@link MessageBubble}, so this covers the shared path the review
+ * flagged: per-chunk {@code FitEditorPane.setText()}.
  */
 class MessageBubbleStreamingRenderTest {
 

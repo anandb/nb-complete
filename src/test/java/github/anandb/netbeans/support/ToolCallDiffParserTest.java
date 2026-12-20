@@ -88,16 +88,16 @@ class ToolCallDiffParserTest {
         // Full git-style unified diff emitted by edit tools (Index: + === + ---/+++),
         // as seen in real session/request_permission messages. Includes a non-ASCII
         // em-dash in an added line to guard against encoding/parsing regressions.
-        String diff = "Index: /proj/src/ui/MiniAssistantDialog.java\n"
+        String diff = "Index: /proj/src/ui/RoundedPanel.java\n"
             + "===================================================================\n"
-            + "--- /proj/src/ui/MiniAssistantDialog.java\n"
-            + "+++ /proj/src/ui/MiniAssistantDialog.java\n"
+            + "--- /proj/src/ui/RoundedPanel.java\n"
+            + "+++ /proj/src/ui/RoundedPanel.java\n"
             + "@@ -815,10 +815,11 @@\n"
             + "             gb.setConstraints(c, gbc);\n"
             + "-            if (c instanceof RoundedPanel) {\n"
             + "-                ((JPanel) c).setBorder(BorderFactory.createEmptyBorder());\n"
             + "+            if (c instanceof RoundedPanel rp) {\n"
-            + "+                rp.setDropShadow(false); // compact mini view \u2014 no bubble shadow\n"
+            + "+                rp.setBaseColor(Color.WHITE); // fill \u2014 compact view\n"
             + "+                rp.setBorder(BorderFactory.createEmptyBorder());\n"
             + "             }\n"
             + "         }\n"
