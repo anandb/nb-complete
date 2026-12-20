@@ -39,13 +39,13 @@ class MiniAssistantDialogTest {
 
     @Test
     void testInputHeightKeepsAtLeastThePlaceholderHeight() {
-        assertEquals(66, MiniAssistantDialog.inputHeightFor(-1, 66),
+        assertEquals(66, MiniAssistantGeometry.inputHeightFor(-1, 66),
                 "a first open with no saved value still gets a usable input");
-        assertEquals(66, MiniAssistantDialog.inputHeightFor(12, 66),
+        assertEquals(66, MiniAssistantGeometry.inputHeightFor(12, 66),
                 "a tiny value persisted from a collapsed layout is floored");
-        assertEquals(200, MiniAssistantDialog.inputHeightFor(200, 66),
+        assertEquals(200, MiniAssistantGeometry.inputHeightFor(200, 66),
                 "a height the user chose on purpose is kept");
-        assertEquals(30, MiniAssistantDialog.inputHeightFor(0, 5),
+        assertEquals(30, MiniAssistantGeometry.inputHeightFor(0, 5),
                 "absolute floor when the input reports almost no preferred height");
     }
 }

@@ -1,5 +1,4 @@
 package github.anandb.netbeans.ui.assistant;
-import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -9,17 +8,11 @@ import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.GraphicsDevice;
-import java.awt.GraphicsEnvironment;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
-import java.awt.LayoutManager;
-import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ComponentAdapter;
@@ -52,7 +45,6 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JViewport;
-import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -99,7 +91,6 @@ import github.anandb.netbeans.ui.components.ButtonRowLayout;
 import github.anandb.netbeans.ui.components.RoundedPanel;
 import github.anandb.netbeans.ui.components.ButtonMnemonics;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
-import github.anandb.netbeans.ui.platform.PrefStore;
 
 public class MiniAssistantDialog extends JDialog {
 
@@ -175,7 +166,7 @@ public class MiniAssistantDialog extends JDialog {
 
 
     /** Hosts the bubble shown in the response pane so a sent prompt can grey the old answer. */
-    private final ResponseHost responseHost = new ResponseHost();
+    private final MiniAssistantResponseHost responseHost = new MiniAssistantResponseHost();
 
     /** Sidebar bubble the mini view was mirroring when the user sent; it stays dimmed. */
     private MessageBubble displayedSource;
@@ -232,7 +223,7 @@ public class MiniAssistantDialog extends JDialog {
         super(WindowManager.getDefault().getMainWindow(), false);
         // Keep _NET_WM_STATE_ABOVE for WMs that honour it (i3 ignores it).
         setAlwaysOnTop(true);
-        restoreBounds();
+        MiniAssistantGeometry.restoreBounds(this);
 
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -300,7 +291,7 @@ public class MiniAssistantDialog extends JDialog {
                 }
             }
         });
-        responsePane = new ScrollablePanel(new BorderLayout());
+        responsePane = new MiniAssistantScrollablePanel(new BorderLayout());
         responsePane.setOpaque(true);
         responsePane.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 2));
         responsePane.add(responseHost, BorderLayout.CENTER);
@@ -1048,57 +1039,8 @@ public class MiniAssistantDialog extends JDialog {
         }
     }
 
-    private void restoreBounds() {
-        PrefStore prefs = PlatformBridge.prefStoreSafe();
-        int w = prefs.getInt(PreferenceKeys.MINI_ASSISTANT_WIDTH, 500);
-        int h = prefs.getInt(PreferenceKeys.MINI_ASSISTANT_HEIGHT, 300);
-        int x = prefs.getInt(PreferenceKeys.MINI_ASSISTANT_X, Integer.MIN_VALUE);
-        int y = prefs.getInt(PreferenceKeys.MINI_ASSISTANT_Y, Integer.MIN_VALUE);
-
-        w = Math.max(250, w);
-        h = Math.max(150, h);
-        setSize(w, h);
-
-        if (x != Integer.MIN_VALUE && y != Integer.MIN_VALUE && isPositionOnScreen(x, y, w, h)) {
-            setLocation(x, y);
-        } else {
-            setLocationRelativeTo(getParent());
-        }
-    }
-
-    private boolean isPositionOnScreen(int x, int y, int w, int h) {
-        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        GraphicsDevice[] screens = ge.getScreenDevices();
-        Rectangle dialogRect = new Rectangle(x, y, w, h);
-        for (GraphicsDevice screen : screens) {
-            Rectangle screenBounds = screen.getDefaultConfiguration().getBounds();
-            if (screenBounds.intersects(dialogRect)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private void restoreDividerLocation() {
-        if (splitPane == null || splitPane.getHeight() <= 50) {
-            return;
-        }
-        int savedInputHeight = PlatformBridge.prefStoreSafe()
-                .getInt(PreferenceKeys.MINI_ASSISTANT_INPUT_HEIGHT, -1);
-        int inputHeight = inputHeightFor(savedInputHeight, inputPreferredHeight());
-        int targetDiv = splitPane.getHeight() - inputHeight - splitPane.getDividerSize();
-        splitPane.setDividerLocation(Math.max(30, targetDiv));
-    }
-
-    /**
-     * The input keeps at least the height that shows its overlay hint. Without the floor a
-     * tiny persisted value (saved while the dialog was laid out small) reopened the dialog
-     * with an input strip a few pixels tall, and a missing value left the divider wherever
-     * the first layout put it.
-     */
-    static int inputHeightFor(int savedInputHeight, int preferredInputHeight) {
-        int minimum = Math.max(30, preferredInputHeight);
-        return savedInputHeight > 0 ? Math.max(savedInputHeight, minimum) : minimum;
+        MiniAssistantGeometry.restoreDividerLocation(splitPane, inputPreferredHeight());
     }
 
     private int inputPreferredHeight() {
@@ -1109,21 +1051,7 @@ public class MiniAssistantDialog extends JDialog {
     }
 
     private void saveBounds() {
-        if (!isVisible()) return;
-        Rectangle bounds = getBounds();
-        if (bounds.width > 0 && bounds.height > 0) {
-            PrefStore prefs = PlatformBridge.prefStoreSafe();
-            prefs.putInt(PreferenceKeys.MINI_ASSISTANT_X, bounds.x);
-            prefs.putInt(PreferenceKeys.MINI_ASSISTANT_Y, bounds.y);
-            prefs.putInt(PreferenceKeys.MINI_ASSISTANT_WIDTH, bounds.width);
-            prefs.putInt(PreferenceKeys.MINI_ASSISTANT_HEIGHT, bounds.height);
-            if (splitPane != null && splitPane.getHeight() > 50 && splitPane.getDividerLocation() > 0) {
-                int inputHeight = splitPane.getHeight() - splitPane.getDividerLocation() - splitPane.getDividerSize();
-                if (inputHeight > 20) {
-                    prefs.putInt(PreferenceKeys.MINI_ASSISTANT_INPUT_HEIGHT, inputHeight);
-                }
-            }
-        }
+        MiniAssistantGeometry.saveBounds(this, splitPane);
     }
 
     @Override
@@ -1546,60 +1474,5 @@ public class MiniAssistantDialog extends JDialog {
             miniPermissionButtons.revalidate();
             miniPermissionButtons.repaint();
         });
-    }
-
-    /**
-     * Single-child host for the displayed bubble. Painting the children through a translucent
-     * composite greys the previous answer out while the turn that superseded it is running,
-     * without touching the bubble's own text or its copy behaviour.
-     */
-    private static final class ResponseHost extends JPanel {
-        /** Clearly inactive, still readable. */
-        private static final float DIMMED_ALPHA = 0.4f;
-        private boolean dimmed;
-
-        ResponseHost() {
-            super(new BorderLayout());
-            setOpaque(false);
-        }
-
-        void setDimmed(boolean dimmed) {
-            if (this.dimmed != dimmed) {
-                this.dimmed = dimmed;
-                repaint();
-            }
-        }
-
-        @Override
-        protected void paintChildren(Graphics g) {
-            if (!dimmed) {
-                super.paintChildren(g);
-                return;
-            }
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, DIMMED_ALPHA));
-            super.paintChildren(g2);
-            g2.dispose();
-        }
-    }
-
-    private static class ScrollablePanel extends JPanel implements Scrollable {
-        ScrollablePanel(LayoutManager layout) { super(layout); }
-        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
-
-        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
-            return PluginSettings.getChatScrollSpeed();
-        }
-
-        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 16; }
-
-        @Override public boolean getScrollableTracksViewportWidth() { return true; }
-
-        @Override public boolean getScrollableTracksViewportHeight() {
-            if (getParent() instanceof JViewport vp) {
-                return getPreferredSize().height < vp.getHeight();
-            }
-            return false;
-        }
     }
 }
