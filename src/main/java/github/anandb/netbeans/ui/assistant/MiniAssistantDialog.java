@@ -2,11 +2,9 @@ package github.anandb.netbeans.ui.assistant;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Dimension;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -32,32 +30,23 @@ import java.util.prefs.PreferenceChangeListener;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
-import org.apache.commons.lang3.StringUtils;
-
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
-import org.openide.util.NbBundle;
 import org.openide.util.RequestProcessor;
 import org.openide.util.Utilities;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.openide.windows.Mode;
 import org.openide.windows.WindowManager;
 
-import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.MessageType;
@@ -66,7 +55,6 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ShortcutUtils;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
-import github.anandb.netbeans.support.ToolContextExtractor;
 import github.anandb.netbeans.ui.chat.MessageBubble;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.ui.composer.AttachmentButton;
@@ -74,16 +62,9 @@ import github.anandb.netbeans.ui.composer.AttachmentManager;
 import github.anandb.netbeans.ui.composer.AutocompleteManager;
 import github.anandb.netbeans.ui.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.composer.PasteCallback;
-import github.anandb.netbeans.ui.permission.ElicitationCard;
-import github.anandb.netbeans.ui.permission.PermissionOption;
-import github.anandb.netbeans.ui.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
-import github.anandb.netbeans.ui.UIBundle;
-import github.anandb.netbeans.ui.components.WobblePanel;
-import github.anandb.netbeans.ui.components.ButtonRowLayout;
 import github.anandb.netbeans.ui.components.RoundedPanel;
-import github.anandb.netbeans.ui.components.ButtonMnemonics;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 public class MiniAssistantDialog extends JDialog {
@@ -127,19 +108,7 @@ public class MiniAssistantDialog extends JDialog {
         return autocompleteManager;
     }
 
-    // Permission panel components
-    private final WobblePanel miniPermissionPanel;
-    private final JLabel miniPermissionLabel;
-    private final JTextArea miniContextLabel;
-    private final JPanel miniPermissionButtons;
-    private CompletableFuture<String> activePermissionFuture;
-    private String miniPermissionBaseContext;
-    private boolean miniPermissionParseFailed;
-
-    /** Elicitation form fields, shown in the same strip between the prompt and the buttons. */
-    private final JPanel miniElicitationBody;
-    private CompletableFuture<ElicitationOutcome> activeElicitationFuture;
-    private ElicitationRequest activeElicitationRequest;
+    private final MiniAssistantInteractionStrip interactionStrip;
 
     // Navigation state
     private int currentBubbleIndex = -1;
@@ -306,59 +275,15 @@ public class MiniAssistantDialog extends JDialog {
             }
         });
 
-        miniPermissionPanel = new WobblePanel();
-        miniPermissionPanel.setLayout(new BoxLayout(miniPermissionPanel, BoxLayout.Y_AXIS));
-        miniPermissionPanel.setVisible(false);
-        miniPermissionPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0, 0, 0, 0))); // updated in theme
-
-        JPanel labelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        labelRow.setOpaque(false);
-        labelRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        miniPermissionLabel = new JLabel();
-        labelRow.add(miniPermissionLabel);
-
-        // Two-line-capped context/filename display: word-wraps and truncates
-        // (clips) anything beyond two lines instead of growing the panel.
-        miniContextLabel = new JTextArea() {
-            @Override
-            public Dimension getPreferredSize() {
-                Dimension size = super.getPreferredSize();
-                int maxHeight = getFontMetrics(getFont()).getHeight() * 2;
-                if (size.height > maxHeight) {
-                    size.height = maxHeight;
-                }
-                return size;
-            }
-        };
-        miniContextLabel.setEditable(false);
-        miniContextLabel.setFocusable(false);
-        miniContextLabel.setOpaque(false);
-        miniContextLabel.setLineWrap(true);
-        miniContextLabel.setWrapStyleWord(true);
-        miniContextLabel.setRows(2);
-        miniContextLabel.setBorder(BorderFactory.createEmptyBorder());
-        miniContextLabel.setForeground(ThemeManager.getCurrentTheme().mutedForeground());
-        miniContextLabel.setFont(ThemeManager.getPermissionMonospaceFont());
-        miniContextLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        FontMetrics fm = miniContextLabel.getFontMetrics(miniContextLabel.getFont());
-        miniContextLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, fm.getHeight() * 2));
-
-        miniPermissionButtons = new JPanel(new ButtonRowLayout(8, 4));
-        miniPermissionButtons.setOpaque(false);
-        miniPermissionButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        miniElicitationBody = new JPanel();
-        miniElicitationBody.setLayout(new BoxLayout(miniElicitationBody, BoxLayout.Y_AXIS));
-        miniElicitationBody.setOpaque(false);
-        miniElicitationBody.setVisible(false);
-
-        miniPermissionPanel.add(labelRow);
-        miniPermissionPanel.add(miniContextLabel);
-        miniPermissionPanel.add(miniElicitationBody);
-        miniPermissionPanel.add(miniPermissionButtons);
+        interactionStrip = new MiniAssistantInteractionStrip(
+                () -> getContentPane().getHeight() > 0 ? getContentPane().getHeight() : getHeight(),
+                () -> {
+                    revalidate();
+                    repaint();
+                });
 
         add(splitPane, BorderLayout.CENTER);
-        add(miniPermissionPanel, BorderLayout.SOUTH);
+        add(interactionStrip.component(), BorderLayout.SOUTH);
 
         applyTheme();
     }
@@ -860,12 +785,10 @@ public class MiniAssistantDialog extends JDialog {
         }
         // A hidden dialog gets no pointer events, so a paused wobble would stay paused (and its
         // timers would keep ticking) until it is shown again — re-arm it on show.
-        miniPermissionPanel.stopWobble();
+        interactionStrip.stopWobble();
         super.setVisible(b);
         if (b) {
-            if (miniPermissionPanel.isVisible()) {
-                miniPermissionPanel.scheduleWobble();
-            }
+            interactionStrip.scheduleWobbleIfVisible();
             SwingUtilities.invokeLater(this::restoreDividerLocation);
         }
     }
@@ -878,7 +801,7 @@ public class MiniAssistantDialog extends JDialog {
         progressHeader.stopTimers();
         // Release the permission strip's animation timers explicitly; disposal removes the
         // component tree, but the timers hold this dialog's panel through their listeners.
-        miniPermissionPanel.stopWobble();
+        interactionStrip.stopWobble();
         if (keyDispatcher != null) {
             KeyboardFocusManager.getCurrentKeyboardFocusManager()
                     .removeKeyEventDispatcher(keyDispatcher);
@@ -920,12 +843,7 @@ public class MiniAssistantDialog extends JDialog {
             inputArea.getBorder()
         ));
 
-        if (miniPermissionPanel != null) {
-            miniPermissionPanel.setBackground(theme.permissionBg());
-            miniPermissionPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, theme.permissionAccent()));
-            miniPermissionLabel.setForeground(theme.permissionTitle());
-            miniPermissionLabel.setFont(ThemeManager.getFont().deriveFont(Font.BOLD));
-        }
+        interactionStrip.applyTheme();
 
         Font f = ThemeManager.getFont();
         inputArea.setFont(f);
@@ -937,320 +855,23 @@ public class MiniAssistantDialog extends JDialog {
     public void showPermissionRequest(
             String prompt, JsonNode options, CompletableFuture<String> responseFuture, JsonNode toolCall,
             List<FileChange> fileChanges) {
-        SwingUtilities.invokeLater(() -> {
-            this.activePermissionFuture = responseFuture;
-
-            String toolName = "tool";
-            if (toolCall != null) {
-                if (toolCall.has("kind") && !toolCall.get("kind").asText().isEmpty()) {
-                    toolName = toolCall.get("kind").asText();
-                } else if (toolCall.has("title")) {
-                    toolName = toolCall.get("title").asText();
-                } else if (toolCall.has("name")) {
-                    toolName = toolCall.get("name").asText();
-                }
-            }
-
-            miniPermissionLabel.setText(NbBundle.getMessage(UIBundle.class, "LBL_PermissionRequired")
-                    + ": " + toolName);
-            miniPermissionLabel.setIcon(ThemeManager.getIcon("shield.svg", 16));
-
-            String contextStr = toolCall != null ? ToolContextExtractor.extractToolContext(toolCall, 64) : null;
-            if (contextStr == null) contextStr = "";
-            miniPermissionBaseContext = contextStr;
-            miniPermissionParseFailed = false;
-
-            boolean requiresDiff = "edit".equals(toolName)
-                    || "replace_file_content".equals(toolName)
-                    || "multi_replace_file_content".equals(toolName);
-            if (requiresDiff && (fileChanges == null || fileChanges.isEmpty())) {
-                miniPermissionParseFailed = true;
-                if (!contextStr.isEmpty()) contextStr += " - ";
-                contextStr += NbBundle.getMessage(UIBundle.class, "MSG_UnparseableDiffPreview");
-            }
-
-            if (!contextStr.isEmpty()) {
-                // Keep the leading/trailing parts (e.g. filename) and abbreviate the
-                // middle so it stays within the two-line cap.
-                miniContextLabel.setText(StringUtils.abbreviateMiddle(contextStr, "...", 130));
-                miniContextLabel.setVisible(true);
-            } else {
-                miniContextLabel.setVisible(false);
-            }
-
-            miniPermissionButtons.removeAll();
-            ColorTheme theme = ThemeManager.getCurrentTheme();
-
-            if (fileChanges != null && !fileChanges.isEmpty()) {
-                JButton showDiffBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff"));
-                showDiffBtn.setFocusPainted(false);
-                showDiffBtn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(theme.bubbleBorder(), 1),
-                        BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                ButtonMnemonics.apply(showDiffBtn, 'D');
-                showDiffBtn.addActionListener(e -> {
-                    PermissionRequestPanel.openDiffView(fileChanges);
-                });
-                miniPermissionButtons.add(showDiffBtn);
-            }
-
-            if (options != null && options.isArray() && !options.isEmpty()) {
-                for (PermissionOption.Choice choice : PermissionOption.choices(options)) {
-                    PermissionOption po = choice.option();
-                    char mnemonic = choice.mnemonic();
-
-                    JButton btn = new JButton(po.name());
-                    btn.setFocusPainted(false);
-                    ButtonMnemonics.apply(btn, mnemonic);
-                    if (po.kind().contains("allow")) {
-                        btn.setForeground(theme.permissionGrantFg());
-                        btn.setBackground(theme.permissionGrantBg());
-                        btn.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(theme.permissionGrantBorder(), 1),
-                                BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                    } else if (po.kind().contains("reject") || po.kind().contains("deny")) {
-                        btn.setForeground(theme.permissionDenyFg());
-                        btn.setBackground(theme.permissionDenyBg());
-                        btn.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(theme.permissionDenyBorder(), 1),
-                                BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                    } else {
-                        btn.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(theme.bubbleBorder(), 1),
-                                BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                    }
-
-                    btn.addActionListener(e -> {
-                        if (activePermissionFuture != null) {
-                            activePermissionFuture.complete(po.id());
-                            AssistantTopComponent tc = AssistantTopComponent.findInstance();
-                            if (tc != null) {
-                                tc.getChatThreadPanel().addPermissionResult(
-                                        po.name(), po.kind().contains("allow"), po.id());
-                            }
-                        }
-                    });
-                    miniPermissionButtons.add(btn);
-                }
-            } else {
-                JButton denyBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Deny"));
-                denyBtn.setFocusPainted(false);
-                ButtonMnemonics.apply(denyBtn, 'R');
-                denyBtn.setForeground(theme.permissionDenyFg());
-                denyBtn.setBackground(theme.permissionDenyBg());
-                denyBtn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(theme.permissionDenyBorder(), 1),
-                        BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                denyBtn.addActionListener(e -> {
-                    if (activePermissionFuture != null) {
-                        activePermissionFuture.complete("reject");
-                        AssistantTopComponent tc = AssistantTopComponent.findInstance();
-                        if (tc != null) {
-                            tc.getChatThreadPanel().addPermissionResult(
-                                    NbBundle.getMessage(UIBundle.class, "MSG_PermissionDenied"),
-                                    false, "reject");
-                        }
-                    }
-                });
-
-                JButton allowBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_Allow"));
-                allowBtn.setFocusPainted(false);
-                ButtonMnemonics.apply(allowBtn, 'A');
-                allowBtn.setForeground(theme.permissionGrantFg());
-                allowBtn.setBackground(theme.permissionGrantBg());
-                allowBtn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(theme.permissionGrantBorder(), 1),
-                        BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                allowBtn.addActionListener(e -> {
-                    if (activePermissionFuture != null) {
-                        activePermissionFuture.complete("allow");
-                        AssistantTopComponent tc = AssistantTopComponent.findInstance();
-                        if (tc != null) {
-                            tc.getChatThreadPanel().addPermissionResult(
-                                    NbBundle.getMessage(UIBundle.class, "MSG_PermissionGranted"),
-                                    true, "allow");
-                        }
-                    }
-                });
-
-                miniPermissionButtons.add(denyBtn);
-                miniPermissionButtons.add(allowBtn);
-            }
-
-            miniPermissionPanel.setVisible(true);
-            miniPermissionPanel.scheduleWobble();
-            revalidate();
-            repaint();
-        });
+        interactionStrip.showPermissionRequest(prompt, options, responseFuture, toolCall, fileChanges);
     }
 
     public void hidePermissionRequest() {
-        SwingUtilities.invokeLater(() -> {
-            activePermissionFuture = null;
-            miniPermissionPanel.stopWobble();
-            miniPermissionPanel.setVisible(false);
-            revalidate();
-            repaint();
-        });
+        interactionStrip.hidePermissionRequest();
     }
 
-    /**
-     * Shows an {@code elicitation/create} form in the strip that permissions use: the same
-     * {@link ElicitationCard} the sidebar renders, so both surfaces ask and validate
-     * identically. The fields scroll inside a height cap; the dialog itself does not grow.
-     */
     public void showElicitation(ElicitationRequest request,
             CompletableFuture<ElicitationOutcome> responseFuture) {
-        SwingUtilities.invokeLater(() -> {
-            if (request == null || responseFuture == null) {
-                return;
-            }
-            activeElicitationRequest = request;
-            activeElicitationFuture = responseFuture;
-
-            ElicitationCard card = new ElicitationCard(request);
-            card.setOutcomeHandler(this::settleElicitation);
-
-            miniPermissionLabel.setText(
-                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationRequested"));
-            miniPermissionLabel.setIcon(ThemeManager.getIcon("help.svg", 16));
-
-            String prompt = request.message();
-            if (prompt == null || prompt.isBlank()) {
-                prompt = request.schema() != null && request.schema().title() != null
-                        ? request.schema().title() : "";
-            }
-            if (prompt.isBlank()) {
-                miniContextLabel.setVisible(false);
-            } else {
-                miniContextLabel.setText(prompt);
-                miniContextLabel.setVisible(true);
-            }
-
-            miniPermissionButtons.removeAll();
-            for (JButton button : card.buttons()) {
-                miniPermissionButtons.add(button);
-            }
-
-            miniElicitationBody.removeAll();
-            JComponent form = card.form();
-            if (form != null) {
-                JScrollPane formScroll = new JScrollPane(form);
-                formScroll.setBorder(null);
-                formScroll.setOpaque(false);
-                formScroll.getViewport().setOpaque(false);
-                formScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-                int hostHeight = getContentPane().getHeight() > 0
-                        ? getContentPane().getHeight() : getHeight();
-                int chrome = miniPermissionLabel.getParent().getPreferredSize().height
-                        + (miniContextLabel.isVisible()
-                                ? miniContextLabel.getPreferredSize().height : 0)
-                        + miniPermissionButtons.getPreferredSize().height
-                        + miniPermissionPanel.getInsets().top
-                        + miniPermissionPanel.getInsets().bottom;
-                int stripCap = Math.max(120, hostHeight / 2);
-                int formCap = Math.max(48, stripCap - chrome);
-                int height = Math.min(form.getPreferredSize().height + 8, formCap);
-                formScroll.setPreferredSize(new Dimension(0, height));
-                formScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-                formScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
-                miniElicitationBody.setAlignmentX(Component.LEFT_ALIGNMENT);
-                miniElicitationBody.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-                miniElicitationBody.add(formScroll);
-            }
-            miniElicitationBody.setVisible(form != null);
-
-            miniPermissionPanel.setVisible(true);
-            miniPermissionPanel.scheduleWobble();
-            revalidate();
-            repaint();
-
-            responseFuture.whenComplete(
-                    (outcome, error) -> SwingUtilities.invokeLater(this::hideElicitation));
-        });
+        interactionStrip.showElicitation(request, responseFuture);
     }
 
-    /** Hides the elicitation parts; the strip itself is shared with permission requests. */
     public void hideElicitation() {
-        SwingUtilities.invokeLater(() -> {
-            activeElicitationFuture = null;
-            activeElicitationRequest = null;
-            miniElicitationBody.removeAll();
-            miniElicitationBody.setVisible(false);
-            miniPermissionButtons.removeAll();
-            miniPermissionPanel.stopWobble();
-            miniPermissionPanel.setVisible(false);
-            revalidate();
-            repaint();
-        });
+        interactionStrip.hideElicitation();
     }
 
-    /**
-     * Completes the open elicitation and records the same result line the sidebar posts, so
-     * answering in either surface leaves one identical trace in the thread.
-     */
-    private void settleElicitation(ElicitationOutcome outcome) {
-        CompletableFuture<ElicitationOutcome> future = activeElicitationFuture;
-        if (future == null || future.isDone()) {
-            return;
-        }
-        ElicitationRequest request = activeElicitationRequest;
-        future.complete(outcome);
-        AssistantTopComponent tc = AssistantTopComponent.findInstance();
-        if (tc == null) {
-            return;
-        }
-        if (outcome.action() == Action.ACCEPT) {
-            tc.getChatThreadPanel().addPermissionResult(
-                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationAnswered",
-                            ElicitationCard.summaryOf(request, outcome)),
-                    true, null);
-        } else if (outcome.action() == Action.DECLINE) {
-            tc.getChatThreadPanel().addPermissionResult(
-                    NbBundle.getMessage(UIBundle.class, "MSG_ElicitationDeclined"), false, null);
-        }
-    }
-
-    /**
-     * Adds the Show Diff button once file changes become available. File changes
-     * are computed asynchronously, so the permission panel is shown first without
-     * the button and this method is called when they are ready.
-     */
     public void refreshPermissionDiffButton(List<FileChange> fileChanges) {
-        SwingUtilities.invokeLater(() -> {
-            if (!miniPermissionPanel.isVisible() || activePermissionFuture == null) {
-                return;
-            }
-            // Drop any existing Show Diff button (e.g. a stale one from a prior request).
-            for (Component c : miniPermissionButtons.getComponents()) {
-                if (c instanceof JButton b && NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff").equals(b.getText())) {
-                    miniPermissionButtons.remove(b);
-                }
-            }
-            if (fileChanges != null && !fileChanges.isEmpty()) {
-                // The diff parsed successfully after an async load; drop the
-                // stale "Unable to parse diff preview." fallback message.
-                if (miniPermissionParseFailed) {
-                    miniPermissionParseFailed = false;
-                    if (miniPermissionBaseContext != null && !miniPermissionBaseContext.isEmpty()) {
-                        miniContextLabel.setText(StringUtils.abbreviateMiddle(miniPermissionBaseContext, "...", 130));
-                        miniContextLabel.setVisible(true);
-                    } else {
-                        miniContextLabel.setVisible(false);
-                    }
-                }
-                ColorTheme theme = ThemeManager.getCurrentTheme();
-                JButton showDiffBtn = new JButton(NbBundle.getMessage(UIBundle.class, "BTN_ShowDiff"));
-                showDiffBtn.setFocusPainted(false);
-                ButtonMnemonics.apply(showDiffBtn, 'D');
-                showDiffBtn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(theme.bubbleBorder(), 1),
-                        BorderFactory.createEmptyBorder(4, 12, 4, 12)));
-                showDiffBtn.addActionListener(e -> PermissionRequestPanel.openDiffView(fileChanges));
-                miniPermissionButtons.add(showDiffBtn, 0);
-            }
-            miniPermissionButtons.revalidate();
-            miniPermissionButtons.repaint();
-        });
+        interactionStrip.refreshPermissionDiffButton(fileChanges);
     }
 }
