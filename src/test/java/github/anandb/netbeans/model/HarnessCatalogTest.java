@@ -17,6 +17,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Tests the harness catalog data: completeness, uniqueness, lookups, and capabilities. */
 class HarnessCatalogTest {
 
+    private static void assertCapabilities(Harness h, String flags) {
+        assertFlag(flags, 0, h.requiresMessageQueue(), "requiresMessageQueue", h);
+        assertFlag(flags, 1, h.sendsMcpServerConfig(), "sendsMcpServerConfig", h);
+        assertFlag(flags, 2, h.injectsEditorContext(), "injectsEditorContext", h);
+        assertFlag(flags, 3, h.supportsMessageIds(), "supportsMessageIds", h);
+        assertFlag(flags, 4, h.supportsMcpServer(), "supportsMcpServer", h);
+        assertFlag(flags, 5, h.supportsSessionSetMode(), "supportsSessionSetMode", h);
+        assertFlag(flags, 6, h.supportsSessionSetConfigOption(), "supportsSessionSetConfigOption", h);
+        assertFlag(flags, 7, h.supportsSessionSetModel(), "supportsSessionSetModel", h);
+        assertFlag(flags, 8, h.supportsModelSelection(), "supportsModelSelection", h);
+        assertFlag(flags, 9, h.supportsSessionList(), "supportsSessionList", h);
+        assertFlag(flags, 10, h.supportsAgentList(), "supportsAgentList", h);
+    }
+
+    private static void assertFlag(String flags, int index, boolean actual, String name, Harness h) {
+        char expected = flags.charAt(index);
+        if (expected != '?') {
+            assertEquals(expected == 'T', actual, h.id() + " " + name);
+        }
+    }
+
     @Test
     void allHarnessesPresent() {
         assertEquals(23, HarnessCatalog.ALL.size());
@@ -343,17 +364,7 @@ class HarnessCatalogTest {
         assertEquals("--acp", HarnessCatalog.COPILOT.launchArgs());
         assertEquals(HarnessCatalog.COPILOT, HarnessCatalog.byBinaryName("copilot"));
         assertEquals(HarnessCatalog.COPILOT, HarnessCatalog.byBinaryName("copilot.exe"));
-        assertFalse(HarnessCatalog.COPILOT.requiresMessageQueue());
-        assertTrue(HarnessCatalog.COPILOT.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.COPILOT.injectsEditorContext());
-        assertFalse(HarnessCatalog.COPILOT.supportsMessageIds());
-        assertTrue(HarnessCatalog.COPILOT.supportsMcpServer());
-        assertFalse(HarnessCatalog.COPILOT.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.COPILOT.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.COPILOT.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.COPILOT.supportsModelSelection());
-        assertTrue(HarnessCatalog.COPILOT.supportsSessionList());
-        assertTrue(HarnessCatalog.COPILOT.supportsAgentList());
+        assertCapabilities(HarnessCatalog.COPILOT, "FTTFTFTFTTT");
     }
 
     @Test
@@ -369,17 +380,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.KILO, HarnessCatalog.byBinaryName("kilocode"));
         assertEquals(HarnessCatalog.KILO, HarnessCatalog.byBinaryName("kilo.exe"));
         assertEquals(HarnessCatalog.KILO, HarnessCatalog.byBinaryName("kilo.cmd"));
-        assertTrue(HarnessCatalog.KILO.requiresMessageQueue());
-        assertTrue(HarnessCatalog.KILO.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.KILO.injectsEditorContext());
-        assertTrue(HarnessCatalog.KILO.supportsMessageIds());
-        assertTrue(HarnessCatalog.KILO.supportsMcpServer());
-        assertTrue(HarnessCatalog.KILO.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.KILO.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.KILO.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.KILO.supportsModelSelection());
-        assertTrue(HarnessCatalog.KILO.supportsSessionList());
-        assertTrue(HarnessCatalog.KILO.supportsAgentList());
+        assertCapabilities(HarnessCatalog.KILO, "TTTTTTTFTTT");
         assertEquals("npm install -g @kilocode/cli", HarnessCatalog.KILO.installWindows());
         assertEquals("brew install Kilo-Org/tap/kilo", HarnessCatalog.KILO.installMac());
         assertEquals("curl -fsSL https://kilo.ai/cli/install | bash", HarnessCatalog.KILO.installLinux());
@@ -401,17 +402,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.CLINE, HarnessCatalog.byBinaryName("cline"));
         assertEquals(HarnessCatalog.CLINE, HarnessCatalog.byBinaryName("cline.exe"));
         assertEquals(HarnessCatalog.CLINE, HarnessCatalog.byBinaryName("cline.cmd"));
-        assertTrue(HarnessCatalog.CLINE.requiresMessageQueue());
-        assertFalse(HarnessCatalog.CLINE.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.CLINE.injectsEditorContext());
-        assertFalse(HarnessCatalog.CLINE.supportsMessageIds());
-        assertFalse(HarnessCatalog.CLINE.supportsMcpServer());
-        assertTrue(HarnessCatalog.CLINE.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.CLINE.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.CLINE.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.CLINE.supportsModelSelection());
-        assertTrue(HarnessCatalog.CLINE.supportsSessionList());
-        assertTrue(HarnessCatalog.CLINE.supportsAgentList());
+        assertCapabilities(HarnessCatalog.CLINE, "TFTFFTTFTTT");
         assertEquals("npm i -g cline", HarnessCatalog.CLINE.installWindows());
         assertEquals("npm i -g cline", HarnessCatalog.CLINE.installMac());
         assertEquals("npm i -g cline", HarnessCatalog.CLINE.installLinux());
@@ -434,17 +425,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode"));
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode.exe"));
         assertEquals(HarnessCatalog.JCODE, HarnessCatalog.byBinaryName("jcode.cmd"));
-        assertTrue(HarnessCatalog.JCODE.requiresMessageQueue());
-        assertFalse(HarnessCatalog.JCODE.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.JCODE.injectsEditorContext());
-        assertFalse(HarnessCatalog.JCODE.supportsMessageIds());
-        assertFalse(HarnessCatalog.JCODE.supportsMcpServer());
-        assertFalse(HarnessCatalog.JCODE.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.JCODE.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.JCODE.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.JCODE.supportsModelSelection());
-        assertTrue(HarnessCatalog.JCODE.supportsSessionList());
-        assertTrue(HarnessCatalog.JCODE.supportsAgentList());
+        assertCapabilities(HarnessCatalog.JCODE, "TFTFFFTFTTT");
         assertTrue(HarnessCatalog.JCODE.separateBubblesPerReplayChunk());
         assertEquals(McpAuthMode.NONE, HarnessCatalog.JCODE.mcpAuth());
         assertEquals("powershell -c \"irm https://jcode.sh/install.ps1 | iex\"",
@@ -473,17 +454,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.QWEN, HarnessCatalog.byBinaryName("qwen"));
         assertEquals(HarnessCatalog.QWEN, HarnessCatalog.byBinaryName("qwen.exe"));
         assertEquals(HarnessCatalog.QWEN, HarnessCatalog.byBinaryName("qwen.cmd"));
-        assertTrue(HarnessCatalog.QWEN.requiresMessageQueue());
-        assertTrue(HarnessCatalog.QWEN.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.QWEN.injectsEditorContext());
-        assertFalse(HarnessCatalog.QWEN.supportsMessageIds());
-        assertTrue(HarnessCatalog.QWEN.supportsMcpServer());
-        assertTrue(HarnessCatalog.QWEN.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.QWEN.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.QWEN.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.QWEN.supportsModelSelection());
-        assertTrue(HarnessCatalog.QWEN.supportsSessionList());
-        assertTrue(HarnessCatalog.QWEN.supportsAgentList());
+        assertCapabilities(HarnessCatalog.QWEN, "TTTFTTTFTTT");
         assertEquals("npm install -g @qwen-code/qwen-code", HarnessCatalog.QWEN.installWindows());
         assertEquals("npm install -g @qwen-code/qwen-code", HarnessCatalog.QWEN.installMac());
         assertEquals("npm install -g @qwen-code/qwen-code", HarnessCatalog.QWEN.installLinux());
@@ -506,15 +477,7 @@ class HarnessCatalogTest {
         assertEquals("acp", HarnessCatalog.KIMI.launchArgs());
         assertEquals(HarnessCatalog.KIMI, HarnessCatalog.byBinaryName("kimi"));
         assertEquals(HarnessCatalog.KIMI, HarnessCatalog.byBinaryName("kimi.exe"));
-        assertTrue(HarnessCatalog.KIMI.requiresMessageQueue());
-        assertTrue(HarnessCatalog.KIMI.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.KIMI.injectsEditorContext());
-        assertFalse(HarnessCatalog.KIMI.supportsMessageIds());
-        assertTrue(HarnessCatalog.KIMI.supportsMcpServer());
-        assertTrue(HarnessCatalog.KIMI.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.KIMI.supportsSessionSetConfigOption());
-        assertTrue(HarnessCatalog.KIMI.supportsModelSelection());
-        assertTrue(HarnessCatalog.KIMI.supportsSessionList());
+        assertCapabilities(HarnessCatalog.KIMI, "TTTFTTT?TT?");
         assertEquals("https://moonshotai.github.io/kimi-code/", HarnessCatalog.KIMI.docsUrl());
         assertEquals("kimi.svg", HarnessCatalog.harnessIconName("kimi"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/kimi.svg"));
@@ -534,16 +497,7 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("grok.exe"));
         assertEquals(HarnessCatalog.GROK, HarnessCatalog.byBinaryName("cursor-agent"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("agent"));
-        assertTrue(HarnessCatalog.GROK.requiresMessageQueue());
-        assertTrue(HarnessCatalog.GROK.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.GROK.injectsEditorContext());
-        assertFalse(HarnessCatalog.GROK.supportsMessageIds());
-        assertTrue(HarnessCatalog.GROK.supportsMcpServer());
-        assertTrue(HarnessCatalog.GROK.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.GROK.supportsAgentList());
-        assertTrue(HarnessCatalog.GROK.supportsSessionSetConfigOption());
-        assertTrue(HarnessCatalog.GROK.supportsModelSelection());
-        assertTrue(HarnessCatalog.GROK.supportsSessionList());
+        assertCapabilities(HarnessCatalog.GROK, "TTTFTTT?TTT");
         assertTrue(HarnessCatalog.GROK.supportsInterject());
         assertFalse(HarnessCatalog.KIMI.supportsInterject());
         assertEquals("https://x.ai/cli", HarnessCatalog.GROK.docsUrl());
@@ -564,17 +518,7 @@ class HarnessCatalogTest {
         assertEquals("acp", HarnessCatalog.OPENHANDS.launchArgs());
         assertEquals(HarnessCatalog.OPENHANDS, HarnessCatalog.byBinaryName("openhands"));
         assertEquals(HarnessCatalog.OPENHANDS, HarnessCatalog.byBinaryName("openhands.exe"));
-        assertTrue(HarnessCatalog.OPENHANDS.requiresMessageQueue());
-        assertFalse(HarnessCatalog.OPENHANDS.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.OPENHANDS.injectsEditorContext());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsMessageIds());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsMcpServer());
-        assertTrue(HarnessCatalog.OPENHANDS.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.OPENHANDS.supportsAgentList());
-        assertFalse(HarnessCatalog.OPENHANDS.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.OPENHANDS.supportsSessionSetConfigOption());
-        assertTrue(HarnessCatalog.OPENHANDS.supportsModelSelection());
-        assertTrue(HarnessCatalog.OPENHANDS.supportsSessionList());
+        assertCapabilities(HarnessCatalog.OPENHANDS, "TFTFFTTFTTT");
         assertFalse(HarnessCatalog.OPENHANDS.supportsSessionRename());
         assertFalse(HarnessCatalog.OPENHANDS.supportsInterject());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.OPENHANDS.mcpAuth());
@@ -600,17 +544,7 @@ class HarnessCatalogTest {
         assertEquals("--acp", HarnessCatalog.DIRAC.launchArgs());
         assertEquals(HarnessCatalog.DIRAC, HarnessCatalog.byBinaryName("dirac"));
         assertEquals(HarnessCatalog.DIRAC, HarnessCatalog.byBinaryName("dirac.exe"));
-        assertTrue(HarnessCatalog.DIRAC.requiresMessageQueue());
-        assertFalse(HarnessCatalog.DIRAC.sendsMcpServerConfig());
-        assertFalse(HarnessCatalog.DIRAC.supportsMcpServer());
-        assertTrue(HarnessCatalog.DIRAC.injectsEditorContext());
-        assertFalse(HarnessCatalog.DIRAC.supportsMessageIds());
-        assertTrue(HarnessCatalog.DIRAC.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.DIRAC.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.DIRAC.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.DIRAC.supportsModelSelection());
-        assertTrue(HarnessCatalog.DIRAC.supportsSessionList());
-        assertTrue(HarnessCatalog.DIRAC.supportsAgentList());
+        assertCapabilities(HarnessCatalog.DIRAC, "TFTFFTTFTTT");
         assertTrue(HarnessCatalog.DIRAC.hasLimitedSupport());
         assertFalse(HarnessCatalog.DIRAC.limitations().isBlank());
         assertEquals("https://github.com/dirac-run/dirac/blob/master/cli/README.md#agent-client-protocol-acp",
@@ -635,17 +569,7 @@ class HarnessCatalogTest {
         assertEquals("acp --agent-engine=v3", HarnessCatalog.KIRO.launchArgs());
         assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli"));
         assertEquals(HarnessCatalog.KIRO, HarnessCatalog.byBinaryName("kiro-cli.exe"));
-        assertTrue(HarnessCatalog.KIRO.requiresMessageQueue());
-        assertTrue(HarnessCatalog.KIRO.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.KIRO.injectsEditorContext());
-        assertFalse(HarnessCatalog.KIRO.supportsMessageIds());
-        assertTrue(HarnessCatalog.KIRO.supportsMcpServer());
-        assertTrue(HarnessCatalog.KIRO.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.KIRO.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.KIRO.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.KIRO.supportsModelSelection());
-        assertTrue(HarnessCatalog.KIRO.supportsSessionList());
-        assertTrue(HarnessCatalog.KIRO.supportsAgentList());
+        assertCapabilities(HarnessCatalog.KIRO, "TTTFTTTFTTT");
         assertFalse(HarnessCatalog.KIRO.hasLimitedSupport());
         assertTrue(HarnessCatalog.KIRO.limitations().isBlank());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.KIRO.mcpAuth());
@@ -675,17 +599,7 @@ class HarnessCatalogTest {
         assertEquals("Antigravity CLI", HarnessCatalog.AGY.displayName());
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy.exe"));
-        assertTrue(HarnessCatalog.AGY.requiresMessageQueue());
-        assertTrue(HarnessCatalog.AGY.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.AGY.injectsEditorContext());
-        assertFalse(HarnessCatalog.AGY.supportsMessageIds());
-        assertTrue(HarnessCatalog.AGY.supportsMcpServer());
-        assertTrue(HarnessCatalog.AGY.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.AGY.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.AGY.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.AGY.supportsModelSelection());
-        assertTrue(HarnessCatalog.AGY.supportsSessionList());
-        assertTrue(HarnessCatalog.AGY.supportsAgentList());
+        assertCapabilities(HarnessCatalog.AGY, "TTTFTTTFTTT");
         assertFalse(HarnessCatalog.AGY.hasLimitedSupport());
         assertTrue(HarnessCatalog.AGY.limitations().isBlank());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.AGY.mcpAuth());
@@ -724,22 +638,12 @@ class HarnessCatalogTest {
         assertEquals("Muse Code", HarnessCatalog.MUSE.displayName());
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse"));
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse.exe"));
-        assertTrue(HarnessCatalog.MUSE.requiresMessageQueue());
-        assertTrue(HarnessCatalog.MUSE.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.MUSE.injectsEditorContext());
-        assertTrue(HarnessCatalog.MUSE.supportsMessageIds());
-        assertTrue(HarnessCatalog.MUSE.supportsMcpServer());
-        assertTrue(HarnessCatalog.MUSE.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.MUSE.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.MUSE.supportsSessionSetModel());
+        assertCapabilities(HarnessCatalog.MUSE, "TTTTTTTFTTT");
         // The catalog default stays "selectable"; a model-backed muse session
         // (wire log 2026-12-10) reports a real model option, which the runtime
         // stamp keeps, while a model-pinned run disables it.
-        assertTrue(HarnessCatalog.MUSE.supportsModelSelection());
         assertTrue(HarnessCatalog.MUSE.requiresModelInSettings());
         assertTrue(HarnessCatalog.GEMINI.requiresModelInSettings());
-        assertTrue(HarnessCatalog.MUSE.supportsSessionList());
-        assertTrue(HarnessCatalog.MUSE.supportsAgentList());
         assertTrue(HarnessCatalog.MUSE.hasLimitedSupport());
         assertFalse(HarnessCatalog.MUSE.limitations().isBlank());
         assertEquals(McpAuthMode.BEARER, HarnessCatalog.MUSE.mcpAuth());
@@ -776,18 +680,8 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byId("junie"));
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie"));
         assertEquals(HarnessCatalog.JUNIE, HarnessCatalog.byBinaryName("junie.exe"));
-        assertTrue(HarnessCatalog.JUNIE.requiresMessageQueue());
-        assertTrue(HarnessCatalog.JUNIE.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.JUNIE.injectsEditorContext());
-        assertTrue(HarnessCatalog.JUNIE.supportsMessageIds());
-        assertTrue(HarnessCatalog.JUNIE.supportsMcpServer());
-        assertFalse(HarnessCatalog.JUNIE.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.JUNIE.supportsSessionSetConfigOption());
-        assertTrue(HarnessCatalog.JUNIE.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.JUNIE.supportsModelSelection());
+        assertCapabilities(HarnessCatalog.JUNIE, "TTTTTFTTTTT");
         assertFalse(HarnessCatalog.JUNIE.requiresModelInSettings());
-        assertTrue(HarnessCatalog.JUNIE.supportsSessionList());
-        assertTrue(HarnessCatalog.JUNIE.supportsAgentList());
         assertEquals("junie-lite", HarnessCatalog.JUNIE.bootstrapModelId());
         assertEquals("Lite", HarnessCatalog.JUNIE.bootstrapModelName());
         assertFalse(HarnessCatalog.JUNIE.hasLimitedSupport());
@@ -830,17 +724,7 @@ class HarnessCatalogTest {
         assertEquals("", HarnessCatalog.CODEX.launchArgs());
         assertEquals(HarnessCatalog.CODEX, HarnessCatalog.byBinaryName("codex-acp"));
         assertEquals(HarnessCatalog.CODEX, HarnessCatalog.byBinaryName("codex-acp.exe"));
-        assertTrue(HarnessCatalog.CODEX.requiresMessageQueue());
-        assertTrue(HarnessCatalog.CODEX.sendsMcpServerConfig());
-        assertTrue(HarnessCatalog.CODEX.injectsEditorContext());
-        assertTrue(HarnessCatalog.CODEX.supportsMessageIds());
-        assertTrue(HarnessCatalog.CODEX.supportsMcpServer());
-        assertTrue(HarnessCatalog.CODEX.supportsSessionSetMode());
-        assertTrue(HarnessCatalog.CODEX.supportsSessionSetConfigOption());
-        assertFalse(HarnessCatalog.CODEX.supportsSessionSetModel());
-        assertTrue(HarnessCatalog.CODEX.supportsModelSelection());
-        assertTrue(HarnessCatalog.CODEX.supportsSessionList());
-        assertTrue(HarnessCatalog.CODEX.supportsAgentList());
+        assertCapabilities(HarnessCatalog.CODEX, "TTTTTTTFTTT");
         assertEquals("npm install -g @agentclientprotocol/codex-acp@2.2.2",
                 HarnessCatalog.CODEX.installLinux());
         assertEquals("https://github.com/agentclientprotocol/codex-acp", HarnessCatalog.CODEX.docsUrl());

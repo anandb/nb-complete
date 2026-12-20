@@ -384,6 +384,21 @@ class SessionManagerTest {
     private final AtomicBoolean loadingBecameFalse = new AtomicBoolean();
     private final AtomicInteger startedCount = new AtomicInteger();
 
+    private abstract static class TestSessionListener implements SessionListener {
+        @Override public void onSessionListUpdated(List<Session> sessions) {}
+
+        @Override public void onSessionStarted(String sessionId) {}
+
+        @Override public void onSessionLoaded(String sessionId, List<SessionConfigOption> options,
+                boolean startup) {}
+
+        @Override public void onSessionLoading(boolean isLoading) {}
+
+        @Override public void onSessionError(String message) {}
+
+        @Override public void onSessionUpdate(SessionUpdate update) {}
+    }
+
     private SessionListener mockListener() {
         return new SessionListener() {
             @Override public void onSessionStarted(String sessionId) {
@@ -745,19 +760,7 @@ class SessionManagerTest {
     @Test
     void testAddAndRemoveSessionListener() {
         // Just verify no exception on add/remove
-        SessionListener listener = new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> s) {}
-
-            @Override public void onSessionStarted(String id) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean l) {}
-
-            @Override public void onSessionError(String m) {}
-
-            @Override public void onSessionUpdate(SessionUpdate u) {}
-        };
+        SessionListener listener = new TestSessionListener() {};
         sessionManager.addSessionListener(listener);
         sessionManager.removeSessionListener(listener);
     }
@@ -829,17 +832,7 @@ class SessionManagerTest {
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(sse.capture());
         AtomicBoolean routed = new AtomicBoolean();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> sessions) {}
-
-            @Override public void onSessionStarted(String sessionId) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean loading) {}
-
-            @Override public void onSessionError(String message) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
         });
 
@@ -857,17 +850,7 @@ class SessionManagerTest {
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(sse.capture());
         AtomicBoolean routed = new AtomicBoolean();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> sessions) {}
-
-            @Override public void onSessionStarted(String sessionId) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean loading) {}
-
-            @Override public void onSessionError(String message) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
         });
 
@@ -893,17 +876,7 @@ class SessionManagerTest {
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(sse.capture());
         AtomicBoolean routed = new AtomicBoolean();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> sessions) {}
-
-            @Override public void onSessionStarted(String sessionId) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean loading) {}
-
-            @Override public void onSessionError(String message) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionUpdate(SessionUpdate update) { routed.set(true); }
         });
 
@@ -1003,20 +976,8 @@ class SessionManagerTest {
         ArgumentCaptor<Consumer<SessionUpdate>> sse = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(sse.capture());
         AtomicInteger routedToDisplay = new AtomicInteger();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> s) {}
-
-            @Override public void onSessionStarted(String id) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean l) {}
-
-            @Override public void onSessionError(String m) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionUpdate(SessionUpdate u) { routedToDisplay.incrementAndGet(); }
-
-            @Override public void onSessionRenamed(String id) {}
         });
 
         CompletableFuture<List<ProcessedMessage>> future = sessionManager.captureTranscript("s1");
@@ -1307,18 +1268,8 @@ class SessionManagerTest {
                         new AcpRpcException(AcpRpcException.INTERNAL_ERROR, "Internal error", data)));
         List<String> failureReasons = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> s) {}
-
-            @Override public void onSessionStarted(String id) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean l) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionError(String m) { errors.add(m); }
-
-            @Override public void onSessionUpdate(SessionUpdate u) {}
 
             @Override public void onSessionLoadFailed(String id, String reason) {
                 failureReasons.add(id + "|" + reason);
@@ -1357,18 +1308,8 @@ class SessionManagerTest {
         when(processManager.isSessionLoadUnsupported()).thenReturn(true);
         when(processManager.serverGeneration()).thenReturn(7L);
         List<String> errors = new ArrayList<>();
-        sessionManager.addSessionListener(new SessionListener() {
-            @Override public void onSessionListUpdated(List<Session> s) {}
-
-            @Override public void onSessionStarted(String id) {}
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> o, boolean b) {}
-
-            @Override public void onSessionLoading(boolean l) {}
-
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionError(String m) { errors.add(m); }
-
-            @Override public void onSessionUpdate(SessionUpdate u) {}
         });
 
         assertFalse(sessionManager.loadSession("s1"));
@@ -2436,20 +2377,10 @@ class SessionManagerTest {
         cacheManager().setCachedSessions(
                 List.of(cachedSession("s1", "/p"), cachedSession("s2", "/p")), "unknown", false);
         AtomicReference<List<Session>> shown = new AtomicReference<>();
-        sessionManager.addSessionListener(new SessionListener() {
+        sessionManager.addSessionListener(new TestSessionListener() {
             @Override public void onSessionListUpdated(List<Session> sessions) {
                 shown.set(sessions);
             }
-
-            @Override public void onSessionStarted(String sessionId) { }
-
-            @Override public void onSessionLoaded(String id, List<SessionConfigOption> opts, boolean startup) { }
-
-            @Override public void onSessionLoading(boolean loading) { }
-
-            @Override public void onSessionError(String message) { }
-
-            @Override public void onSessionUpdate(SessionUpdate update) { }
         });
 
         assertTrue(sessionManager.deleteSession("s1").get(5, TimeUnit.SECONDS));
