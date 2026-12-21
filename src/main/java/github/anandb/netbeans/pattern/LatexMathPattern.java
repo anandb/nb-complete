@@ -8,14 +8,16 @@ import java.util.regex.Pattern;
  * Group 1 is the display content, group 2 the inline content.
  *
  * <p>An escaped {@code \$} never opens a formula. Inline math stays on one line, cannot
- * start with whitespace or a digit (so prices such as {@code $5} stay text) and cannot
- * end with whitespace. Fenced code is split off before matching; callers skip inline code.
+ * start with whitespace and cannot end with whitespace. The opening {@code $} must sit on a
+ * word boundary, so a mid-word dollar stays text, but a digit-leading formula such as
+ * {@code $1/r$} after a word still matches: the price guard only rejects a {@code $} glued
+ * to a preceding word. Fenced code is split off before matching; callers skip inline code.
  */
 public final class LatexMathPattern {
 
     private static final Pattern PATTERN = Pattern.compile(
             "(?<!\\\\)\\$\\$(.+?)\\$\\$"
-                    + "|(?<!\\\\)\\$(?![\\s\\d])((?:[^$\\r\\n\\\\]|\\\\.)+?)(?<!\\s)\\$(?!\\d)",
+                    + "|(?<!\\\\)(?<![\\w$])\\$(?![\\s])((?:[^$\\r\\n\\\\]|\\\\.)+?)(?<!\\s)\\$(?!\\d)",
             Pattern.DOTALL);
 
     private LatexMathPattern() {}
