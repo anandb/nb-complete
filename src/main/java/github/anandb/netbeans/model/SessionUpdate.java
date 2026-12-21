@@ -106,7 +106,11 @@ public record SessionUpdate(
         // Content object of a keyed plan_update: {type, planId, entries|content, path?}.
         JsonNode plan,
         // Plan id on plan_removed (a plan_update carries it inside the plan object).
-        String planId
+        String planId,
+        // ACP v2 state_update foreground state ("running", "idle", "requires_action", ...).
+        String state,
+        // ACP v2 idle stop reason ("end_turn", "cancelled", "error", ...), null otherwise.
+        String stopReason
     ) {
 
         /**
@@ -121,8 +125,7 @@ public record SessionUpdate(
                           JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage) {
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, null, null, null, null, null, null, null,
-                    null, null);
+                    entries, locations, cost, usage, null);
         }
 
         /** An update with {@code _meta} but no tool name. */
@@ -136,7 +139,7 @@ public record SessionUpdate(
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
                     entries, locations, cost, usage, meta, null, null, null, null, null, null,
-                    null, null);
+                    null, null, null, null);
         }
 
         /** Full pre-plan shape kept so existing synthetic update tests do not spell the new tails. */
@@ -151,7 +154,7 @@ public record SessionUpdate(
             this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
                     status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
                     entries, locations, cost, usage, meta, name, compactionId, summary, error,
-                    severity, description, null, null);
+                    severity, description, null, null, null, null);
         }
 
         /**
@@ -190,6 +193,8 @@ public record SessionUpdate(
             private String description;
             private JsonNode plan;
             private String planId;
+            private String state;
+            private String stopReason;
 
             public Builder type(MessageType type) {
                 this.type = type;
@@ -341,11 +346,22 @@ public record SessionUpdate(
                 return this;
             }
 
+            public Builder state(String state) {
+                this.state = state;
+                return this;
+            }
+
+            public Builder stopReason(String stopReason) {
+                this.stopReason = stopReason;
+                return this;
+            }
+
             public UpdateData build() {
                 return new UpdateData(type, title, rawInput, messageId, content, message, agents,
                         sessions, isThinking, status, kind, toolCallId, rawOutput, availableCommands,
                         configOptions, used, size, entries, locations, cost, usage, meta, name,
-                        compactionId, summary, error, severity, description, plan, planId);
+                        compactionId, summary, error, severity, description, plan, planId,
+                        state, stopReason);
             }
         }
 

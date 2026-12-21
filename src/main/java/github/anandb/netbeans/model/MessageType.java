@@ -41,7 +41,9 @@ public enum MessageType {
     /** Plugin-synthesized harness system notice (Kiro {@code _kiro/system/notify}); never on the wire. */
     system_notice,
     responding_finished,
-    end_turn;
+    end_turn,
+    /** ACP v2 foreground state snapshot ({@code running}/{@code idle}/...). */
+    state_update;
 
     public boolean isThought() {
         return name().contains("thought");

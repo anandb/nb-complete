@@ -7,6 +7,9 @@ Read this when: changing a package dependency, adding a class, or touching the a
 ## Architecture & UI
 - ACP v1 uses `AcpProtocolClient` (JSON-RPC + SSE). `session/cancel` MUST be a notification
   without an id; Stop must restore all toolbar controls and the input.
+- ACP v2 connections select the version from `Harness.protocolVersion()` during `initialize`.
+  The minimal crow-focused path projects v2 updates through `AcpV2UpdateProjector` into the
+  existing v1-shaped `SessionUpdate` pipeline; v1 decoding stays untouched.
 - UI entry points: `AssistantTopComponent` (panel), `ChatThreadPanel` (thread), `MessageBubble`
   (turns), `CollapsibleCodePane` (code). Put new classes in the appropriate
   `ui/components/<component>/` package; shared widgets live in `ui/common/` and the root is

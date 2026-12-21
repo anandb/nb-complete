@@ -91,8 +91,57 @@ final class SessionRpcClient {
         if (!editorMcp || !caps().sendsMcpServerConfig()) {
             return List.of();
         }
-        return filterMcpServersByTransport(processManager.getToolExecutor().getServerConfig(),
+        List<Map<String, Object>> servers = processManager.getToolExecutor().getServerConfig();
+        if (processManager.isAcpV2()) {
+            return filterMcpServersForV2(servers, processManager.supportsMcpHttp());
+        }
+        return filterMcpServersByTransport(servers,
                 processManager.supportsMcpHttp(), processManager.supportsMcpSse());
+    }
+
+    /**
+     * v2 requires a {@code type} discriminator on every server, drops SSE, and
+     * requires an absolute stdio command. Keep the entries the agent advertised.
+     */
+    static List<Map<String, Object>> filterMcpServersForV2(
+            List<Map<String, Object>> servers, boolean httpSupported) {
+        if (servers == null || servers.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> accepted = new ArrayList<>(servers.size());
+        for (Map<String, Object> server : servers) {
+            if (server == null) {
+                continue;
+            }
+            Map<String, Object> copy = new HashMap<>(server);
+            Object type = copy.get("type");
+            if (type == null || type.toString().isBlank()) {
+                type = "stdio";
+                copy.put("type", type);
+            }
+            if ("sse".equals(type)) {
+                continue;
+            }
+            if ("http".equals(type)) {
+                if (httpSupported) {
+                    accepted.add(copy);
+                }
+                continue;
+            }
+            if (!"stdio".equals(type)) {
+                continue;
+            }
+            Object command = copy.get("command");
+            if (!(command instanceof String cmd) || cmd.isBlank()) {
+                continue;
+            }
+            if (!new java.io.File(cmd).isAbsolute()) {
+                LOG.warn("Dropping v2 stdio MCP server with relative command: {0}", cmd);
+                continue;
+            }
+            accepted.add(copy);
+        }
+        return accepted;
     }
 
     /**
@@ -144,10 +193,22 @@ final class SessionRpcClient {
      *                  blocks the session).
      */
     CompletableFuture<JsonNode> resumeSession(String sessionId, String cwd, boolean editorMcp) {
+        return resumeSession(sessionId, cwd, editorMcp, false);
+    }
+
+    /**
+     * @param replayFromStart v2 only: request the full transcript replay with
+     *                        {@code replayFrom: {type:"start"}}.
+     */
+    CompletableFuture<JsonNode> resumeSession(String sessionId, String cwd, boolean editorMcp,
+                                              boolean replayFromStart) {
         Map<String, Object> params = new HashMap<>();
         params.put("sessionId", sessionId);
         params.put("cwd", cwd);
         params.put("mcpServers", mcpServers(editorMcp));
+        if (processManager.isAcpV2() && replayFromStart) {
+            params.put("replayFrom", Map.of("type", "start"));
+        }
         return processManager.sendRequest("session/resume", params, 2, TimeUnit.MINUTES);
     }
 
@@ -205,11 +266,14 @@ final class SessionRpcClient {
     }
 
     CompletableFuture<JsonNode> setSessionConfigOption(String sessionId, String configId, String value) {
-        return processManager.sendRequest("session/set_config_option", Map.of(
-                "sessionId", sessionId,
-                "configId", configId,
-                "value", value
-        ), 30, TimeUnit.SECONDS);
+        Map<String, Object> params = new HashMap<>();
+        params.put("sessionId", sessionId);
+        params.put("configId", configId);
+        if (processManager.isAcpV2()) {
+            params.put("type", "id");
+        }
+        params.put("value", value);
+        return processManager.sendRequest("session/set_config_option", params, 30, TimeUnit.SECONDS);
     }
 
     CompletableFuture<JsonNode> setSessionConfigOption(String sessionId, String configId, boolean value) {

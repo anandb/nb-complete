@@ -462,6 +462,9 @@ public class ProcessManager implements ProcessControl {
         Map<String, Object> userTextPart = new HashMap<>();
         userTextPart.put("type", "text");
         userTextPart.put("text", text);
+        if (context != null && context.get("annotations") != null) {
+            userTextPart.put("annotations", context.get("annotations"));
+        }
         promptBlocks.add(userTextPart);
 
         Map<String, Object> params = new HashMap<>();
@@ -469,7 +472,24 @@ public class ProcessManager implements ProcessControl {
         params.put("prompt", promptBlocks);
 
         int idleTimeoutSec = PluginSettings.getSessionIdleTimeout();
-        return client.sendRequest("session/prompt", params, idleTimeoutSec, TimeUnit.SECONDS);
+        boolean v2 = isAcpV2();
+        if (v2) {
+            serverLifecycle.expectV2LocalUserEcho(sessionId);
+        }
+        CompletableFuture<JsonNode> prompt =
+                client.sendRequest("session/prompt", params, idleTimeoutSec, TimeUnit.SECONDS);
+        if (!v2) {
+            return prompt;
+        }
+        return prompt.thenApply(result -> {
+                    serverLifecycle.recordV2PromptAck(sessionId, result);
+                    return result;
+                })
+                .whenComplete((result, ex) -> {
+                    if (ex != null) {
+                        serverLifecycle.cancelV2PromptExpectation(sessionId);
+                    }
+                });
     }
 
     @Override
@@ -535,6 +555,11 @@ public class ProcessManager implements ProcessControl {
         return client.sendRequest(InterjectRequest.METHOD,
                 InterjectRequest.params(sessionId, text, additionalBlocks),
                 idleTimeoutSec, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public boolean isAcpV2() {
+        return serverLifecycle.isAcpV2();
     }
 
     @Override

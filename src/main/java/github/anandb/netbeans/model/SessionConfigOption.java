@@ -1,12 +1,13 @@
 package github.anandb.netbeans.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SessionConfigOption(
-    String id,
+    @JsonAlias("configId") String id,
     String name,
     String description,
     String category,

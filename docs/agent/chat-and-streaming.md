@@ -36,6 +36,19 @@ ends), no `messageId`/read receipt, and `-32603` when a steer races a pending
 permission/question. It keeps `requiresMessageQueue` for every version; do not add
 `forAgentVersion` handling for it without those gaps being fixed upstream.
 
+## ACP v2 Prompt Lifecycle (crow-cli acp2)
+- v2 `session/prompt` responses only acknowledge insertion (`{messageId}`). Do not call
+  the v1 `onPromptCompleted` turn-end path for v2; `MessageSender` uses
+  `onPromptAccepted` and the queued-send path logs the ack only. Pre-insertion errors
+  keep the existing failure/restore path.
+- `state_update` with `state: "idle"` ends an active turn in `SessionLifecycleHandler`;
+  an initial/repeated idle with no active turn is ignored (new/resume emits one).
+  `stopReason: "error"` shows the error bubble from the idle `error` object;
+  `max_tokens` shows the truncation notice; `cancelled` ends normally.
+- `AcpV2UpdateProjector` maps whole messages to the existing chunk shapes, keeps tool
+  call patch semantics, and projects terminal output as sanitized text on the tool
+  bubble. It never sends v2 `fs/*` or `terminal/*` methods.
+
 ## Inline Images From Agents
 - ACP has no client capability for receiving images: `clientCapabilities` carries `fs`,
   `terminal` and vendor `_meta` only, and agents may emit `image` content blocks at any time.

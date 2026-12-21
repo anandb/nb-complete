@@ -356,11 +356,64 @@ class SessionRpcClientTest {
     }
 
     @Test
+    void filterMcpServersForV2NormalizesTypesAndDropsSseAndRelativeStdio() {
+        List<Map<String, Object>> configured = List.of(
+                Map.of("name", "nb", "type", "http"),
+                Map.of("name", "local", "command", "/bin/local"),
+                Map.of("name", "relative", "command", "local"),
+                Map.of("name", "legacy", "type", "sse"));
+
+        List<Map<String, Object>> accepted =
+                SessionRpcClient.filterMcpServersForV2(configured, true);
+
+        assertEquals(List.of("nb", "local"),
+                accepted.stream().map(server -> server.get("name")).toList());
+        assertEquals("http", accepted.get(0).get("type"));
+        assertEquals("stdio", accepted.get(1).get("type"));
+    }
+
+    @Test
+    void v2ResumeRequestsReplayFromStart() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.isAcpV2()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+
+        client.resumeSession("sid", "/cwd", true, true).join();
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/resume"), params.capture(), eq(2L),
+                eq(TimeUnit.MINUTES));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertEquals(Map.of("type", "start"), sent.get("replayFrom"));
+    }
+
+    @Test
+    void v2SetConfigOptionSendsTypeDiscriminator() {
+        when(processManager.isAcpV2()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/set_config_option"), any(), eq(30L),
+                eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+
+        client.setSessionConfigOption("sid", "model", "provider:model").join();
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/set_config_option"), params.capture(),
+                eq(30L), eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertEquals("model", sent.get("configId"));
+        assertEquals("id", sent.get("type"));
+        assertEquals("provider:model", sent.get("value"));
+    }
+
+    @Test
     void closeBeforeLoadNeverSkipsTheLoadThatFollows() {
         when(processManager.isSessionCloseSupported()).thenReturn(true);
         when(processManager.sendRequest(eq("session/close"), any(), eq(30L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("no such session")));
         AtomicBoolean loadRan = new AtomicBoolean(false);
+
 
         client.closeBeforeLoad("sid")
                 .thenCompose(v -> {
