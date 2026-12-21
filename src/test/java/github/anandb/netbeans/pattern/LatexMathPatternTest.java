@@ -35,6 +35,22 @@ class LatexMathPatternTest {
     }
 
     @Test
+    void digitLeadingFormulaWithPrecedingReferenceMatches() {
+        // "$1/r$ envelope" (a chat reply): the opening $ follows a word, so the
+        // digit guard must not reject it; only a $ glued to a price stays text.
+        Matcher matcher = LatexMathPattern.matcher("the $1/r$ envelope shrinks them");
+
+        assertTrue(matcher.find());
+        assertEquals("1/r", matcher.group(2));
+        assertFalse(matcher.find());
+    }
+
+    @Test
+    void midWordDollarStaysText() {
+        assertFalse(LatexMathPattern.matcher("USD$x$5").find());
+    }
+
+    @Test
     void pricesAndSpacedDollarsStayText() {
         assertFalse(LatexMathPattern.matcher("costs $5 and $10 today").find());
         assertFalse(LatexMathPattern.matcher("a $ b $ c").find());
