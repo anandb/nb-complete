@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static github.anandb.netbeans.json.Json.obj;
+import static github.anandb.netbeans.json.Json.toJsonNode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -26,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
@@ -547,6 +550,78 @@ class SessionLifecycleHandlerTest {
     /** Builds the wire-faithful {@code SessionUpdate} shape the decoder emits for a type. */
     private SessionUpdate updateOf(MessageType type, String sessionId) {
         return SessionUpdate.syntheticTurnEnd(sessionId, type);
+    }
+
+    private static SessionUpdate v2StateUpdate(String sessionId, String state, String stopReason,
+                                               JsonNode error) {
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.state_update)
+                .state(state)
+                .stopReason(stopReason)
+                .error(error)
+                .build();
+        return new SessionUpdate(SessionUpdate.JSONRPC_VERSION, SessionUpdate.METHOD,
+                new SessionUpdate.Params(sessionId, data));
+    }
+
+    @Test
+    void v2IdleEndsActiveTurnAndFiresCallbackOnce() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        SessionLifecycleHandler handler = newHandler();
+        AtomicInteger callbacks = new AtomicInteger();
+        handler.setOnTurnEndedCallback(() -> {
+            callbacks.incrementAndGet();
+            return true;
+        });
+        handler.onUserPromptSent();
+        assertFalse(handler.isTurnEnded());
+
+        handler.onSessionUpdate(v2StateUpdate("s1", "idle", "end_turn", null));
+        flushEdt();
+
+        assertTrue(handler.isTurnEnded());
+        assertEquals(1, callbacks.get());
+        verify(sessionControl, times(1)).onTurnEnded("s1");
+    }
+
+    @Test
+    void v2IdleWithoutActiveTurnIsIgnored() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        SessionLifecycleHandler handler = newHandler();
+        AtomicInteger callbacks = new AtomicInteger();
+        handler.setOnTurnEndedCallback(() -> {
+            callbacks.incrementAndGet();
+            return true;
+        });
+
+        handler.onSessionUpdate(v2StateUpdate("s1", "idle", "end_turn", null));
+        flushEdt();
+
+        assertFalse(handler.isTurnEnded(), "an initial or repeated idle is not a turn end");
+        assertEquals(0, callbacks.get());
+        verify(sessionControl, never()).onTurnEnded(anyString());
+        verify(chatPanel, never()).addMessage(any(ProcessedMessage.class));
+    }
+
+    @Test
+    void v2IdleErrorShowsErrorBubbleAndEndsTurn() throws Exception {
+        setUpMocks(false);
+        stubCurrent("s1");
+        SessionLifecycleHandler handler = newHandler();
+        handler.onUserPromptSent();
+
+        handler.onSessionUpdate(v2StateUpdate("s1", "idle", "error",
+                toJsonNode(obj("message", "boom"))));
+        flushEdt();
+
+        ArgumentCaptor<ProcessedMessage> drawn = ArgumentCaptor.forClass(ProcessedMessage.class);
+        verify(chatPanel).addMessage(drawn.capture());
+        assertEquals(MessageType.error_response, drawn.getValue().messageType());
+        assertTrue(drawn.getValue().text().contains("boom"),
+                "error bubble must carry the v2 error message: " + drawn.getValue().text());
+        assertTrue(handler.isTurnEnded());
     }
 
     @Test

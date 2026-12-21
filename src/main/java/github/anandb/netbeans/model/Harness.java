@@ -85,7 +85,9 @@ public record Harness(
          *  account's real model list. Empty when no bootstrap is needed. */
         String bootstrapModelId,
         /** Display name for the bootstrap row; empty falls back to the id. */
-        String bootstrapModelName) {
+        String bootstrapModelName,
+        /** ACP wire version negotiated on this harness's connection (v1 unless stated). */
+        AcpProtocolVersion protocolVersion) {
 
     /** Starts a fluent definition; see {@link HarnessBuilder} for the defaults an entry overrides. */
     public static HarnessBuilder builder(String id, String displayName, String iconBase) {
@@ -138,7 +140,7 @@ public record Harness(
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
-                bootstrapModelName);
+                bootstrapModelName, protocolVersion);
     }
 
     /** True when the given binary basename belongs to this harness, with or
@@ -187,7 +189,7 @@ public record Harness(
                 unsupportedModelSelectionPlaceholder, installWindows, installMac, installLinux,
                 prerequisites, docsUrl, windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
-                bootstrapModelName);
+                bootstrapModelName, protocolVersion);
     }
 
     /**
@@ -206,7 +208,7 @@ public record Harness(
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth,
                 sendsSystemPromptAsThought, requiresModelInSettings, bootstrapModelId,
-                bootstrapModelName);
+                bootstrapModelName, protocolVersion);
     }
 
     /** True when the harness retitles a session server-side

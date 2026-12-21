@@ -2,6 +2,8 @@ package github.anandb.netbeans.ui.components.session;
 
 import github.anandb.netbeans.ui.common.UIUtils;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -462,6 +464,11 @@ public class SessionLifecycleHandler implements SessionListener {
             statusController.touchRunActivity();
         }
 
+        if (messageType == MessageType.state_update) {
+            handleV2StateUpdate(update, updSessionId);
+            return;
+        }
+
         PlatformBridge.serviceSafe(UpdateDispatcher.class).handle(update, new UIHandler() {
             @Override
             public void displayMessage(ProcessedMessage msg) {
@@ -649,6 +656,81 @@ public class SessionLifecycleHandler implements SessionListener {
                 }
             });
         }
+    }
+
+    /** ACP v2 foreground state: only an active turn's idle state ends the turn. */
+    private void handleV2StateUpdate(SessionUpdate update, String sessionId) {
+        SessionUpdate.UpdateData data = update.update();
+        String state = data != null ? data.state() : null;
+        if (state == null || state.isBlank()) {
+            return;
+        }
+        if ("running".equalsIgnoreCase(state) || "requires_action".equalsIgnoreCase(state)) {
+            return;
+        }
+        if (!"idle".equalsIgnoreCase(state)) {
+            // Vendor states such as _crow/... are progress, not a completion.
+            return;
+        }
+        SessionControl sc = sessionService.get();
+        boolean active = userPromptInFlight || (sc != null && sc.isTurnActive());
+        if (!active) {
+            // New/resume emits an initial idle; a repeated idle is not a completion.
+            return;
+        }
+        String stopReason = data.stopReason();
+        boolean failed = "error".equalsIgnoreCase(stopReason);
+        boolean truncated = "max_tokens".equalsIgnoreCase(stopReason);
+        String errorText = failed ? v2ErrorText(data.error()) : null;
+        LOG.fine("ACP v2 idle for session {0}: stopReason={1}", new Object[]{sessionId, stopReason});
+        SwingUtilities.invokeLater(() -> {
+            if (failed) {
+                statusController.setStatus("STATUS_Error", errorText);
+                chatPanel.addMessage(ProcessedMessage.createError(
+                        MessageType.error_response,
+                        UIUtils.msg("STATUS_Error", errorText),
+                        null, null));
+            } else if (truncated) {
+                chatPanel.addMessage(ProcessedMessage.createInfo(
+                        UIUtils.msg("INFO_ResponseTruncated")));
+            }
+            onMessageDone(sessionId != null ? sessionId
+                    : sessionService.get().getCurrentSessionId());
+            chatPanel.restartFlushTimer();
+            statusController.disarmRunWatchdog();
+            statusController.updateButtonState(false);
+            statusController.stopThinking();
+            if (!failed) {
+                statusController.setStatus("STATUS_Ready");
+            }
+            if (onTurnEndedCallback != null) {
+                onTurnEndedCallback.get();
+            }
+        });
+    }
+
+    private static String v2ErrorText(JsonNode error) {
+        if (error == null || error.isNull()) {
+            return "ACP error";
+        }
+        if (error.isTextual()) {
+            return error.asText();
+        }
+        JsonNode data = error.get("data");
+        if (data != null && data.isObject()) {
+            String details = data.path("details").asText("");
+            if (!details.isBlank()) {
+                return details;
+            }
+            String message = data.path("message").asText("");
+            if (!message.isBlank()) {
+                return message;
+            }
+        } else if (data != null && data.isTextual() && !data.asText().isBlank()) {
+            return data.asText();
+        }
+        String message = error.path("message").asText("");
+        return message.isBlank() ? error.toString() : message;
     }
 
     @Override

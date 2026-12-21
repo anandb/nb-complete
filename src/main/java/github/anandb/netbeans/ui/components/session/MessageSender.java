@@ -415,6 +415,10 @@ public class MessageSender {
         sendProc.sendMessage(sessionId, text, context, payload.fileBlocks())
                 .thenAccept(result -> {
                     capturePromptUsage(sessionId, result);
+                    if (sendProc != null && sendProc.isAcpV2()) {
+                        SwingUtilities.invokeLater(() -> onPromptAccepted(gen, result));
+                        return;
+                    }
                     SwingUtilities.invokeLater(() -> onPromptCompleted(gen, result));
                 })
                 .exceptionally(ex -> {
@@ -427,6 +431,20 @@ public class MessageSender {
 
 
     // CPD-OFF — structural twin of sendQueuedMessage(); differences are per-method.
+    /**
+     * v2 prompt response acknowledges insertion only; turn end arrives later as an
+     * idle {@code state_update}. Never touch the turn UI here.
+     */
+    private void onPromptAccepted(int gen, JsonNode result) {
+        if (gen != sendGeneration.get()) {
+            LOG.info("Ignoring stale session/prompt ack gen={0} current={1}",
+                    gen, sendGeneration.get());
+            return;
+        }
+        String messageId = result != null ? result.path("messageId").asText("") : "";
+        LOG.fine("ACP v2 prompt accepted: messageId={0}", messageId);
+    }
+
     /** Turn-end path for an accepted prompt, on the EDT. Ignores completions from a superseded send. */
     private void onPromptCompleted(int gen, JsonNode result) {
         if (gen != sendGeneration.get()) {
@@ -1117,6 +1135,18 @@ public class MessageSender {
         processService.get().sendMessage(currentSessionId, combinedText, context, List.of())
                 .thenAccept(result -> {
                     capturePromptUsage(currentSessionId, result);
+                    if (processService.get().isAcpV2()) {
+                        SwingUtilities.invokeLater(() -> {
+                            if (gen != sendGeneration.get()) {
+                                LOG.info("Ignoring stale queued prompt ack gen={0} current={1}",
+                                        gen, sendGeneration.get());
+                                return;
+                            }
+                            String messageId = result != null ? result.path("messageId").asText("") : "";
+                            LOG.fine("ACP v2 queued prompt accepted: messageId={0}", messageId);
+                        });
+                        return;
+                    }
                     // CPD-OFF — structural twin of sendMessage(); differences are
                     // per-method (no logging, combinedText).
                     SwingUtilities.invokeLater(() -> {

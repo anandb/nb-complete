@@ -137,6 +137,11 @@ public interface ProcessControl {
      */
     Harness getCapabilities();
 
+    /** True when the current connection negotiated ACP v2. */
+    default boolean isAcpV2() {
+        return false;
+    }
+
     /**
      * Whether the current agent advertised {@code promptCapabilities.embeddedContext}
      * in the {@code initialize} handshake. False before the handshake completes and

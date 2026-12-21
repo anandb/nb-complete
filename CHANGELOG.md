@@ -12,6 +12,13 @@
   sending the `initialize` handshake is now configurable under **Settings → System →
   Limits & Timing → Agent Startup Wait** (0–600 seconds, default 5). Applies to the next
   server start or restart.
+- **Crow CLI (ACP v2, minimal)**: the catalog now includes **Crow CLI**
+  (`crow-cli acp2`, protocol version 2). The connection negotiates ACP v2
+  capabilities and uses the v2 prompt lifecycle (`session/prompt` acknowledges and
+  `state_update` ends the turn), with minimal projection for message/tool upserts,
+  model config options, `session/list`/`resume`/`close`, and Agent-owned display
+  terminal output shown as a sanitized transcript in the tool bubble. Existing ACP v1
+  harnesses are unchanged.
 
 ### Improvements
 - **Jump to File search metrics**: the dialog now shows how many results are displayed and how long

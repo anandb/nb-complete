@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import github.anandb.netbeans.model.AcpProtocolVersion;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
 
@@ -236,6 +237,31 @@ class ServerProcessLifecycleTest {
         assertFalse(lifecycle.isImageSupported());
         assertFalse(lifecycle.isAudioSupported());
         assertFalse(lifecycle.isMcpHttpSupported());
+        assertFalse(lifecycle.isMcpSseSupported());
+    }
+
+    @Test
+    void v2InitializeParamsAndCapabilityMarkersUseObjectPresence() throws Exception {
+        Map<String, Object> params = ServerProcessLifecycle.initializeParamsV2();
+        assertEquals(2, params.get("protocolVersion"));
+        Map<?, ?> capabilities = (Map<?, ?>) params.get("capabilities");
+        assertFalse(capabilities.containsKey("fs"));
+        assertFalse(capabilities.containsKey("terminal"));
+        assertTrue(capabilities.get("elicitation") instanceof Map);
+        assertTrue(params.get("info") instanceof Map);
+
+        Field versionField = ServerProcessLifecycle.class.getDeclaredField("protocolVersion");
+        versionField.setAccessible(true);
+        versionField.set(lifecycle, AcpProtocolVersion.V2);
+        JsonNode response = toJsonNode(obj("capabilities", obj("session",
+                obj("prompt", obj("image", obj()).put("embeddedContext", obj()).put("audio", java.util.Map.of()))
+                        .put("mcp", obj("http", obj()).put("stdio", obj())))));
+        lifecycle.capturePromptAndMcpCapabilities(response);
+
+        assertTrue(lifecycle.isImageSupported());
+        assertTrue(lifecycle.isEmbeddedContextSupported());
+        assertTrue(lifecycle.isAudioSupported());
+        assertTrue(lifecycle.isMcpHttpSupported());
         assertFalse(lifecycle.isMcpSseSupported());
     }
 

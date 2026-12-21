@@ -179,6 +179,10 @@ public class StrategyRegistry implements UpdateDispatcher {
                 // (category="mode"); nothing to render from this payload.
             }
 
+            case "state_update" -> {
+                // ACP v2 foreground state is consumed by SessionLifecycleHandler.
+            }
+
             case "available_commands_update" -> {
                 // Already handled by ProcessManager notification handler;
                 // nothing to display or update here.

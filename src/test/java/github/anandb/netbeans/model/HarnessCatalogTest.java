@@ -40,14 +40,14 @@ class HarnessCatalogTest {
 
     @Test
     void allHarnessesPresent() {
-        assertEquals(23, HarnessCatalog.ALL.size());
+        assertEquals(24, HarnessCatalog.ALL.size());
         Set<String> ids = new HashSet<>();
         for (Harness h : HarnessCatalog.ALL) {
             assertTrue(ids.add(h.id()), "duplicate id: " + h.id());
         }
         assertTrue(ids.containsAll(Set.of("opencode", "codex", "goose", "pi", "claude", "hermes",
                 "gemini", "omp", "openclaw", "devin", "copilot", "kilo", "cline", "jcode", "qwen", "kimi",
-                "grok", "openhands", "dirac", "kiro", "agy", "muse", "junie")));
+                "grok", "openhands", "dirac", "kiro", "agy", "muse", "junie", "crow")));
     }
 
     @Test
@@ -56,7 +56,7 @@ class HarnessCatalogTest {
                 .map(Harness::id).toList());
         assertEquals(Set.of("omp", "opencode", "codex", "openclaw", "pi", "goose", "copilot",
                 "claude", "hermes", "gemini", "devin", "kilo", "cline", "jcode", "qwen", "kimi", "grok",
-                "openhands", "dirac", "kiro", "agy", "muse", "junie"),
+                "openhands", "dirac", "kiro", "agy", "muse", "junie", "crow"),
                 allIds);
     }
 
@@ -118,6 +118,9 @@ class HarnessCatalogTest {
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byId("agy"));
         assertEquals(HarnessCatalog.AGY, HarnessCatalog.byBinaryName("agy"));
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byId("muse"));
+        assertEquals("crow", HarnessCatalog.byBinaryName("crow-cli").id());
+        assertEquals(AcpProtocolVersion.V2, HarnessCatalog.byId("crow").protocolVersion());
+        assertEquals("acp2", HarnessCatalog.byId("crow").launchArgs());
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse"));
         assertEquals(HarnessCatalog.MUSE, HarnessCatalog.byBinaryName("muse.exe"));
         assertSame(HarnessCatalog.UNKNOWN, HarnessCatalog.byBinaryName("unknown-bin"));

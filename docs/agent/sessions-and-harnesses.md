@@ -365,6 +365,36 @@ and render as notice bubbles.
 - Reproduce the model/steering behavior with
   `scripts/probe_acp.py --model-id junie-lite --prompt ... --steer ...`.
 
+## Crow CLI (ACP v2, minimal path)
+
+- `crow-cli acp2` is the v2 stdio server; the catalog entry launches `acp2` with
+  `protocolVersion: "2"`. `crow-cli acp` (v1) is compatibility-only upstream and is not
+  the catalog target.
+- v2 negotiate uses `initialize` with `protocolVersion: 2`, required `info`, and
+  `capabilities` (`elicitation.form`/`url` only; no `fs`/`terminal`). Capability markers
+  are present objects, not booleans; `capabilities.session` provides the baseline
+  `session/new`, `list`, `resume`, `close`, `prompt`, `cancel`, `update` methods.
+- `session/prompt` is an acceptance ack `{messageId}`, never turn end. Turn completion
+  comes from `state_update` (`running`, `requires_action`, `idle` + `stopReason`); the
+  prompt response only suppresses the matching local `user_message` echo.
+  `state_update` is handled in `SessionLifecycleHandler` before strategy dispatch; its
+  error stop reason renders an error bubble and `max_tokens` reuses the truncation notice.
+- `AcpV2UpdateProjector` (manager) owns the v2 upsert/patch state: message chunks and
+  whole-message upserts, tool-call patch merging and content chunks, usage patches,
+  and terminal state (base64 chunks decoded independently, snapshot replacement, ANSI
+  sanitized). Agent-owned terminal output is projected into the referencing tool bubble
+  as a text transcript; there is no client terminal execution or terminal emulator.
+- v2 session loading always uses `session/resume` (with `replayFrom: {type:"start"}`
+  when replaying history), never `session/load`. Crow's Python SDK alpha.7 does not
+  send `replay_complete`; the resume response is treated as replay completion.
+- v2 session/new and resume configOptions use `configId`; `SessionConfigOption` accepts
+  it as an alias of `id`. `session/set_config_option` sends `configId` and
+  `type: "id"` for select values (boolean sends `type: "boolean"`). MCP servers in v2
+  always carry `type`; SSE is dropped and stdio commands must be absolute.
+- Unknown v2 updates and `_`-prefixed vendor states are ignored. Forks, subagents,
+  background-work lists, and v2 permission prompts are not implemented in this minimal
+  path; crow's v2 agent does not require the latter for its built-in tool loop.
+
 ## Session Rename And Delete
 - ACP has no rename. goose implements `_goose/unstable/session/rename`, exposed as
   `Harness.supportsSessionRename()` (id `goose` only). `SessionManager.renameSession` applies

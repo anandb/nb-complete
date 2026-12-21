@@ -52,6 +52,7 @@ public final class HarnessBuilder {
     private String prerequisites = "";
     private String docsUrl = "";
     private List<String> windowsInstallSubDirs = List.of();
+    private AcpProtocolVersion protocolVersion = AcpProtocolVersion.V1;
 
     /** Starts a definition; the identity fields are the only required ones. */
     public HarnessBuilder(String id, String displayName, String iconBase) {
@@ -197,6 +198,11 @@ public final class HarnessBuilder {
         return this;
     }
 
+    public HarnessBuilder protocolVersion(AcpProtocolVersion value) {
+        this.protocolVersion = value == null ? AcpProtocolVersion.V1 : value;
+        return this;
+    }
+
     public Harness build() {
         return new Harness(id, displayName, iconBase, binaryNames, launchArgs,
                 requiresMessageQueue, sendsMcpServerConfig, injectsEditorContext, supportsMessageIds,
@@ -207,6 +213,6 @@ public final class HarnessBuilder {
                 installWindows, installMac, installLinux, prerequisites, docsUrl,
                 windowsInstallSubDirs, mcpAuth, sendsSystemPromptAsThought,
                 requiresModelInSettings, bootstrapModelId,
-                bootstrapModelName);
+                bootstrapModelName, protocolVersion);
     }
 }

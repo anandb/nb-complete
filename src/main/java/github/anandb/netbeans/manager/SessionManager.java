@@ -681,7 +681,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                 sessionId, cwd, forceLoad, forceResume);
         final String targetCwd = ProjectPaths.nativeForm(cwd);
         final long start = System.nanoTime();
-        final boolean resume = forceResume || (!forceLoad && shouldResumeExisting(sessionId, targetCwd));
+        final boolean v2 = processManager.isAcpV2();
+        final boolean resume = v2 || forceResume || (!forceLoad && shouldResumeExisting(sessionId, targetCwd));
         final String operation = resume ? "session/resume" : "session/load";
         CompletableFuture<LoadedSessionRegistry.LoadedOptions> attempt = retryCoordinator.withMcpFallback(operation,
                 () -> retryCoordinator.withStartupRetry(operation,
@@ -715,7 +716,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                         LOG.warn("{0}: error for cached session {1}: {2}", operation, sessionId, SessionErrors.rootMessage(ex));
                         throw (ex instanceof RuntimeException runtime) ? runtime : new CompletionException(ex);
                     }
-                    if (!resume && SessionErrors.isMethodNotFound(ex)) {
+                    if (!resume && !v2 && SessionErrors.isMethodNotFound(ex)) {
                         processManager.markSessionLoadUnsupported();
                         LOG.warn("Harness does not implement session/load; session reload/restore disabled "
                                 + "for this server process");
@@ -747,9 +748,13 @@ public class SessionManager implements SessionQuery, SessionControl,
         return loadedSessions.isMostRecent(sessionId);
     }
 
+    // v2 marks the baseline session/resume capability at initialize, so
+    // shouldResumeExisting applies to active sessions on both versions.
+
     private CompletableFuture<LoadedSessionRegistry.LoadedOptions> sendLoadSessionRequest(
             String sessionId, String cwd, long start, boolean forceLoad, boolean readOnlyRetry,
             boolean allowClose, boolean forceResume) {
+        boolean v2 = processManager.isAcpV2();
         boolean resumeExisting = forceResume || (!forceLoad && shouldResumeExisting(sessionId, cwd));
         // The wire-level request future, so a cancel of the returned chain can
         // reach the RPC instead of abandoning it as an orphan load.
@@ -768,9 +773,15 @@ public class SessionManager implements SessionQuery, SessionControl,
                     return CompletableFuture.completedFuture(null);
                 })
                 .thenCompose(v -> {
-                    CompletableFuture<JsonNode> request = resumeExisting
-                            ? rpcClient.resumeSession(sessionId, cwd, !readOnlyRetry)
-                            : rpcClient.loadSessionFromServer(sessionId, cwd, !readOnlyRetry);
+                    CompletableFuture<JsonNode> request;
+                    if (v2) {
+                        request = rpcClient.resumeSession(sessionId, cwd, !readOnlyRetry,
+                                !resumeExisting || forceLoad);
+                    } else {
+                        request = resumeExisting
+                                ? rpcClient.resumeSession(sessionId, cwd, !readOnlyRetry)
+                                : rpcClient.loadSessionFromServer(sessionId, cwd, !readOnlyRetry);
+                    }
                     rpc.set(request);
                     return request;
                 })
@@ -1624,16 +1635,22 @@ public class SessionManager implements SessionQuery, SessionControl,
         boolean internalTurnStarted = turnLifecycle.startInternalTurn(sessionId);
         events.internalMessageSent(sessionId);
 
-        Map<String, Object> textBlock = new HashMap<>();
-        textBlock.put("type", "text");
-        textBlock.put("text", text);
-        textBlock.put("annotations", Map.of("audience", List.of("assistant")));
-
-        Map<String, Object> params = new HashMap<>();
-        params.put("sessionId", sessionId);
-        params.put("prompt", List.of(textBlock));
-
-        return processManager.sendRequest("session/prompt", params)
+        Map<String, Object> annotations = Map.of("audience", List.of("assistant"));
+        CompletableFuture<JsonNode> request;
+        if (processManager.isAcpV2()) {
+            request = processManager.sendMessage(sessionId, text,
+                    Map.of("annotations", annotations));
+        } else {
+            Map<String, Object> textBlock = new HashMap<>();
+            textBlock.put("type", "text");
+            textBlock.put("text", text);
+            textBlock.put("annotations", annotations);
+            Map<String, Object> params = new HashMap<>();
+            params.put("sessionId", sessionId);
+            params.put("prompt", List.of(textBlock));
+            request = processManager.sendRequest("session/prompt", params);
+        }
+        return request
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         LOG.warn("Failed to send {0}: {1}", label, ExceptionUtils.getRootCauseMessage(ex));

@@ -36,6 +36,7 @@ import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.SteerEchoes;
 import github.anandb.netbeans.support.KiroSteerRequest;
 import github.anandb.netbeans.support.WhisperRequest;
+import github.anandb.netbeans.model.AcpProtocolVersion;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.McpAuthMode;
 
@@ -56,6 +57,7 @@ class ServerProcessLifecycle {
     private final ToolExecutor toolExecutor;
     private final Runnable onReady;
     private final Consumer<SessionUpdate> onNotify;
+    private final AcpV2UpdateProjector v2Projector;
     private final Runnable onDisconnection;
     private final Consumer<String> onConnectionError;
     private final RequestHandler onReadTextFile;
@@ -80,6 +82,9 @@ class ServerProcessLifecycle {
 
     /** Resolved harness with capability flags. */
     private volatile Harness capabilities = HarnessCatalog.UNKNOWN;
+
+    /** ACP version selected for the current server generation. */
+    private volatile AcpProtocolVersion protocolVersion = AcpProtocolVersion.V1;
 
     /**
      * Whether this agent advertised {@code sessionCapabilities.close} in the
@@ -171,6 +176,7 @@ class ServerProcessLifecycle {
         this.toolExecutor = toolExecutor;
         this.onReady = onReady;
         this.onNotify = onNotify;
+        this.v2Projector = new AcpV2UpdateProjector(onNotify);
         this.onDisconnection = onDisconnection;
         this.onConnectionError = onConnectionError;
         this.onReadTextFile = onReadTextFile;
@@ -187,6 +193,23 @@ class ServerProcessLifecycle {
     /** Returns the resolved harness with capability flags. */
     Harness getCapabilities() {
         return capabilities;
+    }
+
+    /** True when this connection negotiated ACP v2. */
+    boolean isAcpV2() {
+        return protocolVersion.isV2();
+    }
+
+    void expectV2LocalUserEcho(String sessionId) {
+        v2Projector.expectLocalUserEcho(sessionId);
+    }
+
+    void recordV2PromptAck(String sessionId, JsonNode result) {
+        v2Projector.recordPromptAck(sessionId, result);
+    }
+
+    void cancelV2PromptExpectation(String sessionId) {
+        v2Projector.cancelLocalEchoExpectation(sessionId);
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.close}. */
@@ -481,6 +504,10 @@ class ServerProcessLifecycle {
 
             // Listen for session updates
             client.onNotification("session/update", params -> {
+                if (protocolVersion.isV2()) {
+                    v2Projector.handle(params);
+                    return;
+                }
                 SessionUpdate update = SessionUpdateDecoder.decode(params);
                 if (update != null) {
                     onNotify.accept(update);
@@ -624,6 +651,16 @@ class ServerProcessLifecycle {
      * parallel {@code _goose/unstable/session/update} channel (per-message usage,
      * live status notices); without it those notifications are never sent.
      */
+    static Map<String, Object> initializeParamsV2() {
+        Map<String, Object> caps = new HashMap<>();
+        caps.put("elicitation", Map.of("form", Map.of(), "url", Map.of()));
+        Map<String, Object> params = new HashMap<>();
+        params.put("protocolVersion", 2);
+        params.put("info", clientInfo());
+        params.put("capabilities", caps);
+        return params;
+    }
+
     static Map<String, Object> clientCapabilities(AcpFsPolicy policy) {
         Map<String, Object> caps = new HashMap<>();
         caps.put("fs", fsCapabilities(policy));
@@ -646,6 +683,17 @@ class ServerProcessLifecycle {
 
     /** Captures the prompt-content and MCP transport capabilities from initialize. */
     void capturePromptAndMcpCapabilities(JsonNode res) {
+        if (protocolVersion.isV2()) {
+            JsonNode sessionCaps = res == null ? null : res.path("capabilities").path("session");
+            JsonNode promptCaps = sessionCaps == null ? null : sessionCaps.path("prompt");
+            embeddedContextSupported = hasObjectMarker(promptCaps, "embeddedContext");
+            imageSupported = hasObjectMarker(promptCaps, "image");
+            audioSupported = hasObjectMarker(promptCaps, "audio");
+            JsonNode mcpCaps = sessionCaps == null ? null : sessionCaps.path("mcp");
+            mcpHttpSupported = hasObjectMarker(mcpCaps, "http");
+            mcpSseSupported = false;
+            return;
+        }
         JsonNode agentCaps = res == null ? null : res.path("agentCapabilities");
         JsonNode promptCaps = agentCaps == null ? null : agentCaps.path("promptCapabilities");
         embeddedContextSupported = promptCaps != null
@@ -655,6 +703,15 @@ class ServerProcessLifecycle {
         JsonNode mcpCaps = agentCaps == null ? null : agentCaps.path("mcpCapabilities");
         mcpHttpSupported = mcpCaps != null && mcpCaps.path("http").asBoolean(false);
         mcpSseSupported = mcpCaps != null && mcpCaps.path("sse").asBoolean(false);
+    }
+
+    /** v2 support markers are present objects; absent or null means unsupported. */
+    private static boolean hasObjectMarker(JsonNode parent, String field) {
+        if (parent == null || parent.isMissingNode() || parent.isNull()) {
+            return false;
+        }
+        JsonNode value = parent.get(field);
+        return value != null && value.isObject();
     }
 
     /**
@@ -713,11 +770,14 @@ class ServerProcessLifecycle {
             LOG.fine("Skipping initialize for a closed or superseded server generation");
             return;
         }
-        Map<String, Object> params = Map.of(
-                "protocolVersion", 1,
-                "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy()),
-                "clientInfo", clientInfo()
-        );
+        AcpProtocolVersion requestedVersion = configuredHarness().protocolVersion();
+        protocolVersion = requestedVersion;
+        Map<String, Object> params = requestedVersion.isV2()
+                ? initializeParamsV2()
+                : Map.of(
+                        "protocolVersion", 1,
+                        "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy()),
+                        "clientInfo", clientInfo());
         client.sendRequest("initialize", params)
                 // Exception to the no-orTimeout rule: initialize must complete fast
                 // and does not stream long-running data.
@@ -730,8 +790,14 @@ class ServerProcessLifecycle {
                         return;
                     }
                     if (res != null) {
+                        if (protocolVersion.isV2()) {
+                            int selected = res.path("protocolVersion").asInt(0);
+                            if (selected != 2) {
+                                throw new IllegalStateException("Agent selected unsupported ACP version " + selected);
+                            }
+                        }
                         // Store harness info from initialize response
-                        JsonNode agentInfo = res.get("agentInfo");
+                        JsonNode agentInfo = protocolVersion.isV2() ? res.get("info") : res.get("agentInfo");
                         // Reported agent version, kept for the version-dependent
                         // capability delta applied after the harness is resolved.
                         String agentVersion = null;
@@ -750,12 +816,23 @@ class ServerProcessLifecycle {
                         // not by the static catalog, so it is captured here.
                         // ACP forbids calling session/close on an agent that did
                         // not advertise it.
-                        JsonNode sessionCaps = res.get("agentCapabilities") == null
-                                ? null : res.get("agentCapabilities").get("sessionCapabilities");
-                        sessionCloseSupported = sessionCaps != null && sessionCaps.has("close");
-                        sessionDeleteSupported = sessionCaps != null && sessionCaps.has("delete");
-                        sessionForkSupported = sessionCaps != null && sessionCaps.has("fork");
-                        sessionResumeSupported = sessionCaps != null && sessionCaps.has("resume");
+                        JsonNode sessionCaps;
+                        if (protocolVersion.isV2()) {
+                            JsonNode v2Session = res.path("capabilities").path("session");
+                            boolean baseline = v2Session.isObject();
+                            sessionCloseSupported = baseline;
+                            sessionResumeSupported = baseline;
+                            sessionDeleteSupported = baseline && hasObjectMarker(v2Session, "delete");
+                            sessionForkSupported = false;
+                            sessionCaps = null;
+                        } else {
+                            sessionCaps = res.get("agentCapabilities") == null
+                                    ? null : res.get("agentCapabilities").get("sessionCapabilities");
+                            sessionCloseSupported = sessionCaps != null && sessionCaps.has("close");
+                            sessionDeleteSupported = sessionCaps != null && sessionCaps.has("delete");
+                            sessionForkSupported = sessionCaps != null && sessionCaps.has("fork");
+                            sessionResumeSupported = sessionCaps != null && sessionCaps.has("resume");
+                        }
                         // `_session/steering` is advertised per agent at the top level of the
                         // handshake (`_meta.steering`), a sibling of agentCapabilities, so it is
                         // captured here like session/close rather than read from the catalog.
@@ -780,8 +857,9 @@ class ServerProcessLifecycle {
                         // session/list is stamped per connection like close/delete: the
                         // handshake is authoritative, the catalog default only fills the
                         // window before the response arrives.
-                        capabilities = capabilities.withSessionList(
-                                sessionCaps != null && sessionCaps.has("list"));
+                        capabilities = capabilities.withSessionList(protocolVersion.isV2()
+                                ? res.path("capabilities").path("session").isObject()
+                                : sessionCaps != null && sessionCaps.has("list"));
                         if (capabilities != null && capabilities.supportsInterject()) {
                             probeInterject(client);
                         }
@@ -929,6 +1007,7 @@ class ServerProcessLifecycle {
         ActiveRunTracker.clear();
         SteerEchoes.clear();
         InterjectSupport.reset();
+        v2Projector.reset();
         Runnable stopHook = this.onServerStop;
         if (stopHook != null) {
             stopHook.run();
@@ -965,6 +1044,7 @@ class ServerProcessLifecycle {
 
         serverProcess = null;
         capabilities = HarnessCatalog.UNKNOWN;
+        protocolVersion = AcpProtocolVersion.V1;
     }
 
     // Getters for fields ProcessManager still needs

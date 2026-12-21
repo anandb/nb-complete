@@ -689,6 +689,44 @@ class MessageSenderTurnRoutesTest {
     }
 
     @Test
+    void v2PromptAckDoesNotEndTurn() throws Exception {
+        session(true);
+        when(proc.isAcpV2()).thenReturn(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.CROW);
+        CompletableFuture<JsonNode> pending = new CompletableFuture<>();
+        when(proc.sendMessage(anyString(), anyString(), any(), any())).thenReturn(pending);
+        input.append("hello");
+
+        sender.sendMessage();
+        pending.complete(toJsonNode(obj("messageId", "m1")));
+        drainEdt();
+
+        assertFalse(messageDone.get(), "a v2 prompt ack is not a turn end");
+        assertFalse(turnEndedCallbackRan.get());
+        verify(chatPanel, never()).stopStreaming();
+        verify(statusController, never()).updateButtonState(false);
+        verify(statusController, never()).stopThinking();
+    }
+
+    @Test
+    void v2QueuedPromptAckDoesNotEndTurn() throws Exception {
+        session(true);
+        when(proc.isAcpV2()).thenReturn(true);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.CROW);
+        CompletableFuture<JsonNode> pending = new CompletableFuture<>();
+        when(proc.sendMessage(anyString(), anyString(), any(), any())).thenReturn(pending);
+
+        sender.sendQueuedMessage("queued");
+        pending.complete(toJsonNode(obj("messageId", "m2")));
+        drainEdt();
+
+        assertFalse(messageDone.get(), "a queued v2 prompt ack is not a turn end");
+        assertFalse(turnEndedCallbackRan.get());
+        verify(chatPanel, never()).stopStreaming();
+        verify(statusController, never()).updateButtonState(false);
+    }
+
+    @Test
     void aNormalTurnShowsNoTruncationNotice() throws Exception {
         session(true);
         when(proc.getCapabilities()).thenReturn(HarnessCatalog.OPENCODE);

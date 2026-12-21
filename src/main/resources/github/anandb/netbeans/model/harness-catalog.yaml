@@ -516,6 +516,30 @@ harnesses:
     activation:
       command: "junie"
       hint: "Sign in once with a JetBrains account or set JUNIE_API_KEY."
+  # Crow CLI (`crow-cli acp2`). ACP v2 over stdio: baseline session methods, prompt
+  # image+embeddedContext, MCP stdio+http, config option `model`, Agent-owned display
+  # terminals. v2 prompt responses are acceptance acks; turn completion arrives via
+  # state_update. The v2 client path is the minimal crow-focused implementation.
+  - id: "crow"
+    displayName: "Crow CLI"
+    iconBase: "crow"
+    binaryNames: ["crow-cli"]
+    launchArgs: "acp2"
+    protocolVersion: "2"
+    prerequisites: "Requires Python 3.13+ and uv. Run crow-cli init and configure a model provider before connecting; the ACP v2 entry point is crow-cli acp2."
+    docsUrl: "https://crow-ai.dev/docs/"
+    requiresMessageQueue: true
+    supportsMessageIds: true
+    supportsSessionSetMode: false
+    supportsSessionSetModel: false
+    install:
+      windows: "uv tool install crow-cli --python 3.13"
+      mac: "uv tool install crow-cli --python 3.13"
+      linux: "uv tool install crow-cli --python 3.13"
+    activation:
+      command: "crow-cli init"
+      hint: "Configure a model provider with crow-cli init, then start a session."
+
   - id: "unknown"
     displayName: "Generic ACP"
     iconBase: "agent"

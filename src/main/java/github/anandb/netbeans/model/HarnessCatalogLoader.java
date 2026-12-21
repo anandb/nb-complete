@@ -129,6 +129,7 @@ final class HarnessCatalogLoader {
             String bootstrapModelId,
             String bootstrapModelName,
             Boolean listed,
+            String protocolVersion,
             ActivationEntry activation) {
 
         Harness toHarness() {
@@ -164,6 +165,13 @@ final class HarnessCatalogLoader {
             if (requiresModelInSettings != null) builder.requiresModelInSettings(requiresModelInSettings);
             if (bootstrapModelId != null) builder.bootstrapModelId(bootstrapModelId);
             if (bootstrapModelName != null) builder.bootstrapModelName(bootstrapModelName);
+            if (protocolVersion != null) {
+                try {
+                    builder.protocolVersion(AcpProtocolVersion.fromCatalogValue(protocolVersion));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(id + ": " + e.getMessage(), e);
+                }
+            }
 
             String limitationKey = nullToEmpty(limitationsKey);
             SupportTier tier = supportTier == null
