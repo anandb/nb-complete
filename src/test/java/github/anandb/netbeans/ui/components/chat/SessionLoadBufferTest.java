@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.MessageIdGenerator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -262,6 +263,37 @@ class SessionLoadBufferTest {
                 .status("completed")
                 .streaming(true)
                 .build();
+    }
+
+    @Test
+    void dropsReloadedUserBubblesContainingOnlyWrappedPreamble() {
+        SessionLoadBuffer buffer = new SessionLoadBuffer("s1", 10, false, false, id -> false, id -> { });
+
+        buffer.offer(user("u-preamble", "  \n" + PreambleBlockPattern.wrap("critical rules\nuser preamble") + "\n  "));
+        buffer.offer(assistant("a0", "Understood."));
+        buffer.offer(user("u-mixed", PreambleBlockPattern.wrap("rules") + "\nreal question"));
+        buffer.offer(assistant("a1", "answer"));
+
+        List<ProcessedMessage> kept = buffer.drain().messages();
+        assertEquals(3, kept.size(), "preamble-only user bubble must be dropped on reload");
+        assertEquals("Understood.", kept.get(0).text());
+        assertEquals("u-mixed", kept.get(1).messageId());
+        assertEquals("\nreal question", kept.get(1).text());
+        assertEquals("answer", kept.get(2).text());
+    }
+
+    @Test
+    void dropsStreamedUserChunksAfterCoalescingWrappedPreamble() {
+        SessionLoadBuffer buffer = new SessionLoadBuffer("s1", 10, false, false, id -> false, id -> { });
+
+        buffer.offer(user("u-stream", PreambleBlockPattern.BEGIN_MARKER + "\ncritical rules"));
+        buffer.offer(user("u-stream", "\nuser preamble\n"));
+        buffer.offer(user("u-stream", PreambleBlockPattern.END_MARKER + "   "));
+        buffer.offer(assistant("a1", "Ready."));
+
+        List<ProcessedMessage> kept = buffer.drain().messages();
+        assertEquals(1, kept.size(), "streamed preamble chunks must coalesce before stripping and dropping");
+        assertEquals("Ready.", kept.get(0).text());
     }
 
     private static ProcessedMessage compaction(String id, String title, String text, String status) {
