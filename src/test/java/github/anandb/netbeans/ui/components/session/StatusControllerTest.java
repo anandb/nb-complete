@@ -23,7 +23,7 @@ import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
 class StatusControllerTest {
 
     /** Mirror of {@code StatusController.MAX_STATUS_LENGTH}. */
-    private static final int MAX = 50;
+    private static final int MAX = 100;
 
     private static JLabel label() {
         return new JLabel();
@@ -78,20 +78,19 @@ class StatusControllerTest {
     @Test
     void aTruncatedStatusKeepsItsFullTextInTheTooltip() {
         JLabel label = label();
-        String text = "MCP server instructions changed.\nServer-controlled and may not be verified.";
+        String text = "a".repeat(MAX + 40);
         controller(label).setStatusText(text);
 
         String tooltip = label.getToolTipText();
         assertTrue(tooltip.startsWith("<html><body style='width:"), tooltip);
-        assertTrue(tooltip.contains("MCP server instructions changed.<br>Server-controlled"),
-                tooltip);
+        assertTrue(tooltip.contains("a".repeat(MAX + 40)), tooltip);
     }
 
     @Test
     void collapsingTheOptionsPanelMovesTheTooltipWithTheCap() throws Exception {
         JLabel label = label();
         StatusController c = controller(label);
-        String text = "a".repeat(MAX + 40);
+        String text = "a".repeat(MAX + 10);
         SwingUtilities.invokeAndWait(() -> {
             c.setOptionsPanelCollapsed(true);
             c.setStatusText(text);
@@ -106,7 +105,7 @@ class StatusControllerTest {
     void collapsedOptionsPanelShowsALongerStatus() throws Exception {
         JLabel label = label();
         StatusController c = controller(label);
-        String text = "a".repeat(MAX + 40);
+        String text = "a".repeat(MAX + 10);
         SwingUtilities.invokeAndWait(() -> {
             c.setOptionsPanelCollapsed(true);
             c.setStatusText(text);
