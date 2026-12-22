@@ -83,7 +83,8 @@ class MessageBubbleTest {
                 + "</metadata>\n\nplease fix the bug";
         MessageBubble user = new MessageBubble(MessageType.user_message_chunk,
                 withMetadata, null, null, MessageBubble.AvatarPosition.NONE);
-        assertEquals("please fix the bug", user.getRawText().strip());
+        assertEquals("please fix the bug", user.getRawText(),
+                "stripping a leading metadata block must not leave a blank first line");
     }
 
     @Test

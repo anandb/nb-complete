@@ -190,9 +190,11 @@ public class MessageBubble extends JPanel implements Scrollable {
         // front so non-streaming user messages — local echo, session reload — never
         // display them; the streamed chunk tails are still stripped in
         // finalizeStreaming(). <system-notice> blocks are left in place: notices are
-        // first-class ACP updates and rendered as notice bubbles.
+        // first-class ACP updates and rendered as notice bubbles. Trimmed like
+        // finalizeStreaming so a stripped leading block does not leave a blank line.
+        String body = text == null ? "" : text;
         this.text = new StringBuilder("user".equals(type.roleName())
-                ? ToolDataExtractor.stripMessageNoise(text) : text);
+                ? ToolDataExtractor.stripMessageNoise(body).trim() : body);
         this.toolTitle = toolTitle;
 
         ColorTheme theme = ThemeManager.getCurrentTheme();
