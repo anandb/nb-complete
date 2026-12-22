@@ -31,7 +31,7 @@ public class StatusController {
      *  is expanded. The label sits left of the model dropdown then and absorbs
      *  all spare width, so an unbounded message (error text, long file name)
      *  would resize the row on every update. */
-    private static final int MAX_STATUS_LENGTH = 50;
+    private static final int MAX_STATUS_LENGTH = 100;
 
     /** Wider cap used while the options panel is collapsed: the model dropdown
      *  and its copy button are hidden, so the row has spare width and long
