@@ -28,7 +28,6 @@ This is a complete list of topics in this guide, use it to directly jump to that
 > [[Creating a Task Repository]]
 > [[Customising the Toolbar]]
 > [[Devin CLI]]
-> [[Differences from the main panel]]
 > [[Dirac]]
 > [[Expand/Collapse All]]
 > [[Exporting a conversation]]
