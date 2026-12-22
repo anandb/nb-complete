@@ -136,6 +136,7 @@ final class AcpV2UpdateProjector {
                 case "terminal_update" -> handleTerminalUpdate(sessionId, update);
                 case "terminal_output_chunk" -> handleTerminalOutputChunk(sessionId, update);
                 case "usage_update" -> handleUsageUpdate(sessionId, update);
+                case "_prefill_progress" -> handlePrefillProgress(sessionId, update);
                 case "available_commands_update", "config_option_update",
                         "session_info_update", "compaction_update",
                         "compaction_summary_chunk", "notice" ->
@@ -483,6 +484,21 @@ final class AcpV2UpdateProjector {
         copy.put("used", used);
         copy.put("size", size);
         emitUpdateNode(sessionId, copy);
+    }
+
+    private void handlePrefillProgress(String sessionId, JsonNode update) {
+        long processed = update.path("processed").asLong(0);
+        long total = update.path("total").asLong(0);
+        boolean done = update.path("done").asBoolean(false);
+        String message;
+        if (done) {
+            message = "Prefill complete";
+        } else if (total > 0) {
+            message = "Prefilling prompt " + processed + "/" + total;
+        } else {
+            message = "Prefilling prompt...";
+        }
+        sink.accept(SessionUpdate.syntheticStatusMessage(sessionId, message));
     }
 
     private void emitMapped(String sessionId, JsonNode update, String mappedType) {

@@ -820,18 +820,24 @@ class ServerProcessLifecycle {
                         if (protocolVersion.isV2()) {
                             JsonNode v2Session = res.path("capabilities").path("session");
                             boolean baseline = v2Session.isObject();
-                            sessionCloseSupported = baseline;
-                            sessionResumeSupported = baseline;
-                            sessionDeleteSupported = baseline && hasObjectMarker(v2Session, "delete");
-                            sessionForkSupported = false;
+                            if (baseline) {
+                                sessionCloseSupported = true;
+                                sessionResumeSupported = true;
+                                sessionDeleteSupported = hasObjectMarker(v2Session, "delete");
+                                sessionForkSupported = hasObjectMarker(v2Session, "fork");
+                            }
+                            // No session capabilities object: keep catalog/default values.
                             sessionCaps = null;
                         } else {
                             sessionCaps = res.get("agentCapabilities") == null
                                     ? null : res.get("agentCapabilities").get("sessionCapabilities");
-                            sessionCloseSupported = sessionCaps != null && sessionCaps.has("close");
-                            sessionDeleteSupported = sessionCaps != null && sessionCaps.has("delete");
-                            sessionForkSupported = sessionCaps != null && sessionCaps.has("fork");
-                            sessionResumeSupported = sessionCaps != null && sessionCaps.has("resume");
+                            if (sessionCaps != null) {
+                                sessionCloseSupported = sessionCaps.has("close");
+                                sessionDeleteSupported = sessionCaps.has("delete");
+                                sessionForkSupported = sessionCaps.has("fork");
+                                sessionResumeSupported = sessionCaps.has("resume");
+                            }
+                            // Session capabilities absent: keep catalog/default values.
                         }
                         // `_session/steering` is advertised per agent at the top level of the
                         // handshake (`_meta.steering`), a sibling of agentCapabilities, so it is
@@ -857,9 +863,13 @@ class ServerProcessLifecycle {
                         // session/list is stamped per connection like close/delete: the
                         // handshake is authoritative, the catalog default only fills the
                         // window before the response arrives.
-                        capabilities = capabilities.withSessionList(protocolVersion.isV2()
-                                ? res.path("capabilities").path("session").isObject()
-                                : sessionCaps != null && sessionCaps.has("list"));
+                        if (protocolVersion.isV2()) {
+                            if (res.path("capabilities").path("session").isObject()) {
+                                capabilities = capabilities.withSessionList(true);
+                            }
+                        } else if (sessionCaps != null) {
+                            capabilities = capabilities.withSessionList(sessionCaps.has("list"));
+                        }
                         if (capabilities != null && capabilities.supportsInterject()) {
                             probeInterject(client);
                         }
