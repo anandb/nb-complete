@@ -207,6 +207,20 @@ class AcpV2UpdateProjectorTest {
     }
 
     @Test
+    void prefillProgressProjectsToStatusMessage() {
+        send("s1", json("{\"sessionUpdate\":\"_prefill_progress\",\"processed\":12,\"total\":40}"));
+        send("s1", json("{\"sessionUpdate\":\"_prefill_progress\",\"processed\":40,\"total\":40,\"done\":true}"));
+
+        assertEquals(2, updates.size());
+        assertEquals(MessageType.status_message, updates.get(0).update().type());
+        assertEquals("Prefilling prompt 12/40",
+                updates.get(0).statusMessage().path("message").asText());
+        assertEquals(MessageType.status_message, updates.get(1).update().type());
+        assertEquals("Prefill complete",
+                updates.get(1).statusMessage().path("message").asText());
+    }
+
+    @Test
     void unknownVendorUpdateIsIgnored() {
         send("s1", json("{\"sessionUpdate\":\"_crow/kernel_reset\",\"foo\":1}"));
         send("s1", json("{\"sessionUpdate\":\"future_update\",\"foo\":1}"));
