@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import github.anandb.netbeans.model.SessionConfigOption;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
@@ -134,7 +135,7 @@ final class PreambleSender {
         }
 
         String label = "preamble chunk " + (index + 1) + "/" + chunks.length;
-        promptSender.send(sessionId, chunk, label)
+        promptSender.send(sessionId, PreambleBlockPattern.wrap(chunk), label)
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
                         LOG.warn("Failed to send {0}: {1}", label, ExceptionUtils.getRootCauseMessage(ex));

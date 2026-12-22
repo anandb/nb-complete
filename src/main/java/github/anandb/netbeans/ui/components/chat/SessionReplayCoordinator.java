@@ -21,8 +21,10 @@ import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageTransformer;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble;
 import github.anandb.netbeans.ui.common.ScrollablePanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -349,6 +351,13 @@ final class SessionReplayCoordinator {
                 ProcessedMessage pm = toRender.get(offset[0]);
                 if (pm.isIgnorable()) continue;
                 String text = displayTextFor(pm);
+                // Strip preamble markers on replay; drop the bubble if nothing remains.
+                if (pm.messageType().isUser() && !pm.streaming()) {
+                    text = PreambleBlockPattern.stripFrom(text);
+                    if (isBlank(ToolDataExtractor.stripMessageNoise(text))) {
+                        continue;
+                    }
+                }
                 // Replace first user message if it matches critical rules verbatim, or drop it
                 // when a live startup card already marks the startup prompt for this session.
                 if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
@@ -357,8 +366,7 @@ final class SessionReplayCoordinator {
                     if (activeCard != null && activeCard.phase() != StartupInfoBubble.Phase.NONE) {
                         continue;
                     }
-                    pm = ProcessedMessage.createInfo(
-                            UIUtils.msg("INFO_PostingPreamble"));
+                    pm = ProcessedMessage.createInfo(UIUtils.msg("INFO_PostingPreamble"));
                     text = pm.text();
                 } else if (pm.messageType().isUser()) {
                     seenFirstUserMsg[0] = true;

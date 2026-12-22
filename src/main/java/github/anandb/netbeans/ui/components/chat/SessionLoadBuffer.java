@@ -11,6 +11,7 @@ import java.util.logging.Level;
 
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.MessageIdGenerator;
 import github.anandb.netbeans.support.TokenCounter;
 import github.anandb.netbeans.support.ToolDataExtractor;
@@ -365,8 +366,11 @@ final class SessionLoadBuffer {
                 if ("thought".equals(role) && isBlank(body)) {
                     return null;
                 }
-                if ("user".equals(role) && ToolDataExtractor.stripMessageNoise(body).isBlank()) {
-                    return null;
+                if ("user".equals(role)) {
+                    body = PreambleBlockPattern.stripFrom(body);
+                    if (ToolDataExtractor.stripMessageNoise(body).isBlank()) {
+                        return null;
+                    }
                 }
             }
             return new ProcessedMessage(

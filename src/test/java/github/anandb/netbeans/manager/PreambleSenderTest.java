@@ -1,9 +1,13 @@
 package github.anandb.netbeans.manager;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.PluginSettings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,6 +62,35 @@ class PreambleSenderTest {
             assertFalse(probed.get(), "disabled preamble must not probe PATH for renderers");
         } finally {
             PluginSettings.setPreambleEnabled(originalEnabled);
+        }
+    }
+
+    @Test
+    void sendForNewSessionWrapsEachChunkInPreambleMarkers() {
+        boolean originalEnabled = PluginSettings.isPreambleEnabled();
+        String originalPreamble = PluginSettings.getPreamble();
+        try {
+            PluginSettings.setPreambleEnabled(true);
+            PluginSettings.setPreamble("chunk-one\n---\nchunk-two");
+            List<String> sent = new ArrayList<>();
+            PreambleSender sender = new PreambleSender(new SessionEventBus(), (sessionId, text, label) -> {
+                sent.add(text);
+                return CompletableFuture.completedFuture(null);
+            });
+
+            sender.sendForNewSession("s1", List.of());
+
+            assertEquals(2, sent.size());
+            for (String text : sent) {
+                assertTrue(text.startsWith(PreambleBlockPattern.BEGIN_MARKER + "\n"),
+                        "posted preamble must start with begin marker");
+                assertTrue(text.endsWith("\n" + PreambleBlockPattern.END_MARKER),
+                        "posted preamble must end with end marker");
+            }
+            assertEquals(PreambleBlockPattern.wrap("chunk-two"), sent.get(1));
+        } finally {
+            PluginSettings.setPreambleEnabled(originalEnabled);
+            PluginSettings.setPreamble(originalPreamble);
         }
     }
 }
