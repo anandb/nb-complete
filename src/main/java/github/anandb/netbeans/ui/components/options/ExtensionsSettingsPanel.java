@@ -20,6 +20,7 @@ final class ExtensionsSettingsPanel {
     private JCheckBox taskRepositoryCheckbox;
     private JCheckBox diffIdeFontCheckbox;
     private JCheckBox gitFirstNameCheckbox;
+    private JCheckBox aiCommitMessageCheckbox;
     private JCheckBox sortLinesCheckbox;
     private JCheckBox compactJsonCheckbox;
     private JCheckBox searchWebCheckbox;
@@ -59,6 +60,8 @@ final class ExtensionsSettingsPanel {
                 OptionsUiSupport.scopedLabel("LBL_DiffIdeFont", Effect.IDE_RESTART), "TT_DiffIdeFont", onChange);
         gitFirstNameCheckbox = OptionsUiSupport.addActionToggle(actionsPanel, 3,
                 "LBL_EnableGitFirstName", "TT_EnableGitFirstName", onChange);
+        aiCommitMessageCheckbox = OptionsUiSupport.addActionToggle(actionsPanel, 4,
+                "LBL_EnableAiCommitMessage", "TT_EnableAiCommitMessage", onChange);
         return actionsPanel;
     }
 
@@ -91,6 +94,7 @@ final class ExtensionsSettingsPanel {
         taskRepositoryCheckbox.setSelected(PluginSettings.isTaskRepositoryEnabled());
         diffIdeFontCheckbox.setSelected(PluginSettings.isDiffIdeFontEnabled());
         gitFirstNameCheckbox.setSelected(PluginSettings.isGitAnnotationsFirstName());
+        aiCommitMessageCheckbox.setSelected(PluginSettings.isAiCommitMessageEnabled());
 
         sortLinesCheckbox.setSelected(PluginSettings.isSortLinesEnabled());
         compactJsonCheckbox.setSelected(PluginSettings.isCompactJsonEnabled());
@@ -107,6 +111,7 @@ final class ExtensionsSettingsPanel {
         PluginSettings.setTaskRepositoryEnabled(taskRepositoryCheckbox.isSelected());
         PluginSettings.setDiffIdeFontEnabled(diffIdeFontCheckbox.isSelected());
         PluginSettings.setGitAnnotationsFirstName(gitFirstNameCheckbox.isSelected());
+        PluginSettings.setAiCommitMessageEnabled(aiCommitMessageCheckbox.isSelected());
 
         PluginSettings.setSortLinesEnabled(sortLinesCheckbox.isSelected());
         PluginSettings.setCompactJsonEnabled(compactJsonCheckbox.isSelected());

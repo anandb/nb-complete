@@ -17,7 +17,10 @@ import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.support.InterjectSupport;
+import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.VcsUtils;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
@@ -85,6 +88,7 @@ class MessageSenderTurnRoutesTest {
     private PlaceholderTextArea inputArea;
     private StatusController statusController;
     private AttachmentManager attachments;
+    private MessageHistory history;
     private ProcessControl proc;
     private SlashCommandInterceptor interceptor;
     private SessionControl sessionControl;
@@ -106,7 +110,8 @@ class MessageSenderTurnRoutesTest {
             return null;
         }).when(inputArea).setText(anyString());
 
-        sender = new MessageSender(inputArea, chatPanel, attachments, new MessageHistory(false),
+        history = new MessageHistory(false);
+        sender = new MessageSender(inputArea, chatPanel, attachments, history,
                 statusController, () -> { }, () -> { });
         sender.setOnNewMessageCallback(() -> userTurnStarts.incrementAndGet());
         sender.setOnMessageDoneCallback(() -> messageDone.set(true));
@@ -139,6 +144,7 @@ class MessageSenderTurnRoutesTest {
     /** A session whose turn is in flight ({@code idle == false}) or finished. */
     private void session(boolean idle) throws Exception {
         sessionControl = mock(SessionControl.class);
+        when(sessionControl.canSendMessage()).thenReturn(true);
         when(sessionControl.canStopMessage()).thenReturn(!idle);
         when(sessionControl.isTurnActive()).thenReturn(!idle);
         when(sessionControl.getCurrentSessionId()).thenReturn(SESSION);
@@ -968,5 +974,96 @@ class MessageSenderTurnRoutesTest {
 
         verify(queue).enqueue("hello");
         verify(proc, never()).kiroSteerMessage(anyString(), anyString());
+    }
+
+    @Test
+    void auxiliaryPromptSkipsBackupHistoryAttachmentsSlashAndPreservesDraft() throws Exception {
+        session(true);
+        when(sessionControl.getCurrentSessionDirectory()).thenReturn(tempDir.toString());
+        input.append("my draft text");
+        attachments.add(new AttachedFile("draft.txt", "text/plain", new byte[] {1}, 1, "file:///draft.txt"));
+        boolean origBackup = PluginSettings.isAutoBackupChanges();
+        try (MockedStatic<VcsUtils> vcs = mockStatic(VcsUtils.class)) {
+            PluginSettings.setAutoBackupChanges(true);
+
+            boolean sent = sender.sendAuxiliaryPrompt("/not-a-slash\ndiff body", "Generate commit message");
+
+            assertTrue(sent);
+            verify(proc).sendMessage(SESSION, "/not-a-slash\ndiff body", null, List.of());
+            verify(interceptor, never()).intercept(anyString(), any());
+            verify(queue, never()).enqueue(anyString());
+            assertEquals("my draft text", input.toString());
+            assertEquals(1, attachments.size());
+            assertTrue(history.isEmpty());
+            vcs.verify(() -> VcsUtils.backupUncommittedChanges(any()), never());
+        } finally {
+            PluginSettings.setAutoBackupChanges(origBackup);
+        }
+    }
+
+    @Test
+    void auxiliaryPromptRefusesBusyNoSessionLockedPermissionAndExport() throws Exception {
+        // Mid-turn busy -> refuses immediately, does not queue
+        session(false);
+        when(proc.getCapabilities()).thenReturn(HarnessCatalog.GOOSE);
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+        verify(queue, never()).enqueue(anyString());
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
+
+        // Session loading
+        session(true);
+        when(sessionControl.getCurrentState()).thenReturn(SessionState.LOADING);
+        assertFalse(sender.canSendAuxiliaryPrompt());
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+
+        // Session disconnected / IDLE (canSendMessage == false)
+        when(sessionControl.getCurrentState()).thenReturn(SessionState.IDLE);
+        when(sessionControl.canSendMessage()).thenReturn(false);
+        assertFalse(sender.canSendAuxiliaryPrompt());
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+
+        // No session
+        when(sessionControl.getCurrentState()).thenReturn(SessionState.STREAMING);
+        when(sessionControl.canSendMessage()).thenReturn(true);
+        when(sessionControl.getCurrentSessionId()).thenReturn(null);
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+
+        // Composer locked
+        when(sessionControl.getCurrentSessionId()).thenReturn(SESSION);
+        when(statusController.isComposerLocked()).thenReturn(true);
+        assertFalse(sender.canSendAuxiliaryPrompt());
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+        when(statusController.isComposerLocked()).thenReturn(false);
+
+        // Pending permission
+        sender.setPermissionPendingCheck(() -> true);
+        assertFalse(sender.canSendAuxiliaryPrompt());
+        assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+        sender.setPermissionPendingCheck(() -> false);
+
+        // Export active
+        SessionExportControl export = mock(SessionExportControl.class);
+        when(export.isTranscriptCaptureActive(SESSION)).thenReturn(true);
+        try (MockedStatic<PlatformBridge> bridge = mockStatic(PlatformBridge.class)) {
+            bridge.when(() -> PlatformBridge.serviceSafe(SessionExportControl.class)).thenReturn(export);
+            assertFalse(sender.canSendAuxiliaryPrompt());
+            assertFalse(sender.sendAuxiliaryPrompt("prompt", "label"));
+        }
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void auxiliaryPromptNotifiesErrorCallbackOnRpcFailure() throws Exception {
+        session(true);
+        CompletableFuture<JsonNode> pending = new CompletableFuture<>();
+        when(proc.sendMessage(anyString(), anyString(), any(), any())).thenReturn(pending);
+        java.util.concurrent.atomic.AtomicReference<String> errorRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        assertTrue(sender.sendAuxiliaryPrompt("diff prompt", "Generate commit message", errorRef::set));
+        pending.completeExceptionally(new RuntimeException("provider timeout"));
+        drainEdt();
+
+        assertTrue(errorRef.get() != null && errorRef.get().contains("provider timeout"));
     }
 }

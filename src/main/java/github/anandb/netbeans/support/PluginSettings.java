@@ -88,6 +88,7 @@ public final class PluginSettings {
     private static final Setting<Boolean> MCP_SERVER_ENABLED = boolSetting(PreferenceKeys.MCP_SERVER_ENABLED, true);
     private static final Setting<Boolean> MARKDOWN_PROJECT_ENABLED = boolSetting(PreferenceKeys.ACTIONS_MARKDOWN_PROJECT, true);
     private static final Setting<Boolean> DIFF_IDE_FONT = boolSetting(PreferenceKeys.DIFF_IDE_FONT, false);
+    private static final Setting<Boolean> AI_COMMIT_MESSAGE = boolSetting(PreferenceKeys.AI_COMMIT_MESSAGE, true);
     private static final Setting<Boolean> SHOW_HIDDEN_SESSIONS = boolSetting(PreferenceKeys.SHOW_HIDDEN_SESSIONS, false);
     private static final Setting<Boolean> KEEP_OLDER_MESSAGES = boolSetting(PreferenceKeys.KEEP_OLDER_MESSAGES, false);
     private static final Setting<Boolean> ECHO_USER_INPUT = boolSetting(PreferenceKeys.ECHO_USER_INPUT, true);
@@ -395,6 +396,15 @@ public final class PluginSettings {
 
     public static void setGitAnnotationsFirstName(boolean enabled) {
         GIT_ANNOTATIONS_FIRST_NAME.set(enabled);
+    }
+
+    /** Whether AI commit message generation is injected into Git and Mercurial commit dialogs. */
+    public static boolean isAiCommitMessageEnabled() {
+        return AI_COMMIT_MESSAGE.get();
+    }
+
+    public static void setAiCommitMessageEnabled(boolean enabled) {
+        AI_COMMIT_MESSAGE.set(enabled);
     }
 
     /** Whether the View File History editor context menu action is enabled. */

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import javax.swing.SwingUtilities;
@@ -19,6 +20,7 @@ import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.model.SessionState;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.Logger;
 import org.openide.util.Lookup;
@@ -172,6 +174,70 @@ public class MessageSender {
     /** Sends /title without placing it in or clearing the user's composer draft. */
     public void sendTitleCommand() {
         sendMessage("/title", true);
+    }
+
+    /**
+     * Reports whether an auxiliary prompt can be dispatched right now: an active,
+     * send-ready, idle session exists, the composer is unlocked, no permission
+     * decision is pending, and no transcript export is running.
+     */
+    public boolean canSendAuxiliaryPrompt() {
+        if (sessionService == null || processService == null) {
+            return false;
+        }
+        SessionControl session = sessionService.get();
+        ProcessControl sendProc = processService.get();
+        if (session == null || sendProc == null || statusController.isComposerLocked()) {
+            return false;
+        }
+        String sessionId = session.getCurrentSessionId();
+        if (sessionId == null || sessionId.isBlank()) {
+            return false;
+        }
+        if (!session.canSendMessage() || session.getCurrentState() == SessionState.LOADING
+                || isMidTurn() || isTurnRunning()) {
+            return false;
+        }
+        if (isPermissionPending()) {
+            return false;
+        }
+        SessionExportControl export = PlatformBridge.serviceSafe(SessionExportControl.class);
+        return export == null || !export.isTranscriptCaptureActive(sessionId);
+    }
+
+    /**
+     * Sends an auxiliary prompt (such as commit-message generation) on the current active
+     * session without queuing, steering, auto-backup, history recording, slash interception,
+     * attachment consumption, or editor-context capture. Returns {@code false} immediately
+     * when no idle session is available.
+     */
+    public boolean sendAuxiliaryPrompt(String prompt, String echoLabel) {
+        return sendAuxiliaryPrompt(prompt, echoLabel, null);
+    }
+
+    /**
+     * Sends an auxiliary prompt with an optional EDT error callback invoked with the
+     * failure reason if the prompt RPC fails.
+     */
+    public boolean sendAuxiliaryPrompt(String prompt, String echoLabel, Consumer<String> onError) {
+        if (prompt == null || prompt.isBlank() || !canSendAuxiliaryPrompt()) {
+            return false;
+        }
+        SessionControl session = sessionService.get();
+        ProcessControl sendProc = processService.get();
+        String sessionId = session.getCurrentSessionId();
+        beginSending(true);
+        String clientMessageId = UUID.randomUUID().toString();
+        if (PluginSettings.isEchoUserInput() && echoLabel != null && !echoLabel.isBlank()) {
+            drawLocalEcho(echoLabel, List.of(), clientMessageId);
+        }
+        if (onUserMessageSentCallback != null) {
+            onUserMessageSentCallback.run();
+        }
+        PromptPayload payload = new PromptPayload(List.of(), clientMessageId, List.of(), onError);
+        beginTurn(true, false);
+        dispatchRpcPrompt(sendProc, sessionId, prompt, null, payload, false, true);
+        return true;
     }
 
     private void sendMessage(String text, boolean preserveComposer) {
@@ -336,7 +402,11 @@ public class MessageSender {
     /** The prompt pieces assembled before the RPC. {@code attachedFiles} is kept so a failed
      *  send can put the files back in the composer — the payload cleared them. */
     private record PromptPayload(List<Map<String, Object>> fileBlocks,
-            String clientMessageId, List<AttachedFile> attachedFiles) {
+            String clientMessageId, List<AttachedFile> attachedFiles, Consumer<String> onError) {
+        PromptPayload(List<Map<String, Object>> fileBlocks,
+                String clientMessageId, List<AttachedFile> attachedFiles) {
+            this(fileBlocks, clientMessageId, attachedFiles, null);
+        }
     }
 
     /** Builds the file blocks, drops the attachments and draws the local echo. */
@@ -402,6 +472,11 @@ public class MessageSender {
         boolean slashCommand = text.trim().startsWith("/");
         Map<String, Object> context = (slashCommand || !injectsContext)
                 ? null : EditorContextCapture.capture();
+        dispatchRpcPrompt(sendProc, sessionId, text, context, payload, midTurn, preserveComposer);
+    }
+
+    private void dispatchRpcPrompt(ProcessControl sendProc, String sessionId, String text,
+            Map<String, Object> context, PromptPayload payload, boolean midTurn, boolean preserveComposer) {
         // Only after we actually issue session/prompt: local slash / no-session
         // returns must not set userPromptInFlight or skip preamble/reconnect done.
         if (onNewMessageCallback != null) {
@@ -571,6 +646,9 @@ public class MessageSender {
         }
         String reason = failureReason(ex);
         LOG.info("RPC exceptionally fired: {0}", reason);
+        if (payload.onError() != null) {
+            payload.onError().accept(reason);
+        }
         // The echo bubble was never delivered: drop it so resending the restored text does
         // not draw a second identical bubble (user bubbles never merge).
         chatPanel.removeMessageBubble(payload.clientMessageId());
