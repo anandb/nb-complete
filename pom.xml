@@ -44,6 +44,9 @@
              (export NVD_API_KEY=...). Override with -Dnvd.api.key=... if you keep it elsewhere. -->
         <nvd.api.key>${env.NVD_API_KEY}</nvd.api.key>
         <argLine></argLine>
+        <!-- Same module opens as NetBeans IDE (etc/netbeans.conf) so NetBeans
+             platform classes work in any test order on JDK 17+. -->
+        <netbeans.addOpens>--add-opens=java.base/java.lang.ref=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED --add-opens=java.desktop/javax.swing.text=ALL-UNNAMED --add-opens=java.desktop/javax.swing=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED --add-opens=java.desktop/java.awt.event=ALL-UNNAMED --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED --add-opens=java.desktop/javax.swing.plaf.synth=ALL-UNNAMED --add-opens=java.desktop/com.sun.java.swing.plaf.gtk=ALL-UNNAMED --add-opens=java.desktop/com.sun.java.swing.plaf.windows=ALL-UNNAMED --add-opens=java.desktop/com.apple.laf=ALL-UNNAMED --add-opens=java.desktop/sun.awt.im=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.jvm=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED --add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=jdk.jshell/jdk.jshell=ALL-UNNAMED</netbeans.addOpens>
         <!-- Skip stitching/compiling the user guide (needs python3 + tweego). -->
         <skipUserGuide>false</skipUserGuide>
     </properties>
@@ -450,7 +453,7 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.5</version>
                     <configuration>
-                        <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED -Dnet.bytebuddy.experimental=true -Djava.awt.headless=true</argLine>
+                        <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED ${netbeans.addOpens} -Dnet.bytebuddy.experimental=true -Djava.awt.headless=true</argLine>
                         <systemPropertyVariables>
                             <!-- NetBeans user directory for the test JVM. Anything that
                                  resolves Places.getUserDirectory() — the stats database,
@@ -466,7 +469,7 @@
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>3.5.5</version>
                     <configuration>
-                        <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED -Dnet.bytebuddy.experimental=true -Djava.awt.headless=true</argLine>
+                        <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED ${netbeans.addOpens} -Dnet.bytebuddy.experimental=true -Djava.awt.headless=true</argLine>
                         <systemPropertyVariables>
                             <!-- Same pinned user directory as surefire: integration tests must
                                  never resolve the real IDE store. -->
