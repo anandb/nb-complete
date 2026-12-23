@@ -512,7 +512,8 @@ public class AcpProtocolClient implements Closeable {
                     LOG.warn("Received response for unknown request id: {0}", id);
                 }
             } else {
-                LOG.fine("Ignoring non-numeric response id: {0}", idNode.toString());
+                LOG.info("Dropped response with non-numeric id: {0} payload={1}",
+                        idNode.toString(), node);
             }
         } else if (node.has("method")) {
             // Incoming Notification
@@ -530,10 +531,10 @@ public class AcpProtocolClient implements Closeable {
                     deliverNotification(listener, params, method);
                 }
             } else {
-                LOG.fine("No listener for notification method: {0}", method);
+                LOG.info("Dropped unknown notification method: {0} payload={1}", method, node);
             }
         } else {
-            LOG.fine("Received unknown JSON payload: {0}", node);
+            LOG.info("Dropped unknown JSON message: {0}", node);
         }
     }
 
