@@ -106,6 +106,9 @@ public final class PreferenceKeys {
     /** Whether the IDE's own diff windows take the plugin's smaller diff font (enabled by default). */
     public static final String DIFF_IDE_FONT = "diff.ideFont";
 
+    /** Whether AI commit message generation is injected into Git and Mercurial commit dialogs (enabled by default). */
+    public static final String AI_COMMIT_MESSAGE = "actions.aiCommitMessage";
+
     /** Bubble colours and chat font family; empty means "use the theme / system property". */
     public static final String USER_BUBBLE_LIGHT = "appearance.userBubbleLight";
     public static final String USER_BUBBLE_DARK = "appearance.userBubbleDark";

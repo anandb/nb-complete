@@ -88,6 +88,12 @@ class PluginSettingsRoundTripTest {
     }
 
     @Test
+    void aiCommitMessageRoundTrips() {
+        assertBooleanRoundTrip(PreferenceKeys.AI_COMMIT_MESSAGE, PluginSettings.isAiCommitMessageEnabled(),
+                PluginSettings::setAiCommitMessageEnabled, PluginSettings::isAiCommitMessageEnabled);
+    }
+
+    @Test
     void sortLinesRoundTrips() {
         assertBooleanRoundTrip(PreferenceKeys.ACTIONS_SORT_LINES, PluginSettings.isSortLinesEnabled(),
                 PluginSettings::setSortLinesEnabled, PluginSettings::isSortLinesEnabled);

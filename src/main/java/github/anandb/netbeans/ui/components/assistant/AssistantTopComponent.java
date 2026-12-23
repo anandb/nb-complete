@@ -576,6 +576,21 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
     }
 
+    /** Whether the current session can accept an auxiliary prompt right now. */
+    public boolean canSendAuxiliaryPrompt() {
+        return messageSender != null && messageSender.canSendAuxiliaryPrompt();
+    }
+
+    /** Sends an auxiliary prompt on the current session without touching the composer draft. */
+    public boolean sendAuxiliaryPrompt(String prompt, String echoLabel) {
+        return sendAuxiliaryPrompt(prompt, echoLabel, null);
+    }
+
+    /** Sends an auxiliary prompt with an optional error callback on RPC failure. */
+    public boolean sendAuxiliaryPrompt(String prompt, String echoLabel, Consumer<String> onError) {
+        return messageSender != null && messageSender.sendAuxiliaryPrompt(prompt, echoLabel, onError);
+    }
+
     public void showInputHistory() {
         if (inputHandler != null) {
             inputHandler.showHistory();

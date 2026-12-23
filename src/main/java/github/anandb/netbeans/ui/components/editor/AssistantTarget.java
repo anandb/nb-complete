@@ -1,8 +1,12 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import java.util.function.Consumer;
+
 import org.openide.filesystems.FileObject;
 
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.ui.components.assistant.AssistantTopComponent;
+import github.anandb.netbeans.ui.platform.PlatformBridge;
 
 /** Routes "Send to Assistant" / "Ask Assistant" actions to the main assistant sidebar. */
 public final class AssistantTarget {
@@ -37,6 +41,46 @@ public final class AssistantTarget {
         AssistantTopComponent tc = openMainSidebar();
         if (tc != null) {
             tc.attachExternalFile(fo);
+        }
+    }
+
+    /** Whether the active sidebar session can accept an auxiliary prompt right now. */
+    public static boolean canSendAuxiliaryPrompt() {
+        AssistantTopComponent tc = AssistantTopComponent.findInstance();
+        return tc != null && tc.canSendAuxiliaryPrompt();
+    }
+
+    /**
+     * Sends an auxiliary prompt through the active sidebar session without
+     * activating or focusing the sidebar window.
+     */
+    public static boolean sendAuxiliaryPrompt(String prompt, String echoLabel) {
+        return sendAuxiliaryPrompt(prompt, echoLabel, null);
+    }
+
+    /**
+     * Sends an auxiliary prompt through the active sidebar session with an optional
+     * EDT error callback invoked if the prompt RPC fails.
+     */
+    public static boolean sendAuxiliaryPrompt(String prompt, String echoLabel, Consumer<String> onError) {
+        AssistantTopComponent tc = AssistantTopComponent.findInstance();
+        return tc != null && tc.sendAuxiliaryPrompt(prompt, echoLabel, onError);
+    }
+
+    /**
+     * Stops the active turn through the sidebar so pending permissions and sidebar
+     * streaming UI reset cleanly; falls back to {@link SessionControl#stopCurrentMessage()}
+     * when no sidebar instance is available.
+     */
+    public static void stopActiveTurn() {
+        AssistantTopComponent tc = AssistantTopComponent.findInstance();
+        if (tc != null) {
+            tc.stopMessage();
+            return;
+        }
+        SessionControl session = PlatformBridge.sessionControl();
+        if (session != null) {
+            session.stopCurrentMessage();
         }
     }
 
