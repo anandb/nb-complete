@@ -6,6 +6,7 @@ import java.awt.event.ActionEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -47,6 +48,8 @@ public class AttachmentButton {
     private final Component parentWindow;
     private final ProjectFilePickerOpener projectFilePickerOpener;
     private final JButton paperclipBtn;
+    private ImagePasteTransferHandler transferHandler;
+    private JTextComponent boundInputArea;
 
     /**
      * @param attachmentManager the manager this control owns and mutates
@@ -81,17 +84,75 @@ public class AttachmentButton {
         return paperclipBtn;
     }
 
-    /** Installs image/file paste handling on the given input. Paste adds are
-     *  owned here (single mutation point); the surface callback only reacts. */
+    /** Installs image/file paste and drag-and-drop handling on the given input.
+     *  Attachment mutations are owned here (single mutation point); the surface
+     *  callback only reacts. */
     public void setupPasteOn(JTextComponent inputArea) {
-        inputArea.setTransferHandler(new ImagePasteTransferHandler(new PasteCallback() {
+        this.boundInputArea = inputArea;
+        this.transferHandler = new ImagePasteTransferHandler(createPasteBridge());
+        inputArea.setTransferHandler(this.transferHandler);
+    }
+
+    /**
+     * Attaches a batch of local files/folders (for example from right-click
+     * Send to Assistant) through the same capped, secret-filtered async pipeline
+     * as drag-and-drop. Must be called on the EDT.
+     */
+    public void attachMixedFiles(List<File> files) {
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+        ImagePasteTransferHandler handler = this.transferHandler != null
+                ? this.transferHandler : new ImagePasteTransferHandler(createPasteBridge());
+        handler.dispatchFilesAsync(files, boundInputArea);
+    }
+
+    PasteCallback createPasteBridge() {
+        return new PasteCallback() {
             @Override
             public boolean canAddAttachment() {
                 return attachmentManager.canAdd();
             }
 
             @Override
+            public boolean canAddReference() {
+                return attachmentManager.canAddReference();
+            }
+
+            @Override
+            public int remainingEmbeddedSlots() {
+                return attachmentManager.remainingEmbeddedSlots();
+            }
+
+            @Override
+            public int remainingReferenceSlots() {
+                return attachmentManager.remainingReferenceSlots();
+            }
+
+            @Override
+            public Set<String> existingReferenceUris() {
+                return attachmentManager.referenceUris();
+            }
+
+            @Override
+            public long attachmentEpoch() {
+                return attachmentManager.getClearEpoch();
+            }
+
+            @Override
             public void onAttachmentAdded(AttachedFile file) {
+                if (file.reference()) {
+                    if (findReferenceByUri(file.uri()) != null) {
+                        return;
+                    }
+                    if (attachmentManager.add(file)) {
+                        updateTooltip();
+                        pasteCallback.onAttachmentAdded(file);
+                    } else {
+                        pasteCallback.onReferenceLimitReached();
+                    }
+                    return;
+                }
                 if (attachmentManager.add(file)) {
                     updateTooltip();
                     pasteCallback.onAttachmentAdded(file);
@@ -99,6 +160,53 @@ public class AttachmentButton {
                     pasteCallback.onAttachmentTooLarge();
                 } else {
                     pasteCallback.onAttachmentLimitReached();
+                }
+            }
+
+            @Override
+            public void onBatchPrepared(
+                    List<AttachedFile> prepared,
+                    boolean refCapExceeded,
+                    boolean embeddedCapExceeded,
+                    boolean oversizeSeen,
+                    String firstError) {
+                List<AttachedFile> added = new ArrayList<>();
+                boolean hitRefCap = refCapExceeded;
+                boolean hitEmbeddedCap = embeddedCapExceeded;
+                boolean hitOversize = oversizeSeen;
+                for (AttachedFile file : prepared) {
+                    if (file.reference()) {
+                        if (findReferenceByUri(file.uri()) != null) {
+                            continue;
+                        }
+                        if (attachmentManager.add(file)) {
+                            added.add(file);
+                        } else {
+                            hitRefCap = true;
+                        }
+                    } else if (attachmentManager.add(file)) {
+                        added.add(file);
+                    } else if (file.size() > AttachmentManager.maxAttachmentSize()) {
+                        hitOversize = true;
+                    } else {
+                        hitEmbeddedCap = true;
+                    }
+                }
+                if (!added.isEmpty()) {
+                    updateTooltip();
+                }
+                // Emit at most one status notification so a single status bar never
+                // clobbers a limit/oversize/error warning with an attach confirmation.
+                if (hitOversize) {
+                    pasteCallback.onAttachmentTooLarge();
+                } else if (hitRefCap) {
+                    pasteCallback.onReferenceLimitReached();
+                } else if (hitEmbeddedCap) {
+                    pasteCallback.onAttachmentLimitReached();
+                } else if (firstError != null) {
+                    pasteCallback.onError(firstError);
+                } else if (!added.isEmpty()) {
+                    pasteCallback.onFilesAttached(added);
                 }
             }
 
@@ -111,7 +219,17 @@ public class AttachmentButton {
             public void onAttachmentLimitReached() {
                 pasteCallback.onAttachmentLimitReached();
             }
-        }));
+
+            @Override
+            public void onReferenceLimitReached() {
+                pasteCallback.onReferenceLimitReached();
+            }
+
+            @Override
+            public void onAttachmentTooLarge() {
+                pasteCallback.onAttachmentTooLarge();
+            }
+        };
     }
 
     /** Updates the paperclip button tooltip and icon based on attachment count. */

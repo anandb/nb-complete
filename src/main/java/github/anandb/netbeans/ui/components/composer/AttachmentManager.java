@@ -6,8 +6,10 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class AttachmentManager {
 
@@ -25,9 +27,15 @@ public class AttachmentManager {
     static final int MAX_INLINE_TEXT_CHARS = 256 * 1024;
 
     private final List<AttachedFile> attachments = new ArrayList<>();
+    private long clearEpoch;
 
     public boolean canAdd() {
         return attachmentCount(false) < MAX_ATTACHMENTS;
+    }
+
+    /** Number of embedded attachment slots still available. */
+    public int remainingEmbeddedSlots() {
+        return Math.max(0, MAX_ATTACHMENTS - (int) attachmentCount(false));
     }
 
     private long attachmentCount(boolean references) {
@@ -37,6 +45,27 @@ public class AttachmentManager {
     /** True when another reference-only attachment fits its own cap. */
     public boolean canAddReference() {
         return referenceCount() < MAX_REFERENCES;
+    }
+
+    /** Number of reference-only attachment slots still available. */
+    public int remainingReferenceSlots() {
+        return Math.max(0, MAX_REFERENCES - (int) referenceCount());
+    }
+
+    /** Snapshot of currently attached reference URIs. */
+    public Set<String> referenceUris() {
+        Set<String> uris = new LinkedHashSet<>();
+        for (AttachedFile af : attachments) {
+            if (af.reference() && af.uri() != null) {
+                uris.add(af.uri());
+            }
+        }
+        return uris;
+    }
+
+    /** Monotonic counter incremented every time {@link #clear()} empties the composer attachments. */
+    public long getClearEpoch() {
+        return clearEpoch;
     }
 
     private long referenceCount() {
@@ -71,6 +100,7 @@ public class AttachmentManager {
 
     public void clear() {
         attachments.clear();
+        clearEpoch++;
     }
 
     public List<AttachedFile> getAttachments() {

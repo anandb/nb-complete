@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import java.io.File;
+import java.util.List;
 import java.util.function.Consumer;
 
 import org.openide.filesystems.FileObject;
@@ -41,6 +43,20 @@ public final class AssistantTarget {
         AssistantTopComponent tc = openMainSidebar();
         if (tc != null) {
             tc.selectProjectFiles();
+        }
+    }
+
+    /**
+     * Opens the main sidebar once and attaches a batch of local files as project
+     * references (open-project files) or embedded attachments (external files).
+     */
+    public static void attachFiles(List<File> files) {
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+        AssistantTopComponent tc = openMainSidebar();
+        if (tc != null) {
+            tc.attachFiles(files);
         }
     }
 

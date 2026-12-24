@@ -1,8 +1,5 @@
 package github.anandb.netbeans.ui.components.composer;
 
-import github.anandb.netbeans.ui.common.UIUtils;
-
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.datatransfer.DataFlavor;
@@ -14,38 +11,97 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import javax.imageio.ImageIO;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
-import javax.swing.TransferHandler.TransferSupport;
+import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 
-import javax.swing.SwingUtilities;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.netbeans.api.project.Project;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
+import org.openide.loaders.DataObject;
+import org.openide.nodes.Node;
+import org.openide.nodes.NodeTransfer;
+import org.openide.util.Utilities;
+import org.openide.util.datatransfer.ExTransferable;
 
+import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.ImagePasteIoProcessor;
+import github.anandb.netbeans.support.SecretPaths;
 import github.anandb.netbeans.support.TempImageDir;
+import github.anandb.netbeans.ui.common.UIUtils;
+import github.anandb.netbeans.ui.platform.PlatformBridge;
 
-// DSL-CONTROLLER: not a view — image paste background I/O thread pool + EDT
-// bridge to AttachmentManager. Stays imperative; the input area + preview
+// DSL-CONTROLLER: not a view — image/file paste and drag-and-drop background I/O
+// plus EDT bridge to AttachmentManager. Stays imperative; the input area + preview
 // components it touches are bound by InputAreaSpec.
 public class ImagePasteTransferHandler extends TransferHandler {
+
     private static final int WAYLAND_CLIPBOARD_ATTEMPTS = 3;
     private static final long WAYLAND_CLIPBOARD_RETRY_DELAY_MS = 500;
-
+    private static final String NODE_DND_SUBTYPE = "x-java-openide-nodednd";
     private static final long serialVersionUID = 1L;
 
     private final transient PasteCallback callback;
-    private static final long MAX_FILE_SIZE = 10 * 1024 * 1024;
+    private final transient Consumer<Runnable> asyncRunner;
+    private final transient Predicate<File> projectFileCheck;
+    private final transient Supplier<String> sessionIdSupplier;
 
+    /** Tracks intra-component text drag range so MOVE drops delete the exact original span. */
+    private transient JTextComponent dragSource;
+    private int dragStart = -1;
+    private int dragEnd = -1;
+
+    private record DeliveryToken(long epoch, String sessionId) {
+    }
+
+    private record CapacitySnapshot(
+            int remainingRefs,
+            int remainingEmbedded,
+            Set<String> existingRefUris,
+            DeliveryToken token) {
+    }
 
     public ImagePasteTransferHandler(PasteCallback callback) {
+        this(callback,
+                r -> ImagePasteIoProcessor.get().post(r),
+                PlatformBridge::isInOpenProject,
+                ImagePasteTransferHandler::currentSessionId);
+    }
+
+    ImagePasteTransferHandler(
+            PasteCallback callback,
+            Consumer<Runnable> asyncRunner,
+            Predicate<File> projectFileCheck) {
+        this(callback, asyncRunner, projectFileCheck, () -> null);
+    }
+
+    ImagePasteTransferHandler(
+            PasteCallback callback,
+            Consumer<Runnable> asyncRunner,
+            Predicate<File> projectFileCheck,
+            Supplier<String> sessionIdSupplier) {
         this.callback = callback;
+        this.asyncRunner = asyncRunner;
+        this.projectFileCheck = projectFileCheck;
+        this.sessionIdSupplier = sessionIdSupplier;
     }
 
     @Override
@@ -58,6 +114,9 @@ public class ImagePasteTransferHandler extends TransferHandler {
         if (c instanceof JTextComponent tc) {
             String text = tc.getSelectedText();
             if (text != null) {
+                dragSource = tc;
+                dragStart = tc.getSelectionStart();
+                dragEnd = tc.getSelectionEnd();
                 return new StringSelection(text);
             }
         }
@@ -66,60 +125,114 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
     @Override
     protected void exportDone(JComponent source, Transferable data, int action) {
-        if (source instanceof JTextComponent tc && action == MOVE && data != null) {
-            tc.replaceSelection("");
+        try {
+            if (source instanceof JTextComponent tc && action == MOVE && data != null) {
+                if (source == dragSource && dragStart >= 0 && dragEnd > dragStart
+                        && dragEnd <= tc.getDocument().getLength()) {
+                    try {
+                        tc.getDocument().remove(dragStart, dragEnd - dragStart);
+                    } catch (BadLocationException ignored) {
+                        // Original range already invalidated.
+                    }
+                } else if (source != dragSource) {
+                    tc.replaceSelection("");
+                }
+            }
+        } finally {
+            clearDragState();
         }
+    }
+
+    private void clearDragState() {
+        dragSource = null;
+        dragStart = -1;
+        dragEnd = -1;
     }
 
     @Override
     public boolean canImport(TransferSupport support) {
-        return support.isDataFlavorSupported(DataFlavor.imageFlavor)
+        if (!isTargetWritable(support.getComponent())) {
+            return false;
+        }
+        if (support.isDataFlavorSupported(DataFlavor.imageFlavor)
                 || support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
-                || super.canImport(support);
+                || hasNodeTransferFlavor(support)) {
+            if (support.isDrop()) {
+                if ((support.getSourceDropActions() & COPY) == 0) {
+                    return false;
+                }
+                support.setDropAction(COPY);
+            }
+            return true;
+        }
+        return support.isDataFlavorSupported(DataFlavor.stringFlavor) || super.canImport(support);
     }
 
     @Override
     public boolean importData(TransferSupport support) {
-        boolean hasImage = support.isDataFlavorSupported(DataFlavor.imageFlavor);
-        boolean hasFileList = support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
-
-        if ((hasImage || hasFileList) && callback != null && !callback.canAddAttachment()) {
-            callback.onAttachmentLimitReached();
+        if (!(support.getComponent() instanceof JTextComponent tc)
+                || !tc.isEnabled() || !tc.isEditable()) {
             return false;
         }
+        Transferable transferable = support.getTransferable();
+        boolean hasImage = support.isDataFlavorSupported(DataFlavor.imageFlavor);
+        boolean hasFileList = support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
+        boolean hasNodeTransfer = hasNodeTransferFlavor(support);
 
         try {
-            if (hasImage) {
-                Image image = (Image) support.getTransferable().getTransferData(DataFlavor.imageFlavor);
-                if (image != null) {
-                    // Capture target directory on EDT before async work so a session switch cannot redirect it.
-                    Path targetDir = TempImageDir.path();
-                    ImagePasteIoProcessor.get().post(() -> processImageAsync(image, targetDir));
+            if (hasNodeTransfer) {
+                List<File> nodeFiles = extractNodeFiles(transferable, support.isDrop());
+                if (!nodeFiles.isEmpty()) {
+                    dispatchFilesAsync(nodeFiles, tc);
                     return true;
+                }
+                if (!hasFileList && !hasImage) {
+                    return false;
                 }
             }
 
             if (hasFileList) {
                 @SuppressWarnings("unchecked")
-                List<File> files = (List<File>) support.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                List<File> files = (List<File>) transferable.getTransferData(DataFlavor.javaFileListFlavor);
                 if (files != null && !files.isEmpty()) {
-                    File file = files.get(0);
-                    if (file != null) {
-                        Path targetDir = TempImageDir.path();
-                        ImagePasteIoProcessor.get().post(() -> processFileAsync(file, targetDir));
-                        return true;
-                    }
+                    dispatchFilesAsync(new ArrayList<>(files), tc);
+                    return true;
+                }
+                if (!hasImage) {
+                    return false;
+                }
+            }
+
+            if (hasImage) {
+                if (callback != null && !callback.canAddAttachment()) {
+                    callback.onAttachmentLimitReached();
+                    return false;
+                }
+                Image image = (Image) transferable.getTransferData(DataFlavor.imageFlavor);
+                if (image != null) {
+                    // Capture target directory and session token on EDT before async work.
+                    Path targetDir = TempImageDir.path();
+                    DeliveryToken token = captureToken();
+                    asyncRunner.accept(() -> processImageAsync(image, targetDir, token, tc));
+                    return true;
                 }
             }
         } catch (UnsupportedFlavorException | IOException e) {
             reportError(UIUtils.msg("ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
+            return false;
         }
 
-        // Fallback: text paste on EDT
-        if (support.getComponent() instanceof JTextComponent tc) {
+        // Fallback: text paste/drop on EDT
+        if (support.isDataFlavorSupported(DataFlavor.stringFlavor)) {
             try {
-                String text = (String) support.getTransferable().getTransferData(DataFlavor.stringFlavor);
-                tc.replaceSelection(text != null ? text : "");
+                String text = (String) transferable.getTransferData(DataFlavor.stringFlavor);
+                if (text == null) {
+                    text = "";
+                }
+                if (support.isDrop()) {
+                    return insertDroppedText(tc, support, text);
+                }
+                tc.replaceSelection(text);
                 return true;
             } catch (UnsupportedFlavorException | IOException e) {
                 // text not available, continue
@@ -130,37 +243,276 @@ public class ImagePasteTransferHandler extends TransferHandler {
         // Both wl-paste probes call Process.waitFor(), so they MUST run off the
         // EDT to avoid blocking the UI for hundreds of ms. Optimistically return
         // true (matching the image/file async paths) and report via the callback.
-        if (isWayland() && callback != null && callback.canAddAttachment()) {
+        if (!support.isDrop() && isWayland() && callback != null && callback.canAddAttachment()) {
             Path targetDir = TempImageDir.path();
-            ImagePasteIoProcessor.get().post(() -> processWaylandClipboardAsync(targetDir));
+            DeliveryToken token = captureToken();
+            asyncRunner.accept(() -> processWaylandClipboardAsync(targetDir, token, tc));
             return true;
         }
         return false;
     }
 
-    private void processImageAsync(Image image, Path targetDir) {
+    /**
+     * Dispatches a batch of local files/folders (from drag-and-drop or right-click
+     * Send to Assistant) through the shared capped, secret-filtered async pipeline.
+     * Must be called on the EDT.
+     */
+    void dispatchFilesAsync(List<File> files, JTextComponent targetComponent) {
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+        CapacitySnapshot snapshot = captureCapacitySnapshot();
+        List<File> copy = new ArrayList<>(files);
+        asyncRunner.accept(() -> processFilesAsync(copy, snapshot, targetComponent));
+    }
+
+    private boolean insertDroppedText(JTextComponent tc, TransferSupport support, String text) {
+        int docLen = tc.getDocument().getLength();
+        int dropIndex = tc.getCaretPosition();
+        DropLocation loc = support.getDropLocation();
+        if (loc instanceof JTextComponent.DropLocation textLoc && textLoc.getIndex() >= 0) {
+            dropIndex = Math.min(textLoc.getIndex(), docLen);
+        }
+        if (tc == dragSource && dragStart >= 0 && dragEnd >= dragStart
+                && dropIndex >= dragStart && dropIndex <= dragEnd) {
+            clearDragState();
+            return false;
+        }
+        try {
+            tc.getDocument().insertString(dropIndex, text, null);
+            if (tc == dragSource && dragStart >= 0 && dropIndex < dragStart) {
+                dragStart += text.length();
+                dragEnd += text.length();
+            }
+            tc.setCaretPosition(Math.min(dropIndex + text.length(), tc.getDocument().getLength()));
+            return true;
+        } catch (BadLocationException ex) {
+            return false;
+        }
+    }
+
+    private static boolean isTargetWritable(java.awt.Component component) {
+        return component instanceof JTextComponent tc && tc.isEnabled() && tc.isEditable();
+    }
+
+    static boolean hasNodeTransferFlavor(TransferSupport support) {
+        if (support.isDataFlavorSupported(ExTransferable.multiFlavor)) {
+            return true;
+        }
+        for (DataFlavor flavor : support.getDataFlavors()) {
+            if ("application".equals(flavor.getPrimaryType())
+                    && NODE_DND_SUBTYPE.equals(flavor.getSubType())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Extracts local {@link File}s (files or package/subfolders) from a NetBeans
+     * {@link NodeTransfer} payload, excluding {@link Project} root nodes.
+     */
+    static List<File> extractNodeFiles(Transferable transferable, boolean isDrop) {
+        if (transferable == null) {
+            return List.of();
+        }
+        Node[] nodes = isDrop
+                ? NodeTransfer.nodes(transferable, NodeTransfer.DND_COPY_OR_MOVE)
+                : NodeTransfer.nodes(transferable, NodeTransfer.CLIPBOARD_COPY | NodeTransfer.CLIPBOARD_CUT);
+        if (nodes == null || nodes.length == 0) {
+            nodes = NodeTransfer.nodes(transferable, NodeTransfer.COPY | NodeTransfer.MOVE);
+        }
+        if (nodes == null || nodes.length == 0) {
+            return List.of();
+        }
+        List<File> files = new ArrayList<>(nodes.length);
+        for (Node node : nodes) {
+            if (node == null || node.getLookup().lookup(Project.class) != null) {
+                continue;
+            }
+            FileObject fo = node.getLookup().lookup(FileObject.class);
+            if (fo == null) {
+                DataObject dobj = node.getLookup().lookup(DataObject.class);
+                if (dobj != null) {
+                    fo = dobj.getPrimaryFile();
+                }
+            }
+            if (fo != null && fo.isValid()) {
+                File local = FileUtil.toFile(fo);
+                if (local != null) {
+                    files.add(local);
+                }
+            }
+        }
+        return files;
+    }
+
+    /**
+     * Expands {@code rawFiles} into unique, normalized, existing regular files:
+     * directories expand to their direct non-hidden, non-secret regular children
+     * in sorted filename order.
+     */
+    static List<File> expandDroppedFiles(List<File> rawFiles) {
+        if (rawFiles == null || rawFiles.isEmpty()) {
+            return List.of();
+        }
+        Set<Path> seen = new LinkedHashSet<>();
+        List<File> expanded = new ArrayList<>();
+        for (File candidate : rawFiles) {
+            if (candidate == null || !candidate.exists()) {
+                continue;
+            }
+            if (candidate.isDirectory()) {
+                File[] children = candidate.listFiles();
+                if (children == null) {
+                    continue;
+                }
+                Arrays.sort(children, Comparator.comparing(File::getName));
+                for (File child : children) {
+                    if (child != null && child.isFile() && !child.getName().startsWith(".")
+                            && !child.isHidden() && !SecretPaths.isSecret(child.getPath())) {
+                        addUnique(child, seen, expanded);
+                    }
+                }
+            } else if (candidate.isFile()) {
+                addUnique(candidate, seen, expanded);
+            }
+        }
+        return expanded;
+    }
+
+    private static void addUnique(File file, Set<Path> seen, List<File> out) {
+        File normalized = FileUtil.normalizeFile(file);
+        Path key = normalized.toPath().toAbsolutePath().normalize();
+        if (seen.add(key)) {
+            out.add(normalized);
+        }
+    }
+
+    private static String currentSessionId() {
+        SessionControl session = PlatformBridge.sessionControl();
+        return session != null ? session.getCurrentSessionId() : null;
+    }
+
+    private DeliveryToken captureToken() {
+        long epoch = callback != null ? callback.attachmentEpoch() : 0L;
+        return new DeliveryToken(epoch, sessionIdSupplier.get());
+    }
+
+    private CapacitySnapshot captureCapacitySnapshot() {
+        int remainingRefs = callback != null
+                ? callback.remainingReferenceSlots() : AttachmentManager.MAX_REFERENCES;
+        int remainingEmbedded = callback != null
+                ? callback.remainingEmbeddedSlots() : AttachmentManager.MAX_ATTACHMENTS;
+        Set<String> existingUris = callback != null
+                ? new LinkedHashSet<>(callback.existingReferenceUris()) : Set.of();
+        return new CapacitySnapshot(remainingRefs, remainingEmbedded, existingUris, captureToken());
+    }
+
+    private boolean isDeliveryValid(DeliveryToken token, JTextComponent targetComponent) {
+        if (callback == null) {
+            return false;
+        }
+        if (callback.attachmentEpoch() != token.epoch()) {
+            return false;
+        }
+        if (!Objects.equals(sessionIdSupplier.get(), token.sessionId())) {
+            return false;
+        }
+        return targetComponent == null || (targetComponent.isEnabled() && targetComponent.isEditable());
+    }
+
+    private void processImageAsync(Image image, Path targetDir, DeliveryToken token, JTextComponent tc) {
         try {
             AttachedFile attachedFile = createAttachedFileFromImage(image, targetDir);
-            if (attachedFile != null && callback != null) {
-                SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
+            if (attachedFile != null) {
+                deliverOnEdt(() -> {
+                    if (isDeliveryValid(token, tc)) {
+                        callback.onAttachmentAdded(attachedFile);
+                    }
+                });
             }
         } catch (Exception e) {
             reportError(UIUtils.msg("ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
         }
     }
 
-    private void processFileAsync(File file, Path targetDir) {
-        try {
-            AttachedFile attachedFile = createAttachedFileFromFile(file, targetDir);
-            if (attachedFile != null && callback != null) {
-                SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
-            }
-        } catch (Exception e) {
-            reportError(UIUtils.msg("ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
+    /**
+     * Classifies each dropped/sent file off the EDT: files inside an open project
+     * become lightweight project references without copying to {@link TempImageDir};
+     * external files are read directly within {@link AttachmentManager#maxAttachmentSize()}
+     * only while embedded slots remain.
+     */
+    private void processFilesAsync(
+            List<File> rawFiles, CapacitySnapshot snapshot, JTextComponent targetComponent) {
+        List<File> files = expandDroppedFiles(rawFiles);
+        if (files.isEmpty()) {
+            deliverOnEdt(() -> {
+                if (isDeliveryValid(snapshot.token(), targetComponent)) {
+                    callback.onError(UIUtils.msg("STATUS_NoAttachableFiles"));
+                }
+            });
+            return;
         }
+
+        long maxEmbeddedSize = AttachmentManager.maxAttachmentSize();
+        Set<String> seenRefUris = new LinkedHashSet<>(snapshot.existingRefUris());
+        List<AttachedFile> prepared = new ArrayList<>();
+        int preparedRefs = 0;
+        int preparedEmbedded = 0;
+        boolean refCapExceeded = false;
+        boolean embeddedCapExceeded = false;
+        boolean oversizeSeen = false;
+        String firstError = null;
+
+        for (File file : files) {
+            boolean inProject = projectFileCheck.test(file);
+            if (inProject) {
+                String uri = Utilities.toURI(file).toString();
+                if (!seenRefUris.add(uri)) {
+                    continue; // already attached — skip without counting against cap
+                }
+                if (preparedRefs >= snapshot.remainingRefs()) {
+                    refCapExceeded = true;
+                    continue;
+                }
+                prepared.add(AttachedFile.reference(file));
+                preparedRefs++;
+            } else {
+                if (preparedEmbedded >= snapshot.remainingEmbedded()) {
+                    embeddedCapExceeded = true;
+                    continue;
+                }
+                if (file.length() > maxEmbeddedSize) {
+                    oversizeSeen = true;
+                    continue;
+                }
+                try {
+                    prepared.add(AttachedFile.readEmbedded(file, maxEmbeddedSize));
+                    preparedEmbedded++;
+                } catch (AttachedFile.FileTooLargeException ex) {
+                    oversizeSeen = true;
+                } catch (IOException ex) {
+                    if (firstError == null) {
+                        firstError = UIUtils.msg("ERR_ProcessPastedFile", ExceptionUtils.getMessage(ex));
+                    }
+                }
+            }
+        }
+
+        final boolean reportRefCap = refCapExceeded;
+        final boolean reportEmbeddedCap = embeddedCapExceeded;
+        final boolean reportOversize = oversizeSeen;
+        final String error = firstError;
+        deliverOnEdt(() -> {
+            if (!isDeliveryValid(snapshot.token(), targetComponent)) {
+                return;
+            }
+            callback.onBatchPrepared(prepared, reportRefCap, reportEmbeddedCap, reportOversize, error);
+        });
     }
 
-    private void processWaylandClipboardAsync(Path targetDir) {
+    private void processWaylandClipboardAsync(Path targetDir, DeliveryToken token, JTextComponent tc) {
         try {
             if (!isWlPasteAvailable()) {
                 reportError(UIUtils.msg("ERR_WlPasteNotFound"));
@@ -168,7 +520,11 @@ public class ImagePasteTransferHandler extends TransferHandler {
             }
             AttachedFile attachedFile = fetchWaylandClipboardImageWithRetry(targetDir);
             if (attachedFile != null) {
-                SwingUtilities.invokeLater(() -> callback.onAttachmentAdded(attachedFile));
+                deliverOnEdt(() -> {
+                    if (isDeliveryValid(token, tc)) {
+                        callback.onAttachmentAdded(attachedFile);
+                    }
+                });
             }
         } catch (Exception e) {
             reportError(UIUtils.msg("ERR_ReadClipboard", ExceptionUtils.getMessage(e)));
@@ -198,7 +554,15 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
     private void reportError(String message) {
         if (callback != null) {
-            SwingUtilities.invokeLater(() -> callback.onError(message));
+            deliverOnEdt(() -> callback.onError(message));
+        }
+    }
+
+    private static void deliverOnEdt(Runnable task) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
         }
     }
 
@@ -211,9 +575,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 int w = image.getWidth(null);
                 int h = image.getHeight(null);
                 if (w <= 0 || h <= 0) {
-                    if (callback != null) {
-                        callback.onError(UIUtils.msg("ERR_InvalidDimensions"));
-                    }
+                    reportError(UIUtils.msg("ERR_InvalidDimensions"));
                     return null;
                 }
 
@@ -224,9 +586,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 return attachImage(bufferedImage, image, targetDir);
             }
         } catch (IOException | RuntimeException e) {
-            if (callback != null) {
-                callback.onError(UIUtils.msg("ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
-            }
+            reportError(UIUtils.msg("ERR_SavePastedImage", ExceptionUtils.getMessage(e)));
         }
 
         return null;
@@ -237,11 +597,10 @@ public class ImagePasteTransferHandler extends TransferHandler {
         g2d.drawImage(image, 0, 0, null);
         g2d.dispose();
 
+        long maxSize = AttachmentManager.maxAttachmentSize();
         long size = (long) bufferedImage.getWidth() * bufferedImage.getHeight() * 4;
-        if (size > MAX_FILE_SIZE) {
-            if (callback != null) {
-                callback.onError(UIUtils.msg("ERR_FileTooLarge"));
-            }
+        if (size > maxSize) {
+            reportError(UIUtils.msg("ERR_FileTooLarge"));
             return null;
         }
 
@@ -251,16 +610,14 @@ public class ImagePasteTransferHandler extends TransferHandler {
 
         boolean success = ImageIO.write(bufferedImage, "png", tempFile.toFile());
         if (!success) {
-            if (callback != null) {
-                callback.onError(UIUtils.msg("ERR_NoPngWriter"));
-            }
+            reportError(UIUtils.msg("ERR_NoPngWriter"));
             return null;
         }
 
         try {
             // Bounded read: the PNG is written from an already size-gated image,
             // but the file is still re-checked while reading.
-            return AttachedFile.readEmbedded(tempFile.toFile(), MAX_FILE_SIZE);
+            return AttachedFile.readEmbedded(tempFile.toFile(), maxSize);
         } catch (IOException e) {
             Files.deleteIfExists(tempFile);
             throw e;
@@ -325,49 +682,12 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 Path tempFile = TempImageDir.rejectSymlinkTarget(TempImageDir.ensureCreated(targetDir).resolve(
                         "paste_" + UUID.randomUUID().toString() + ".png"));
                 Files.write(tempFile, data);
-                return new AttachedFile(tempFile.toFile());
+                return AttachedFile.readEmbedded(tempFile.toFile(), AttachmentManager.maxAttachmentSize());
             } finally {
                 if (proc != null) proc.destroy();
             }
         } finally {
             if (listProc != null) listProc.destroy();
-        }
-    }
-
-    private AttachedFile createAttachedFileFromFile(File file, Path targetDir) {
-        try {
-            if (file.length() > MAX_FILE_SIZE) {
-                if (callback != null) {
-                    callback.onError(UIUtils.msg("ERR_FileTooLarge"));
-                }
-                return null;
-            }
-
-            String originalName = file.getName();
-            String extension = "";
-            if (originalName.contains(".")) {
-                extension = originalName.substring(originalName.lastIndexOf('.'));
-            }
-
-            String baseName = originalName;
-            if (baseName.contains(".")) {
-                baseName = baseName.substring(0, baseName.lastIndexOf('.'));
-            }
-
-            String tempFilename = "paste_" + UUID.randomUUID().toString() + "_" + baseName + extension;
-
-            Path tempDir = TempImageDir.ensureCreated(targetDir);
-            Path tempFile = TempImageDir.rejectSymlinkTarget(tempDir.resolve(tempFilename));
-
-            Files.copy(file.toPath(), tempFile, StandardCopyOption.REPLACE_EXISTING);
-
-            return new AttachedFile(tempFile.toFile());
-
-        } catch (IOException e) {
-            if (callback != null) {
-                callback.onError(UIUtils.msg("ERR_ProcessPastedFile", ExceptionUtils.getMessage(e)));
-            }
-            return null;
         }
     }
 }

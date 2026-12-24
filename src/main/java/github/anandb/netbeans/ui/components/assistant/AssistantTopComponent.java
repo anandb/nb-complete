@@ -10,6 +10,7 @@ import javax.swing.Action;
 import java.io.File;
 import java.io.IOException;
 import github.anandb.netbeans.model.AttachedFile;
+import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import org.openide.filesystems.FileObject;
@@ -605,6 +606,19 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     /**
+     * Attaches a batch of local files (open-project files as references, external
+     * files as embedded attachments) through the shared single-threaded capped
+     * pipeline, updating the toolbar badge and status bar once.
+     */
+    public void attachFiles(List<File> files) {
+        if (files == null || files.isEmpty() || attachmentUiHandler == null) {
+            return;
+        }
+        attachmentUiHandler.attachMixedFiles(files);
+        focusInput();
+    }
+
+    /**
      * Attaches an open-project file as a reference-only attachment so the agent
      * reads it on demand via its filesystem tools. Falls back to inserting the path
      * text only for non-local virtual {@link FileObject}s that have no disk file.
@@ -644,7 +658,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
             try {
                 AttachedFile attached = AttachedFile.readEmbedded(file, AttachmentManager.maxAttachmentSize());
                 SwingUtilities.invokeLater(() -> {
-                    if (attachmentUiHandler.attachFile(attached)) {
+                    if (attachmentUiHandler != null && attachmentUiHandler.attachFile(attached)) {
                         focusInput();
                     } else {
                         appendInputText(file.getPath());

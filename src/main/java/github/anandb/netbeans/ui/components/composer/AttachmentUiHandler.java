@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.components.composer;
 
 
 import java.awt.Component;
+import java.io.File;
 import javax.swing.SwingUtilities;
 import java.util.List;
 import javax.swing.JButton;
@@ -110,6 +111,11 @@ public class AttachmentUiHandler {
     /** Programmatic single-file attach; outcome status flows through the bridge. */
     public boolean attachFile(AttachedFile file) {
         return attachmentButton.attachFile(file);
+    }
+
+    /** Attaches a batch of local files/folders via the shared async pipeline. */
+    public void attachMixedFiles(List<File> files) {
+        attachmentButton.attachMixedFiles(files);
     }
 
     /** Opens the project-file reference picker dialog. */

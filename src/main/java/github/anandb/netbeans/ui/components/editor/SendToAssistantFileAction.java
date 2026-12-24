@@ -1,38 +1,45 @@
 package github.anandb.netbeans.ui.components.editor;
 
 import java.awt.event.ActionEvent;
+import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 
-import org.netbeans.api.project.FileOwnerQuery;
+import org.netbeans.api.project.Project;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.awt.ActionReferences;
 import org.openide.awt.ActionRegistration;
 import org.openide.awt.Actions;
+import org.openide.awt.StatusDisplayer;
 import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.util.ContextAwareAction;
 import org.openide.util.Lookup;
 import org.openide.util.RequestProcessor;
 import org.openide.util.actions.Presenter;
 
+import github.anandb.netbeans.support.SecretPaths;
 import github.anandb.netbeans.ui.common.UIUtils;
+import github.anandb.netbeans.ui.components.composer.AttachmentManager;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * Projects / Files / Favorites popup action: adds the selected file(s) to the
- * assistant's composer attachments. Files inside an open project are attached as
- * project references ({@code resource_link}) that the agent reads via
- * {@code fs/read_text_file}; project-external files travel as embedded
- * attachments (the client reads the bytes), because the path guard rejects
- * external reads.
+ * Projects / Files / Favorites popup action: adds the selected file(s) or package
+ * folder contents to the assistant's composer attachments. Open-project files are
+ * attached as project references ({@code resource_link}) that the agent reads via
+ * {@code fs/read_text_file}; external files travel as embedded attachments.
  *
  * <p>Implements {@link Presenter.Popup} without {@link Presenter.Menu} so
  * {@code ToolsAction} renders it only in right-click {@code Tools} popups; the
@@ -51,6 +58,9 @@ public final class SendToAssistantFileAction extends AbstractAction
     private static final long serialVersionUID = 1L;
     private static final RequestProcessor RP = new RequestProcessor("SendToAssistantFile", 1);
 
+    /** Cap expanded batch size so large folders never trigger unbounded filesystem work. */
+    private static final int MAX_EXPANDED_BATCH = AttachmentManager.MAX_REFERENCES + 1;
+
     private final transient Lookup context;
 
     public SendToAssistantFileAction() {
@@ -65,31 +75,86 @@ public final class SendToAssistantFileAction extends AbstractAction
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        List<FileObject> files = selectedNonFolderFiles(context);
-        if (files.isEmpty()) {
+        List<FileObject> targets = selectedTargets(context);
+        if (targets.isEmpty()) {
             return;
         }
-        RP.post(() -> dispatchFiles(files));
+        RP.post(() -> dispatchFiles(expandToFiles(targets)));
     }
 
-    static void dispatchFiles(List<FileObject> files) {
-        List<FileObject> projectFiles = new ArrayList<>();
-        List<FileObject> externalFiles = new ArrayList<>();
-        for (FileObject fo : files) {
-            if (FileOwnerQuery.getOwner(fo) == null) {
-                externalFiles.add(fo);
-            } else {
-                projectFiles.add(fo);
+    /**
+     * Expands selected local files and folders into unique normalized regular {@link File}s:
+     * invalid and non-local archive entries (such as JAR contents) are skipped, folders
+     * expand to their direct non-hidden, non-secret regular children in sorted filename
+     * order, and the total batch is bounded to {@link AttachmentManager#MAX_REFERENCES} + 1.
+     * Must be called off the EDT.
+     */
+    static List<File> expandToFiles(List<FileObject> targets) {
+        if (targets == null || targets.isEmpty()) {
+            return List.of();
+        }
+        Set<Path> seen = new LinkedHashSet<>();
+        List<File> expanded = new ArrayList<>();
+        for (FileObject target : targets) {
+            if (expanded.size() >= MAX_EXPANDED_BATCH) {
+                break;
+            }
+            if (target == null || !target.isValid()) {
+                continue;
+            }
+            File localTarget = FileUtil.toFile(target);
+            if (localTarget == null) {
+                continue; // skip non-local archive / virtual FS entries (e.g., JARs)
+            }
+            if (!target.isFolder()) {
+                if (localTarget.isFile()) {
+                    addUnique(localTarget, seen, expanded);
+                }
+                continue;
+            }
+            FileObject[] children = target.getChildren();
+            if (children == null) {
+                continue;
+            }
+            Arrays.sort(children, Comparator.comparing(FileObject::getNameExt));
+            for (FileObject child : children) {
+                if (expanded.size() >= MAX_EXPANDED_BATCH) {
+                    break;
+                }
+                if (child == null || !child.isValid() || child.isFolder()
+                        || child.getNameExt().startsWith(".")) {
+                    continue;
+                }
+                File localChild = FileUtil.toFile(child);
+                if (localChild != null && localChild.isFile()
+                        && !localChild.isHidden() && !SecretPaths.isSecret(localChild.getPath())) {
+                    addUnique(localChild, seen, expanded);
+                }
             }
         }
-        Runnable route = () -> {
-            for (FileObject fo : projectFiles) {
-                AssistantTarget.showProjectFile(fo);
+        return expanded;
+    }
+
+    private static void addUnique(File file, Set<Path> seen, List<File> out) {
+        File normalized = FileUtil.normalizeFile(file);
+        Path key = normalized.toPath().toAbsolutePath().normalize();
+        if (seen.add(key)) {
+            out.add(normalized);
+        }
+    }
+
+    static void dispatchFiles(List<File> files) {
+        if (files == null || files.isEmpty()) {
+            String message = UIUtils.msg("STATUS_NoAttachableFiles");
+            Runnable report = () -> StatusDisplayer.getDefault().setStatusText(message);
+            if (SwingUtilities.isEventDispatchThread()) {
+                report.run();
+            } else {
+                SwingUtilities.invokeLater(report);
             }
-            for (FileObject fo : externalFiles) {
-                AssistantTarget.showExternalFile(fo);
-            }
-        };
+            return;
+        }
+        Runnable route = () -> AssistantTarget.attachFiles(files);
         if (SwingUtilities.isEventDispatchThread()) {
             route.run();
         } else {
@@ -99,7 +164,7 @@ public final class SendToAssistantFileAction extends AbstractAction
 
     @Override
     public boolean isEnabled() {
-        return !selectedNonFolderFiles(context).isEmpty();
+        return !selectedTargets(context).isEmpty();
     }
 
     @Override
@@ -115,36 +180,26 @@ public final class SendToAssistantFileAction extends AbstractAction
     }
 
     /**
-     * Returns all selected non-folder {@link FileObject}s when every selected item
-     * is a non-folder file, or an empty list if nothing or any folder is selected.
+     * Returns selected file or subfolder {@link FileObject}s for the popup context,
+     * merging {@link FileObject} and {@link DataObject} entries and excluding
+     * {@link Project} root nodes. Pure Lookup inspection with no filesystem I/O.
      */
-    static List<FileObject> selectedNonFolderFiles(Lookup context) {
-        if (context == null) {
+    static List<FileObject> selectedTargets(Lookup context) {
+        if (context == null || context.lookup(Project.class) != null) {
             return List.of();
         }
-        Collection<? extends FileObject> rawFiles = context.lookupAll(FileObject.class);
-        if (!rawFiles.isEmpty()) {
-            List<FileObject> result = new ArrayList<>(rawFiles.size());
-            for (FileObject fo : rawFiles) {
-                if (fo == null || fo.isFolder()) {
-                    return List.of();
-                }
-                result.add(fo);
+        Set<FileObject> merged = new LinkedHashSet<>();
+        for (FileObject fo : context.lookupAll(FileObject.class)) {
+            if (fo != null && fo.isValid()) {
+                merged.add(fo);
             }
-            return result;
         }
-        Collection<? extends DataObject> dataObjects = context.lookupAll(DataObject.class);
-        if (!dataObjects.isEmpty()) {
-            List<FileObject> result = new ArrayList<>(dataObjects.size());
-            for (DataObject dobj : dataObjects) {
-                FileObject fo = dobj != null ? dobj.getPrimaryFile() : null;
-                if (fo == null || fo.isFolder()) {
-                    return List.of();
-                }
-                result.add(fo);
+        for (DataObject dobj : context.lookupAll(DataObject.class)) {
+            FileObject fo = dobj != null ? dobj.getPrimaryFile() : null;
+            if (fo != null && fo.isValid()) {
+                merged.add(fo);
             }
-            return result;
         }
-        return List.of();
+        return new ArrayList<>(merged);
     }
 }

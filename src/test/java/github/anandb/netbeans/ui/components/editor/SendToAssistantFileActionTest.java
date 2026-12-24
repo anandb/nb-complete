@@ -9,23 +9,32 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import java.awt.event.ActionEvent;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import javax.swing.Action;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
-import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.util.Lookup;
 import org.openide.util.actions.Presenter;
 import org.openide.util.lookup.Lookups;
 
+import github.anandb.netbeans.ui.components.composer.AttachmentManager;
+
 /** Headless tests for {@link SendToAssistantFileAction} and {@link SendToAssistantMenuAction}. */
 class SendToAssistantFileActionTest {
+
+    @TempDir
+    Path tempDir;
 
     @Test
     void fileActionIsPopupOnlySoTopLevelToolsMenuDoesNotDuplicateIt() {
@@ -36,54 +45,79 @@ class SendToAssistantFileActionTest {
     }
 
     @Test
-    void fileActionEnablesForOneOrMoreNonFolderFilesAndRejectsFolders() {
+    void selectedTargetsMergesFileObjectsAndDataObjectsAndRejectsProjectRoots() {
         FileObject file = mockFile("ChatThreadPanel.java", false);
         FileObject other = mockFile("Other.java", false);
         FileObject folder = mockFile("editor", true);
         DataObject dobj = mock(DataObject.class);
-        when(dobj.getPrimaryFile()).thenReturn(file);
+        when(dobj.getPrimaryFile()).thenReturn(other);
+        Project project = mock(Project.class);
 
         SendToAssistantFileAction root = new SendToAssistantFileAction();
 
         assertEquals(List.of(file),
-                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(file)));
-        assertEquals(List.of(file),
-                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(dobj)));
+                SendToAssistantFileAction.selectedTargets(Lookups.singleton(file)));
+        assertEquals(List.of(other),
+                SendToAssistantFileAction.selectedTargets(Lookups.singleton(dobj)));
+        // Mixed FileObject + DataObject-only multi-selection merges both without dropping DataObject
         assertEquals(List.of(file, other),
-                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.fixed(file, other)));
-        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(null).isEmpty());
-        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookup.EMPTY).isEmpty());
-        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(folder)).isEmpty());
-        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookups.fixed(file, folder)).isEmpty());
+                SendToAssistantFileAction.selectedTargets(Lookups.fixed(file, dobj)));
+        assertEquals(List.of(folder),
+                SendToAssistantFileAction.selectedTargets(Lookups.singleton(folder)));
+        assertTrue(SendToAssistantFileAction.selectedTargets(null).isEmpty());
+        assertTrue(SendToAssistantFileAction.selectedTargets(Lookup.EMPTY).isEmpty());
+        assertTrue(SendToAssistantFileAction.selectedTargets(Lookups.fixed(project, folder)).isEmpty());
 
         Action fileAction = root.createContextAwareInstance(Lookups.singleton(file));
-        Action multiAction = root.createContextAwareInstance(Lookups.fixed(file, other));
+        Action multiAction = root.createContextAwareInstance(Lookups.fixed(file, dobj));
         Action folderAction = root.createContextAwareInstance(Lookups.singleton(folder));
-        Action mixedAction = root.createContextAwareInstance(Lookups.fixed(file, folder));
+        Action projectRootAction = root.createContextAwareInstance(Lookups.fixed(project, folder));
 
         assertTrue(fileAction.isEnabled());
         assertTrue(multiAction.isEnabled());
-        assertFalse(folderAction.isEnabled());
-        assertFalse(mixedAction.isEnabled());
+        assertTrue(folderAction.isEnabled());
+        assertFalse(projectRootAction.isEnabled());
     }
 
     @Test
-    void dispatchFilesAttachesProjectFilesAsReferencesAndExternalFilesAsEmbedded() throws Exception {
-        FileObject projectFile = mockFile("ChatThreadPanel.java", false);
-        FileObject externalFile = mockFile("notes.txt", false);
-        Project owner = mock(Project.class);
+    void expandToFilesFiltersSecretsDotfilesArchivesAndCapsAtMaxReferencesPlusOne() throws Exception {
+        Path pkg = Files.createDirectories(tempDir.resolve("pkg"));
+        Files.writeString(pkg.resolve("Beta.java"), "class Beta {}");
+        Files.writeString(pkg.resolve("Alpha.java"), "class Alpha {}");
+        Files.writeString(pkg.resolve(".gitignore"), "*");
+        Files.writeString(pkg.resolve("credentials.json"), "{}");
+        Files.writeString(pkg.resolve("server.key"), "KEY");
+        Files.createDirectories(pkg.resolve("sub"));
+
+        FileObject pkgFo = FileUtil.toFileObject(FileUtil.normalizeFile(pkg.toFile()));
+        FileObject archiveEntry = FileUtil.createMemoryFileSystem().getRoot().createData("Foo.class");
+
+        List<File> expanded = SendToAssistantFileAction.expandToFiles(List.of(pkgFo, archiveEntry));
+        assertEquals(List.of("Alpha.java", "Beta.java"),
+                expanded.stream().map(File::getName).toList());
+
+        // Large folder is capped at AttachmentManager.MAX_REFERENCES + 1
+        Path bigDir = Files.createDirectories(tempDir.resolve("big"));
+        for (int i = 0; i < 30; i++) {
+            Files.writeString(bigDir.resolve(String.format("File%02d.java", i)), "class F {}");
+        }
+        FileObject bigFo = FileUtil.toFileObject(FileUtil.normalizeFile(bigDir.toFile()));
+        List<File> capped = SendToAssistantFileAction.expandToFiles(List.of(bigFo));
+        assertEquals(AttachmentManager.MAX_REFERENCES + 1, capped.size());
+    }
+
+    @Test
+    void dispatchFilesRoutesSingleBatchToAssistantTargetAndHandlesEmptyList() throws Exception {
+        File first = Files.writeString(tempDir.resolve("One.java"), "class One {}").toFile();
+        File second = Files.writeString(tempDir.resolve("Two.java"), "class Two {}").toFile();
 
         SwingUtilities.invokeAndWait(() -> {
-            try (MockedStatic<FileOwnerQuery> foq = mockStatic(FileOwnerQuery.class);
-                    MockedStatic<AssistantTarget> target = mockStatic(AssistantTarget.class)) {
-                foq.when(() -> FileOwnerQuery.getOwner(projectFile)).thenReturn(owner);
-                foq.when(() -> FileOwnerQuery.getOwner(externalFile)).thenReturn(null);
+            try (MockedStatic<AssistantTarget> target = mockStatic(AssistantTarget.class)) {
+                SendToAssistantFileAction.dispatchFiles(List.of(first, second));
+                target.verify(() -> AssistantTarget.attachFiles(List.of(first, second)));
 
-                SendToAssistantFileAction.dispatchFiles(List.of(projectFile, externalFile));
-
-                target.verify(() -> AssistantTarget.showProjectFile(projectFile));
-                target.verify(() -> AssistantTarget.showExternalFile(externalFile));
-                target.verify(() -> AssistantTarget.showWithText(org.mockito.ArgumentMatchers.anyString()), never());
+                SendToAssistantFileAction.dispatchFiles(List.of());
+                target.verify(() -> AssistantTarget.attachFiles(List.of()), never());
             }
         });
     }
@@ -105,6 +139,7 @@ class SendToAssistantFileActionTest {
         FileObject fo = mock(FileObject.class);
         when(fo.isFolder()).thenReturn(folder);
         when(fo.getNameExt()).thenReturn(nameExt);
+        when(fo.isValid()).thenReturn(true);
         return fo;
     }
 }

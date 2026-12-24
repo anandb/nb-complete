@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.platform;
 
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.List;
@@ -7,9 +9,12 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import org.netbeans.api.project.Project;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 
 import github.anandb.netbeans.contract.ProcessControl;
+import github.anandb.netbeans.contract.ProjectQuery;
 import github.anandb.netbeans.contract.SessionControl;
 
 /**
@@ -92,6 +97,42 @@ public interface PlatformBridge {
     /** The process-control service, or a no-op stand-in when the platform is absent. */
     static ProcessControl processControl() {
         return processServiceSafe().get();
+    }
+
+    /**
+     * Returns {@code true} when {@code file}'s canonical path lies inside one of the
+     * currently open projects (with a separator boundary, rejecting closed projects
+     * and symlinks whose target escapes every open project).
+     */
+    static boolean isInOpenProject(File file) {
+        if (file == null) {
+            return false;
+        }
+        ProjectQuery projectQuery = serviceSafe(ProjectQuery.class);
+        Project[] projects = projectQuery == null ? null : projectQuery.getAllOpenProjects();
+        if (projects == null || projects.length == 0) {
+            return false;
+        }
+        try {
+            String target = file.getCanonicalPath();
+            for (Project project : projects) {
+                if (project == null) {
+                    continue;
+                }
+                FileObject projectDir = project.getProjectDirectory();
+                File dir = projectDir != null ? FileUtil.toFile(projectDir) : null;
+                if (dir == null) {
+                    continue;
+                }
+                String root = dir.getCanonicalPath();
+                if (target.equals(root) || target.startsWith(root + File.separator)) {
+                    return true;
+                }
+            }
+        } catch (IOException ignored) {
+            return false;
+        }
+        return false;
     }
 
     static ProjectContext projectContextSafe() {

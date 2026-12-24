@@ -8,19 +8,21 @@
 
 ![Attachments](../images/attachments-1.webp){style="max-width:100%;"}
 
-You can attach files and images to provide more context to the AI. Click the **Paperclip icon** in the input area to open the attachment menu. The paperclip icon displays a numeric badge showing how many files are currently attached, so attachments are visible at a glance. The plugin also supports dragging and dropping files directly into the chat, as well as pasting screenshots straight from your clipboard (you need a vision-capable model).
+You can attach files and images to provide more context to the AI. Click the **Paperclip icon** in the input area to open the attachment menu. The paperclip icon displays a numeric badge showing how many files are currently attached, so attachments are visible at a glance. The plugin also supports dragging and dropping files or package folders from the OS file manager or the NetBeans **Projects**, **Files**, and **Favorites** trees directly into the chat input, as well as pasting screenshots straight from your clipboard (you need a vision-capable model).
 
-Text and code files (Markdown, JSON, Java, YAML, …) are sent with their full content. When the agent supports embedded context the file travels as an embedded resource, otherwise its content is inlined into the prompt as a text block. Images use image content blocks only when the agent advertises image prompts; otherwise they fall back to an embedded resource or a `resource_link`. Audio files similarly use audio content blocks only when advertised. Embedded attachments are capped at **2 files of 10 MB each**.
+Files from outside every open project are embedded with their full content. When the agent supports embedded context the file travels as an embedded resource, otherwise its content is inlined into the prompt as a text block. Images use image content blocks only when the agent advertises image prompts; otherwise they fall back to an embedded resource or a `resource_link`. Audio files similarly use audio content blocks only when advertised. Embedded attachments are capped at **2 files of 10 MB each**.
 
 #### Referencing project files
 
-Choose **Reference Project File...** from the paperclip menu to send a file without its content: the agent receives a `resource_link` and reads the file itself through its own file tools, under the `ACP file access` policy described in the [[Options Panel Reference]]. This suits large or changing files, because the agent always reads the current version and the message stays small.
+Open-project files can be attached without copying their content: the agent receives a `resource_link` and reads the file itself through its own file tools, under the `ACP file access` policy described in the [[Options Panel Reference]]. This suits large or changing files, because the agent always reads the current version and the message stays small. You can add project references in three ways:
 
-The picker reuses the Go To File search under the title **Select project files**. Pick one or more rows — Enter confirms the whole selection, double-click confirms the clicked row — and the dialog stays open for more picks, clearing its selection after each one. Its status line confirms each pick; duplicates are skipped silently, and only files from an open project can be referenced. References are not subject to the 10 MB size cap and are capped separately at **20**.
+*   **Paperclip → Reference Project File...** or **Tools → Send to Assistant** — opens the **Select project files** picker (reusing Go To File search). Left-clicking toggles files in or out immediately and selections persist across different search patterns, so you can search multiple patterns and keep adding files; Shift+click adds a range, and clicking a selected row again removes it.
+*   **Drag and drop** — dragging open-project files or package folders from the OS file manager or NetBeans **Projects / Files / Favorites** onto the chat input attaches them as project references (folders expand to their direct non-hidden, non-secret files). Files outside open projects attach as embedded files.
+*   **Right-click → Tools → Send to Assistant** — attaches selected open-project files or direct non-hidden files in a package/folder as project references (external files attach as embedded files).
+
+Duplicates are skipped silently, and only files inside an open project can be referenced. References are not subject to the 10 MB size cap and are capped separately at **20**.
 
 The paperclip badge counts attachments and references together. Opening the paperclip menu groups the current files under **Attachments** and **References**; unchecking an entry removes it. A referenced file appears in the chat as `[Reference: name]`.
-
-Sending a file from the editor that lies outside every open project embeds its content instead of handing the agent a path it cannot read, so the project file-access policy never blocks that send.
 
 
 > [[Chat Features]]

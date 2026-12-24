@@ -10,7 +10,7 @@ The **💬 Send to Assistant** context action sends code or file context straigh
 
 *   **Editor:** Right-click selected code in the editor and choose **Send to Assistant** to open the assistant with the selection pre-filled.
 *   **Tools menu:** Choose **Tools → Send to Assistant** from the main menu bar to open the project-file reference picker dialog.
-*   **Projects / Files / Favorites:** Right-click one or more file nodes and choose **Tools → Send to Assistant** to attach them as project references (files outside open projects attach as embedded files).
+*   **Projects / Files / Favorites:** Right-click one or more files or a package/folder and choose **Tools → Send to Assistant** (or drag them onto the chat input) to attach them as project references; files outside open projects attach as embedded files.
 *   **Inspector / Test Results:** Right-click an inspection problem or a failed test to send its details for diagnosis.
 
 Repeated sends **append** to the input instead of replacing it, so you can gather several snippets before sending. These actions open the main assistant sidebar. When context-menu additions are disabled, these actions are hidden from the menus.
