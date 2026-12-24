@@ -210,6 +210,11 @@ run; see [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes consistent with the ex
 Platform patterns, styling and logging conventions, and validate new components against both light
 and dark themes. Read [DEVELOPMENT.md](docs/DEVELOPMENT.md) and [AGENTS.md](AGENTS.md) first.
 
+## Credits
+
+- [Icons from SVG Repo](https://www.svgrepo.com), including icons by
+  [Dazzle UI](https://dazzleui.gumroad.com/l/dazzleiconsfree) (CC Attribution).
+
 ## License
 
 This software is released under the Apache License, Version 2.0. Further details can be found in the
