@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AssistantMessageSaverTest {
@@ -85,5 +86,40 @@ class AssistantMessageSaverTest {
         if (!home.isEmpty()) {
             assertTrue(AssistantMessageSaver.saveTooltip(home + "/docs").contains(marker + "/docs"));
         }
+    }
+
+    @Test
+    void ensureScratchpadCreatesDirectoryAndEmptyFileWhenMissing() throws IOException {
+        Path dir = tempDir.resolve("nested/notes");
+
+        Path file = AssistantMessageSaver.ensureScratchpad(dir);
+
+        assertEquals(dir.resolve(AssistantMessageSaver.SCRATCHPAD_NAME), file);
+        assertTrue(Files.isRegularFile(file));
+        assertEquals("", Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void ensureScratchpadPreservesExistingContent() throws IOException {
+        Path existing = tempDir.resolve(AssistantMessageSaver.SCRATCHPAD_NAME);
+        Files.writeString(existing, "line 1\nline 2\n", StandardCharsets.UTF_8);
+
+        Path file = AssistantMessageSaver.ensureScratchpad(tempDir);
+
+        assertEquals(existing, file);
+        assertEquals("line 1\nline 2\n", Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void ensureScratchpadRejectsNullOrDirectoryCollision() throws IOException {
+        assertThrows(IOException.class, () -> AssistantMessageSaver.ensureScratchpad(null));
+        Files.createDirectories(tempDir.resolve(AssistantMessageSaver.SCRATCHPAD_NAME));
+        assertThrows(IOException.class, () -> AssistantMessageSaver.ensureScratchpad(tempDir));
+    }
+
+    @Test
+    void scratchpadTooltipShowsScratchpadHeadingAndDirectory() {
+        assertEquals("<html>Open scratchpad.txt<br>/tmp/notes</html>",
+                AssistantMessageSaver.scratchpadTooltip("/tmp/notes"));
     }
 }
