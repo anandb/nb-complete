@@ -20,6 +20,32 @@ class AppLinksTest {
     }
 
     @Test
+    void rawChangelogUrlRewritesGitHubBlobAndHonorsOverrides() {
+        String oldChangelog = System.getProperty("beanbot.changelog.url");
+        String oldRaw = System.getProperty("beanbot.changelog.raw.url");
+        try {
+            System.clearProperty("beanbot.changelog.url");
+            System.clearProperty("beanbot.changelog.raw.url");
+            assertEquals("https://raw.githubusercontent.com/anandb/nb-complete/main/CHANGELOG.md",
+                    AppLinks.rawChangelogUrl());
+
+            System.setProperty("beanbot.changelog.url",
+                    "https://github.com/fork/plugin/blob/release/CHANGELOG.md");
+            assertEquals("https://raw.githubusercontent.com/fork/plugin/release/CHANGELOG.md",
+                    AppLinks.rawChangelogUrl());
+
+            System.setProperty("beanbot.changelog.url", "https://example.test/CHANGELOG.md");
+            assertEquals("https://example.test/CHANGELOG.md", AppLinks.rawChangelogUrl());
+
+            System.setProperty("beanbot.changelog.raw.url", "https://mirror.test/raw/CHANGELOG.md");
+            assertEquals("https://mirror.test/raw/CHANGELOG.md", AppLinks.rawChangelogUrl());
+        } finally {
+            restore("beanbot.changelog.url", oldChangelog);
+            restore("beanbot.changelog.raw.url", oldRaw);
+        }
+    }
+
+    @Test
     void projectUrlPointsAtTheGitHubRepositoryAndIsOverridable() {
         assertEquals("https://github.com/anandb/nb-complete", AppLinks.projectUrl());
         String old = System.getProperty("beanbot.project.url");

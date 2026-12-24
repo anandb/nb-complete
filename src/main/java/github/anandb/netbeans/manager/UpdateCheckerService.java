@@ -25,21 +25,22 @@ import javax.xml.stream.XMLStreamReader;
 
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.modules.SpecificationVersion;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.util.lookup.ServiceProvider;
 import org.openide.windows.WindowManager;
 
 import github.anandb.netbeans.contract.UpdateCheckerControl;
+import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesResult;
+import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesStatus;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.BrowserUtils;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.ReleaseNotesExtractor;
 import github.anandb.netbeans.pattern.OfferableVersionPattern;
-import github.anandb.netbeans.pattern.ReleaseSuffixPattern;
 import github.anandb.netbeans.support.PreferenceKeys;
 
 @ServiceProvider(service = UpdateCheckerControl.class)
@@ -164,6 +165,80 @@ public class UpdateCheckerService implements UpdateCheckerControl {
         checkCycleTask.cancel();
     }
 
+    @Override
+    public CompletableFuture<ReleaseNotesResult> fetchMissingReleaseNotes() {
+        return CompletableFuture.supplyAsync(this::fetchMissingReleaseNotesSync, RP);
+    }
+
+    ReleaseNotesResult fetchMissingReleaseNotesSync() {
+        String installed = currentVersion.get();
+        String updateUrl = AppLinks.updateUrl();
+        String latestVersion;
+        try {
+            HttpResponse<String> response = httpGet(updateUrl);
+            if (response.statusCode() != 200) {
+                LOG.fine("No update manifest at {0} (HTTP {1})", updateUrl, response.statusCode());
+                return new ReleaseNotesResult(ReleaseNotesStatus.CHECK_FAILED, installed, null, "");
+            }
+            latestVersion = parseLatestVersion(response.body());
+            if (latestVersion == null) {
+                LOG.fine("Update metadata at {0} carries no release or latest version", updateUrl);
+                return new ReleaseNotesResult(ReleaseNotesStatus.CHECK_FAILED, installed, null, "");
+            }
+        } catch (Exception e) {
+            LOG.fine("Latest release lookup skipped: {0}", ExceptionUtils.getMessage(e));
+            return new ReleaseNotesResult(ReleaseNotesStatus.CHECK_FAILED, installed, null, "");
+        }
+
+        if (!isNewerVersion(latestVersion, installed)) {
+            return new ReleaseNotesResult(ReleaseNotesStatus.UP_TO_DATE, installed, latestVersion, "");
+        }
+
+        String changelogUrl = AppLinks.rawChangelogUrl();
+        try {
+            HttpResponse<String> response = httpGet(changelogUrl);
+            if (response.statusCode() != 200) {
+                LOG.fine("No changelog at {0} (HTTP {1})", changelogUrl, response.statusCode());
+                return new ReleaseNotesResult(ReleaseNotesStatus.NOTES_UNAVAILABLE, installed, latestVersion, "");
+            }
+            String notes = ReleaseNotesExtractor.extractBetween(response.body(), installed, latestVersion);
+            if (notes.isBlank()) {
+                LOG.fine("No changelog sections found between {0} and {1}", installed, latestVersion);
+                return new ReleaseNotesResult(ReleaseNotesStatus.NOTES_UNAVAILABLE, installed, latestVersion, "");
+            }
+            return new ReleaseNotesResult(ReleaseNotesStatus.NOTES_AVAILABLE, installed, latestVersion, notes);
+        } catch (Exception e) {
+            LOG.fine("Release notes fetch skipped: {0}", ExceptionUtils.getMessage(e));
+            return new ReleaseNotesResult(ReleaseNotesStatus.NOTES_UNAVAILABLE, installed, latestVersion, "");
+        }
+    }
+
+    private HttpResponse<String> httpGet(String url) throws Exception {
+        String ua = String.format(
+            "Mozilla/5.0 (compatible; %s %s; NetBeans %s; Java %s) BeanBot/%s",
+            System.getProperty("os.name", "unknown"),
+            System.getProperty("os.arch", "unknown"),
+            System.getProperty("netbeans.version", "unknown"),
+            System.getProperty("java.version", "unknown"),
+            currentVersion.get()
+        );
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("User-Agent", ua)
+                .timeout(Duration.ofSeconds(15))
+                .GET()
+                .build();
+
+        HttpClient client = httpClient == null ? HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .proxy(ProxySelector.getDefault())
+                .build() : httpClient;
+
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     /** Runs a manual check independently of the background schedule and setting. */
     @Override
     public synchronized CompletableFuture<UpdateCheckResult> checkNow() {
@@ -244,28 +319,7 @@ public class UpdateCheckerService implements UpdateCheckerControl {
         LOG.fine("Checking for updates from {0}", updateUrl);
 
         try {
-            String ua = String.format(
-                "Mozilla/5.0 (compatible; %s %s; NetBeans %s; Java %s) BeanBot/%s",
-                System.getProperty("os.name", "unknown"),
-                System.getProperty("os.arch", "unknown"),
-                System.getProperty("netbeans.version", "unknown"),
-                System.getProperty("java.version", "unknown"),
-                currentVersion.get()
-            );
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(updateUrl))
-                    .header("User-Agent", ua)
-                    .timeout(Duration.ofSeconds(15))
-                    .GET()
-                    .build();
-
-            HttpClient client = httpClient == null ? HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(15))
-                    .proxy(ProxySelector.getDefault())
-                    .build() : httpClient;
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpGet(updateUrl);
             if (response.statusCode() != 200) {
                 // A missing manifest is not an error — a fork or a self-hosted
                 // deployment may not publish one at all. Stay silent.
@@ -410,47 +464,11 @@ public class UpdateCheckerService implements UpdateCheckerControl {
     }
 
     static boolean isNewerVersion(String latestVersionStr, String currentVersionStr) {
-        if (latestVersionStr == null || currentVersionStr == null) {
-            return false;
-        }
-        try {
-            return compareVersions(latestVersionStr, currentVersionStr) > 0;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+        return ReleaseNotesExtractor.isNewerVersion(latestVersionStr, currentVersionStr);
     }
 
-    /**
-     * Compares two versions by numeric core. A qualifier makes a version older than the
-     * same core without one, so {@code 1.29.0} is an update for {@code 1.29.0-M1}.
-     * {@code SpecificationVersion} rejects a qualifier outright, so the core is compared
-     * on its own.
-     */
     private static int compareVersions(String left, String right) {
-        String leftCore = numericCore(left);
-        String rightCore = numericCore(right);
-        int byCore = new SpecificationVersion(leftCore).compareTo(new SpecificationVersion(rightCore));
-        if (byCore != 0) {
-            return byCore;
-        }
-        boolean leftPre = isPreRelease(left);
-        boolean rightPre = isPreRelease(right);
-        if (leftPre == rightPre) {
-            return 0;
-        }
-        return leftPre ? -1 : 1;
-    }
-
-    /** The dotted numeric part of a version, without {@code -RELEASE} or any qualifier. */
-    private static String numericCore(String version) {
-        String unqualified = ReleaseSuffixPattern.stripFrom(version);
-        int qualifier = unqualified.indexOf('-');
-        return qualifier > 0 ? unqualified.substring(0, qualifier) : unqualified;
-    }
-
-    /** True when a dash qualifier other than {@code -RELEASE} remains. */
-    private static boolean isPreRelease(String version) {
-        return ReleaseSuffixPattern.stripFrom(version).indexOf('-') > 0;
+        return ReleaseNotesExtractor.compareVersions(left, right);
     }
 
     private void showNotification(String latestVersion, String downloadUrl, String notesUrl) {
