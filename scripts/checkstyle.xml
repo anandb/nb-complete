@@ -17,7 +17,12 @@
 
     <module name="TreeWalker">
         <module name="AvoidStarImport"/>
-        <module name="IllegalImport"/>
+        <module name="IllegalImport">
+            <property name="illegalPkgs"
+                      value="sun, com.sun, jdk.internal, lombok, org.projectlombok, junit, org.netbeans.junit"/>
+            <property name="illegalClasses"
+                      value="org.junit.Test, org.junit.Assert, org.junit.Before, org.junit.After, org.junit.BeforeClass, org.junit.AfterClass, org.junit.Ignore, org.junit.Rule, org.junit.ClassRule, org.junit.runner.RunWith"/>
+        </module>
         <module name="RedundantImport"/>
         <module name="UnusedImports"/>
 
@@ -25,6 +30,17 @@
             <property name="option" value="text"/>
         </module>
         <module name="EmptyCatchBlock"/>
+        <module name="EqualsHashCode"/>
+        <module name="CovariantEquals"/>
+        <module name="StringLiteralEquality"/>
+        <module name="FallThrough"/>
+        <module name="NoFinalizer"/>
+        <module name="SimplifyBooleanExpression"/>
+        <module name="SimplifyBooleanReturn"/>
+        <module name="MutableException"/>
+        <module name="IllegalCatch">
+            <property name="illegalClassNames" value="java.lang.Throwable, Throwable, java.lang.Error, Error"/>
+        </module>
 
         <module name="HideUtilityClassConstructor"/>
         <module name="OneTopLevelClass"/>
@@ -43,8 +59,83 @@
             <property name="format" value="(TODO|FIXME|HACK)"/>
         </module>
 
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoSystemOutErr"/>
+            <property name="format" value="\bSystem\.(out|err)\b"/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not write to System.out/System.err; use support.Logger (stdout is the MCP transport)."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoInvokeAndWait"/>
+            <property name="format" value="\b(SwingUtilities|EventQueue)\.invokeAndWait\b"/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Avoid invokeAndWait in production code (deadlocks on EDT); use SwingUtilities.invokeLater() or guard off-EDT bridges explicitly."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoDefaultRequestProcessor"/>
+            <property name="format" value="\bRequestProcessor\.getDefault\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not use RequestProcessor.getDefault(); own a dedicated named RequestProcessor."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoCommonPool"/>
+            <property name="format" value="\bForkJoinPool\.commonPool\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not schedule work on ForkJoinPool.commonPool(); use a dedicated RequestProcessor or Executor."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoRawJdkPreferences"/>
+            <property name="format" value="\bPreferences\.(userRoot|userNodeForPackage|systemRoot|systemNodeForPackage)\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not use raw JDK Preferences roots; use NbPreferences/PluginSettings so state stays inside netbeans.user."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoThreadSleep"/>
+            <property name="format" value="\bThread\.sleep\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Avoid Thread.sleep(); schedule via RequestProcessor/Timer in production or Awaitility/latches in tests."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoDefaultLocaleCase"/>
+            <property name="format" value="\.(toLowerCase|toUpperCase)\(\s*\)"/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Pass Locale.ROOT (or an explicit Locale) to toLowerCase()/toUpperCase()."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoJulGetLogger"/>
+            <property name="format" value="\bLogger\.getLogger\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Use github.anandb.netbeans.support.Logger.from(...) instead of java.util.logging.Logger.getLogger()."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoRuntimeExec"/>
+            <property name="format" value="\bRuntime\.getRuntime\(\)\.exec\b"/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not use Runtime.getRuntime().exec(); use ProcessBuilder or Apache Commons Exec."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoFileObjectGetPathInFile"/>
+            <property name="format" value="\bnew\s+File\s*\([^)]*\.getPath\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Do not pass FileObject.getPath() to new File(...); use FileUtil.toFile(...) or ProjectPaths.nativePath(...)."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoCompletableFutureOrTimeout"/>
+            <property name="format" value="\.orTimeout\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Avoid CompletableFuture.orTimeout(); tie ACP request timeouts to connection idle time instead of absolute deadlines."/>
+        </module>
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="NoFindTopComponent"/>
+            <property name="format" value="\bfindTopComponent\s*\("/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="Avoid WindowManager.findTopComponent() (instantiates synchronously on EDT); scan TopComponent.getRegistry().getOpened() instead."/>
+        </module>
+
         <module name="github.anandb.netbeans.checkstyle.CommentedFieldBlankLineCheck"/>
         <module name="github.anandb.netbeans.checkstyle.MethodBlankLineCheck"/>
+        <module name="github.anandb.netbeans.checkstyle.ExplicitAsyncExecutorCheck"/>
+        <module name="github.anandb.netbeans.checkstyle.PrecompiledPatternCheck"/>
 
         <module name="SuppressWarningsHolder"/>
     </module>
