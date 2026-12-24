@@ -37,18 +37,27 @@ public record AttachedFile(
         this(f, Files.readAllBytes(f.toPath()));
     }
 
+    /** Raised when a file exceeds the embedded attachment size limit. */
+    public static final class FileTooLargeException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        public FileTooLargeException(String message) {
+            super(message);
+        }
+    }
+
     /** Reads an embedded attachment within the size limit, including a bounded read. */
     public static AttachedFile readEmbedded(File f, long maxSize) throws IOException {
         long size = Files.size(f.toPath());
         if (size > maxSize) {
-            throw new IOException("File exceeds attachment limit");
+            throw new FileTooLargeException("File exceeds attachment limit");
         }
         byte[] data;
         try (InputStream input = Files.newInputStream(f.toPath())) {
             data = input.readNBytes(Math.toIntExact(maxSize + 1));
         }
         if (data.length > maxSize || Files.size(f.toPath()) > maxSize) {
-            throw new IOException("File exceeds attachment limit");
+            throw new FileTooLargeException("File exceeds attachment limit");
         }
         return new AttachedFile(f, data);
     }
