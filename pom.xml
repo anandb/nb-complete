@@ -461,6 +461,7 @@
                                  of the repository root. Production is unaffected: it
                                  runs in a real IDE, where the user directory is set. -->
                             <netbeans.user>${project.build.directory}/test-userdir</netbeans.user>
+                            <junit.jupiter.extensions.autodetection.enabled>true</junit.jupiter.extensions.autodetection.enabled>
                         </systemPropertyVariables>
                     </configuration>
                 </plugin>
@@ -474,6 +475,7 @@
                             <!-- Same pinned user directory as surefire: integration tests must
                                  never resolve the real IDE store. -->
                             <netbeans.user>${project.build.directory}/test-userdir</netbeans.user>
+                            <junit.jupiter.extensions.autodetection.enabled>true</junit.jupiter.extensions.autodetection.enabled>
                         </systemPropertyVariables>
                     </configuration>
                 </plugin>
@@ -529,10 +531,11 @@
                     <artifactId>spotbugs-maven-plugin</artifactId>
                     <version>4.9.8.3</version>
                     <configuration>
-                        <failOnError>false</failOnError>
-                        <includeTests>true</includeTests>
+                        <failOnError>true</failOnError>
+                        <includeTests>false</includeTests>
                         <effort>max</effort>
                         <threshold>medium</threshold>
+                        <includeFilterFile>scripts/spotbugs-include.xml</includeFilterFile>
                         <excludeFilterFile>scripts/spotbugs-exclusions.xml</excludeFilterFile>
                     </configuration>
                     <dependencies>
@@ -727,6 +730,15 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>verify-bugs</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
