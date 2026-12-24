@@ -68,6 +68,7 @@ import github.anandb.netbeans.ui.components.session.MessageQueueManager;
 import github.anandb.netbeans.ui.components.session.MessageSender;
 import github.anandb.netbeans.ui.components.session.SessionActionsController;
 import github.anandb.netbeans.ui.components.permission.PermissionDialogManager;
+import github.anandb.netbeans.ui.components.permission.PermissionNotifier;
 import github.anandb.netbeans.ui.components.permission.PermissionRequestPanel;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -150,6 +151,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     private final transient ConfigPanelController configPanelController;
     private final transient AutocompleteManager autocompleteManager;
 
+    private final transient PermissionNotifier permissionNotifier;
     private final transient PermissionDialogManager permissionDialogManager;
     private final transient PermissionRequestPanel permissionPanel;
     private final transient JSplitPane mainSplitPane;
@@ -406,8 +408,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         inputHandler = new InputHandler(inputArea, autocompleteManager, messageSender, messageHistory);
 
         permissionPanel = layoutBuilder.getPermissionPanel();
+        permissionNotifier = new PermissionNotifier(this::isHiddenOrMinimized, this::revealAssistant);
         permissionDialogManager = new PermissionDialogManager(chatPanel, permissionPanel,
-                this::activateAssistant);
+                this::activateAssistant, permissionNotifier);
         permissionPanel.setOnResult(permissionDialogManager::addResultToChat);
         // While a permission request awaits a decision, block new sends (keep the input
         // text) and buzz the panel to draw attention — never supersede the request.
@@ -685,6 +688,41 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         toFront();
     }
 
+    /** True when the sidebar is closed, minimized, or hidden, or when its window or the IDE
+     *  main window is minimized. */
+    private boolean isHiddenOrMinimized() {
+        if (!isOpened() || !isShowing()) {
+            return true;
+        }
+        WindowManager wm = WindowManager.getDefault();
+        if (wm != null && wm.isTopComponentMinimized(this)) {
+            return true;
+        }
+        return isFrameIconified(SwingUtilities.getWindowAncestor(this))
+                || isFrameIconified(wm != null ? wm.getMainWindow() : null);
+    }
+
+    private static boolean isFrameIconified(Window window) {
+        return window instanceof Frame frame
+                && (frame.getExtendedState() & Frame.ICONIFIED) != 0;
+    }
+
+    /** Opens, un-minimizes, and focuses this sidebar, resurfacing any pending prompt. */
+    private void revealAssistant() {
+        WindowManager wm = WindowManager.getDefault();
+        if (!isOpened()) {
+            open();
+        }
+        if (wm != null && wm.isTopComponentMinimized(this)) {
+            wm.setTopComponentMinimized(this, false);
+        }
+        requestActive();
+        toFront();
+        if (permissionDialogManager != null && permissionDialogManager.isPermissionPending()) {
+            permissionDialogManager.buzzPermissionPanel();
+        }
+    }
+
     /** Answers permission requests already pending when break mode is armed: the one on
      *  screen first, then every queued request, instead of prompting for each one. */
     void autoAllowPendingPermissions() {
@@ -804,6 +842,9 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     @Override
     public void componentActivated() {
+        if (permissionNotifier != null) {
+            permissionNotifier.clear();
+        }
         inputArea.setPlaceholder(ChatLayoutBuilder.inputPlaceholderText());
         componentLifecycleHandler.componentActivated();
     }

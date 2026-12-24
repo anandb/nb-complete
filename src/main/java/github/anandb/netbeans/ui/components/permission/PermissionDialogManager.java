@@ -36,6 +36,7 @@ public final class PermissionDialogManager {
     private final ChatThreadPanel chatPanel;
     private final PermissionRequestPanel permissionPanel;
     private final Runnable activateAssistant;
+    private final PermissionNotifier notifier;
 
     record PendingRequest(Runnable task, CompletableFuture<String> response,
             JsonNode options, String sessionId,
@@ -76,9 +77,15 @@ public final class PermissionDialogManager {
 
     public PermissionDialogManager(ChatThreadPanel chatPanel, PermissionRequestPanel permissionPanel,
             Runnable activateAssistant) {
+        this(chatPanel, permissionPanel, activateAssistant, PermissionNotifier.noop());
+    }
+
+    public PermissionDialogManager(ChatThreadPanel chatPanel, PermissionRequestPanel permissionPanel,
+            Runnable activateAssistant, PermissionNotifier notifier) {
         this.chatPanel = chatPanel;
         this.permissionPanel = permissionPanel;
         this.activateAssistant = activateAssistant;
+        this.notifier = notifier != null ? notifier : PermissionNotifier.noop();
     }
 
     public long currentEpoch() {
@@ -165,10 +172,13 @@ public final class PermissionDialogManager {
 
         JsonNode toolCall = null;
         String prompt = UIUtils.msg("MSG_PermissionRequested");
+        String notificationDetail = prompt;
         if (params.has("message")) {
             prompt = params.get("message").asText();
+            notificationDetail = prompt;
         } else if (params.has("content")) {
             prompt = params.get("content").asText();
+            notificationDetail = prompt;
         } else if (params.has("toolCall") || params.has("tool_call")) {
             toolCall = params.has("toolCall") ? params.get("toolCall") : params.get("tool_call");
             String title = resolveToolTitle(toolCall);
@@ -192,6 +202,7 @@ public final class PermissionDialogManager {
                 context = null;
             }
 
+            notificationDetail = UIUtils.msg("MSG_PermissionNotificationTool", title);
             if (context != null) {
                 prompt = UIUtils.msg("MSG_PermissionToolWithContext",
                         title, "", UIUtils.msg("LBL_ContextLabel"));
@@ -202,14 +213,15 @@ public final class PermissionDialogManager {
 
         if (isDescendant && sessionControl != null) {
             String subAgentTitle = sessionControl.getCustomTitle(sessionId, null);
-            if (subAgentTitle != null && !subAgentTitle.isEmpty()) {
-                prompt = "[" + subAgentTitle + "] " + prompt;
-            } else {
-                prompt = "[Sub-Agent] " + prompt;
-            }
+            String prefix = (subAgentTitle != null && !subAgentTitle.isEmpty())
+                    ? "[" + subAgentTitle + "] "
+                    : "[Sub-Agent] ";
+            prompt = prefix + prompt;
+            notificationDetail = prefix + notificationDetail;
         }
 
         final String finalPrompt = prompt;
+        final String finalNotificationDetail = notificationDetail;
         final JsonNode finalToolCall = toolCall;
 
         Runnable showTask = () -> {
@@ -221,6 +233,7 @@ public final class PermissionDialogManager {
                     SwingUtilities.invokeLater(() -> {
                         LOG.info("Permission response completed: res={0}, err={1}",
                                 new Object[] { res, err == null ? "none" : err.toString() });
+                        notifier.clear();
                         if (activeRequest != null && activeRequest.response() == response) {
                             activeRequest = null;
                         }
@@ -229,9 +242,13 @@ public final class PermissionDialogManager {
                     });
                 });
 
-                activateCallback.run();
+                if (!response.isDone() && !notifier.notifyPermission(finalNotificationDetail)
+                        && activateCallback != null) {
+                    activateCallback.run();
+                }
             } catch (Exception e) {
                 LOG.severe("Failed to show permission request", e);
+                notifier.clear();
                 activeRequest = null;
                 if (!response.isDone()) {
                     response.complete("reject");
@@ -288,17 +305,21 @@ public final class PermissionDialogManager {
             try {
                 permissionPanel.showElicitation(request, response);
                 response.whenComplete((res, err) -> SwingUtilities.invokeLater(() -> {
+                    notifier.clear();
                     if (activeRequest != null && activeRequest.elicitation() == response) {
                         activeRequest = null;
                     }
                     permissionPanel.slideClose();
                     processNextRequest();
                 }));
-                if (activateCallback != null) {
+                if (!response.isDone()
+                        && !notifier.notifyElicitation(resolveElicitationSummary(request))
+                        && activateCallback != null) {
                     activateCallback.run();
                 }
             } catch (RuntimeException ex) {
                 LOG.severe("Failed to show elicitation request", ex);
+                notifier.clear();
                 if (activeRequest != null && activeRequest.elicitation() == response) {
                     activeRequest = null;
                 }
@@ -450,8 +471,21 @@ public final class PermissionDialogManager {
         chatPanel.addPermissionResult(statusText, allowed, optionId);
     }
 
+    /** Picks a short summary for elicitation notifications: message, then schema title. */
+    private static String resolveElicitationSummary(ElicitationRequest request) {
+        if (request.message() != null && !request.message().isBlank()) {
+            return request.message();
+        }
+        if (request.schema() != null && request.schema().title() != null
+                && !request.schema().title().isBlank()) {
+            return request.schema().title();
+        }
+        return UIUtils.msg("MSG_ElicitationRequested");
+    }
+
     /** Rejects all pending requests in the queue and the currently active one. */
     public void rejectAllRequests() {
+        notifier.clear();
         permissionPanel.rejectRequest();
         SwingUtilities.invokeLater(() -> {
             PendingRequest req;
