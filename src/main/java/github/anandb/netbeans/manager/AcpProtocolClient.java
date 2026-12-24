@@ -328,7 +328,12 @@ public class AcpProtocolClient implements Closeable {
                 if (token == null) {
                     break;
                 }
-                if (token == JsonToken.START_OBJECT) {
+                if (token == JsonToken.START_ARRAY) {
+                    parser.skipChildren();
+                    touch();
+                    sendError(MAPPER.getNodeFactory().nullNode(), -32600,
+                            "Invalid Request: batch messages are not supported");
+                } else if (token == JsonToken.START_OBJECT) {
                     try {
                         JsonNode node = MAPPER.readTree(parser);
                         lastDataTime = System.nanoTime();
@@ -470,6 +475,10 @@ public class AcpProtocolClient implements Closeable {
         if (node.has("id")) {
             JsonNode idNode = node.get("id");
             if (node.has("method")) {
+                if (idNode == null || idNode.isNull()) {
+                    sendError(idNode, -32600, "Invalid Request: request id must not be null");
+                    return;
+                }
                 // Incoming Request — the id may be a number OR a string (goose
                 // sends UUID string ids). NEVER coerce it with asLong(): a
                 // non-numeric id becomes 0 and echoing id=0 back leaves the
