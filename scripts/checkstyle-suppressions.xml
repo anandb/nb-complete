@@ -4,4 +4,36 @@
     "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <suppressions>
     <suppress files="[/\\]target[/\\]generated-sources[/\\]" checks=".*"/>
+
+    <!-- Test sources: EDT test helpers (invokeAndWait), live smoke diagnostic output,
+         existing timing tests, log-handler assertions, test preference nodes, and Mockito stubs. -->
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoSystemOutErr"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoInvokeAndWait"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoThreadSleep"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoJulGetLogger"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoRawJdkPreferences"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" id="NoFindTopComponent"/>
+    <suppress files="[/\\]src[/\\]test[/\\]" checks="ExplicitAsyncExecutor|PrecompiledPattern"/>
+
+    <!-- Guarded off-EDT MCP Jetty worker bridges that synchronously read/trigger NetBeans EDT state. -->
+    <suppress files="[/\\]mcp[/\\](EditorToolProvider|CoverageReportToolProvider)\.java$" id="NoInvokeAndWait"/>
+
+    <!-- support.Logger wraps java.util.logging; model/ is a leaf forbidden from importing support/. -->
+    <suppress files="[/\\]support[/\\]Logger\.java$" id="NoJulGetLogger"/>
+    <suppress files="[/\\]model[/\\]" id="NoJulGetLogger"/>
+
+    <!-- Background retry task must complete the returned CompletableFuture even on Error/LinkageError. -->
+    <suppress files="[/\\]manager[/\\]SessionRetryCoordinator\.java$" checks="IllegalCatch"/>
+
+    <!-- Bounded off-EDT retry/polling loops with interrupt restoration. -->
+    <suppress files="[/\\](db[/\\]DbLifecycle|mcp[/\\]EditorToolProvider|ui[/\\]components[/\\]composer[/\\]ImagePasteTransferHandler)\.java$"
+              id="NoThreadSleep"/>
+
+    <!-- Startup/initialization readiness caps (not streaming ACP RPC calls). -->
+    <suppress files="[/\\]manager[/\\](ServerProcessLifecycle|SessionCatalog|SessionManager)\.java$"
+              id="NoCompletableFutureOrTimeout"/>
+
+    <!-- Non-context-menu window lookups for BeanBot's own TopComponent and StashDiffAction. -->
+    <suppress files="[/\\](project[/\\]ACPStartup|ui[/\\]components[/\\]assistant[/\\]AssistantTopComponent|ui[/\\]components[/\\]diffviewer[/\\]StashDiffAction)\.java$"
+              id="NoFindTopComponent"/>
 </suppressions>
