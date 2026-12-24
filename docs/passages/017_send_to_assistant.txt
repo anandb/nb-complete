@@ -9,7 +9,8 @@
 The **💬 Send to Assistant** context action sends code or file context straight into the assistant for you to refine before sending:
 
 *   **Editor:** Right-click selected code in the editor and choose **Send to Assistant** to open the assistant with the selection pre-filled.
-*   **Projects / Explorer:** Right-click a file node and choose **Send to Assistant** to send that file's path as context.
+*   **Tools menu:** Choose **Tools → Send to Assistant** from the main menu bar to open the project-file reference picker dialog.
+*   **Projects / Explorer:** Right-click a file node and choose **Tools → Send to Assistant** to send that file's path as context.
 *   **Inspector / Test Results:** Right-click an inspection problem or a failed test to send its details for diagnosis.
 
 Repeated sends **append** to the input instead of replacing it, so you can gather several snippets before sending. These actions open the main assistant sidebar. When context-menu additions are disabled, these actions are hidden from the menus.

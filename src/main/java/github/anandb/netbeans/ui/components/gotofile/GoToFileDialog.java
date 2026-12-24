@@ -8,6 +8,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
@@ -19,8 +21,8 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.logging.Level;
 import github.anandb.netbeans.support.Logger;
 
@@ -28,6 +30,7 @@ import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.DefaultListSelectionModel;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -37,6 +40,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.ListCellRenderer;
+import javax.swing.ListModel;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -62,9 +66,9 @@ import github.anandb.netbeans.ui.platform.PlatformBridge;
  *
  * <p>UI: JTextField + JList + status label. Double-click or Enter opens every selected
  * file — the selection allows Ctrl/Shift multi-select, so several files open at once.
- * In picker mode (constructor with a selection consumer) Enter confirms every selected
- * file and double-click confirms the clicked file; the dialog stays open for more
- * picks and the selection clears after each attach.</p>
+ * In picker mode (constructor with a {@link FileSelectionBridge}) left-clicking a row
+ * immediately adds or removes that file while keeping earlier selections intact across
+ * different search queries; clicking an already-selected row again deselects it.</p>
  */
 public class GoToFileDialog extends JDialog {
 
@@ -82,9 +86,33 @@ public class GoToFileDialog extends JDialog {
     private final JScrollPane scrollPane;
     private FileItem selectedItem;
 
-    /** Non-null = attach/pick mode: multi-select, selection handed to the
-     *  consumer, no editor opened. Null = legacy jump-to-file mode. */
-    private final Consumer<List<FileObject>> selectionConsumer;
+    /**
+     * Live selection bridge for picker mode: each selection immediately adds or removes a
+     * project file reference so chosen files persist across different search patterns.
+     */
+    public interface FileSelectionBridge {
+
+        /** Returns {@code true} if {@code file} is currently attached/selected. */
+        boolean isSelected(FileObject file);
+
+        /**
+         * Adds {@code file} to the selection.
+         *
+         * @return {@code true} when {@code file} is selected (newly added or already present),
+         *         {@code false} if rejected (for example, reference cap reached)
+         */
+        boolean select(FileObject file);
+
+        /** Removes {@code file} from the selection. Returns {@code true} if it was present. */
+        boolean deselect(FileObject file);
+
+        /** Returns the total count of currently attached project references. */
+        int selectedCount();
+    }
+
+    /** Non-null = attach/pick mode: live multi-select persisted across searches.
+     *  Null = legacy jump-to-file mode. */
+    private final FileSelectionBridge selectionBridge;
 
     /** Timer for debounced search — 150ms idle before filtering. */
     private final Timer debounceTimer;
@@ -100,11 +128,11 @@ public class GoToFileDialog extends JDialog {
         this(owner, null);
     }
 
-    /** Picker mode: one or more files are handed to {@code selectionConsumer}. */
-    public GoToFileDialog(Window owner, Consumer<List<FileObject>> selectionConsumer) {
+    /** Picker mode: selections are synced live through {@code selectionBridge} across searches. */
+    public GoToFileDialog(Window owner, FileSelectionBridge selectionBridge) {
         super(owner, UIUtils.msg("LBL_GoToFile"), ModalityType.MODELESS);
-        this.selectionConsumer = selectionConsumer;
-        if (selectionConsumer != null) {
+        this.selectionBridge = selectionBridge;
+        if (selectionBridge != null) {
             setTitle(UIUtils.msg("LBL_SelectProjectFiles"));
         }
         setTitle(getTitle() + " " + UIUtils.msg("LBL_EscCloseHint"));
@@ -126,10 +154,14 @@ public class GoToFileDialog extends JDialog {
 
         // --- Result list ---
         listModel = new DefaultListModel<>();
-        resultList = new JList<>(listModel);
+        resultList = selectionBridge != null
+                ? new ToggleSelectList<>(listModel, this::togglePickerRow)
+                : new JList<>(listModel);
         resultList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        resultList.setCellRenderer(new FileItemRenderer());
-        resultList.addMouseListener(new DoubleClickOpener());
+        resultList.setCellRenderer(new FileItemRenderer(selectionBridge != null));
+        if (selectionBridge == null) {
+            resultList.addMouseListener(new DoubleClickOpener());
+        }
         resultList.addKeyListener(new EnterKeyOpener());
 
         JScrollPane scrollPane = new JScrollPane(resultList);
@@ -251,8 +283,18 @@ public class GoToFileDialog extends JDialog {
         if (!indexingComplete) {
             statusLabel.setText(UIUtils.msg("LBL_Indexing", files.size()));
         } else if (query == null || query.trim().isEmpty()) {
-            statusLabel.setText(UIUtils.msg("LBL_FilesFound", files.size()));
+            statusLabel.setText(formatFilesCount(files.size()));
         }
+    }
+
+    private String formatFilesCount(int fileCount) {
+        if (selectionBridge != null) {
+            int attached = selectionBridge.selectedCount();
+            if (attached > 0) {
+                return UIUtils.msg("LBL_PickerFilesCount", fileCount, attached);
+            }
+        }
+        return UIUtils.msg("LBL_FilesFound", fileCount);
     }
 
     private void performSearch() {
@@ -292,6 +334,9 @@ public class GoToFileDialog extends JDialog {
             listModel.addElement(new FileItem(cf.fileObject(), cf.projectName(), cf.relativePath()));
             count++;
         }
+        if (selectionBridge != null) {
+            syncSelectionFromBridge(resultList, selectionBridge, FileItem::fileObject);
+        }
 
         metricsLabel.setText(indexingComplete
                 ? formatSearchMetrics(count, result.elapsedNanos()) : "");
@@ -300,7 +345,7 @@ public class GoToFileDialog extends JDialog {
         } else if (!indexingComplete) {
             statusLabel.setText(UIUtils.msg("LBL_Indexing", result.indexedCount()));
         } else {
-            statusLabel.setText(UIUtils.msg("LBL_FilesFound", count));
+            statusLabel.setText(formatFilesCount(count));
         }
         LOG.fine("Jump-to-file search for ''{0}'': {1} result(s) from {2} indexed file(s) in {3} ms",
                 result.query(), count, result.indexedCount(),
@@ -354,31 +399,63 @@ public class GoToFileDialog extends JDialog {
 
     // --- Inner types ---
 
-    /** Picker mode: hand the selected files to the consumer and stay open, so
-     *  more files can be picked; the selection is cleared after each attach. */
-    private void confirmSelection() {
-        List<FileItem> items = resultList.getSelectedValuesList();
-        if (items.isEmpty()) return;
-        List<FileObject> files = new ArrayList<>(items.size());
-        for (FileItem item : items) {
-            files.add(item.fileObject());
+    /** Toggles one picker row (or Shift-range) and refreshes the status line. */
+    private void togglePickerRow(int index, boolean shiftDown) {
+        if (selectionBridge == null) {
+            return;
         }
-        resultList.clearSelection();
-        selectionConsumer.accept(files);
-        statusLabel.setText(UIUtils.msg("LBL_PickerAttached", files.size()));
-        metricsLabel.setText("");
-        // Everything displayed has been picked (and there was something to pick):
-        // start a fresh query. Zero results never clear the typed query.
-        if (listModel.size() > 0 && items.size() == listModel.size()) {
-            searchField.setText("");
+        boolean accepted = toggleRowWithBridge(
+                resultList, selectionBridge, FileItem::fileObject, index, shiftDown);
+        updatePickerStatus(accepted);
+    }
+
+    private void updatePickerStatus(boolean accepted) {
+        int attached = selectionBridge != null ? selectionBridge.selectedCount() : 0;
+        if (!accepted) {
+            statusLabel.setText(UIUtils.msg("STATUS_MaxReferences", attached));
+            return;
         }
+        if (listModel.size() > 0) {
+            statusLabel.setText(formatFilesCount(listModel.size()));
+        } else if (attached > 0) {
+            statusLabel.setText(UIUtils.msg("LBL_PickerAttached", attached));
+        } else {
+            updateStatusLabel(searchField.getText());
+        }
+    }
+
+    /**
+     * Picker Enter handling: if an unselected row is focused (keyboard navigation),
+     * attaches it and keeps the dialog open for more picks; otherwise closes the dialog
+     * while preserving all already-attached references.
+     */
+    private void handlePickerEnter(boolean fromSearchField) {
+        if (selectionBridge == null) {
+            return;
+        }
+        if (fromSearchField) {
+            if (listModel.size() == 1 && !resultList.isSelectedIndex(0)) {
+                togglePickerRow(0, false);
+                return;
+            }
+            if (selectionBridge.selectedCount() > 0) {
+                dispose();
+            }
+            return;
+        }
+        int lead = resultList.getLeadSelectionIndex();
+        if (lead >= 0 && lead < listModel.size() && !resultList.isSelectedIndex(lead)) {
+            togglePickerRow(lead, false);
+            return;
+        }
+        dispose();
     }
 
     private record FileItem(FileObject fileObject, String projectName, String relativePath) {}
 
     private void openSelected() {
-        if (selectionConsumer != null) {
-            confirmSelection();
+        if (selectionBridge != null) {
+            handlePickerEnter(false);
             return;
         }
         // Ctrl/Shift-click builds a multi-selection, so Enter and double-click open
@@ -413,39 +490,208 @@ public class GoToFileDialog extends JDialog {
         }
     }
 
+    /**
+     * Returns the list row whose cell bounds contain {@code point}, or {@code -1} when
+     * the list is empty or {@code point} falls outside every row. Package-private for tests.
+     */
+    static int rowAtPoint(JList<?> list, Point point) {
+        if (list == null || point == null || list.getModel().getSize() == 0) {
+            return -1;
+        }
+        int index = list.locationToIndex(point);
+        if (index < 0) {
+            return -1;
+        }
+        Rectangle bounds = list.getCellBounds(index, index);
+        return (bounds != null && bounds.contains(point)) ? index : -1;
+    }
+
+    /**
+     * Restores list selection state from {@code bridge} after a search refreshes the
+     * list model, so files picked during earlier searches remain highlighted whenever
+     * they match again. Package-private for headless tests.
+     */
+    static <E> void syncSelectionFromBridge(
+            JList<E> list, FileSelectionBridge bridge, Function<E, FileObject> fileExtractor) {
+        if (list == null || bridge == null) {
+            return;
+        }
+        ListModel<E> model = list.getModel();
+        ListSelectionModel selection = list.getSelectionModel();
+        selection.setValueIsAdjusting(true);
+        try {
+            selection.clearSelection();
+            for (int i = 0; i < model.getSize(); i++) {
+                FileObject fo = fileExtractor.apply(model.getElementAt(i));
+                if (fo != null && bridge.isSelected(fo)) {
+                    selection.addSelectionInterval(i, i);
+                }
+            }
+        } finally {
+            selection.setValueIsAdjusting(false);
+        }
+    }
+
+    /**
+     * Applies one toggle (or Shift-range add) against {@code bridge} and updates
+     * {@code list}'s selection model to match.
+     *
+     * @return {@code true} if every requested add succeeded, {@code false} if an add
+     *         was rejected by the bridge (such as hitting the reference cap)
+     */
+    static <E> boolean toggleRowWithBridge(
+            JList<E> list,
+            FileSelectionBridge bridge,
+            Function<E, FileObject> fileExtractor,
+            int index,
+            boolean shiftDown) {
+        if (list == null || bridge == null || index < 0 || index >= list.getModel().getSize()) {
+            return true;
+        }
+        ListModel<E> items = list.getModel();
+        ListSelectionModel selection = list.getSelectionModel();
+        if (shiftDown) {
+            int anchor = selection.getAnchorSelectionIndex();
+            if (anchor < 0 || anchor >= items.getSize()) {
+                anchor = index;
+            }
+            int from = Math.min(anchor, index);
+            int to = Math.max(anchor, index);
+            boolean allAccepted = true;
+            for (int i = from; i <= to; i++) {
+                if (!selection.isSelectedIndex(i)) {
+                    FileObject fo = fileExtractor.apply(items.getElementAt(i));
+                    if (fo != null && bridge.select(fo)) {
+                        selection.addSelectionInterval(i, i);
+                    } else {
+                        allAccepted = false;
+                        break;
+                    }
+                }
+            }
+            moveLeadPreservingSelection(list, index);
+            return allAccepted;
+        }
+        FileObject fo = fileExtractor.apply(items.getElementAt(index));
+        if (fo == null) {
+            return false;
+        }
+        if (selection.isSelectedIndex(index)) {
+            bridge.deselect(fo);
+            selection.removeSelectionInterval(index, index);
+            return true;
+        }
+        if (bridge.select(fo)) {
+            selection.addSelectionInterval(index, index);
+            return true;
+        }
+        return false;
+    }
+
+    /** Moves the keyboard focus lead row without modifying which rows are selected. */
+    static void moveLeadPreservingSelection(JList<?> list, int index) {
+        if (list == null || index < 0 || index >= list.getModel().getSize()) {
+            return;
+        }
+        ListSelectionModel selection = list.getSelectionModel();
+        if (selection instanceof DefaultListSelectionModel defaultModel) {
+            defaultModel.moveLeadSelectionIndex(index);
+        }
+        list.ensureIndexIsVisible(index);
+        list.repaint();
+    }
+
+    @FunctionalInterface
+    interface RowToggleHandler {
+        void toggle(int index, boolean shiftDown);
+    }
+
+    /**
+     * JList whose left-clicks toggle row selection without clearing previously selected
+     * rows (multi-select by default; clicking a selected row again deselects it).
+     */
+    static final class ToggleSelectList<E> extends JList<E> {
+
+        private static final long serialVersionUID = 1L;
+        private final transient RowToggleHandler toggleHandler;
+
+        ToggleSelectList(ListModel<E> model, RowToggleHandler toggleHandler) {
+            super(model);
+            this.toggleHandler = toggleHandler;
+        }
+
+        @Override
+        protected void processMouseEvent(MouseEvent e) {
+            if (SwingUtilities.isLeftMouseButton(e)) {
+                if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+                    if (!isEnabled()) {
+                        return;
+                    }
+                    requestFocusInWindow();
+                    int index = rowAtPoint(this, e.getPoint());
+                    if (index >= 0) {
+                        toggleHandler.toggle(index, e.isShiftDown());
+                    }
+                    return;
+                }
+                if (e.getID() == MouseEvent.MOUSE_RELEASED || e.getID() == MouseEvent.MOUSE_CLICKED) {
+                    // Swallow left release/click so BasicListUI does not clear or
+                    // overwrite the toggled multi-selection.
+                    return;
+                }
+            }
+            super.processMouseEvent(e);
+        }
+
+        @Override
+        protected void processMouseMotionEvent(MouseEvent e) {
+            if (e.getID() == MouseEvent.MOUSE_DRAGGED && SwingUtilities.isLeftMouseButton(e)) {
+                // Ignore left-drag overrides so slight pointer movement during a
+                // click does not wipe the toggled multi-selection.
+                return;
+            }
+            super.processMouseMotionEvent(e);
+        }
+    }
+
     private class DoubleClickOpener extends MouseAdapter {
         @Override public void mouseClicked(MouseEvent e) {
             if (e.getClickCount() == 2) {
-                if (selectionConsumer != null) {
-                    // Resolve the clicked row from the event point: with an existing
-                    // multi-selection the selected value may be a different row.
-                    int index = resultList.locationToIndex(e.getPoint());
-                    // locationToIndex snaps to the nearest row, so ignore clicks on
-                    // empty space below the last row.
-                    if (index >= 0 && resultList.getCellBounds(index, index).contains(e.getPoint())) {
-                        FileItem clicked = resultList.getModel().getElementAt(index);
-                        resultList.clearSelection();
-                        selectionConsumer.accept(List.of(clicked.fileObject()));
-                        statusLabel.setText(UIUtils.msg("LBL_PickerAttached", 1));
-                        metricsLabel.setText("");
-                        if (listModel.size() == 1) {
-                            searchField.setText("");
-                        }
-                    }
-                } else {
-                    openSelected();
-                }
+                openSelected();
             }
         }
     }
 
     private class EnterKeyOpener extends KeyAdapter {
         @Override public void keyPressed(KeyEvent e) {
-            if (e.getKeyCode() == KeyEvent.VK_ENTER
+            int code = e.getKeyCode();
+            if (code == KeyEvent.VK_ENTER
                     && !e.isAltDown() && !e.isControlDown() && !e.isShiftDown()) {
                 openSelected();
                 e.consume();
-            } else if (e.getKeyCode() == KeyEvent.VK_UP && resultList.getSelectedIndex() == 0) {
+            } else if (selectionBridge != null && code == KeyEvent.VK_SPACE) {
+                int lead = resultList.getLeadSelectionIndex();
+                if (lead >= 0 && lead < listModel.size()) {
+                    togglePickerRow(lead, false);
+                }
+                e.consume();
+            } else if (selectionBridge != null && code == KeyEvent.VK_DOWN) {
+                int size = listModel.getSize();
+                if (size > 0) {
+                    int lead = resultList.getLeadSelectionIndex();
+                    int next = (lead < 0 || lead >= size - 1) ? 0 : lead + 1;
+                    moveLeadPreservingSelection(resultList, next);
+                }
+                e.consume();
+            } else if (selectionBridge != null && code == KeyEvent.VK_UP) {
+                int lead = resultList.getLeadSelectionIndex();
+                if (lead <= 0) {
+                    searchField.requestFocusInWindow();
+                } else {
+                    moveLeadPreservingSelection(resultList, lead - 1);
+                }
+                e.consume();
+            } else if (code == KeyEvent.VK_UP && resultList.getLeadSelectionIndex() == 0) {
                 searchField.requestFocusInWindow();
                 e.consume();
             }
@@ -457,25 +703,44 @@ public class GoToFileDialog extends JDialog {
             if (e.getKeyCode() == KeyEvent.VK_DOWN) {
                 int size = listModel.getSize();
                 if (size > 0) {
-                    int idx = resultList.getSelectedIndex();
-                    int next = (idx < 0 || idx >= size - 1) ? 0 : idx + 1;
-                    resultList.setSelectedIndex(next);
-                    resultList.ensureIndexIsVisible(next);
+                    if (selectionBridge != null) {
+                        int lead = resultList.getLeadSelectionIndex();
+                        int next = (lead < 0 || lead >= size - 1) ? 0 : lead + 1;
+                        moveLeadPreservingSelection(resultList, next);
+                    } else {
+                        int idx = resultList.getSelectedIndex();
+                        int next = (idx < 0 || idx >= size - 1) ? 0 : idx + 1;
+                        resultList.setSelectedIndex(next);
+                        resultList.ensureIndexIsVisible(next);
+                    }
                     resultList.requestFocusInWindow();
                 }
                 e.consume();
             } else if (e.getKeyCode() == KeyEvent.VK_UP) {
-                int idx = resultList.getSelectedIndex();
-                if (idx <= 0) {
-                    searchField.requestFocusInWindow();
+                if (selectionBridge != null) {
+                    int lead = resultList.getLeadSelectionIndex();
+                    if (lead <= 0) {
+                        searchField.requestFocusInWindow();
+                    } else {
+                        moveLeadPreservingSelection(resultList, lead - 1);
+                    }
                 } else {
-                    resultList.setSelectedIndex(idx - 1);
-                    resultList.ensureIndexIsVisible(idx - 1);
+                    int idx = resultList.getSelectedIndex();
+                    if (idx <= 0) {
+                        searchField.requestFocusInWindow();
+                    } else {
+                        resultList.setSelectedIndex(idx - 1);
+                        resultList.ensureIndexIsVisible(idx - 1);
+                    }
                 }
                 e.consume();
             } else if (e.getKeyCode() == KeyEvent.VK_ENTER
                     && !e.isAltDown() && !e.isControlDown() && !e.isShiftDown()) {
-                openSelected();
+                if (selectionBridge != null) {
+                    handlePickerEnter(true);
+                } else {
+                    openSelected();
+                }
                 e.consume();
             }
         }
@@ -485,11 +750,13 @@ public class GoToFileDialog extends JDialog {
 
     private static class FileItemRenderer extends JPanel implements ListCellRenderer<Object> {
         private static final Color PATH_GRAY = new Color(128, 128, 128);
+        private final boolean showFocusOutline;
         private final JLabel nameLabel;
         private final JLabel pathLabel;
 
-        FileItemRenderer() {
+        FileItemRenderer(boolean showFocusOutline) {
             super(new BorderLayout(0, 1));
+            this.showFocusOutline = showFocusOutline;
             setBorder(new EmptyBorder(3, 6, 3, 6));
 
             nameLabel = new JLabel();
@@ -514,6 +781,13 @@ public class GoToFileDialog extends JDialog {
             ColorTheme theme = ThemeManager.getCurrentTheme();
             Color bg = isSelected ? theme.selection() : theme.background();
             setBackground(bg);
+            if (showFocusOutline && cellHasFocus && !isSelected) {
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(theme.selection(), 1),
+                        new EmptyBorder(2, 5, 2, 5)));
+            } else {
+                setBorder(new EmptyBorder(3, 6, 3, 6));
+            }
 
             // File name
             nameLabel.setText(item.fileObject().getNameExt());
