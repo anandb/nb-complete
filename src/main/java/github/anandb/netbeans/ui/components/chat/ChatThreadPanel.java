@@ -798,7 +798,7 @@ public class ChatThreadPanel extends JPanel {
                                Consumer<String> onStarterPrompt) {
         int count = sessions != null ? sessions.size() : 0;
         LOG.fine("setSessionList: received {0} sessions, onSessionSelected={1}", new Object[]{count, onSessionSelected});
-        SwingUtilities.invokeLater(() -> {
+        Runnable show = () -> {
             try {
                 loadingBar.hideBar();
                 clearMessages();
@@ -806,7 +806,14 @@ public class ChatThreadPanel extends JPanel {
             } catch (Exception ex) {
                 LOG.warn("setSessionList error: {0}", ExceptionUtils.getMessage(ex));
             }
-        });
+        };
+        // Inline on the EDT: a queued show would land after a subsequent clearMessages()
+        // (e.g. when a chat starts) and leave the WelcomeScreen stuck in the thread panel.
+        if (SwingUtilities.isEventDispatchThread()) {
+            show.run();
+        } else {
+            SwingUtilities.invokeLater(show);
+        }
     }
 
     /** Test seam: {@code null} defers to the harness capability, otherwise forces the

@@ -34,4 +34,16 @@ class ChatThreadPanelWelcomeScreenTest {
         assertTrue(panel.getMessagesContainer().getComponentCount() > 0,
                 "the WelcomeScreen must still be on the panel after the EDT drains");
     }
+
+    @Test
+    void clearMessagesAfterSetSessionListRemovesWelcomeScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSessionList(List.of(), id -> { }, () -> { });
+            panel.clearMessages();
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, panel.getMessagesContainer().getComponentCount(),
+                "clearMessages() after setSessionList() must not be overwritten by a deferred WelcomeScreen.show()");
+    }
 }
