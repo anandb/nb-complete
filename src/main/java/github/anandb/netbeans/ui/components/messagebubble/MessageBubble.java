@@ -59,7 +59,7 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     private JPanel bubble;
     private String toolTitle;
-    private final ArrayList<BubbleContentRenderer.CollapsibleState> codeStates = new ArrayList<>();
+    private final transient ArrayList<BubbleContentRenderer.CollapsibleState> codeStates = new ArrayList<>();
     private final JPanel segments;
     private String messageId;
 

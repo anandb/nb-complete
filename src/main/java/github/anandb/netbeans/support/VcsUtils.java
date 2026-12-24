@@ -75,7 +75,8 @@ public class VcsUtils {
             pb.redirectErrorStream(true);
             Process p = pb.start();
 
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (!line.trim().isEmpty()) {
@@ -118,7 +119,8 @@ public class VcsUtils {
             Process diffProc = diffPb.start();
 
             List<String> files = new ArrayList<>();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(diffProc.getInputStream()))) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(diffProc.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 int count = 0;
                 while ((line = reader.readLine()) != null && count < 3) {
@@ -266,7 +268,8 @@ public class VcsUtils {
             }
         }
         StringBuilder out = new StringBuilder();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 out.append(line).append("\n");

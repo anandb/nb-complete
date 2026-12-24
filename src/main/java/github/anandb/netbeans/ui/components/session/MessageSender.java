@@ -464,10 +464,13 @@ public class MessageSender {
     /** Issues the prompt and routes its completion and failure back to the EDT handlers. */
     private void sendPrompt(ProcessControl sendProc, String sessionId, String text,
             PromptPayload payload, boolean midTurn, boolean preserveComposer) {
+        if (sendProc == null) {
+            return;
+        }
         // Editor Context — never for a slash command: the harness interprets the command
         // itself and an attached context breaks it (devin). Only plain prompts carry it,
         // and only when the agent injects context into prompts at all.
-        Harness caps = sendProc == null ? null : sendProc.getCapabilities();
+        Harness caps = sendProc.getCapabilities();
         boolean injectsContext = caps != null && caps.injectsEditorContext();
         boolean slashCommand = text.trim().startsWith("/");
         Map<String, Object> context = (slashCommand || !injectsContext)

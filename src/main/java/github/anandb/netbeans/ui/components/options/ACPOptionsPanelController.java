@@ -13,6 +13,8 @@ import org.netbeans.spi.options.OptionsPanelController;
 )
 public final class ACPOptionsPanelController extends AbstractOptionsPanelController {
 
+    private static final long serialVersionUID = 1L;
+
     /**
      * Top-level options category id, passed to {@code OptionsDisplayer.open}. The
      * registration id is optional, so naming it here (and passing it to the annotation)

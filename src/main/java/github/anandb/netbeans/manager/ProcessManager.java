@@ -19,6 +19,7 @@ import java.util.prefs.Preferences;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
@@ -201,14 +202,19 @@ public class ProcessManager implements ProcessControl {
             return;
         }
         LOG.fine("Preference changed: {0} — showing IDE restart notification", key);
-        // Two separate instances: one goes into the balloon/popup, the other
-        // into the notifications tab — a JComponent can only have one parent.
-        NotificationDisplayer.getDefault().notify(
+        // PreferenceChangeEvent arrives on Preferences' background event thread;
+        // construct and display Swing notification components on the EDT.
+        Runnable showNotification = () -> NotificationDisplayer.getDefault().notify(
                 getMessage(ProcessManager.class, "MSG_RestartRequired"),
                 NotificationDisplayer.Priority.HIGH.getIcon(),
                 createIdeRestartDetails(),
                 createIdeRestartDetails(),
                 NotificationDisplayer.Priority.HIGH);
+        if (SwingUtilities.isEventDispatchThread()) {
+            showNotification.run();
+        } else {
+            SwingUtilities.invokeLater(showNotification);
+        }
     }
 
     /** Clickable "Restart IDE now" link for the binary-path change notification.

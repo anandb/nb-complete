@@ -9,6 +9,7 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -650,7 +651,8 @@ public class ImagePasteTransferHandler extends TransferHandler {
         try {
             listProc = new ProcessBuilder("wl-paste", "--list-types")
                     .redirectErrorStream(true).start();
-            String types = new String(listProc.getInputStream().readAllBytes()).strip();
+            String types = new String(
+                    listProc.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             int listExit = listProc.waitFor();
             if (listExit != 0 || types.isEmpty()) {
                 return null;

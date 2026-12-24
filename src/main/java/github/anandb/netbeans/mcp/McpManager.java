@@ -290,7 +290,7 @@ public class McpManager {
         return mcpServer.getMcpTools();
     }
 
-    public void checkServerSupport(Harness caps) {
+    public synchronized void checkServerSupport(Harness caps) {
         if (caps == null || !caps.supportsMcpServer()) {
             return;
         }

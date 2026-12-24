@@ -5,6 +5,7 @@ import java.awt.Component;
 
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 
@@ -45,11 +46,13 @@ class ComponentLifecycleHandlerTest {
     }
 
     @Test
-    void leavesAFocusedOwnerAlone() {
-        JPanel window = new JPanel();
-        JTextArea input = new JTextArea();
-        window.add(input);
-        assertFalse(ComponentLifecycleHandler.shouldRecoverFocus(new ShowingPanel(), true, input, window));
+    void leavesAFocusedOwnerAlone() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel window = new JPanel();
+            JTextArea input = new JTextArea();
+            window.add(input);
+            assertFalse(ComponentLifecycleHandler.shouldRecoverFocus(new ShowingPanel(), true, input, window));
+        });
     }
 
     @Test
