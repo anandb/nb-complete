@@ -351,9 +351,11 @@ final class SessionReplayCoordinator {
                 ProcessedMessage pm = toRender.get(offset[0]);
                 if (pm.isIgnorable()) continue;
                 String text = displayTextFor(pm);
-                // Strip preamble markers on replay; drop the bubble if nothing remains.
+                // Strip preamble markers and injected editor context on replay; drop the
+                // bubble if nothing remains (a prompt that was only editor context).
                 if (pm.messageType().isUser() && !pm.streaming()) {
-                    text = PreambleBlockPattern.stripFrom(text);
+                    text = ToolDataExtractor.stripEditorContext(
+                            PreambleBlockPattern.stripFrom(text));
                     if (isBlank(ToolDataExtractor.stripMessageNoise(text))) {
                         continue;
                     }

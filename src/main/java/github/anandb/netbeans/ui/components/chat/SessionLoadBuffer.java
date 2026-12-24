@@ -367,7 +367,8 @@ final class SessionLoadBuffer {
                     return null;
                 }
                 if ("user".equals(role)) {
-                    body = PreambleBlockPattern.stripFrom(body);
+                    body = ToolDataExtractor.stripEditorContext(
+                            PreambleBlockPattern.stripFrom(body));
                     if (ToolDataExtractor.stripMessageNoise(body).isBlank()) {
                         return null;
                     }

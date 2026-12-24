@@ -116,6 +116,24 @@ class ToolDataExtractorTest {
     }
 
     @Test
+    void testStripEditorContextInjectedIntoUserPrompt() {
+        String text = "<metadata>\n  <purpose>reference</purpose>\n  <file_path>/tmp/Foo.java</file_path>\n"
+                + "  <cursor>12</cursor>\n  <selection>6:12</selection>\n</metadata>\n\n"
+                + "Selection from `Foo.java`:\n```java\npublic class Foo {}\n```\n\n"
+                + "now ?";
+        assertEquals("now ?", ToolDataExtractor.stripEditorContext(text));
+        assertEquals("now ?", ToolDataExtractor.stripMessageNoise(text));
+    }
+
+    @Test
+    void testEditorContextOnlyPromptStripsToBlank() {
+        String text = "<metadata>\n  <purpose>reference</purpose>\n</metadata>\n\n"
+                + "Selection from `Foo.java`:\n```java\nx\n```\n";
+        assertTrue(ToolDataExtractor.stripEditorContext(text).isBlank());
+    }
+
+
+    @Test
     void testExtractToolTitleWithSkillContent() {
         String result = ToolDataExtractor.extractToolTitle(
             "skill",

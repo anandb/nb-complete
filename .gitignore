@@ -111,3 +111,9 @@ package-lock.json
 /NUL
 .dirac-cache
 /skills-lock.json
+
+.goose/
+.hermes/
+.junie/
+.kimchi/
+.kiro/
