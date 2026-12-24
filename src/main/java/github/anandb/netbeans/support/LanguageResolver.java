@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -120,7 +121,7 @@ public final class LanguageResolver {
             return "";
         }
 
-        String ext = path.substring(lastDot + 1).toLowerCase();
+        String ext = path.substring(lastDot + 1).toLowerCase(Locale.ROOT);
 
         // O(1) lookup from static map, fallback to extension itself
         return EXT_TO_LANGUAGE.getOrDefault(ext, ext);
@@ -154,6 +155,6 @@ public final class LanguageResolver {
         if (lastDot == -1) {
             return "text/plain";
         }
-        return EXT_TO_MIME.getOrDefault(path.substring(lastDot + 1).toLowerCase(), "text/plain");
+        return EXT_TO_MIME.getOrDefault(path.substring(lastDot + 1).toLowerCase(Locale.ROOT), "text/plain");
     }
 }

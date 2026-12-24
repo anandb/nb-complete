@@ -453,7 +453,7 @@ public class OnboardingBubble extends JPanel {
      */
     private JPanel createActivationPanel(Harness harness, boolean afterInstall, boolean withTitle) {
         HarnessCatalog.Activation activation = HarnessCatalog.activation(harness.id());
-        if (withTitle == false && activation.hint().isBlank() && activation.hasCommand() == false) {
+        if (!withTitle && activation.hint().isBlank() && !activation.hasCommand()) {
             return null;
         }
         JPanel panel = UIUtils.boxPanel(BoxLayout.Y_AXIS);

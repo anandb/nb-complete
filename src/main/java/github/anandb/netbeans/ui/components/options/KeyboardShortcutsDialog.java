@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
 import github.anandb.netbeans.ui.common.UIUtils;
+import java.util.Locale;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -148,7 +149,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
 
     /** Rebuild all section content from scratch. */
     private void rebuildContent() {
-        String filter = searchField != null ? searchField.getText().trim().toLowerCase() : "";
+        String filter = searchField != null ? searchField.getText().trim().toLowerCase(Locale.ROOT) : "";
         boolean searching = !filter.isEmpty();
         contentArea.removeAll();
 
@@ -406,8 +407,8 @@ public final class KeyboardShortcutsDialog extends JDialog {
             return result;
         }
         for (String[] row : rows) {
-            String key = row[0] != null ? row[0].toLowerCase() : "";
-            String action = row[1] != null ? row[1].toLowerCase() : "";
+            String key = row[0] != null ? row[0].toLowerCase(Locale.ROOT) : "";
+            String action = row[1] != null ? row[1].toLowerCase(Locale.ROOT) : "";
             if (key.contains(filter) || action.contains(filter)) {
                 result.add(row);
             }
@@ -426,7 +427,7 @@ public final class KeyboardShortcutsDialog extends JDialog {
 
     /** Build all shortcut sections. */
     private static ShortcutSection[] buildSections() {
-        String mod = System.getProperty("os.name", "").toLowerCase().contains("mac")
+        String mod = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac")
                 ? "\u2318" : "Ctrl";
 
         return new ShortcutSection[]{

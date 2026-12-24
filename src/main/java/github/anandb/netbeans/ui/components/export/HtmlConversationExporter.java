@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.export;
 
 import java.awt.Component;
+import java.util.Locale;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -114,7 +115,7 @@ public final class HtmlConversationExporter {
             File file = new File(customPath);
             if (file.exists()) {
                 try {
-                    String ext = customPath.toLowerCase();
+                    String ext = customPath.toLowerCase(Locale.ROOT);
                     String mime = ext.endsWith(".png") ? "image/png"
                             : ext.endsWith(".jpg") || ext.endsWith(".jpeg") ? "image/jpeg"
                             : ext.endsWith(".gif") ? "image/gif" : null;

@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.editor;
 
 import github.anandb.netbeans.ui.common.UIUtils;
+import java.util.Locale;
 
 import java.awt.event.ActionEvent;
 import java.io.File;
@@ -74,7 +75,7 @@ public final class ShowAnnotationsAction extends BaseVersioningEditorAction {
                 continue;
             }
             String name = (String) a.getValue(Action.NAME);
-            if (name != null && name.toLowerCase().contains("annot")) {
+            if (name != null && name.toLowerCase(Locale.ROOT).contains("annot")) {
                 JTextComponent editor = EditorRegistry.lastFocusedComponent();
                 a.actionPerformed(e);
                 if (vcs.getClass().getName().startsWith("org.netbeans.modules.git.")) { // NOI18N

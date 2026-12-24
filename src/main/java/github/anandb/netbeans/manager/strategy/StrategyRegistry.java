@@ -727,7 +727,7 @@ public class StrategyRegistry implements UpdateDispatcher {
     /** Maps a priority string to a sort weight (1 = highest). */
     private static int priorityWeight(String priority) {
         if (priority == null) return 3;
-        return switch (priority.toLowerCase()) {
+        return switch (priority.toLowerCase(Locale.ROOT)) {
             case "high" -> 1;
             case "medium" -> 2;
             case "low" -> 3;

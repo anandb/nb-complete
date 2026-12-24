@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.export;
 
 import github.anandb.netbeans.ui.common.UIUtils;
+import java.util.Locale;
 
 import java.awt.Component;
 import java.io.File;
@@ -273,7 +274,7 @@ public final class ConversationExporter {
         String heading = switch (displayRole) {
             case "thought" -> thoughtHeading();
             case "tool" -> toolHeading();
-            default -> displayRole.substring(0, 1).toUpperCase() + displayRole.substring(1);
+            default -> displayRole.substring(0, 1).toUpperCase(Locale.ROOT) + displayRole.substring(1);
         };
         appendRoleHeading(sb, heading, lastRole);
         switch (displayRole) {

@@ -545,7 +545,7 @@ public final class BinaryResolver {
      * Currently checks for Devin CLI inside the Devin.app bundle.
      */
     private static String findInMacAppBundleLocations(String exeName) {
-        boolean isMac = System.getProperty("os.name", "").toLowerCase().contains("mac");
+        boolean isMac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
         if (!isMac) {
             return null;
         }
@@ -695,7 +695,7 @@ public final class BinaryResolver {
      * Always returns {@code false} on non-Windows platforms.
      */
     public static boolean isWslAvailable() {
-        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         if (!isWindows) {
             return false;
         }

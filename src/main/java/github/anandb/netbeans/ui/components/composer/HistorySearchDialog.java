@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.composer;
 
 import java.awt.BorderLayout;
+import java.util.Locale;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -192,7 +193,7 @@ final class HistorySearchDialog extends JDialog {
     }
 
     private void filterList() {
-        String query = searchField.getText().trim().toLowerCase();
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
         listModel.clear();
 
         if (query.isEmpty()) {
@@ -201,7 +202,7 @@ final class HistorySearchDialog extends JDialog {
             }
         } else {
             for (String entry : allEntries) {
-                if (entry.toLowerCase().contains(query)) {
+                if (entry.toLowerCase(Locale.ROOT).contains(query)) {
                     listModel.addElement(entry);
                 }
             }

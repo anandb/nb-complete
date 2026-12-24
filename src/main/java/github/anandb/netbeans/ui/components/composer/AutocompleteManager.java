@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.composer;
 
 import java.awt.Dimension;
+import java.util.Locale;
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.awt.event.KeyEvent;
@@ -222,7 +223,7 @@ public class AutocompleteManager {
         }
 
         char trigger = text.charAt(start);
-        String prefix = text.substring(start + 1, caret).toLowerCase();
+        String prefix = text.substring(start + 1, caret).toLowerCase(Locale.ROOT);
 
         if (prefix.equals(lastPrefix) && autocompletePopup.isVisible()) {
             return;
@@ -248,9 +249,9 @@ public class AutocompleteManager {
         // Deduplicate by name, keeping local interceptor entries (added first)
         Set<String> seen = new HashSet<>();
         List<SessionUpdate.AvailableCommand> filtered = allCommands.stream()
-                .filter(c -> seen.add(c.name().toLowerCase()))
-                .filter(c -> !excludedCommands.contains(c.name().toLowerCase()))
-                .filter(c -> c.name().toLowerCase().startsWith(prefix))
+                .filter(c -> seen.add(c.name().toLowerCase(Locale.ROOT)))
+                .filter(c -> !excludedCommands.contains(c.name().toLowerCase(Locale.ROOT)))
+                .filter(c -> c.name().toLowerCase(Locale.ROOT).startsWith(prefix))
                 .toList();
         if (filtered.isEmpty()) {
             autocompletePopup.setVisible(false);
