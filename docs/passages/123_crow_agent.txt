@@ -1,0 +1,40 @@
+:: Crow CLI {"position":"3500,1400","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Crow CLI</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+#### Install
+
+- **Windows / macOS / Linux**: `uv tool install crow-cli --python 3.13`
+
+Requires Python 3.13+ and `uv`. Read the CLI documentation before installing: <a href="https://crow-ai.dev/docs/" target="_blank" rel="noopener">crow-ai.dev/docs</a>.
+
+#### About
+
+<a href="https://crow-ai.dev/docs/" target="_blank" rel="noopener">Crow CLI</a> is an ACP v2 coding harness. BeanBot launches `crow-cli acp2` and negotiates ACP protocol version 2 automatically, leaving existing ACP v1 harnesses unchanged.
+
+**Setup** happens in the CLI before connecting: run `crow-cli init` to configure a model provider, then start a session in BeanBot.
+
+Crow CLI in BeanBot supports:
+- **ACP v2 prompt lifecycle**: `session/prompt` returns an acceptance acknowledgement and `state&#95;update` ends the turn, with prefill progress shown in the composer status line.
+- **[[Editor Context->Automatic Context Capture]]**: image and embedded file context are advertised by the harness.
+- **Model selection**: model config options appear in the Model dropdown.
+- **Session management**: supports `session/list`, `session/resume`, `session/close` and `session/fork` when advertised by the server.
+- **MCP tools**: advertises MCP servers over stdio and HTTP, so BeanBot's embedded IDE tools are available alongside built-in tools.
+- **Agent-owned display terminals**: terminal output emitted by the agent is rendered as a sanitized transcript inside the tool bubble.
+
+#### Notes
+
+- **Follow-ups queue**: mid-turn messages are queued while a turn is running and dispatched once the active turn completes.
+- **Protocol version 2**: leave Process Arguments at `acp2` so BeanBot connects using the ACP v2 entry point.
+
+> [[Post Install]]
+> [[Starting a Session]]
+> [[Onboarding]]
+> [[Picking an Agent, Model and Thinking Level]]
+> [[Queuing Messages]]
+> [[Reloading a Session]]
+> [[Archiving Sessions]]

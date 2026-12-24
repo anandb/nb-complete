@@ -29,6 +29,14 @@ The plugin integrates deeply with NetBeans beyond just the chat panel to boost y
 #### Action Items Copy
     *   Adds a copy button to NetBeans' Action Items toolbar that copies every task in the current scope and filters — including tasks hidden inside collapsed groups — as a plain-text list, with file and location details when available.
     *   Can be enabled or disabled under `Tools > Options > BeanBot` (**Enable Copy All in Action Items**).
+#### AI Commit Message Generation
+    *   Adds a **Generate** button (and inline status label) next to the Commit Message label inside NetBeans' Git and Mercurial Commit dialogs.
+    *   Collects bounded diffs for the files included in the dialog together with recent commit subjects off the EDT, then asks the active BeanBot sidebar session to draft a commit message without modifying your composer draft or triggering auto-backup.
+    *   Prompts for confirmation before replacing existing text in the commit message area, and lets you click **Cancel** while generation is running.
+    *   Enabled by default; toggle it under `Tools > Options > BeanBot > IDE Extensions > Features`.
+#### Scratchpad
+    *   When a message save directory is configured under `Options > BeanBot > Chat`, a **Scratchpad** button appears on the BeanBot toolbar next to **Open as Markdown Project**.
+    *   Clicking it creates `scratchpad.txt` in that save directory if it does not exist yet, opens the file in the editor, and scrolls straight to the bottom.
 #### Jump to File
     *   A modeless file search dialog triggered via `Ctrl + Alt + J` (or `Cmd + Option + J` on Mac) or the **Jump to File** button in the BeanBot toolbar, that lets you search all open projects by filename prefix, path substring, or glob patterns.
     *   Supports quick keyboard navigation with arrow keys and `Enter` to open.

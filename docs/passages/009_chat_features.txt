@@ -12,6 +12,10 @@ The chat panel is packed with features to help you get the most out of the assis
 
 While a turn is running, the **Go** button becomes **Stop**. Pressing it sends the harness a `session/cancel` notification, keeps the partial response on screen, and restores the input and toolbar immediately rather than waiting for the harness to acknowledge. Stop only ends the current turn — it does not close the session or kill the harness process; use **Restart Harness** for that. Stop also resets the panel when the toolbar was left busy without an active turn.
 
+#### Clickable file links
+
+File links rendered in assistant bubbles (`file://` URIs or absolute paths inside open projects) open directly in the NetBeans editor. Links that include a line number, line range or column — such as `#L413`, `#L413-L497`, `#L413C5-L497C10`, `:413-497` or `:413:12` — jump straight to the starting line and column in the current buffer and bring the editor tab to the front.
+
 Jump straight to the topic you're interested in:
 
 > [[Time to first token]]

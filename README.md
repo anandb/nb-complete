@@ -1,6 +1,6 @@
 # BeanBot
 
-[![Version](https://img.shields.io/badge/version-1.36.1-blue.svg)](pom.xml)
+[![Version](https://img.shields.io/badge/version-1.37.0-blue.svg)](pom.xml)
 ![Build Status](https://github.com/anandb/nb-complete/actions/workflows/ci.yml/badge.svg)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.anandb/beanbot)](https://central.sonatype.com/artifact/io.github.anandb/beanbot/versions)
 [![NetBeans](https://img.shields.io/badge/NetBeans-RELEASE220-blue.svg)](https://netbeans.apache.org/download/index.html)
@@ -52,17 +52,17 @@ between applications.
 - Work with any supported harness over ACP and switch when you need to. A binary the catalog cannot identify can still be pinned explicitly as **Generic ACP**.
 - Stream responses, thoughts and tool calls; expand or collapse activity per turn.
 - Answer agent questions inline: permission prompts, elicitation forms (validated, never auto-answered in Break mode) and URL elicitations (sign-in links shown in full, opened only on your click).
-- Attach project files as references the agent reads itself, or embed external files from the paperclip, a paste or an editor action.
+- Attach project files as references the agent reads itself, or embed external files from the paperclip, multi-file/folder drag-and-drop from the OS or NetBeans trees, a paste, **Tools → Send to Assistant** (persistent multi-select picker) or right-click actions.
 - Save any response, thought or tool pane to a folder as Markdown.
 - Manage sessions, rename, archive, reload and export conversations.
 - Rich rendering for Markdown, tables, code blocks, inline LaTeX math, images, Graphviz diagrams and gnuplot plots.
 
 ### IDE integration
 
-- Editor context, navigation and open-file awareness, including a `fix_imports` MCP tool that runs NetBeans Fix Imports on a Java file.
+- Editor context, navigation and open-file awareness, including `fix_imports` and `show_coverage_report` MCP tools plus clickable file links that jump to line and column ranges.
 - Project and filesystem tools guarded by the same access policy as ACP requests.
-- Git and Mercurial status, diffs, file history and stash browsing.
-- Stash diff viewer, jump-to-file, send-to-assistant actions and inline permission prompts.
+- Git and Mercurial status, diffs, file history, stash browsing and AI commit message generation directly inside NetBeans' Commit dialogs.
+- Stash diff viewer, fzf-ranked jump-to-file, send-to-assistant actions, scratchpad toolbar button (`scratchpad.txt`) and inline permission prompts.
 - Collapsible sidebar header (chevron, or **Toggle Toolbars** on the BeanBot tab) to reclaim vertical space.
 
 ### Usage and cost tracking
@@ -90,13 +90,13 @@ coding agents. Pick a harness during onboarding, or later from the help menu in 
 | Harness | Harness | Harness |
 | --- | --- | --- |
 | [Antigravity CLI](https://antigravity.google/docs/cli/acp/) 1.5.30 | [Claude Code](https://github.com/agentclientprotocol/claude-agent-acp) 0.75.1 | [Cline](https://docs.cline.bot/usage/acp) 3.0.74 |
-| [Devin CLI](https://docs.devin.ai/cli) 3000.17.16 | [Dirac](https://github.com/dirac-run/dirac#install-dirac) 0.6.7 | [Gemini CLI](https://geminicli.com/docs/get-started/installation/) 0.63.0 |
-| [GitHub Copilot CLI](https://github.com/github/copilot-cli) 1.0.103 | [Goose](https://goose-docs.ai/docs/getting-started/installation) 1.61.1 | [Grok CLI](https://x.ai/cli) 2.0.13 |
-| [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) 0.23.6 | [Jcode](https://jcode.sh/docs) 0.99.1 | [Junie CLI](https://junie.jetbrains.com/docs/junie-cli-acp.html) 26.12.1 |
-| [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) 7.8.18 | [Kimi Code](https://moonshotai.github.io/kimi-code/) 2.5.3 | [Kiro CLI](https://kiro.dev/docs/cli/acp/) 3.8.2 |
-| [Muse Code](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) 1.4.28 | [Oh My Pi](https://omp.sh/docs/acp) 19.5.1 | [OpenClaw](https://docs.openclaw.ai/install) 2026.9.5 |
-| [OpenAI Codex CLI](https://github.com/agentclientprotocol/codex-acp) 2.2.2 | [OpenCode](https://opencode.ai/docs/) 2.4.4 | [OpenHands CLI](https://docs.openhands.dev/openhands/usage/run-openhands/acp) 1.14.0 |
-| [Pi](https://github.com/georgeharker/pi-acp) 1.5.2 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) 0.27.2 | |
+| [Crow CLI](https://crow-ai.dev/docs/) (ACP v2) | [Devin CLI](https://docs.devin.ai/cli) 3000.17.16 | [Dirac](https://github.com/dirac-run/dirac#install-dirac) 0.6.7 |
+| [Gemini CLI](https://geminicli.com/docs/get-started/installation/) 0.63.0 | [GitHub Copilot CLI](https://github.com/github/copilot-cli) 1.0.103 | [Goose](https://goose-docs.ai/docs/getting-started/installation) 1.61.1 |
+| [Grok CLI](https://x.ai/cli) 2.0.13 | [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) 0.23.6 | [Jcode](https://jcode.sh/docs) 0.99.1 |
+| [Junie CLI](https://junie.jetbrains.com/docs/junie-cli-acp.html) 26.12.1 | [Kilo Code](https://kilo.ai/docs/code-with-ai/platforms/cli) 7.8.18 | [Kimi Code](https://moonshotai.github.io/kimi-code/) 2.5.3 |
+| [Kiro CLI](https://kiro.dev/docs/cli/acp/) 3.8.2 | [Muse Code](https://meta-models.github.io/muse-code-sdk/latest/guides/editors-acp) 1.4.28 | [Oh My Pi](https://omp.sh/docs/acp) 19.5.1 |
+| [OpenClaw](https://docs.openclaw.ai/install) 2026.9.5 | [OpenAI Codex CLI](https://github.com/agentclientprotocol/codex-acp) 2.2.2 | [OpenCode](https://opencode.ai/docs/) 2.4.4 |
+| [OpenHands CLI](https://docs.openhands.dev/openhands/usage/run-openhands/acp) 1.14.0 | [Pi](https://github.com/georgeharker/pi-acp) 1.5.2 | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/) 0.27.2 |
 
 Some harnesses expose only a subset of ACP; the plugin shows their limitations in the UI. The number
 after a harness name is the build the plugin was last verified against: the version its `initialize`

@@ -6,6 +6,8 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
+![Expanded Plan Slideout docked above the composer showing active and pending steps](../images/plan_slideout-1.webp){style="max-width:100%;"}
+
 When the agent emits a plan — its step list for the task in hand — the steps appear in a slideout docked at the bottom of the message thread, above the input box and below the chat. It borrows height from the thread only, so the input area never shrinks.
 
 **Collapsed** the header shows the first unfinished step, its status icon and a `(done/total)` counter. **Expanded** it shows the full list under a `Plan (done/total)` title, up to eight rows at a time; a longer plan scrolls inside the slideout. Rows carry a pending, in-progress or completed icon: the active step is bold in the accent colour, completed steps are muted. If the harness publishes a plan as Markdown instead of steps, the heading names the header and the rendered Markdown scrolls in the expanded slideout. When an agent manages several named plans, the most recently updated one is shown; an agent update that empties or removes it falls back to the next plan.

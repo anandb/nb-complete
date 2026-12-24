@@ -1,8 +1,38 @@
 # Release Notes
 
-## Unreleased
+## v1.37.0 (Changes since v1.36.1)
 
 ### Features
+- **AI commit message generation in Git and Mercurial dialogs**: injects a **Generate** /
+  **Cancel** button and inline status label into NetBeans' Git and Mercurial Commit dialogs
+  (configurable under **IDE Extensions**, enabled by default). Collects bounded diffs and recent
+  commit subjects off the EDT for the included files, prompts the active sidebar session without
+  modifying the composer draft or triggering auto-backup, and asks before overwriting existing
+  text.
+- **Collapsible sidebar header and Toggle Toolbars action**: removed the separate mini-assistant
+  window and added a way to collapse the toolbar and session dropdown — including a **Toggle
+  Toolbars** tab context-menu action — so the main sidebar works cleanly in compact or floating
+  mode.
+- **Scratchpad toolbar button**: when a message save directory is configured, a new toolbar button
+  after **Open as Markdown Project** creates `scratchpad.txt` in that directory if missing, opens
+  it in the editor, and scrolls to the bottom.
+- **Persistent multi-select file picker from Tools menu**: **Tools → Send to Assistant** now opens
+  the Jump to File picker in live toggle multi-select mode so you can keep adding and removing
+  project references across multiple search patterns.
+- **Tree Send to Assistant references and multi-file/folder drag-and-drop**: right-click **Send to
+  Assistant** in Projects, Files and Favorites now attaches open-project files as deduplicated
+  composer references (`resource_link`) instead of pasting paths into the input. Composer
+  drag-and-drop now processes all dropped OS files and NetBeans tree drags (`NodeTransfer`,
+  copy-only), classifies open-project files as references without copying them to `TempImageDir`,
+  and expands dropped or sent folders to direct non-hidden, non-secret files.
+- **MCP `fix_imports` tool**: adds an internal MCP tool to organize Java imports for a file
+  (auto-opening it in the background if needed); refused while Break mode is active.
+- **MCP `show_coverage_report` tool**: adds an internal MCP tool that invokes NetBeans'
+  **Code Coverage → Show Report** window and refreshes coverage results and editor highlights for
+  open projects (supporting Maven JaCoCo/Cobertura, Gradle JaCoCo, PHP Clover XML, and Karma
+  Clover XML).
+- **Preamble replay markers and stripping**: wraps posted session preambles in markers and strips
+  them when replaying session history so preamble blocks do not clutter reloaded conversations.
 - **fzf-style Jump to File ranking**: plain queries must still appear as a contiguous
   substring of the filename or relative path, but matching results are now scored and
   ranked with fzf-style positional bonuses (filename matches first, then word boundaries,
@@ -16,9 +46,9 @@
   (`crow-cli acp2`, protocol version 2). The connection negotiates ACP v2
   capabilities and uses the v2 prompt lifecycle (`session/prompt` acknowledges and
   `state_update` ends the turn), with minimal projection for message/tool upserts,
-  model config options, `session/list`/`resume`/`close`, and Agent-owned display
-  terminal output shown as a sanitized transcript in the tool bubble. Existing ACP v1
-  harnesses are unchanged.
+  model config options, `session/list`/`resume`/`close`/`fork`, prefill progress status
+  updates, and Agent-owned display terminal output shown as a sanitized transcript in the
+  tool bubble. Existing ACP v1 harnesses are unchanged.
 
 ### Improvements
 - **Jump to File search metrics**: the dialog now shows how many results are displayed and how long
@@ -30,6 +60,41 @@
   and port, collapsed the avatar/chat colour picker **Light / Dark** captions into shared
   column headers, and moved the footnote-marker legend from the top of every page into an
   info icon tooltip beside **Categories**.
+
+### Fixes
+- **Chat file link line and column navigation**: assistant bubble links with line ranges or columns
+  (`#L413-L497`, `#L413C5-L497C10`, `:413:12-497:20`, as well as spaced, percent-encoded, UNC,
+  Windows drive-letter, and `file://localhost` links) now open at the starting line and column
+  using current buffer line numbers clamped to EOF, bringing the editor tab to front instead of
+  falling back to line 1.
+- **Expanded secret path blocklist**: blocks additional credential and Terraform secret files
+  (`.envrc`, `.dev.vars`, `.pgpass`, `.my.cnf`, `.mylogin.cnf`, `.s3cfg`, `.boto`, `.terraformrc`,
+  `terraform.rc`, `.dockercfg`, `.vault-token`, hardware SSH keys, `credentials.yml.enc`,
+  `secrets.yml`/`yaml`/`json`, `.kdbx`, `.p8`, `.enc`, `.tfvars`, `.tfvars.json`, and
+  `.tfstate*`) while keeping `.envrc.example`/`.sample`/`.template` and `.tfstate.example`
+  readable.
+- **Explicit session project directory binding**: session creation, loading and activation now use
+  the requested project directory and `Session` snapshots instead of a volatile fallback that could
+  associate a session with the wrong project.
+- **Transcript capture deadline timing**: arms the transcript capture timeout only after
+  `session/load` has been issued and registered, preventing short timeouts from firing prematurely.
+- **Tab label restore after rejected model switch**: rebuilds the tab label from the restored
+  selection when the server refuses a model change.
+- **Digit-leading inline LaTeX math**: allows inline formulas starting with a digit (such as
+  `$1/r$`) when the opening `$` sits on a word boundary while keeping mid-word `$` literal.
+- **Crow CLI capability fallback**: preserves catalog session capability defaults when the
+  handshake omits the session capabilities object.
+- **Replayed user bubble trimming**: trims replayed user messages after stripping leading
+  `<metadata>` or reminder blocks so bubbles no longer open with a blank line, and guards null
+  text.
+- **Expanded status message cap and unknown ACP message logging**: raised the expanded composer
+  status cap from 50 to 100 characters and logged dropped unknown ACP messages at `INFO`.
+
+### Housekeeping
+- Reorganized `ui/` by component and extracted dedicated controllers, coordinators and views across
+  chat, session, options, permission and assistant subsystems.
+- Added NetBeans `--add-opens` JVM flags for test runs and Checkstyle member blank-line checks.
+- Version bumped to 1.37.0.
 
 ## v1.36.1 (Changes since v1.35.1)
 
