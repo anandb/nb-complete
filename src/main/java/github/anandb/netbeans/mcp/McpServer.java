@@ -87,6 +87,9 @@ public class McpServer {
         PhpTestReportToolProvider phpTestReport = new PhpTestReportToolProvider();
         phpTestReport.registerTools(mcpTools);
 
+        CoverageReportToolProvider coverageReportTools = new CoverageReportToolProvider();
+        coverageReportTools.registerTools(mcpTools);
+
         FindPhpTypeToolProvider findPhpType = new FindPhpTypeToolProvider();
         findPhpType.registerTools(mcpTools);
 
