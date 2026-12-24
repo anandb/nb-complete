@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.options;
 
 import java.awt.Component;
+import java.util.Locale;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -229,7 +230,7 @@ final class HarnessSettingsPanel {
         useWslCheckbox = UIUtils.createCheckBox(
                 OptionsUiSupport.scopedLabel("LBL_UseWsl", Effect.IDE_RESTART),
                 OptionsUiSupport.tooltip("TT_UseWsl"), onChange);
-        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         if (isWindows) {
             GridBagConstraints gbcWsl = UIUtils.createGbc(0, ++row, 1.0, 0, GridBagConstraints.HORIZONTAL,
                     GridBagConstraints.WEST, new Insets(0, 12, 5, 0));
@@ -392,7 +393,7 @@ final class HarnessSettingsPanel {
         // Windows filesystem. Accept them under the same condition the runtime
         // resolver uses (BinaryResolver.findExecutablePathOrNull) so the
         // options panel does not block valid WSL launches.
-        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         if (path.startsWith("/") && isWindows) {
             if (!BinaryResolver.isWslAvailable()) {
                 setPathError(UIUtils.msg("ERR_WslNotAvailable"));
@@ -419,7 +420,7 @@ final class HarnessSettingsPanel {
             return false;
         }
         if (isWindows) {
-            String lower = path.toLowerCase();
+            String lower = path.toLowerCase(Locale.ROOT);
             if (!lower.endsWith(".exe") && !lower.endsWith(".cmd") && !lower.endsWith(".bat")) {
                 setPathError(UIUtils.msg("ERR_MissingExeExtension"));
                 pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));

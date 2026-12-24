@@ -1,5 +1,6 @@
 package github.anandb.netbeans.model;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 
@@ -40,7 +41,7 @@ public record ProcessedMessage(
     }
 
     public static boolean isIgnorable(String role, String text) {
-        String taskStatus = defaultIfBlank(text, "").trim().toLowerCase();
+        String taskStatus = defaultIfBlank(text, "").trim().toLowerCase(Locale.ROOT);
         if (taskStatus.endsWith(".") || taskStatus.endsWith("!")) {
             taskStatus = taskStatus.substring(0, taskStatus.length() - 1);
         }

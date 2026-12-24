@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.common;
 
+import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import java.awt.Component;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JTable;
@@ -31,7 +31,7 @@ import github.anandb.netbeans.ui.platform.PrefStore;
 @OnStart
 public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, PreferenceChangeListener {
 
-    private static final Logger LOG = Logger.getLogger(ActionItemsCopyButton.class.getName());
+    private static final Logger LOG = Logger.from(ActionItemsCopyButton.class);
     private static final String WINDOW_CLASS =
             "org.netbeans.modules.tasklist.ui.TaskListTopComponent"; // NOI18N
     private static final String BUTTON_NAME = "beanbot.actionItemsCopyAll"; // NOI18N

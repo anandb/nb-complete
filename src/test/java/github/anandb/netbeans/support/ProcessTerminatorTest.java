@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.io.InputStream;
@@ -18,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class ProcessTerminatorTest {
 
     private static final boolean WINDOWS =
-            System.getProperty("os.name", "").toLowerCase().contains("win");
+            System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
 
     @Test
     void nullProcessIsANoOp() {

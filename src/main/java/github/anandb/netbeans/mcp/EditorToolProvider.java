@@ -82,9 +82,7 @@ public class EditorToolProvider {
                             return ToolResults.unavailable("Editor context service");
                         }
                         Map<String, Object>[] result = new Map[1];
-                        SwingUtilities.invokeAndWait(() -> {
-                            result[0] = query.capture();
-                        });
+                        runOnEdtAndWait(() -> result[0] = query.capture());
                         return result[0];
                     }
                 });
@@ -252,7 +250,7 @@ public class EditorToolProvider {
                         // only ever holds the public Swing Action. The action itself
                         // schedules the analysis off the EDT and returns immediately.
                         String[] failure = new String[1];
-                        SwingUtilities.invokeAndWait(() -> {
+                        runOnEdtAndWait(() -> {
                             try {
                                 Action action = fixImportsAction(editor);
                                 if (action == null) {
@@ -371,6 +369,15 @@ public class EditorToolProvider {
             }
         }
         return null;
+    }
+
+    /** Runs {@code task} synchronously on the EDT, or inline if already on the EDT. */
+    private static void runOnEdtAndWait(Runnable task) throws Exception {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeAndWait(task);
+        }
     }
 
     /** The Java kit's {@code fix-imports} action for this editor, or null when unavailable. */

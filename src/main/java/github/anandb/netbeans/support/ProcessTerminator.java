@@ -1,6 +1,7 @@
 package github.anandb.netbeans.support;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
@@ -32,7 +33,7 @@ public final class ProcessTerminator {
 
         List<ProcessHandle> descendants = proc.descendants().toList();
 
-        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
 
         // SIGTERM
         if (isWindows) {

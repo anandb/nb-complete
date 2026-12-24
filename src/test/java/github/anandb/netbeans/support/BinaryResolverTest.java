@@ -75,7 +75,7 @@ class BinaryResolverTest {
     @Test
     void nativeHarnessNamesMatchOs() {
         String[] names = BinaryResolver.nativeHarnessNames();
-        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
         boolean sawAgent = false;
         for (String name : names) {
             if (isWindows) {

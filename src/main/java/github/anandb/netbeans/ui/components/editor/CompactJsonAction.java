@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import java.util.Locale;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,7 +47,7 @@ public class CompactJsonAction extends AbstractAction implements Presenter.Popup
 
         Document doc = editor.getDocument();
         Object mimeType = doc.getProperty("mimeType");
-        if (mimeType == null || !mimeType.toString().toLowerCase().contains("json")) return;
+        if (mimeType == null || !mimeType.toString().toLowerCase(Locale.ROOT).contains("json")) return;
 
         String selection = editor.getSelectedText();
         int start;

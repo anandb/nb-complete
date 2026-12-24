@@ -10,6 +10,8 @@ import java.util.logging.Level;
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
 
+import org.openide.util.RequestProcessor;
+
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.SessionConfigOption;
@@ -32,6 +34,8 @@ import github.anandb.netbeans.ui.platform.SessionService;
 final class PreambleConfigConfirmController {
 
     private static final Logger LOG = Logger.from(PreambleConfigConfirmController.class);
+    private static final RequestProcessor CONFIG_RP =
+            new RequestProcessor("ACP-PreambleConfigConfirm", 1, true);
 
     private final ChatThreadPanel chatPanel;
     private final ConfigPanelController configPanelController;
@@ -119,7 +123,7 @@ final class PreambleConfigConfirmController {
                             } catch (Exception e) {
                                 configFuture.completeExceptionally(e);
                             }
-                        });
+                        }, CONFIG_RP);
                     });
                 });
 

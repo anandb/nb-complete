@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.collapsible;
 
+import java.util.Locale;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -142,7 +143,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
 
     public CollapsibleCodePane(String language, String code, boolean expandedByDefault) {
         super(12, (language != null && !language.isEmpty() ? language
-                : UIUtils.msg("LBL_CodeFallback")).toUpperCase(),
+                : UIUtils.msg("LBL_CodeFallback")).toUpperCase(Locale.ROOT),
                 ThemeManager.getCurrentTheme().codeHeaderBorder(), expandedByDefault);
         this.language = language != null && !language.isEmpty() ? language : UIUtils.msg("LBL_CodeFallback");
         this.code = code;
@@ -259,7 +260,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
                 codeTextArea.setText(code);
                 codeTextArea.setCaretPosition(0);
                 if (languageChanged) {
-                    headerLabel.setText(this.language.toUpperCase());
+                    headerLabel.setText(this.language.toUpperCase(Locale.ROOT));
                     // applySyntaxStyle forces a full re-tokenize via
                     // RSyntaxTextArea.setSyntaxEditingStyle. Only run it when
                     // the language actually changes — pure code-body updates
@@ -272,7 +273,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
                 });
             }
             if (languageChanged) {
-                headerLabel.setText(this.language.toUpperCase());
+                headerLabel.setText(this.language.toUpperCase(Locale.ROOT));
             }
         }
     }
@@ -290,7 +291,7 @@ public class CollapsibleCodePane extends BaseCollapsiblePane {
 
     private void applySyntaxStyle() {
         if (codeTextArea == null) return;
-        String lang = (language != null) ? language.toLowerCase() : "";
+        String lang = (language != null) ? language.toLowerCase(Locale.ROOT) : "";
         String style = LANGUAGE_FALLBACK_MAP.get(lang);
         if (style == null) {
             for (Map.Entry<String, String> e : LANGUAGE_MAP.entrySet()) {

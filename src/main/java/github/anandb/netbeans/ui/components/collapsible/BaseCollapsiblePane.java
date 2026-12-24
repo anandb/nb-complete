@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.collapsible;
 
 import java.awt.BorderLayout;
+import java.util.Locale;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -488,7 +489,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     /** True when the raw title represents a thinking/reasoning pane. */
     protected boolean isThinkingTitle(String title) {
-        return title != null && title.toUpperCase().contains("THINKING");
+        return title != null && title.toUpperCase(Locale.ROOT).contains("THINKING");
     }
 
     /** Normalizes a raw title before header tag parsing. */

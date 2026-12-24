@@ -1,5 +1,6 @@
 package github.anandb.netbeans.support;
 
+import java.util.Locale;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -58,7 +59,7 @@ public final class ShortcutUtils {
                     return sb.toString();
                 }
             }
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             LOG.log(Level.FINE, "KeyStrokeUtils lookup failed for {0}: {1}", new Object[]{actionId, ExceptionUtils.getMessage(t)});
         }
         return "";
@@ -90,7 +91,7 @@ public final class ShortcutUtils {
                     }
                 }
             }
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             LOG.log(Level.FINE, "Filesystem shortcut lookup failed for {0}: {1}",
                     new Object[]{actionId, ExceptionUtils.getMessage(t)});
         }
@@ -158,7 +159,7 @@ public final class ShortcutUtils {
             default:
                 if (key.startsWith("F") && key.length() <= 3) return key;
                 if (key.length() == 1) return key;
-                return key.substring(0, 1).toUpperCase() + key.substring(1).toLowerCase();
+                return key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1).toLowerCase(Locale.ROOT);
         }
     }
 
