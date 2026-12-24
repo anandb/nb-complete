@@ -12,6 +12,7 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.pattern.HtmlCommentPattern;
 import github.anandb.netbeans.pattern.MetadataBlockPattern;
+import github.anandb.netbeans.pattern.EditorContextSelectionPattern;
 import github.anandb.netbeans.pattern.SystemReminderPattern;
 import github.anandb.netbeans.pattern.McpTitlePrefixPattern;
 import github.anandb.netbeans.pattern.ToolTitlePrefixPattern;
@@ -120,9 +121,27 @@ public final class ToolDataExtractor {
         return SystemReminderPattern.stripFrom(text);
     }
 
-    /** Strips the noise a harness folds into echoed message text: metadata and system blocks. */
+    /** Strips the editor-selection block injected into prompts alongside {@code <metadata>}. */
+    public static String stripEditorSelection(String text) {
+        return EditorContextSelectionPattern.stripFrom(text);
+    }
+
+    /**
+     * Strips editor-context blocks injected by this plugin into prompts
+     * (the {@code <metadata>} block and the {@code Selection from ...} code block).
+     * Leading whitespace left behind by removed blocks is trimmed.
+     */
+    public static String stripEditorContext(String text) {
+        if (text == null) {
+            return null;
+        }
+        String stripped = stripEditorSelection(stripMetadata(text));
+        return stripped.equals(text) ? text : stripped.stripLeading();
+    }
+
+    /** Strips the noise a harness folds into echoed message text: metadata, selection, system blocks. */
     public static String stripMessageNoise(String text) {
-        return stripSystemBlocks(stripMetadata(text));
+        return stripSystemBlocks(stripEditorContext(text));
     }
 
     public static String extractToolTitle(String messageId, String rawText,

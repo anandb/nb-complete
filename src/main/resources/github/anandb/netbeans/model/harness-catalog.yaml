@@ -152,7 +152,6 @@ harnesses:
     prerequisites: "Requires Python 3.11+. Enable ACP with: hermes pm install --extra acp."
     docsUrl: "https://hermes-agent.nousresearch.com/docs/user-guide/features/acp"
     requiresMessageQueue: true
-    injectsEditorContext: false
     supportsSessionSetModel: true
     install:
       windows: "powershell -c \"iex (irm https://hermes-agent.nousresearch.com/install.ps1)\""

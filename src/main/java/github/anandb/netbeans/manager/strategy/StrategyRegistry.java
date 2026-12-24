@@ -238,9 +238,12 @@ public class StrategyRegistry implements UpdateDispatcher {
         // Harness reminders never enter the transcript: they are replay state and
         // are dropped. Notice blocks are not stripped — ACP notices arrive as
         // their own update and are rendered as entries.
-        String body = SystemReminderPattern.stripFrom(text);
+        // Editor-context blocks (metadata + selection) are injected by this plugin
+        // into prompts; on replay the harness echoes them back concatenated.
+        String body = ToolDataExtractor.stripEditorContext(
+                SystemReminderPattern.stripFrom(text));
         if (isBlank(body)) {
-            LOG.fine("Ignoring user_message_chunk: only harness reminders, update={0}", update);
+            LOG.fine("Ignoring user_message_chunk: only harness reminders/context, update={0}", update);
             return;
         }
         handler.displayMessage(buildStreamingMessage(update, body));
