@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -398,10 +399,33 @@ class MessageServlet extends HttpServlet {
         if (origin == null) {
             // Same-origin or non-browser client (e.g. the IDE plugin) — allow.
             response.setHeader("Access-Control-Allow-Origin", "*");
-        } else if (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")
-                || origin.startsWith("https://localhost:") || origin.startsWith("https://127.0.0.1:")) {
-            response.setHeader("Access-Control-Allow-Origin", origin);
+            return;
+        }
+        String allowedOrigin = sanitizeLocalhostOrigin(origin);
+        if (allowedOrigin != null) {
+            response.setHeader("Access-Control-Allow-Origin", allowedOrigin);
         }
         // Otherwise: no CORS header → browser blocks the response.
+    }
+
+    private static String sanitizeLocalhostOrigin(String origin) {
+        try {
+            URI uri = URI.create(origin);
+            String safeScheme = "http".equals(uri.getScheme()) ? "http"
+                    : "https".equals(uri.getScheme()) ? "https" : null;
+            String safeHost = "localhost".equals(uri.getHost()) ? "localhost"
+                    : "127.0.0.1".equals(uri.getHost()) ? "127.0.0.1" : null;
+            int port = uri.getPort();
+            if (safeScheme == null || safeHost == null || port <= 0
+                    || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())
+                    || uri.getRawQuery() != null
+                    || uri.getRawFragment() != null
+                    || uri.getRawUserInfo() != null) {
+                return null;
+            }
+            return safeScheme + "://" + safeHost + ":" + port;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 }

@@ -89,7 +89,7 @@ public class ChatThreadPanel extends JPanel {
     private final transient PermissionResultView permissionView;
 
     /** Applies scroll-speed changes to the open thread without a reload. */
-    private final PreferenceChangeListener scrollSpeedListener = evt -> {
+    private final transient PreferenceChangeListener scrollSpeedListener = evt -> {
         if (PreferenceKeys.CHAT_SCROLL_SPEED.equals(evt.getKey())) {
             SwingUtilities.invokeLater(this::applyScrollSpeed);
         }

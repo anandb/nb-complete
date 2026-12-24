@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.io.File;
@@ -72,7 +73,7 @@ class ServerProcessLifecycle {
      * previous process are unknown to the new one, so callers compare this before
      * cancelling/closing a session ahead of a load.
      */
-    private volatile long generation;
+    private final AtomicLong generation = new AtomicLong();
 
     /** Working directory the server process is bound to ({@code null} = inherited IDE directory). */
     private volatile File spawnWorkDir;
@@ -284,7 +285,7 @@ class ServerProcessLifecycle {
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */
     long generation() {
-        return generation;
+        return generation.get();
     }
 
     /** Registers a listener fired (on the initialize completion thread) when the
@@ -393,7 +394,7 @@ class ServerProcessLifecycle {
         }
         isClosing = false;
         // A new process has no loaded sessions: invalidate the previous generation.
-        generation++;
+        generation.incrementAndGet();
         // Interject support is probed per process; a new build may differ.
         InterjectSupport.reset();
         if (readyFuture == null || readyFuture.isDone()) {
@@ -1081,5 +1082,5 @@ class ServerProcessLifecycle {
 
     RequestProcessor reconnectRP() { return reconnectRP; }
 
-    void setReconnectTask(RequestProcessor.Task t) { this.reconnectTask = t; }
+    synchronized void setReconnectTask(RequestProcessor.Task t) { this.reconnectTask = t; }
 }

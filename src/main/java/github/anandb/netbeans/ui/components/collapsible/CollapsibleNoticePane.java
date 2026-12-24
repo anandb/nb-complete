@@ -30,7 +30,7 @@ public class CollapsibleNoticePane extends CollapsibleActivityPane {
     private final Level severity;
 
     public CollapsibleNoticePane(String title, String content, Level severity, boolean expandedAtStart) {
-        super(title, content, resolveAccentOrDefault(severity), expandedAtStart);
+        super(title, content, resolveAccentOrDefault(severity), expandedAtStart, false);
         this.severity = severity;
 
         headerLabel.setIcon(resolveNoticeIcon(severity));

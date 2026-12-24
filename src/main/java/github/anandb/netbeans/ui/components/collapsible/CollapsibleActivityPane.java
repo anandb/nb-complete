@@ -39,6 +39,11 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
     }
 
     protected CollapsibleActivityPane(String title, String content, Color accent, boolean expandedAtStart) {
+        this(title, content, accent, expandedAtStart, true);
+    }
+
+    protected CollapsibleActivityPane(String title, String content, Color accent,
+            boolean expandedAtStart, boolean applyAppearance) {
         super(12, title, accent, expandedAtStart, true);
 
         String initial = content != null ? content : "";
@@ -47,7 +52,9 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
             ensureTextArea();
         }
 
-        updateAppearance();
+        if (applyAppearance) {
+            applyActivityAppearance();
+        }
         setAlignmentX(Component.LEFT_ALIGNMENT);
     }
 
@@ -115,6 +122,10 @@ public class CollapsibleActivityPane extends BaseCollapsiblePane {
 
     @Override
     protected void updateAppearance() {
+        applyActivityAppearance();
+    }
+
+    private void applyActivityAppearance() {
         super.updateBaseAppearance();
         ColorTheme theme = ThemeManager.getCurrentTheme();
         if (expanded) {

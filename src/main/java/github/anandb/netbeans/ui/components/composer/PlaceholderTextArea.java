@@ -44,7 +44,7 @@ public class PlaceholderTextArea extends JTextArea implements Scrollable {
     private static final Logger LOG = Logger.from(PlaceholderTextArea.class);
     private String placeholder;
     private UndoManager undoManager;
-    private WordBoundaryEditListener editListener;
+    private transient WordBoundaryEditListener editListener;
     private transient JPopupMenu contextMenu;
 
     public PlaceholderTextArea(String placeholder) {

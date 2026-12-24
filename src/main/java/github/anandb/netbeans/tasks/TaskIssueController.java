@@ -88,7 +88,7 @@ public final class TaskIssueController implements IssueController {
         }
         String now = Instant.now().truncatedTo(ChronoUnit.MINUTES).toString();
         String statusVal = form.status();
-        if (provider.isNew(issue)) {
+        if (provider != null && provider.isNew(issue)) {
             String completedAt = TaskRecord.nextCompletedAt(false, "", statusVal, now);
             TaskRecord saved = new TaskRecord(
                 cur.id(), statusVal, form.priority(), form.summary(),
