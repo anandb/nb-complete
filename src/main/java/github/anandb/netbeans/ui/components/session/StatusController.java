@@ -11,6 +11,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import github.anandb.netbeans.ui.common.CircularSpinner;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
@@ -50,6 +51,15 @@ public class StatusController {
     private final JButton stopBtn;
     private final PlaceholderTextArea inputArea;
     private final JButton toggleOptionsBtn;
+
+    /** Circular spinner shown on the send-button card while the harness starts. */
+    private final CircularSpinner startupSpinner;
+
+    /** True from process spawn until the initialize handshake completes. */
+    private volatile boolean startupInProgress = false;
+
+    /** Last processing state passed to {@link #updateButtonState(boolean)}. */
+    private volatile boolean processing = false;
 
     /** Persistent context-window fill meter; separate component from the
      *  ephemeral status label so status updates and the thinking animation
@@ -102,12 +112,24 @@ public class StatusController {
             PlaceholderTextArea inputArea,
             JButton toggleOptionsBtn,
             ContextUsageMeter usageMeter) {
+        this(statusLabel, sendBtn, stopBtn, inputArea, toggleOptionsBtn, usageMeter, null);
+    }
+
+    public StatusController(
+            JLabel statusLabel,
+            JButton sendBtn,
+            JButton stopBtn,
+            PlaceholderTextArea inputArea,
+            JButton toggleOptionsBtn,
+            ContextUsageMeter usageMeter,
+            CircularSpinner startupSpinner) {
         this.statusLabel = statusLabel;
         this.sendBtn = sendBtn;
         this.stopBtn = stopBtn;
         this.inputArea = inputArea;
         this.toggleOptionsBtn = toggleOptionsBtn;
         this.usageMeter = usageMeter;
+        this.startupSpinner = startupSpinner;
 
         this.thinkingTimer = new Timer(500, e -> animateThinkingTick());
         this.statusResetTimer = new Timer(STATUS_RESET_MS, e -> {
@@ -452,11 +474,9 @@ public class StatusController {
 
     /** MUST be called on EDT. */
     public void updateButtonState(boolean isProcessing) {
-        sendBtn.setEnabled(sessionActive && !composerLocked);
-        stopBtn.setEnabled(isProcessing && sessionActive);
-        if (sendBtn.getParent() != null && sendBtn.getParent().getLayout() instanceof CardLayout cl) {
-            cl.show(sendBtn.getParent(), isProcessing ? "STOP" : "SEND");
-        }
+        processing = isProcessing;
+        applyButtonEnablement();
+        showButtonCard(isProcessing);
         if (isProcessing) {
             thinkingTimer.start();
         } else {
@@ -465,6 +485,54 @@ public class StatusController {
         Consumer<Boolean> pl = processingListener;
         if (pl != null) {
             pl.accept(isProcessing);
+        }
+    }
+
+    /**
+     * Shows a startup indicator on the composer while the harness process is
+     * spawning and waiting for its initialize handshake. The composer is locked
+     * and the Go button is replaced by a circular spinner so the wait is visible
+     * even before a session exists.
+     */
+    public void setStartupInProgress(boolean starting) {
+        Runnable apply = () -> {
+            if (startupInProgress == starting) {
+                return;
+            }
+            startupInProgress = starting;
+            if (startupSpinner != null) {
+                startupSpinner.setSpinning(starting);
+            }
+            if (starting) {
+                setStatus("STATUS_StartingAgent");
+            } else if (statusRaw != null && statusRaw.equals(UIUtils.msg("STATUS_StartingAgent"))) {
+                setStatus("STATUS_Ready");
+            }
+            applyButtonEnablement();
+            showButtonCard(processing);
+            applyInputState();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            apply.run();
+        } else {
+            SwingUtilities.invokeLater(apply);
+        }
+    }
+
+    /** Updates Go/Stop enablement from session, config-gate and startup state. MUST run on EDT. */
+    private void applyButtonEnablement() {
+        sendBtn.setEnabled(sessionActive && !composerLocked && !startupInProgress);
+        stopBtn.setEnabled(processing && sessionActive && !startupInProgress);
+    }
+
+    /** Shows the right card of the send/stop/startup button stack. MUST run on EDT. */
+    private void showButtonCard(boolean isProcessing) {
+        if (sendBtn.getParent() != null && sendBtn.getParent().getLayout() instanceof CardLayout cl) {
+            if (startupInProgress) {
+                cl.show(sendBtn.getParent(), "STARTING");
+            } else {
+                cl.show(sendBtn.getParent(), isProcessing ? "STOP" : "SEND");
+            }
         }
     }
 
@@ -479,10 +547,10 @@ public class StatusController {
 
     /** Applies the base availability and the config gate; MUST run on the EDT. */
     private void applyInputState() {
-        boolean effective = inputEnabled && !composerLocked;
+        boolean effective = inputEnabled && !composerLocked && !startupInProgress;
         toggleOptionsBtn.setVisible(inputEnabled);
         inputArea.setEnabled(effective);
-        sendBtn.setEnabled(sessionActive && !composerLocked);
+        applyButtonEnablement();
         for (Consumer<Boolean> listener : inputEnabledListeners) {
             listener.accept(effective);
         }

@@ -8,6 +8,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -29,6 +31,7 @@ final class PermissionResultView {
     /** Client-property keys stored on permission result labels. */
     private static final String PERM_ALLOWED_KEY = "permission.allowed";
     private static final String PERM_COUNT_KEY = "permission.count";
+    private static final String PERM_TEXT_KEY = "permission.text";
 
     private final JPanel messagesContainer;
     private final Runnable scrollToBottom;
@@ -63,15 +66,17 @@ final class PermissionResultView {
 
             // Merge consecutive same-allowed results into a single bubble.
             // Resolved by scanning the container (not by a cached label
-            // reference): intermediate messages that are later hidden,
-            // blank-swept or combined no longer break the grouping. A visible
-            // user/assistant bubble between two results still prevents merge;
-            // tool/thought activity does not.
+            // reference): intermediate messages that are later hidden or
+            // blank-swept no longer break the grouping. Any visible message
+            // bubble between two results still prevents the merge.
             JLabel lastLabel = findLastPermissionLabel();
             Boolean lastAllowed = lastLabel == null ? null : (Boolean) lastLabel.getClientProperty(PERM_ALLOWED_KEY);
-            boolean sameAllowed = lastAllowed != null && lastAllowed == allowed;
-            if (lastLabel != null && sameAllowed) {
-                int count = (Integer) lastLabel.getClientProperty(PERM_COUNT_KEY) + 1;
+            String lastText = lastLabel == null ? null : baseText(lastLabel);
+            boolean sameResult = lastAllowed != null
+                    && lastAllowed == allowed
+                    && displayStatusText.equals(lastText);
+            if (lastLabel != null && sameResult) {
+                int count = count(lastLabel) + 1;
                 lastLabel.putClientProperty(PERM_COUNT_KEY, count);
                 lastLabel.setText(displayStatusText + " \u00D7" + count);
                 lastLabel.getParent().revalidate();
@@ -83,6 +88,62 @@ final class PermissionResultView {
             messagesContainer.revalidate();
             scrollToBottom.run();
         });
+    }
+
+    /**
+     * Folds separate permission-result rows that are now adjacent into one row with a count.
+     * Any visible component between two rows breaks the run. Idempotent, and safe to call
+     * after tool activity is combined.
+     */
+    void mergeAdjacent() {
+        Component[] comps = messagesContainer.getComponents();
+        List<Component> toRemove = new ArrayList<>();
+        JLabel later = null;
+        for (int i = comps.length - 1; i >= 0; i--) {
+            Component c = comps[i];
+            if (c instanceof Box.Filler || !c.isVisible()) {
+                continue;
+            }
+            JLabel lbl = permissionLabel(c);
+            if (lbl != null) {
+                if (later != null && sameResult(later, lbl)) {
+                    int total = count(later) + count(lbl);
+                    later.putClientProperty(PERM_COUNT_KEY, total);
+                    later.setText(baseText(later) + " \u00D7" + total);
+                    toRemove.add(c);
+                    if (i + 1 < comps.length && comps[i + 1] instanceof Box.Filler) {
+                        toRemove.add(comps[i + 1]);
+                    }
+                } else {
+                    later = lbl;
+                }
+                continue;
+            }
+            later = null;
+        }
+        if (!toRemove.isEmpty()) {
+            for (Component c : toRemove) {
+                messagesContainer.remove(c);
+            }
+            messagesContainer.revalidate();
+        }
+    }
+
+    private static boolean sameResult(JLabel a, JLabel b) {
+        Object aAllowed = a.getClientProperty(PERM_ALLOWED_KEY);
+        Object bAllowed = b.getClientProperty(PERM_ALLOWED_KEY);
+        return aAllowed != null && aAllowed.equals(bAllowed)
+                && baseText(a).equals(baseText(b));
+    }
+
+    private static int count(JLabel lbl) {
+        Object value = lbl.getClientProperty(PERM_COUNT_KEY);
+        return value instanceof Integer n ? n : 1;
+    }
+
+    private static String baseText(JLabel lbl) {
+        Object value = lbl.getClientProperty(PERM_TEXT_KEY);
+        return value instanceof String s ? s : (lbl.getText() != null ? lbl.getText() : "");
     }
 
     /** Appends a permission-result bubble synchronously on the EDT without revalidating or scrolling. */
@@ -103,6 +164,7 @@ final class PermissionResultView {
 
         lbl.putClientProperty(PERM_ALLOWED_KEY, allowed);
         lbl.putClientProperty(PERM_COUNT_KEY, Math.max(1, count));
+        lbl.putClientProperty(PERM_TEXT_KEY, displayStatusText);
 
         RoundedPanel rp = new RoundedPanel(12);
         rp.setLayout(new BorderLayout());

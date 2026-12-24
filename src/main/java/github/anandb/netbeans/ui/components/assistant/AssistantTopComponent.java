@@ -232,7 +232,8 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         mainArea.setComponentZOrder(restoreHeaderBtn, 0);
         add(mainArea, BorderLayout.CENTER);
 
-        statusController = new StatusController(statusLabel, sendBtn, stopBtn, inputArea, toggleOptionsBtn, layoutBuilder.getContextUsageMeter());
+        statusController = new StatusController(statusLabel, sendBtn, stopBtn, inputArea, toggleOptionsBtn,
+                layoutBuilder.getContextUsageMeter(), layoutBuilder.getStartupSpinner());
         statusController.setProcessingListener(
                 p -> {
                     this.processing = p;
@@ -408,7 +409,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         inputHandler = new InputHandler(inputArea, autocompleteManager, messageSender, messageHistory);
 
         permissionPanel = layoutBuilder.getPermissionPanel();
-        permissionNotifier = new PermissionNotifier(this::isHiddenOrMinimized, this::revealAssistant);
+        permissionNotifier = new PermissionNotifier(this::isSidebarCollapsed, this::revealAssistant);
         permissionDialogManager = new PermissionDialogManager(chatPanel, permissionPanel,
                 this::activateAssistant, permissionNotifier);
         permissionPanel.setOnResult(permissionDialogManager::addResultToChat);
@@ -688,23 +689,13 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         toFront();
     }
 
-    /** True when the sidebar is closed, minimized, or hidden, or when its window or the IDE
-     *  main window is minimized. */
-    private boolean isHiddenOrMinimized() {
+    /** True when the assistant sidebar is collapsed: closed, not showing, or minimized. */
+    private boolean isSidebarCollapsed() {
         if (!isOpened() || !isShowing()) {
             return true;
         }
         WindowManager wm = WindowManager.getDefault();
-        if (wm != null && wm.isTopComponentMinimized(this)) {
-            return true;
-        }
-        return isFrameIconified(SwingUtilities.getWindowAncestor(this))
-                || isFrameIconified(wm != null ? wm.getMainWindow() : null);
-    }
-
-    private static boolean isFrameIconified(Window window) {
-        return window instanceof Frame frame
-                && (frame.getExtendedState() & Frame.ICONIFIED) != 0;
+        return wm != null && wm.isTopComponentMinimized(this);
     }
 
     /** Opens, un-minimizes, and focuses this sidebar, resurfacing any pending prompt. */

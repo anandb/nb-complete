@@ -12,6 +12,7 @@ import java.beans.PropertyChangeListener;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -506,6 +507,7 @@ public class ComponentLifecycleHandler {
         // until the whole IDE is restarted.
         topComponent.dismissPendingPermissionUi();
 
+        statusController.setStartupInProgress(true);
         processService.get().restartServer();
         // Arm the manual-reconnect prompt only after the restart has begun,
         // so it cannot fire while any prompt is still open.
@@ -514,6 +516,7 @@ public class ComponentLifecycleHandler {
         processService.get().whenReady().thenAccept(v -> {
             SwingUtilities.invokeLater(() -> {
                 safetyTimeout.stop();
+                statusController.setStartupInProgress(false);
                 // After server ready, wait 5 more seconds before re-enabling
                 Timer cooldown = new Timer(5_000, e -> restartServerBtn.setEnabled(true));
                 cooldown.setRepeats(false);
@@ -530,6 +533,7 @@ public class ComponentLifecycleHandler {
         }).exceptionally(ex -> {
             SwingUtilities.invokeLater(() -> {
                 safetyTimeout.stop();
+                statusController.setStartupInProgress(false);
                 restartServerBtn.setEnabled(true);
                 Throwable cause = ex;
                 while (cause.getCause() != null) {
@@ -553,17 +557,25 @@ public class ComponentLifecycleHandler {
 
     /** The startup path after the binary check passes: start the server. */
     private void beginStartupAfterBinaryCheck() {
+        // Show the startup indicator while the harness process spawns and waits
+        // for its initialize handshake (the configured warmup delay).
+        CompletableFuture<Void> ready = processService.get().whenReady();
+        if (ready != null && !ready.isDone()) {
+            statusController.setStartupInProgress(true);
+        }
         LIFECYCLE_RP.post(() -> processService.get().ensureStarted());
-        processService.get().whenReady().exceptionally(ex -> {
-            Throwable cause = ex;
-            while (cause.getCause() != null) {
-                cause = cause.getCause();
+        processService.get().whenReady().whenComplete((v, ex) -> {
+            SwingUtilities.invokeLater(() -> statusController.setStartupInProgress(false));
+            if (ex != null) {
+                Throwable cause = ex;
+                while (cause.getCause() != null) {
+                    cause = cause.getCause();
+                }
+                if (cause instanceof IllegalStateException && ExceptionUtils.getMessage(cause) != null
+                        && ExceptionUtils.getMessage(cause).contains("not found")) {
+                    topComponent.harnessChooser().setBinaryNotFoundState(true);
+                }
             }
-            if (cause instanceof IllegalStateException && ExceptionUtils.getMessage(cause) != null
-                    && ExceptionUtils.getMessage(cause).contains("not found")) {
-                topComponent.harnessChooser().setBinaryNotFoundState(true);
-            }
-            return null;
         });
     }
 
