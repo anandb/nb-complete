@@ -20,6 +20,12 @@
                 <attr name="delegate" newvalue="github.anandb.netbeans.ui.components.editor.SearchWebAction"/>
                 <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_SearchWebAction"/>
             </file>
+            <file name="github-anandb-netbeans-ui-OpenScratchpadAction.instance">
+                <attr name="instanceCreate" newvalue="github.anandb.netbeans.ui.components.editor.OpenScratchpadAction"/>
+                <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_OpenScratchpadAction"/>
+                <attr name="shortDescription" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_OpenScratchpadAction_Tip"/>
+                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/scratchpad.svg"/>
+            </file>
         </folder>
         <folder name="Assistant">
             <file name="github-anandb-netbeans-ui-ToggleAssistantFocusAction.instance">
@@ -105,6 +111,10 @@
             <file name="github-anandb-netbeans-ui-mdproject-UseAsMarkdownProjectAction.shadow">
                 <attr name="originalFile" stringvalue="Actions/Project/github-anandb-netbeans-ui-mdproject-UseAsMarkdownProjectAction.instance"/>
                 <attr name="position" intvalue="300"/>
+            </file>
+            <file name="github-anandb-netbeans-ui-OpenScratchpadAction.shadow">
+                <attr name="originalFile" stringvalue="Actions/Tools/github-anandb-netbeans-ui-OpenScratchpadAction.instance"/>
+                <attr name="position" intvalue="350"/>
             </file>
         </folder>
     </folder>

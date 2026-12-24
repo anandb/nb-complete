@@ -29,6 +29,9 @@ public final class AssistantMessageSaver {
     private AssistantMessageSaver() {
     }
 
+    /** File name used by the toolbar Scratchpad action inside the save directory. */
+    public static final String SCRATCHPAD_NAME = "scratchpad.txt";
+
     /** Maximum tooltip path length; longer directories are shortened in the middle. */
     static final int TOOLTIP_PATH_CHARS = 60;
 
@@ -37,8 +40,20 @@ public final class AssistantMessageSaver {
      * line, the (home- and middle-abbreviated) directory on the second.
      */
     public static String saveTooltip(String directory) {
+        return directoryTooltip("Save content to", directory);
+    }
+
+    /**
+     * Two-line HTML tooltip for the Scratchpad toolbar button: the action on the
+     * first line, the (home- and middle-abbreviated) save directory on the second.
+     */
+    public static String scratchpadTooltip(String directory) {
+        return directoryTooltip("Open " + SCRATCHPAD_NAME, directory);
+    }
+
+    private static String directoryTooltip(String heading, String directory) {
         String dir = directory == null ? "" : directory;
-        return "<html>Save content to<br>"
+        return "<html>" + XmlUtils.escapeHtml(heading) + "<br>"
                 + XmlUtils.escapeHtml(StringUtils.abbreviateMiddle(shortenHome(dir), "...", TOOLTIP_PATH_CHARS))
                 + "</html>";
     }
@@ -98,6 +113,36 @@ public final class AssistantMessageSaver {
             throw ex;
         }
         return file;
+    }
+
+    /**
+     * Ensures {@link #SCRATCHPAD_NAME} exists under {@code directory}, creating the
+     * directory and an empty file when missing while leaving existing content intact.
+     *
+     * @param directory target save folder
+     * @return path to {@code scratchpad.txt}
+     * @throws IOException when the directory or file cannot be created, or a directory
+     *                     already occupies the scratchpad path
+     */
+    public static Path ensureScratchpad(Path directory) throws IOException {
+        if (directory == null) {
+            throw new IOException("No save directory configured");
+        }
+        Files.createDirectories(directory);
+        Path scratchpad = directory.resolve(SCRATCHPAD_NAME);
+        if (Files.isDirectory(scratchpad)) {
+            throw new IOException(SCRATCHPAD_NAME + " is a directory");
+        }
+        if (!Files.exists(scratchpad)) {
+            try {
+                Files.createFile(scratchpad);
+            } catch (FileAlreadyExistsException ex) {
+                if (Files.isDirectory(scratchpad)) {
+                    throw new IOException(SCRATCHPAD_NAME + " is a directory", ex);
+                }
+            }
+        }
+        return scratchpad;
     }
 
     /**
