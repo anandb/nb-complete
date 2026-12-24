@@ -84,6 +84,7 @@ import github.anandb.netbeans.ui.rendering.RaisedIcon;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.components.options.KeyboardShortcutsDialog;
 import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
+import github.anandb.netbeans.ui.common.CircularSpinner;
 import github.anandb.netbeans.ui.common.PulsingToggleButton;
 import github.anandb.netbeans.ui.common.UIUtils;
 
@@ -121,6 +122,7 @@ public final class ChatLayoutBuilder {
     private boolean headerCollapsed;
     private JButton sendBtn;
     private JButton stopBtn;
+    private CircularSpinner startupSpinner;
     private JButton restartServerBtn;
     private JButton refreshBtn;
     private JButton exportBtn;
@@ -591,8 +593,16 @@ public final class ChatLayoutBuilder {
         stopBtn.setMnemonic(KeyEvent.VK_S);
         stopBtn.setDisplayedMnemonicIndex(0);
 
+        CircularSpinner spinner = new CircularSpinner(26);
+        JPanel startupCard = new JPanel(new GridBagLayout());
+        startupCard.setOpaque(false);
+        startupCard.add(spinner);
+        startupCard.setPreferredSize(stopBtn.getPreferredSize());
+        startupSpinner = spinner;
+
         btnCard.add(sendBtn, "SEND");
         btnCard.add(stopBtn, "STOP");
+        btnCard.add(startupCard, "STARTING");
 
         String version = AgentUtils.getVersion();
         String releasesUrl = "https://github.com/anandb/nb-complete/releases/tag/v" + version;
@@ -867,6 +877,8 @@ public final class ChatLayoutBuilder {
     PermissionRequestPanel getConfigConfirmPanel() { return configConfirmPanel; }
 
     JButton getSendBtn() { return sendBtn; }
+
+    CircularSpinner getStartupSpinner() { return startupSpinner; }
 
     /**
      * Shows the resolved harness's icon on the Go button with a small

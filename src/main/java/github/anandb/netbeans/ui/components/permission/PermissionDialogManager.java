@@ -172,13 +172,10 @@ public final class PermissionDialogManager {
 
         JsonNode toolCall = null;
         String prompt = UIUtils.msg("MSG_PermissionRequested");
-        String notificationDetail = prompt;
         if (params.has("message")) {
             prompt = params.get("message").asText();
-            notificationDetail = prompt;
         } else if (params.has("content")) {
             prompt = params.get("content").asText();
-            notificationDetail = prompt;
         } else if (params.has("toolCall") || params.has("tool_call")) {
             toolCall = params.has("toolCall") ? params.get("toolCall") : params.get("tool_call");
             String title = resolveToolTitle(toolCall);
@@ -202,7 +199,6 @@ public final class PermissionDialogManager {
                 context = null;
             }
 
-            notificationDetail = UIUtils.msg("MSG_PermissionNotificationTool", title);
             if (context != null) {
                 prompt = UIUtils.msg("MSG_PermissionToolWithContext",
                         title, "", UIUtils.msg("LBL_ContextLabel"));
@@ -217,11 +213,9 @@ public final class PermissionDialogManager {
                     ? "[" + subAgentTitle + "] "
                     : "[Sub-Agent] ";
             prompt = prefix + prompt;
-            notificationDetail = prefix + notificationDetail;
         }
 
         final String finalPrompt = prompt;
-        final String finalNotificationDetail = notificationDetail;
         final JsonNode finalToolCall = toolCall;
 
         Runnable showTask = () -> {
@@ -242,7 +236,7 @@ public final class PermissionDialogManager {
                     });
                 });
 
-                if (!response.isDone() && !notifier.notifyPermission(finalNotificationDetail)
+                if (!response.isDone() && !notifier.notifyPermission()
                         && activateCallback != null) {
                     activateCallback.run();
                 }
@@ -313,7 +307,7 @@ public final class PermissionDialogManager {
                     processNextRequest();
                 }));
                 if (!response.isDone()
-                        && !notifier.notifyElicitation(resolveElicitationSummary(request))
+                        && !notifier.notifyElicitation()
                         && activateCallback != null) {
                     activateCallback.run();
                 }
@@ -469,18 +463,6 @@ public final class PermissionDialogManager {
      *  displayed option name, which is prose the harness chooses and may be translated. */
     public void addResultToChat(String statusText, boolean allowed, String optionId) {
         chatPanel.addPermissionResult(statusText, allowed, optionId);
-    }
-
-    /** Picks a short summary for elicitation notifications: message, then schema title. */
-    private static String resolveElicitationSummary(ElicitationRequest request) {
-        if (request.message() != null && !request.message().isBlank()) {
-            return request.message();
-        }
-        if (request.schema() != null && request.schema().title() != null
-                && !request.schema().title().isBlank()) {
-            return request.schema().title();
-        }
-        return UIUtils.msg("MSG_ElicitationRequested");
     }
 
     /** Rejects all pending requests in the queue and the currently active one. */

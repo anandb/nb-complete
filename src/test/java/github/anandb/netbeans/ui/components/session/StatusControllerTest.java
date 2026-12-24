@@ -1,10 +1,14 @@
 package github.anandb.netbeans.ui.components.session;
 
 
+import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.FontMetrics;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -13,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import github.anandb.netbeans.ui.common.CircularSpinner;
+import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.composer.PlaceholderTextArea;
 import github.anandb.netbeans.ui.components.stats.ContextUsageMeter;
 
@@ -323,6 +329,50 @@ class StatusControllerTest {
             assertTrue(send.isEnabled(), "Continue re-enables Go");
             assertTrue(input.isEnabled(), "Continue re-enables the composer");
         });
+    }
+
+    @Test
+    void startupShowsSpinnerCardAndLocksTheComposer() throws Exception {
+        JLabel label = label();
+        JButton send = new JButton();
+        JButton stop = new JButton();
+        JButton starting = new JButton();
+        PlaceholderTextArea input = new PlaceholderTextArea("");
+        CircularSpinner spinner = new CircularSpinner(26);
+        JPanel card = new JPanel(new CardLayout());
+        card.add(send, "SEND");
+        card.add(stop, "STOP");
+        card.add(starting, "STARTING");
+        StatusController c = new StatusController(
+                label, send, stop, input, new JButton(), meter(), spinner);
+
+        SwingUtilities.invokeAndWait(() -> {
+            c.setSessionActive(true);
+            c.updateButtonState(false);
+            c.setStartupInProgress(true);
+            assertTrue(spinner.isSpinning(), "the spinner must animate during startup");
+            assertFalse(send.isEnabled(), "Go must be disabled while the agent starts");
+            assertFalse(input.isEnabled(), "the composer must be locked while the agent starts");
+            assertEquals(starting, visibleComponent(card), "the STARTING card must be shown");
+            assertTrue(label.getText().startsWith(UIUtils.msg("STATUS_StartingAgent")));
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            c.setStartupInProgress(false);
+            assertFalse(spinner.isSpinning(), "the spinner stops when the agent is ready");
+            assertTrue(send.isEnabled(), "Go is restored");
+            assertTrue(input.isEnabled(), "the composer is restored");
+            assertEquals(send, visibleComponent(card), "the SEND card returns");
+        });
+    }
+
+    private static Component visibleComponent(Container parent) {
+        for (Component child : parent.getComponents()) {
+            if (child.isVisible()) {
+                return child;
+            }
+        }
+        return null;
     }
 
     @Test

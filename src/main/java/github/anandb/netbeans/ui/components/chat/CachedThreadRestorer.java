@@ -208,6 +208,7 @@ final class CachedThreadRestorer {
 
     private void finishCachedRestore(String sessionId) {
         cachedRestoreInFlight = false;
+        permissionView.mergeAdjacent();
         host.finishRestoredView(sessionId);
     }
 

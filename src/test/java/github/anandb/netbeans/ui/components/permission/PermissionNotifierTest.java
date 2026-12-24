@@ -70,46 +70,38 @@ class PermissionNotifierTest {
         FakeSink sink = new FakeSink();
         PermissionNotifier notifier = new PermissionNotifier(() -> false, () -> { }, sink);
 
-        assertFalse(notifier.notifyPermission("Write Foo.java"));
-        assertFalse(notifier.notifyElicitation("Enter API token"));
+        assertFalse(notifier.notifyPermission());
+        assertFalse(notifier.notifyElicitation());
         assertTrue(sink.shown.isEmpty());
     }
 
     @Test
-    void notifiesSanitizesClearsPreviousAndRevealsOnClick() throws Exception {
+    void notifiesWithGenericTextClearsPreviousAndRevealsOnClick() throws Exception {
         FakeSink sink = new FakeSink();
         AtomicInteger reveals = new AtomicInteger();
         PermissionNotifier notifier = new PermissionNotifier(
                 () -> true, reveals::incrementAndGet, sink);
 
         SwingUtilities.invokeAndWait(() -> {
-            assertTrue(notifier.notifyPermission("Allow <b>Write</b>\n\tFoo.java"));
-            assertTrue(notifier.notifyElicitation("   "));
+            assertTrue(notifier.notifyPermission());
+            assertTrue(notifier.notifyElicitation());
         });
 
         assertEquals(2, sink.shown.size());
         RecordedNotification first = sink.shown.get(0);
         assertEquals("BeanBot: Permission required", first.title());
-        assertEquals("Allow Write Foo.java", first.details());
+        assertEquals("Waiting for permission", first.details());
         assertTrue(first.cleared().get(), "second notification must clear the first");
 
         RecordedNotification second = sink.shown.get(1);
         assertEquals("BeanBot: Input required", second.title());
-        assertEquals("The agent needs your input", second.details());
+        assertEquals("Waiting for input", second.details());
         assertFalse(second.cleared().get());
 
         SwingUtilities.invokeAndWait(() ->
                 second.onClick().actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "click")));
         assertTrue(second.cleared().get());
         assertEquals(1, reveals.get());
-    }
-
-    @Test
-    void truncatesLongDetails() {
-        String longText = "a".repeat(200);
-        String sanitized = PermissionNotifier.sanitize(longText, "fallback");
-        assertEquals(160, sanitized.length());
-        assertTrue(sanitized.endsWith("…"));
     }
 
     @Test
@@ -127,7 +119,7 @@ class PermissionNotifierTest {
 
         assertEquals(1, sink.shown.size());
         assertEquals("BeanBot: Permission required", sink.shown.get(0).title());
-        assertEquals("The agent wants to use 'Write App.java'", sink.shown.get(0).details());
+        assertEquals("Waiting for permission", sink.shown.get(0).details());
         assertEquals(0, activations.get(), "should not steal focus when notifying");
         assertFalse(sink.shown.get(0).cleared().get());
 
@@ -170,7 +162,7 @@ class PermissionNotifierTest {
 
         assertEquals(1, sink.shown.size());
         assertEquals("BeanBot: Input required", sink.shown.get(0).title());
-        assertEquals("Confirm deployment target", sink.shown.get(0).details());
+        assertEquals("Waiting for input", sink.shown.get(0).details());
         assertEquals(0, activations.get());
         assertNotNull(sink.shown.get(0).onClick());
 

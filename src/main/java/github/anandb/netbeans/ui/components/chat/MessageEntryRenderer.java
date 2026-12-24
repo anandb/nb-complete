@@ -332,6 +332,7 @@ final class MessageEntryRenderer {
         if (type.isUser() || type.isAssistant()) {
             ToolThoughtCombiner.combine(messagesContainer, !host.isBatchMode() && host.isAllBlocksExpanded(),
                     scrollController);
+            permissionView.mergeAdjacent();
         }
 
         String sid = host.ensureCurrentSessionId();
