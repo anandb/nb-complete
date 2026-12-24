@@ -45,6 +45,17 @@ public final class AssistantTarget {
     }
 
     /**
+     * Opens the main sidebar and attaches an open-project file as a project
+     * reference in the composer attachments.
+     */
+    public static void showProjectFile(FileObject fo) {
+        AssistantTopComponent tc = openMainSidebar();
+        if (tc != null) {
+            tc.attachProjectFile(fo);
+        }
+    }
+
+    /**
      * Opens the main sidebar and attaches a project-external file as an
      * embedded attachment (falls back to the path text when the caps reject it).
      */

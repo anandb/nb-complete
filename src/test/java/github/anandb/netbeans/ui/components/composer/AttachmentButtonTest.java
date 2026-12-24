@@ -151,6 +151,8 @@ class AttachmentButtonTest {
                 "huge.log", "text/plain", new byte[0],
                 AttachmentManager.MAX_ATTACHMENT_SIZE + 1, "file:///huge.log", true);
         assertTrue(button.attachFile(ref));
+        // Re-attaching the same reference URI succeeds without adding a duplicate.
+        assertTrue(button.attachFile(ref));
         assertEquals(1, manager.size());
         assertEquals(List.of("filesAttached:1"), callback.events);
     }

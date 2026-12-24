@@ -1,20 +1,23 @@
 package github.anandb.netbeans.ui.components.editor;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import java.awt.event.ActionEvent;
+import java.util.List;
 
 import javax.swing.Action;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.netbeans.api.project.FileOwnerQuery;
+import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
 import org.openide.loaders.DataObject;
 import org.openide.util.Lookup;
@@ -33,7 +36,7 @@ class SendToAssistantFileActionTest {
     }
 
     @Test
-    void fileActionEnablesOnlyForSingleNonFolderFile() {
+    void fileActionEnablesForOneOrMoreNonFolderFilesAndRejectsFolders() {
         FileObject file = mockFile("ChatThreadPanel.java", false);
         FileObject other = mockFile("Other.java", false);
         FileObject folder = mockFile("editor", true);
@@ -42,20 +45,47 @@ class SendToAssistantFileActionTest {
 
         SendToAssistantFileAction root = new SendToAssistantFileAction();
 
-        assertSame(file, SendToAssistantFileAction.singleNonFolderFile(Lookups.singleton(file)));
-        assertSame(file, SendToAssistantFileAction.singleNonFolderFile(Lookups.singleton(dobj)));
-        assertNull(SendToAssistantFileAction.singleNonFolderFile(null));
-        assertNull(SendToAssistantFileAction.singleNonFolderFile(Lookup.EMPTY));
-        assertNull(SendToAssistantFileAction.singleNonFolderFile(Lookups.singleton(folder)));
-        assertNull(SendToAssistantFileAction.singleNonFolderFile(Lookups.fixed(file, other)));
+        assertEquals(List.of(file),
+                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(file)));
+        assertEquals(List.of(file),
+                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(dobj)));
+        assertEquals(List.of(file, other),
+                SendToAssistantFileAction.selectedNonFolderFiles(Lookups.fixed(file, other)));
+        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(null).isEmpty());
+        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookup.EMPTY).isEmpty());
+        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookups.singleton(folder)).isEmpty());
+        assertTrue(SendToAssistantFileAction.selectedNonFolderFiles(Lookups.fixed(file, folder)).isEmpty());
 
         Action fileAction = root.createContextAwareInstance(Lookups.singleton(file));
-        Action folderAction = root.createContextAwareInstance(Lookups.singleton(folder));
         Action multiAction = root.createContextAwareInstance(Lookups.fixed(file, other));
+        Action folderAction = root.createContextAwareInstance(Lookups.singleton(folder));
+        Action mixedAction = root.createContextAwareInstance(Lookups.fixed(file, folder));
 
         assertTrue(fileAction.isEnabled());
+        assertTrue(multiAction.isEnabled());
         assertFalse(folderAction.isEnabled());
-        assertFalse(multiAction.isEnabled());
+        assertFalse(mixedAction.isEnabled());
+    }
+
+    @Test
+    void dispatchFilesAttachesProjectFilesAsReferencesAndExternalFilesAsEmbedded() throws Exception {
+        FileObject projectFile = mockFile("ChatThreadPanel.java", false);
+        FileObject externalFile = mockFile("notes.txt", false);
+        Project owner = mock(Project.class);
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<FileOwnerQuery> foq = mockStatic(FileOwnerQuery.class);
+                    MockedStatic<AssistantTarget> target = mockStatic(AssistantTarget.class)) {
+                foq.when(() -> FileOwnerQuery.getOwner(projectFile)).thenReturn(owner);
+                foq.when(() -> FileOwnerQuery.getOwner(externalFile)).thenReturn(null);
+
+                SendToAssistantFileAction.dispatchFiles(List.of(projectFile, externalFile));
+
+                target.verify(() -> AssistantTarget.showProjectFile(projectFile));
+                target.verify(() -> AssistantTarget.showExternalFile(externalFile));
+                target.verify(() -> AssistantTarget.showWithText(org.mockito.ArgumentMatchers.anyString()), never());
+            }
+        });
     }
 
     @Test
