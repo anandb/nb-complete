@@ -494,13 +494,8 @@ class ServerProcessLifecycle {
                 }
             });
 
-            // Register handlers for both camelCase (legacy) and snake_case (spec) names.
-            client.onRequest("fs/readTextFile", onReadTextFile);
-            client.onRequest("fs/read_text_file", onReadTextFile);
-            client.onRequest("fs/writeTextFile", onWriteTextFile);
-            client.onRequest("fs/write_text_file", onWriteTextFile);
-            client.onRequest("session/request_permission", onRequestPermission);
-            client.onRequest("elicitation/create", onCreateElicitation);
+            registerClientRequestHandlers(client, protocolVersion, onReadTextFile, onWriteTextFile,
+                    onRequestPermission, onCreateElicitation);
 
             // Listen for session updates
             client.onNotification("session/update", params -> {
@@ -578,6 +573,21 @@ class ServerProcessLifecycle {
                 client.close();
             }
         }
+    }
+
+    static void registerClientRequestHandlers(AcpProtocolClient client, AcpProtocolVersion version,
+                                              RequestHandler onReadTextFile, RequestHandler onWriteTextFile,
+                                              RequestHandler onRequestPermission,
+                                              RequestHandler onCreateElicitation) {
+        if (!version.isV2()) {
+            // ACP v1 filesystem request names; these client execution APIs were removed in v2.
+            client.onRequest("fs/readTextFile", onReadTextFile);
+            client.onRequest("fs/read_text_file", onReadTextFile);
+            client.onRequest("fs/writeTextFile", onWriteTextFile);
+            client.onRequest("fs/write_text_file", onWriteTextFile);
+        }
+        client.onRequest("session/request_permission", onRequestPermission);
+        client.onRequest("elicitation/create", onCreateElicitation);
     }
 
     /**

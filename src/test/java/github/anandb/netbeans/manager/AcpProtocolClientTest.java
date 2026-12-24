@@ -92,6 +92,39 @@ class AcpProtocolClientTest {
     }
 
     @Test
+    void rejectsBatchRequestsWithoutDispatchingItems() throws Exception {
+        AtomicInteger handlerCalls = new AtomicInteger();
+        client.onRequest("test", params -> {
+            handlerCalls.incrementAndGet();
+            return CompletableFuture.completedFuture(toJsonNode(obj("status", "ok")));
+        });
+
+        server.sendToClient("[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"test\"},"
+                + "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"test\"}]\n");
+
+        JsonNode response = server.readFromClient();
+        assertTrue(response.get("id").isNull());
+        assertEquals(-32600, response.path("error").path("code").asInt());
+        assertEquals(0, handlerCalls.get());
+    }
+
+    @Test
+    void rejectsNullIdRequestWithoutDispatchingIt() throws Exception {
+        AtomicInteger handlerCalls = new AtomicInteger();
+        client.onRequest("test", params -> {
+            handlerCalls.incrementAndGet();
+            return CompletableFuture.completedFuture(toJsonNode(obj("status", "ok")));
+        });
+
+        server.sendToClient("{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"test\"}\n");
+
+        JsonNode response = server.readFromClient();
+        assertTrue(response.get("id").isNull());
+        assertEquals(-32600, response.path("error").path("code").asInt());
+        assertEquals(0, handlerCalls.get());
+    }
+
+    @Test
     void testErrorResponse() throws Exception {
         CompletableFuture<JsonNode> future = client.sendRequest("failMethod", null);
 
