@@ -346,6 +346,24 @@
                     "env": []
                 }
             ]
+        },
+        {
+            "id": "obsidian",
+            "label": "Obsidian",
+            "description": "Reads, searches and edits notes in a local Obsidian vault. Needs the Obsidian MCP Server plugin in Obsidian. Replace Token with the plugin's token. <a href=\"https://github.com/Leonezz/obsidian-mcp-server\">Documentation</a>",
+            "servers": [
+                {
+                    "type": "http",
+                    "name": "obsidian",
+                    "url": "http://127.0.0.1:27123/mcp",
+                    "headers": [
+                        {
+                            "name": "Authorization",
+                            "value": "Bearer COPY_TOKEN_FROM_OBSIDIAN_MCP_SERVER_SETTINGS"
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }
