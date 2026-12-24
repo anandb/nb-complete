@@ -6,13 +6,17 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.StringReader;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -23,12 +27,15 @@ import javax.swing.event.HyperlinkEvent;
 import javax.swing.plaf.TextUI;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
+import javax.swing.text.StyledDocument;
 import javax.swing.text.View;
 
+import org.openide.cookies.EditorCookie;
 import org.openide.cookies.OpenCookie;
 import org.openide.cookies.LineCookie;
 import org.openide.loaders.DataObject;
 import org.openide.text.Line;
+import org.openide.text.NbDocument;
 import org.openide.util.RequestProcessor;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
@@ -47,6 +54,15 @@ public class FitEditorPane extends JTextPane {
     private static final Logger LOG = Logger.from(FitEditorPane.class);
     private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
     private static final RequestProcessor LINK_RP = new RequestProcessor("chat-file-link", 1, true);
+    private static final int MAX_LINE_SPEC_LENGTH = 64;
+
+    /** Matches fragment line specs: L413, L413-L497, L413-497, L413C5-L497C10, L413:5, 413, 413-497. */
+    private static final Pattern FRAGMENT_LINE_PATTERN = Pattern.compile(
+            "^([Ll])?(\\d+)(?:[Cc:](\\d+))?(?:-[Ll]?(\\d+)(?:[Cc:](\\d+))?)?$");
+
+    /** Matches trailing :line, :line:col, :line-endLine, :line-LendLine, or :line:col-endLine:endCol. */
+    private static final Pattern PATH_LINE_SUFFIX_PATTERN = Pattern.compile(
+            "^:(\\d+)(?::(\\d+))?(?:-[Ll]?(\\d+)(?::(\\d+))?)?$");
 
     private volatile int lastComputedHeight = 0;
     private volatile int lastComputedWidth = 0;
@@ -272,19 +288,35 @@ public class FitEditorPane extends JTextPane {
         return pane;
     }
 
-    private record LocalFileLink(File file, Integer line) {
+    record LocalFileLink(File file, Integer line, Integer column) {
     }
 
-    private record LinkPath(String path, Integer line) {
+    private record LinkPath(String path, Integer line, Integer column) {
     }
 
-    private static LocalFileLink localFileForLink(String description, URL url) {
+    private record LineTarget(int line, Integer column) {
+    }
+
+    static LocalFileLink localFileForLink(String description, URL url) {
         try {
             if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
-                return localFileFromUri(url.toURI());
+                try {
+                    return localFileFromUri(url.toURI());
+                } catch (URISyntaxException ex) {
+                    return localFileFromUrlFallback(url);
+                }
             }
-            if (description == null) {
+            if (description == null || description.isEmpty()) {
                 return null;
+            }
+            if (description.regionMatches(true, 0, "file:", 0, 5)) {
+                try {
+                    return localFileFromUri(URI.create(description));
+                } catch (IllegalArgumentException | URISyntaxException ex) {
+                    @SuppressWarnings("deprecation")
+                    URL fallbackUrl = new URL(description);
+                    return localFileFromUrlFallback(fallbackUrl);
+                }
             }
             if (description.startsWith("/")) {
                 try {
@@ -298,10 +330,6 @@ public class FitEditorPane extends JTextPane {
             if (path.isAbsolute()) {
                 return localFileFromPath(description, null);
             }
-            URI uri = URI.create(description);
-            if ("file".equalsIgnoreCase(uri.getScheme())) {
-                return localFileFromUri(uri);
-            }
             return null;
         } catch (Exception ex) {
             LOG.fine("Unable to resolve chat hyperlink: {0}", ExceptionUtils.getMessage(ex));
@@ -310,51 +338,189 @@ public class FitEditorPane extends JTextPane {
     }
 
     private static LocalFileLink localFileFromUri(URI uri) throws URISyntaxException {
-        LinkPath linkPath = stripLineSuffix(uri.getPath(), uri.getFragment());
-        URI fileUri = new URI(uri.getScheme(), uri.getAuthority(), linkPath.path(), uri.getQuery(), null);
-        return new LocalFileLink(new File(fileUri), linkPath.line());
+        String rawPath = uri.getPath();
+        if (rawPath == null || rawPath.isEmpty()) {
+            return null;
+        }
+        String authority = uri.getAuthority();
+        if ("localhost".equalsIgnoreCase(authority)) {
+            authority = null;
+        }
+        LinkPath linkPath = stripLineSuffix(rawPath, uri.getFragment());
+        if (linkPath.path() == null || linkPath.path().isEmpty()) {
+            return null;
+        }
+        if (authority != null && !authority.isEmpty()) {
+            return new LocalFileLink(new File("//" + authority + linkPath.path()),
+                    linkPath.line(), linkPath.column());
+        }
+        URI fileUri = new URI(uri.getScheme(), null, linkPath.path(), null, null);
+        return new LocalFileLink(new File(fileUri), linkPath.line(), linkPath.column());
+    }
+
+    private static LocalFileLink localFileFromUrlFallback(URL url) {
+        String rawPath = url.getPath();
+        if (rawPath == null || rawPath.isEmpty()) {
+            return null;
+        }
+        String decoded = decodePercentEncoded(rawPath);
+        String host = url.getHost();
+        if (host != null && !host.isEmpty() && !"localhost".equalsIgnoreCase(host)) {
+            decoded = "//" + host + decoded;
+        } else {
+            decoded = stripLeadingSlashBeforeWindowsDrive(decoded);
+        }
+        return localFileFromPath(decoded, url.getRef());
+    }
+
+    static String stripLeadingSlashBeforeWindowsDrive(String path) {
+        if (path != null && path.length() >= 3
+                && path.charAt(0) == '/'
+                && Character.isLetter(path.charAt(1))
+                && path.charAt(2) == ':') {
+            return path.substring(1);
+        }
+        return path;
+    }
+
+    private static String decodePercentEncoded(String value) {
+        if (value == null || value.indexOf('%') < 0) {
+            return value;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(value.length());
+        int len = value.length();
+        for (int i = 0; i < len; ) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 2 < len) {
+                int hi = Character.digit(value.charAt(i + 1), 16);
+                int lo = Character.digit(value.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi << 4) | lo);
+                    i += 3;
+                    continue;
+                }
+            }
+            int cp = value.codePointAt(i);
+            byte[] utf8 = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8);
+            out.write(utf8, 0, utf8.length);
+            i += Character.charCount(cp);
+        }
+        return out.toString(StandardCharsets.UTF_8);
     }
 
     private static LocalFileLink localFileFromPath(String path, String fragment) {
-        LinkPath linkPath = stripLineSuffix(path, fragment);
-        return new LocalFileLink(Path.of(linkPath.path()).toFile(), linkPath.line());
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        String effectivePath = path;
+        String effectiveFragment = fragment;
+        if (effectiveFragment == null) {
+            int hash = effectivePath.lastIndexOf('#');
+            if (hash > 0 && hash < effectivePath.length() - 1) {
+                String candidateFragment = effectivePath.substring(hash + 1);
+                if (parseFragmentTarget(candidateFragment, true) != null) {
+                    effectivePath = effectivePath.substring(0, hash);
+                    effectiveFragment = candidateFragment;
+                }
+            }
+        }
+        LinkPath linkPath = stripLineSuffix(effectivePath, effectiveFragment);
+        if (linkPath.path() == null || linkPath.path().isEmpty()) {
+            return null;
+        }
+        return new LocalFileLink(Path.of(linkPath.path()).toFile(), linkPath.line(), linkPath.column());
     }
 
     private static LinkPath stripLineSuffix(String path, String fragment) {
-        Integer line = lineFromFragment(fragment);
+        LineTarget target = parseFragmentTarget(fragment, false);
         String filePath = path;
-        int colon = path.lastIndexOf(':');
-        if (colon > 0 && colon < path.length() - 1 && hasOnlyDigits(path, colon + 1)) {
-            Integer suffixLine = positiveLine(path, colon + 1, path.length());
-            if (suffixLine != null) {
-                line = suffixLine;
-                filePath = path.substring(0, colon);
+        if (target == null && filePath != null && !filePath.isEmpty()) {
+            int lastSep = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
+            int colonIndex = findTrailingLineSpecColon(filePath, lastSep);
+            if (colonIndex > lastSep + 1) {
+                LineTarget suffixTarget = parsePathLineSuffix(filePath.substring(colonIndex));
+                if (suffixTarget != null) {
+                    target = suffixTarget;
+                    filePath = filePath.substring(0, colonIndex);
+                }
             }
         }
-        return new LinkPath(filePath, line);
+        return new LinkPath(filePath, target != null ? target.line() : null,
+                target != null ? target.column() : null);
     }
 
-    private static Integer lineFromFragment(String fragment) {
-        if (fragment == null || fragment.length() < 2
-                || (fragment.charAt(0) != 'L' && fragment.charAt(0) != 'l')
-                || !hasOnlyDigits(fragment, 1)) {
+    private static int findTrailingLineSpecColon(String filePath, int lastSep) {
+        int end = filePath.length();
+        int minIndex = lastSep + 1;
+        int limit = Math.max(minIndex, end - MAX_LINE_SPEC_LENGTH);
+        int leftmostColon = -1;
+        int i = end - 1;
+        while (i >= limit && isLineSpecChar(filePath.charAt(i))) {
+            if (filePath.charAt(i) == ':') {
+                leftmostColon = i;
+            }
+            i--;
+        }
+        if (i >= minIndex && isLineSpecChar(filePath.charAt(i))) {
+            return -1;
+        }
+        return leftmostColon;
+    }
+
+    private static boolean isLineSpecChar(char c) {
+        return (c >= '0' && c <= '9') || c == ':' || c == '-' || c == 'L' || c == 'l';
+    }
+
+    private static LineTarget parseFragmentTarget(String fragment, boolean requirePrefix) {
+        if (fragment == null || fragment.isEmpty() || fragment.length() > MAX_LINE_SPEC_LENGTH) {
             return null;
         }
-        return positiveLine(fragment, 1, fragment.length());
+        Matcher matcher = FRAGMENT_LINE_PATTERN.matcher(fragment);
+        if (!matcher.matches()) {
+            return null;
+        }
+        if (requirePrefix && matcher.group(1) == null) {
+            return null;
+        }
+        return validatedLineTarget(matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
     }
 
-    private static boolean hasOnlyDigits(String value, int start) {
-        for (int i = start; i < value.length(); i++) {
-            if (!Character.isDigit(value.charAt(i))) {
-                return false;
+    private static LineTarget parsePathLineSuffix(String suffix) {
+        if (suffix.length() > MAX_LINE_SPEC_LENGTH) {
+            return null;
+        }
+        Matcher matcher = PATH_LINE_SUFFIX_PATTERN.matcher(suffix);
+        if (!matcher.matches()) {
+            return null;
+        }
+        return validatedLineTarget(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4));
+    }
+
+    private static LineTarget validatedLineTarget(String startLineStr, String startColStr,
+            String endLineStr, String endColStr) {
+        Integer startLine = positiveLine(startLineStr);
+        if (startLine == null) {
+            return null;
+        }
+        Integer startCol = null;
+        if (startColStr != null) {
+            startCol = positiveLine(startColStr);
+            if (startCol == null) {
+                return null;
             }
         }
-        return true;
+        if (endLineStr != null && positiveLine(endLineStr) == null) {
+            return null;
+        }
+        if (endColStr != null && positiveLine(endColStr) == null) {
+            return null;
+        }
+        return new LineTarget(startLine, startCol);
     }
 
-    private static Integer positiveLine(String value, int start, int end) {
+    private static Integer positiveLine(String digits) {
         try {
-            int line = Integer.parseInt(value.substring(start, end));
+            int line = Integer.parseInt(digits);
             return line > 0 ? line : null;
         } catch (NumberFormatException ex) {
             return null;
@@ -378,14 +544,24 @@ public class FitEditorPane extends JTextPane {
                 LOG.fine("Chat file link does not resolve to a file: {0}", normalized);
                 return;
             }
-            DataObject dataObject = DataObject.find(fileObject);
-            if (link.line() != null) {
-                LineCookie lineCookie = dataObject.getLookup().lookup(LineCookie.class);
-                if (lineCookie != null) {
-                    Line line = lineCookie.getLineSet().getOriginal(link.line() - 1);
-                    SwingUtilities.invokeLater(() -> {
+            openDataObject(DataObject.find(fileObject), link);
+        } catch (Exception ex) {
+            LOG.warn("Failed to open chat file link: {0}", ExceptionUtils.getMessage(ex));
+        }
+    }
+
+    static void openDataObject(DataObject dataObject, LocalFileLink link) {
+        if (link.line() != null) {
+            LineCookie lineCookie = dataObject.getLookup().lookup(LineCookie.class);
+            if (lineCookie != null) {
+                EditorCookie editorCookie = dataObject.getLookup().lookup(EditorCookie.class);
+                StyledDocument doc = editorCookie != null ? editorCookie.getDocument() : null;
+                Line line = resolveLine(lineCookie.getLineSet(), doc, link.line());
+                if (line != null) {
+                    int column = link.column() != null ? Math.max(0, link.column() - 1) : 0;
+                    runOnEdt(() -> {
                         try {
-                            line.show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.NONE);
+                            line.show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.FRONT, column);
                         } catch (Exception ex) {
                             LOG.warn("Failed to navigate to chat file link line: {0}",
                                     ExceptionUtils.getMessage(ex));
@@ -394,14 +570,36 @@ public class FitEditorPane extends JTextPane {
                     return;
                 }
             }
-            OpenCookie openCookie = dataObject.getLookup().lookup(OpenCookie.class);
-            if (openCookie == null) {
-                LOG.fine("No editor opener is registered for chat file link: {0}", normalized);
-                return;
-            }
-            SwingUtilities.invokeLater(openCookie::open);
-        } catch (Exception ex) {
-            LOG.warn("Failed to open chat file link: {0}", ExceptionUtils.getMessage(ex));
+        }
+        OpenCookie openCookie = dataObject.getLookup().lookup(OpenCookie.class);
+        if (openCookie == null) {
+            LOG.fine("No editor opener is registered for chat file link: {0}", link.file());
+            return;
+        }
+        runOnEdt(openCookie::open);
+    }
+
+    private static void runOnEdt(Runnable task) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    }
+
+    static Line resolveLine(Line.Set lineSet, StyledDocument doc, int oneBasedLine) {
+        if (lineSet == null || oneBasedLine <= 0) {
+            return null;
+        }
+        int index = oneBasedLine - 1;
+        if (doc != null) {
+            int lastLine = Math.max(0, NbDocument.findLineNumber(doc, doc.getLength()));
+            index = Math.min(index, lastLine);
+        }
+        try {
+            return lineSet.getCurrent(index);
+        } catch (IndexOutOfBoundsException ex) {
+            return null;
         }
     }
 
