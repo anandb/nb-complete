@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter
+    xmlns="https://github.com/spotbugs/spotbugs"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://github.com/spotbugs/spotbugs https://raw.githubusercontent.com/spotbugs/spotbugs/4.9.8/spotbugs/etc/findbugsfilter.xsd">
+
+    <!-- Curated high-signal gate for production bytecode: correctness, security,
+         multithreading, encoding, Swing threading, serialization, and resource leaks. -->
+    <Match>
+        <Bug category="CORRECTNESS,SECURITY,MT_CORRECTNESS,I18N" />
+    </Match>
+
+    <Match>
+        <Bug pattern="SW_SWING_METHODS_INVOKED_IN_SWING_THREAD,OS_OPEN_STREAM,OS_OPEN_STREAM_EXCEPTION_PATH,OBL_UNSATISFIED_OBLIGATION,OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE,SE_BAD_FIELD,SE_NO_SERIALVERSIONID,NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT,EQ_SELF_USE_OBJECT,HE_EQUALS_USE_HASHCODE,HE_HASHCODE_USE_OBJECT_EQUALS,SIC_INNER_SHOULD_BE_STATIC" />
+    </Match>
+</FindBugsFilter>

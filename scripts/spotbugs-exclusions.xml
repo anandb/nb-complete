@@ -8,4 +8,11 @@
     <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2,MS_EXPOSE_REP" />
     </Match>
+
+    <!-- SpotBugs 4.9.8 treats lambdas passed to SwingUtilities.invokeLater(...) as running
+         on a different thread from the EDT, producing false positives on EDT-only UI fields. -->
+    <Match>
+        <Package name="~github\.anandb\.netbeans\.ui\..*" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
 </FindBugsFilter>
