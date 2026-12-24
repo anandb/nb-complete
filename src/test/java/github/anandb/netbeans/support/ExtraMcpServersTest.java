@@ -150,7 +150,28 @@ class ExtraMcpServersTest {
                     "each description links to its documentation: " + template.id());
             assertEquals(1, ExtraMcpServers.parse(template.json()).size(), template.id());
         }
-        assertEquals(25, ExtraMcpServers.TEMPLATES.size());
+        assertEquals(26, ExtraMcpServers.TEMPLATES.size());
+    }
+
+    @Test
+    void obsidianTemplateUsesLocalHttpEndpointWithBearerHeader() {
+        ExtraMcpServers.Template obsidian = ExtraMcpServers.TEMPLATES.stream()
+                .filter(t -> "obsidian".equals(t.id()))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("Obsidian", obsidian.label());
+        List<Map<String, Object>> servers = ExtraMcpServers.parse(obsidian.json());
+        assertEquals(1, servers.size());
+        Map<String, Object> server = servers.get(0);
+        assertEquals("http", server.get("type"));
+        assertEquals("obsidian", server.get("name"));
+        assertEquals("http://127.0.0.1:27123/mcp", server.get("url"));
+        assertEquals(
+                List.of(Map.of(
+                        "name", "Authorization",
+                        "value", "Bearer COPY_TOKEN_FROM_OBSIDIAN_MCP_SERVER_SETTINGS")),
+                server.get("headers"));
     }
 
     @Test
