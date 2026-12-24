@@ -65,6 +65,7 @@ import github.anandb.netbeans.support.UserGuideOpener;
 import github.anandb.netbeans.support.WireLogger;
 
 import github.anandb.netbeans.contract.UpdateCheckerControl;
+import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesStatus;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.SessionItem;
@@ -1052,12 +1053,46 @@ public final class ChatLayoutBuilder {
                         } else if (result == UpdateCheckResult.UPDATE_SKIPPED) {
                             topComponent.setStatus("STATUS_UpdateVersionSkipped");
                         } else {
-                            topComponent.setStatus("STATUS_NoUpdatesAvailable");
+                            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                                    UIUtils.msg("STATUS_NoUpdatesAvailable"),
+                                    NotifyDescriptor.INFORMATION_MESSAGE));
                         }
                     }));
             }
         });
         helpPopup.add(checkUpdatesItem);
+
+        JMenuItem whatsMissingItem = UIUtils.createMenuItem("LBL_HelpWhatsMissing", ev -> {
+            UpdateCheckerControl updateChecker = PlatformBridge.serviceSafe(UpdateCheckerControl.class);
+            if (updateChecker == null) {
+                topComponent.setStatus("STATUS_UpdateCheckerUnavailable");
+                return;
+            }
+            topComponent.setStatus("STATUS_CheckingForUpdates");
+            updateChecker.fetchMissingReleaseNotes().whenComplete((result, error) ->
+                SwingUtilities.invokeLater(() -> {
+                    if (error != null || result == null
+                            || result.status() == ReleaseNotesStatus.CHECK_FAILED) {
+                        topComponent.setStatus("STATUS_UpdateCheckFailed");
+                    } else if (result.status() == ReleaseNotesStatus.UP_TO_DATE) {
+                        DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                                UIUtils.msg("STATUS_NoUpdatesAvailable"),
+                                NotifyDescriptor.INFORMATION_MESSAGE));
+                    } else if (result.status() == ReleaseNotesStatus.NOTES_AVAILABLE) {
+                        ReleaseNotesDialog.show(topComponent, result.currentVersion(),
+                                result.latestVersion(), result.markdown(),
+                                (url, key) -> topComponent.setStatus(key, url));
+                        topComponent.setStatus("STATUS_WhatsMissingOpened");
+                    } else {
+                        BrowserUtils.openOrCopyUrl(AppLinks.changelogUrl(),
+                                "STATUS_ChangelogUrlCopied",
+                                (url, key) -> topComponent.setStatus(key, url));
+                        topComponent.setStatus("STATUS_WhatsMissingOpened");
+                    }
+                }));
+        });
+        whatsMissingItem.setIcon(ThemeManager.getIcon("release-notes.svg", 16));
+        helpPopup.add(whatsMissingItem);
 
         helpPopup.add(UIUtils.createMenuItem("LBL_HelpKeyboardShortcuts",
                 ev -> KeyboardShortcutsDialog.show(topComponent)));

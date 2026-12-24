@@ -21,11 +21,30 @@ public interface UpdateCheckerControl {
     /** Runs one update check immediately without changing the background schedule. */
     CompletableFuture<UpdateCheckResult> checkNow();
 
+    /** Fetches release notes between the installed version and the latest published release. */
+    CompletableFuture<ReleaseNotesResult> fetchMissingReleaseNotes();
+
     /** Outcome of one update check. */
     enum UpdateCheckResult {
         UPDATE_AVAILABLE,
         NO_UPDATE,
         UPDATE_SKIPPED,
         CHECK_FAILED
+    }
+
+    /** Status of a missing-release-notes lookup. */
+    enum ReleaseNotesStatus {
+        NOTES_AVAILABLE,
+        UP_TO_DATE,
+        NOTES_UNAVAILABLE,
+        CHECK_FAILED
+    }
+
+    /** Result of fetching release notes for versions newer than the installed release. */
+    record ReleaseNotesResult(
+            ReleaseNotesStatus status,
+            String currentVersion,
+            String latestVersion,
+            String markdown) {
     }
 }

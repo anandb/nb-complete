@@ -29,7 +29,10 @@ import org.junit.jupiter.api.Test;
 import org.openide.NotifyDescriptor;
 import org.openide.util.NbPreferences;
 
+import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesResult;
+import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesStatus;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
+import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 
@@ -366,10 +369,18 @@ class UpdateCheckerServiceTest {
     private static final class RecordingHttpClient extends HttpClient {
         private int statusCode;
         private String body;
+        private final java.util.Map<String, StubResponse> byUrl = new java.util.HashMap<>();
+        private final List<String> requestedUrls = new ArrayList<>();
+
+        private record StubResponse(int statusCode, String body) {}
 
         private void respond(int statusCode, String body) {
             this.statusCode = statusCode;
             this.body = body;
+        }
+
+        private void respondFor(String url, int statusCode, String body) {
+            byUrl.put(url, new StubResponse(statusCode, body));
         }
 
         @Override
@@ -421,7 +432,12 @@ class UpdateCheckerServiceTest {
         @SuppressWarnings("unchecked")
         public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler)
                 throws IOException {
-            return (HttpResponse<T>) new RecordingHttpResponse(request, statusCode, body);
+            String url = request.uri().toString();
+            requestedUrls.add(url);
+            StubResponse mapped = byUrl.get(url);
+            int code = mapped != null ? mapped.statusCode() : statusCode;
+            String respBody = mapped != null ? mapped.body() : body;
+            return (HttpResponse<T>) new RecordingHttpResponse(request, code, respBody);
         }
 
         @Override
@@ -571,5 +587,91 @@ class UpdateCheckerServiceTest {
             }
             PluginSettings.setCheckForUpdates(oldEnabled);
         }
+    }
+
+    @Test
+    void fetchMissingReleaseNotesExtractsSectionsBetweenInstalledAndLatest() throws Exception {
+        RecordingHttpClient http = new RecordingHttpClient();
+        http.respondFor(AppLinks.updateUrl(), 200, """
+                <metadata><versioning><release>1.37.0</release></versioning></metadata>
+                """);
+        http.respondFor(AppLinks.rawChangelogUrl(), 200, """
+                # Release Notes
+
+                ## Unreleased
+                - Draft
+
+                ## v1.37.0 (Changes since v1.36.1)
+                - Added release notes dialog
+
+                ## v1.36.1 (Changes since v1.35.1)
+                - Improved something
+
+                ## v1.35.1 (Changes since v1.34.0)
+                - Already installed
+                """);
+
+        UpdateCheckerService service = new UpdateCheckerService(
+                null, new RecordingUpdateUi(null), http, () -> "1.35.1");
+
+        ReleaseNotesResult result = service.fetchMissingReleaseNotes().get(5, TimeUnit.SECONDS);
+
+        assertEquals(ReleaseNotesStatus.NOTES_AVAILABLE, result.status());
+        assertEquals("1.35.1", result.currentVersion());
+        assertEquals("1.37.0", result.latestVersion());
+        assertTrue(result.markdown().contains("## v1.37.0"));
+        assertTrue(result.markdown().contains("## v1.36.1"));
+        assertFalse(result.markdown().contains("## v1.35.1"));
+        assertFalse(result.markdown().contains("## Unreleased"));
+    }
+
+    @Test
+    void fetchMissingReleaseNotesReportsUpToDateWithoutFetchingChangelog() throws Exception {
+        RecordingHttpClient http = new RecordingHttpClient();
+        http.respondFor(AppLinks.updateUrl(), 200, """
+                <metadata><versioning><release>1.37.0</release></versioning></metadata>
+                """);
+
+        UpdateCheckerService service = new UpdateCheckerService(
+                null, new RecordingUpdateUi(null), http, () -> "1.38.0-SNAPSHOT");
+
+        ReleaseNotesResult result = service.fetchMissingReleaseNotes().get(5, TimeUnit.SECONDS);
+
+        assertEquals(ReleaseNotesStatus.UP_TO_DATE, result.status());
+        assertEquals(1, http.requestedUrls.size());
+        assertEquals(AppLinks.updateUrl(), http.requestedUrls.get(0));
+    }
+
+    @Test
+    void fetchMissingReleaseNotesReportsUnavailableWhenChangelogMissingOrEmpty() throws Exception {
+        RecordingHttpClient http = new RecordingHttpClient();
+        http.respondFor(AppLinks.updateUrl(), 200, """
+                <metadata><versioning><release>1.37.0</release></versioning></metadata>
+                """);
+        http.respondFor(AppLinks.rawChangelogUrl(), 404, "");
+
+        UpdateCheckerService service = new UpdateCheckerService(
+                null, new RecordingUpdateUi(null), http, () -> "1.35.0");
+
+        ReleaseNotesResult missing = service.fetchMissingReleaseNotes().get(5, TimeUnit.SECONDS);
+        assertEquals(ReleaseNotesStatus.NOTES_UNAVAILABLE, missing.status());
+        assertEquals("1.37.0", missing.latestVersion());
+
+        http.respondFor(AppLinks.rawChangelogUrl(), 200, "# Release Notes\n\n## v1.34.0\n- Old\n");
+        ReleaseNotesResult unmatched = service.fetchMissingReleaseNotes().get(5, TimeUnit.SECONDS);
+        assertEquals(ReleaseNotesStatus.NOTES_UNAVAILABLE, unmatched.status());
+    }
+
+    @Test
+    void fetchMissingReleaseNotesReportsCheckFailedWhenMetadataFails() throws Exception {
+        RecordingHttpClient http = new RecordingHttpClient();
+        http.respondFor(AppLinks.updateUrl(), 503, "");
+
+        UpdateCheckerService service = new UpdateCheckerService(
+                null, new RecordingUpdateUi(null), http, () -> "1.35.0");
+
+        ReleaseNotesResult result = service.fetchMissingReleaseNotes().get(5, TimeUnit.SECONDS);
+        assertEquals(ReleaseNotesStatus.CHECK_FAILED, result.status());
+        assertNull(result.latestVersion());
     }
 }
