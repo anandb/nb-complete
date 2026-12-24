@@ -111,4 +111,9 @@ public class AttachmentUiHandler {
     public boolean attachFile(AttachedFile file) {
         return attachmentButton.attachFile(file);
     }
+
+    /** Opens the project-file reference picker dialog. */
+    public void selectProjectFiles() {
+        attachmentButton.selectProjectFiles();
+    }
 }

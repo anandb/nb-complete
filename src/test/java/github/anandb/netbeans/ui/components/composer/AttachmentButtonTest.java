@@ -15,6 +15,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -47,6 +51,11 @@ class AttachmentButtonTest {
         @Override
         public void onAttachmentLimitReached() {
             events.add("limit");
+        }
+
+        @Override
+        public void onReferenceLimitReached() {
+            events.add("refLimit");
         }
 
         @Override
@@ -159,5 +168,76 @@ class AttachmentButtonTest {
         // Embedded files still cap at MAX_ATTACHMENTS even with reference slots free
         assertFalse(manager.add(new AttachedFile("big.bin", "application/octet-stream",
                 new byte[0], AttachmentManager.MAX_ATTACHMENT_SIZE + 1, "file:///big.bin")));
+    }
+
+    @Test
+    void selectProjectFilesBridgeAddsDeduplicatesAndRemovesAcrossSearches() throws IOException {
+        Path first = Files.writeString(tempDir.resolve("ChatThreadPanel.java"), "class ChatThreadPanel {}");
+        Path second = Files.writeString(tempDir.resolve("pom.xml"), "<project/>");
+        FileObject fo1 = FileUtil.toFileObject(FileUtil.normalizeFile(first.toFile()));
+        FileObject fo2 = FileUtil.toFileObject(FileUtil.normalizeFile(second.toFile()));
+
+        RecordingCallback callback = new RecordingCallback();
+        AttachmentManager manager = new AttachmentManager();
+        AtomicInteger openCalls = new AtomicInteger();
+        AttachmentButton button = new AttachmentButton(manager, callback, null,
+                (owner, bridge) -> {
+                    openCalls.incrementAndGet();
+                    assertFalse(bridge.isSelected(fo1));
+                    assertTrue(bridge.select(fo1));
+                    assertTrue(bridge.isSelected(fo1));
+                    assertEquals(1, bridge.selectedCount());
+
+                    // Duplicate select is a no-op that still reports selected.
+                    assertTrue(bridge.select(fo1));
+                    assertEquals(1, bridge.selectedCount());
+
+                    // Adding a file from a subsequent search accumulates.
+                    assertTrue(bridge.select(fo2));
+                    assertEquals(2, bridge.selectedCount());
+
+                    // Clicking again deselects only that file.
+                    assertTrue(bridge.deselect(fo1));
+                    assertFalse(bridge.isSelected(fo1));
+                    assertTrue(bridge.isSelected(fo2));
+                    assertEquals(1, bridge.selectedCount());
+                });
+
+        button.selectProjectFiles();
+
+        assertEquals(1, openCalls.get());
+        assertEquals(1, manager.size());
+        assertTrue(manager.getAttachments().get(0).reference());
+        assertEquals("pom.xml", manager.getAttachments().get(0).filename());
+        assertEquals(List.of("filesAttached:1", "filesAttached:1"), callback.events);
+    }
+
+    @Test
+    void selectProjectFilesBridgeOpensAtCapToAllowDeselectAndRejectsExtraAdds() throws IOException {
+        Path extra = Files.writeString(tempDir.resolve("Extra.java"), "class Extra {}");
+        FileObject extraFo = FileUtil.toFileObject(FileUtil.normalizeFile(extra.toFile()));
+        Path existing = Files.writeString(tempDir.resolve("Existing.java"), "class Existing {}");
+        FileObject existingFo = FileUtil.toFileObject(FileUtil.normalizeFile(existing.toFile()));
+
+        RecordingCallback callback = new RecordingCallback();
+        AttachmentManager manager = new AttachmentManager();
+        manager.add(AttachedFile.reference(existing.toFile()));
+        for (int i = 1; i < AttachmentManager.MAX_REFERENCES; i++) {
+            manager.add(new AttachedFile("f" + i + ".java", "text/plain",
+                    new byte[0], 1, "file:///f" + i + ".java", true));
+        }
+
+        AttachmentButton button = new AttachmentButton(manager, callback, null,
+                (owner, bridge) -> {
+                    assertEquals(AttachmentManager.MAX_REFERENCES, bridge.selectedCount());
+                    assertFalse(bridge.select(extraFo));
+                    assertTrue(bridge.deselect(existingFo));
+                    assertTrue(bridge.select(extraFo));
+                });
+
+        button.selectProjectFiles();
+
+        assertEquals(AttachmentManager.MAX_REFERENCES, manager.size());
+        assertEquals(List.of("refLimit", "filesAttached:1"), callback.events);
     }
 }

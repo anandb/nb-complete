@@ -597,6 +597,13 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
     }
 
+    /** Opens the project-file reference picker dialog. */
+    public void selectProjectFiles() {
+        if (attachmentUiHandler != null) {
+            attachmentUiHandler.selectProjectFiles();
+        }
+    }
+
     /**
      * Attaches an external (outside-project) file as an embedded attachment.
      * The bytes are read on a background thread; on cap rejection or read

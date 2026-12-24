@@ -5,9 +5,7 @@ import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -20,6 +18,7 @@ import javax.swing.text.JTextComponent;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.ImageUtilities;
+import org.openide.util.Utilities;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -38,9 +37,15 @@ import github.anandb.netbeans.ui.components.gotofile.GoToFileDialog;
 // imperative; extracted from AttachmentUiHandler.
 public class AttachmentButton {
 
+    @FunctionalInterface
+    interface ProjectFilePickerOpener {
+        void open(Window owner, GoToFileDialog.FileSelectionBridge bridge);
+    }
+
     private final AttachmentManager attachmentManager;
     private final PasteCallback pasteCallback;
     private final Component parentWindow;
+    private final ProjectFilePickerOpener projectFilePickerOpener;
     private final JButton paperclipBtn;
 
     /**
@@ -52,9 +57,19 @@ public class AttachmentButton {
             AttachmentManager attachmentManager,
             PasteCallback pasteCallback,
             Component parentWindow) {
+        this(attachmentManager, pasteCallback, parentWindow,
+                (owner, bridge) -> new GoToFileDialog(owner, bridge).setVisible(true));
+    }
+
+    AttachmentButton(
+            AttachmentManager attachmentManager,
+            PasteCallback pasteCallback,
+            Component parentWindow,
+            ProjectFilePickerOpener projectFilePickerOpener) {
         this.attachmentManager = attachmentManager;
         this.pasteCallback = pasteCallback;
         this.parentWindow = parentWindow;
+        this.projectFilePickerOpener = projectFilePickerOpener;
 
         this.paperclipBtn = UIUtils.createToolbarButton("paperclip.svg",
                 UIUtils.msg("HINT_AttachFiles"), null);
@@ -221,43 +236,86 @@ public class AttachmentButton {
         return cb;
     }
 
-    /** Opens the project file picker (Go To File reuse); the chosen files are
-     *  attached as reference-only attachments the agent reads via its fs tools. */
-    private void selectProjectFiles() {
-        if (!attachmentManager.canAddReference()) {
-            pasteCallback.onReferenceLimitReached();
-            return;
-        }
-        Window owner = parentWindow instanceof Window w ? w : SwingUtilities.getWindowAncestor(parentWindow);
-        new GoToFileDialog(owner, this::attachReferences).setVisible(true);
+    /** Opens the project file picker (Go To File reuse); selected files are
+     *  synced live as reference-only attachments so the user can keep adding
+     *  and removing files across multiple search patterns. */
+    public void selectProjectFiles() {
+        Window owner = parentWindow instanceof Window w
+                ? w : (parentWindow != null ? SwingUtilities.getWindowAncestor(parentWindow) : null);
+        projectFilePickerOpener.open(owner, referenceBridge());
     }
 
-    private void attachReferences(List<FileObject> files) {
-        if (files == null || files.isEmpty()) {
-            return;
-        }
-        Set<String> seen = new LinkedHashSet<>();
-        attachmentManager.getAttachments().forEach(a -> seen.add(a.uri()));
-        List<AttachedFile> added = new ArrayList<>();
-        for (FileObject fo : files) {
-            File f = FileUtil.toFile(fo);
-            if (f == null) {
-                continue; // non-local FileObject cannot be referenced
+    /** Live bridge connecting {@link GoToFileDialog} picker clicks to {@link AttachmentManager}. */
+    GoToFileDialog.FileSelectionBridge referenceBridge() {
+        return new GoToFileDialog.FileSelectionBridge() {
+            @Override
+            public boolean isSelected(FileObject file) {
+                return findReference(file) != null;
             }
-            AttachedFile ref = AttachedFile.reference(f);
-            if (!seen.add(ref.uri())) {
-                continue; // already attached — ignore duplicates silently
+
+            @Override
+            public boolean select(FileObject file) {
+                if (file == null) {
+                    return false;
+                }
+                if (findReference(file) != null) {
+                    return true;
+                }
+                File local = FileUtil.toFile(file);
+                if (local == null) {
+                    return false;
+                }
+                AttachedFile ref = AttachedFile.reference(local);
+                if (!attachmentManager.add(ref)) {
+                    pasteCallback.onReferenceLimitReached();
+                    return false;
+                }
+                updateTooltip();
+                pasteCallback.onFilesAttached(List.of(ref));
+                return true;
             }
-            if (!attachmentManager.add(ref)) {
-                pasteCallback.onReferenceLimitReached();
-                break;
+
+            @Override
+            public boolean deselect(FileObject file) {
+                AttachedFile existing = findReference(file);
+                if (existing == null) {
+                    return false;
+                }
+                boolean removed = attachmentManager.remove(existing);
+                if (removed) {
+                    updateTooltip();
+                }
+                return removed;
             }
-            added.add(ref);
+
+            @Override
+            public int selectedCount() {
+                int count = 0;
+                for (AttachedFile af : attachmentManager.getAttachments()) {
+                    if (af.reference()) {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        };
+    }
+
+    private AttachedFile findReference(FileObject fo) {
+        if (fo == null || attachmentManager.size() == 0) {
+            return null;
         }
-        if (!added.isEmpty()) {
-            updateTooltip();
-            pasteCallback.onFilesAttached(added);
+        File local = FileUtil.toFile(fo);
+        if (local == null) {
+            return null;
         }
+        String uri = Utilities.toURI(local).toString();
+        for (AttachedFile af : attachmentManager.getAttachments()) {
+            if (af.reference() && uri.equals(af.uri())) {
+                return af;
+            }
+        }
+        return null;
     }
 
     private void selectFiles() {

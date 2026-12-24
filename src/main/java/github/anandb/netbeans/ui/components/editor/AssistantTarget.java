@@ -34,6 +34,17 @@ public final class AssistantTarget {
     }
 
     /**
+     * Opens the main sidebar (if closed) and shows the project-file reference
+     * picker dialog.
+     */
+    public static void selectProjectFiles() {
+        AssistantTopComponent tc = openMainSidebar();
+        if (tc != null) {
+            tc.selectProjectFiles();
+        }
+    }
+
+    /**
      * Opens the main sidebar and attaches a project-external file as an
      * embedded attachment (falls back to the path text when the caps reject it).
      */
