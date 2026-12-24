@@ -165,6 +165,9 @@ public class AttachmentButton {
      *  @return true when the file was attached. */
     public boolean attachFile(AttachedFile file) {
         if (file.reference()) {
+            if (findReferenceByUri(file.uri()) != null) {
+                return true;
+            }
             if (!attachmentManager.canAddReference()) {
                 pasteCallback.onReferenceLimitReached();
                 return false;
@@ -309,7 +312,13 @@ public class AttachmentButton {
         if (local == null) {
             return null;
         }
-        String uri = Utilities.toURI(local).toString();
+        return findReferenceByUri(Utilities.toURI(local).toString());
+    }
+
+    private AttachedFile findReferenceByUri(String uri) {
+        if (uri == null || attachmentManager.size() == 0) {
+            return null;
+        }
         for (AttachedFile af : attachmentManager.getAttachments()) {
             if (af.reference() && uri.equals(af.uri())) {
                 return af;

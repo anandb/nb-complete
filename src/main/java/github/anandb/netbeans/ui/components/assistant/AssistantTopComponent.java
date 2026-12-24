@@ -605,6 +605,28 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     /**
+     * Attaches an open-project file as a reference-only attachment so the agent
+     * reads it on demand via its filesystem tools. Falls back to inserting the path
+     * text only for non-local virtual {@link FileObject}s that have no disk file.
+     */
+    public void attachProjectFile(FileObject fo) {
+        File f = FileUtil.toFile(fo);
+        if (f == null) {
+            appendInputText(fo.getPath());
+            return;
+        }
+        final File file = f;
+        CompletableFuture.runAsync(() -> {
+            AttachedFile ref = AttachedFile.reference(file);
+            SwingUtilities.invokeLater(() -> {
+                if (attachmentUiHandler != null && attachmentUiHandler.attachFile(ref)) {
+                    focusInput();
+                }
+            });
+        }, IO_RP);
+    }
+
+    /**
      * Attaches an external (outside-project) file as an embedded attachment.
      * The bytes are read on a background thread; on cap rejection or read
      * failure the file's path is inserted into the input instead (the old

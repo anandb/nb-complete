@@ -1,7 +1,9 @@
 package github.anandb.netbeans.ui.components.editor;
 
 import java.awt.event.ActionEvent;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -25,9 +27,10 @@ import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * Projects / Files popup action: sends the selected file to the assistant input.
- * Files inside an open project travel as a path reference the agent can
- * read via {@code fs/read_text_file}; project-external files travel as embedded
+ * Projects / Files / Favorites popup action: adds the selected file(s) to the
+ * assistant's composer attachments. Files inside an open project are attached as
+ * project references ({@code resource_link}) that the agent reads via
+ * {@code fs/read_text_file}; project-external files travel as embedded
  * attachments (the client reads the bytes), because the path guard rejects
  * external reads.
  *
@@ -62,25 +65,41 @@ public final class SendToAssistantFileAction extends AbstractAction
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        FileObject fo = singleNonFolderFile(context);
-        if (fo == null) {
+        List<FileObject> files = selectedNonFolderFiles(context);
+        if (files.isEmpty()) {
             return;
         }
-        RP.post(() -> {
-            boolean external = FileOwnerQuery.getOwner(fo) == null;
-            SwingUtilities.invokeLater(() -> {
-                if (external) {
-                    AssistantTarget.showExternalFile(fo);
-                } else {
-                    AssistantTarget.showWithText(fo.getPath());
-                }
-            });
-        });
+        RP.post(() -> dispatchFiles(files));
+    }
+
+    static void dispatchFiles(List<FileObject> files) {
+        List<FileObject> projectFiles = new ArrayList<>();
+        List<FileObject> externalFiles = new ArrayList<>();
+        for (FileObject fo : files) {
+            if (FileOwnerQuery.getOwner(fo) == null) {
+                externalFiles.add(fo);
+            } else {
+                projectFiles.add(fo);
+            }
+        }
+        Runnable route = () -> {
+            for (FileObject fo : projectFiles) {
+                AssistantTarget.showProjectFile(fo);
+            }
+            for (FileObject fo : externalFiles) {
+                AssistantTarget.showExternalFile(fo);
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            route.run();
+        } else {
+            SwingUtilities.invokeLater(route);
+        }
     }
 
     @Override
     public boolean isEnabled() {
-        return singleNonFolderFile(context) != null;
+        return !selectedNonFolderFiles(context).isEmpty();
     }
 
     @Override
@@ -95,24 +114,37 @@ public final class SendToAssistantFileAction extends AbstractAction
         return item;
     }
 
-    /** Returns the selected non-folder {@link FileObject} when exactly one file is selected. */
-    static FileObject singleNonFolderFile(Lookup context) {
+    /**
+     * Returns all selected non-folder {@link FileObject}s when every selected item
+     * is a non-folder file, or an empty list if nothing or any folder is selected.
+     */
+    static List<FileObject> selectedNonFolderFiles(Lookup context) {
         if (context == null) {
-            return null;
+            return List.of();
         }
-        Collection<? extends FileObject> files = context.lookupAll(FileObject.class);
-        if (files.size() == 1) {
-            FileObject fo = files.iterator().next();
-            return (fo != null && !fo.isFolder()) ? fo : null;
-        }
-        if (files.isEmpty()) {
-            Collection<? extends DataObject> dataObjects = context.lookupAll(DataObject.class);
-            if (dataObjects.size() == 1) {
-                DataObject dobj = dataObjects.iterator().next();
-                FileObject fo = dobj != null ? dobj.getPrimaryFile() : null;
-                return (fo != null && !fo.isFolder()) ? fo : null;
+        Collection<? extends FileObject> rawFiles = context.lookupAll(FileObject.class);
+        if (!rawFiles.isEmpty()) {
+            List<FileObject> result = new ArrayList<>(rawFiles.size());
+            for (FileObject fo : rawFiles) {
+                if (fo == null || fo.isFolder()) {
+                    return List.of();
+                }
+                result.add(fo);
             }
+            return result;
         }
-        return null;
+        Collection<? extends DataObject> dataObjects = context.lookupAll(DataObject.class);
+        if (!dataObjects.isEmpty()) {
+            List<FileObject> result = new ArrayList<>(dataObjects.size());
+            for (DataObject dobj : dataObjects) {
+                FileObject fo = dobj != null ? dobj.getPrimaryFile() : null;
+                if (fo == null || fo.isFolder()) {
+                    return List.of();
+                }
+                result.add(fo);
+            }
+            return result;
+        }
+        return List.of();
     }
 }
