@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Fixes
+- **ACP v2 handler registration**: client request handlers are now registered with the
+  configured protocol version, so v2 connections no longer receive the removed v1
+  filesystem handlers (`fs/readTextFile`, `fs/writeTextFile`).
+- **Preamble delivery**: the startup preamble is now skipped as a prompt only when it was
+  actually delivered inside `session/new` as a system prompt; toggling the preamble during
+  the config-confirm window no longer loses it silently.
+- **Malformed batch recovery**: a malformed top-level batch array no longer tears down the
+  connection with a reader-thread error when the parser can still find the batch end.
+- **Compaction bounds**: retained compaction summaries are capped and evicted on terminal
+  status, so a long compaction stream cannot grow memory or per-chunk copying without bound.
+- **Editor selection stripping**: injected selections now use a fence longer than any
+  backtick run inside the selection, and stripping requires the matching closing fence —
+  selections containing code fences no longer leak their tail into the transcript.
+- **Permission prompts**: a missing notification displayer no longer suppresses activation
+  invisibly, and a cosmetic notification failure no longer rejects or cancels the request;
+  collapsing the sidebar while a prompt is pending now posts the notification.
+- **Startup and status reporting**: startup failures no longer claim Ready, stop being stuck
+  when a restart throws synchronously, or clear a newer restart's startup state; the status-bar
+  element retries listener attach and recovers from OFFLINE after a restart.
+- **Prompt loss**: a prompt is no longer cleared and echoed when no server process is
+  available at dispatch; the text stays in the composer with a `no server process` status.
+- **Plan panel**: tab rebuilds restore keyboard focus to the same plan's tab, overflow tabs
+  scroll horizontally, and a reload showing only completed plans now selects the latest one.
+- **Permission result merging**: restored permission results keep their base text, so they
+  merge with following results and display the correct `×N` count suffix.
+- **Tool titles**: blank tool titles no longer carry a trailing space.
+
+### Housekeeping
+- **EDT test guard**: the test-suite EDT guard now scopes its runner-thread exemption to
+  setup/teardown and test-originated arrange work, drains violations losslessly, and covers
+  complete repaints; affected tests run their production calls on the EDT.
+- **Checkstyle guards**: the async-executor and precompiled-pattern checks now cover static
+  imports, method references, type witnesses, constants, and null executors; a new AST check
+  flags banned calls the single-line regexes cannot see (multiline/static `Thread.sleep`,
+  `Locale.getDefault()` case conversions, nested `getPath()` in `new File(...)`).
+- **Build gates**: whole-file Checkstyle suppressions narrowed to exact lines; the SpotBugs
+  stale-write exclusion narrowed from all of `ui..*` to eleven named EDT-confined fields.
+
 ## v1.37.0 (Changes since v1.36.1)
 
 ### Features
