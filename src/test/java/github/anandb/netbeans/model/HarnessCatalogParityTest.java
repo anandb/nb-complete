@@ -2,6 +2,7 @@ package github.anandb.netbeans.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -10,7 +11,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,8 +36,53 @@ class HarnessCatalogParityTest {
         try (InputStream in = HarnessCatalogParityTest.class.getResourceAsStream("harness-catalog.expected.json")) {
             expected = MAPPER.readTree(in);
         }
-        JsonNode actual = MAPPER.readTree(MAPPER.writeValueAsString(snapshot()));
-        assertEquals(expected, actual);
+        JsonNode actual = MAPPER.valueToTree(snapshot());
+        List<String> diffs = new ArrayList<>();
+        diffJson("$", expected, actual, diffs);
+        assertTrue(diffs.isEmpty(), () -> "Harness catalog differs from snapshot:\n" + String.join("\n", diffs));
+    }
+
+    private static void diffJson(String path, JsonNode expected, JsonNode actual, List<String> diffs) {
+        if (expected == null && actual == null) {
+            return;
+        }
+        if (expected == null || actual == null || expected.getNodeType() != actual.getNodeType()) {
+            diffs.add(path + ": expected " + expected + " but was " + actual);
+            return;
+        }
+        if (expected.isObject()) {
+            Set<String> keys = new TreeSet<>();
+            expected.fieldNames().forEachRemaining(keys::add);
+            actual.fieldNames().forEachRemaining(keys::add);
+            for (String key : keys) {
+                String childPath = path + "." + key;
+                if (!expected.has(key)) {
+                    diffs.add(childPath + ": unexpected field " + actual.get(key));
+                } else if (!actual.has(key)) {
+                    diffs.add(childPath + ": missing field (expected " + expected.get(key) + ")");
+                } else {
+                    diffJson(childPath, expected.get(key), actual.get(key), diffs);
+                }
+            }
+            return;
+        }
+        if (expected.isArray()) {
+            int max = Math.max(expected.size(), actual.size());
+            for (int i = 0; i < max; i++) {
+                String itemPath = path + "[" + i + "]";
+                if (i >= expected.size()) {
+                    diffs.add(itemPath + ": unexpected element " + actual.get(i));
+                } else if (i >= actual.size()) {
+                    diffs.add(itemPath + ": missing element (expected " + expected.get(i) + ")");
+                } else {
+                    diffJson(itemPath, expected.get(i), actual.get(i), diffs);
+                }
+            }
+            return;
+        }
+        if (!expected.equals(actual)) {
+            diffs.add(path + ": expected " + expected + " but was " + actual);
+        }
     }
 
     @Test
@@ -62,7 +110,10 @@ class HarnessCatalogParityTest {
         Map<String, Object> activations = new TreeMap<>();
         for (Harness h : HarnessCatalog.ALL) {
             HarnessCatalog.Activation a = HarnessCatalog.activation(h.id());
-            activations.put(h.id(), Map.of("command", a.command(), "hint", a.hint()));
+            Map<String, String> entry = new TreeMap<>();
+            entry.put("command", a.command());
+            entry.put("hint", a.hint());
+            activations.put(h.id(), entry);
         }
         root.put("activations", activations);
 

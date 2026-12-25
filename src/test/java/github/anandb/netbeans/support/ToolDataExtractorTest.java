@@ -347,6 +347,72 @@ class ToolDataExtractorTest {
         assertEquals("x search", ToolDataExtractor.extractToolTitle("x:y", null, null, update));
     }
 
+    @Test
+    void acpToolCallNameSuppliesTagWhenKindIsAbsent() throws Exception {
+        SessionUpdate update = toolCallWithName("grep", "Search for foo", null, "{}", null);
+
+        assertEquals("grep Search for foo", ToolDataExtractor.extractToolTitle("call_1", null, null, update));
+    }
+
+    @Test
+    void acpToolCallNameReplacesGenericOtherKind() throws Exception {
+        SessionUpdate update = toolCallWithName("web_search", "ACP v2 spec", "other", "{}", null);
+
+        assertEquals("web_search ACP v2 spec", ToolDataExtractor.extractToolTitle(
+                "call_1", null, new MessageClassification(MessageType.tool_call, "other"), update));
+    }
+
+    @Test
+    void acpToolCallNameDoesNotDuplicateWhenTitleIsAbsent() throws Exception {
+        SessionUpdate update = toolCallWithName("web_search", "", null, "{}", null);
+
+        assertEquals("web_search ", ToolDataExtractor.extractToolTitle("call_1", null, null, update));
+    }
+
+    @Test
+    void acpToolCallNameIsUsedAsIdentifierWhenKindIsSpecificAndTitleIsAbsent() throws Exception {
+        SessionUpdate update = toolCallWithName("grep", "", "search", "{}", null);
+
+        assertEquals("search grep", ToolDataExtractor.extractToolTitle(
+                "call_1", null, new MessageClassification(MessageType.tool_call, "search"), update));
+    }
+
+    @Test
+    void acpToolCallNameIdentifiesEditToolWhenKindIsAbsent() throws Exception {
+        SessionUpdate update = toolCallWithName("edit_file", "", null, "{\"file_path\":\"/tmp/A.java\"}", null);
+
+        assertTrue(ToolDataExtractor.isEditToolCall(update, null));
+    }
+
+    @Test
+    void detailLessCheckTreatsTitleMatchingToolNameAsBare() throws Exception {
+        SessionUpdate update = toolCallWithName("Read File", "Read File", "read", "{}", null);
+
+        assertTrue(ToolDataExtractor.isDetailLessToolCall(update));
+    }
+
+    @Test
+    void acpToolCallNameClassifiesNbPrefixedToolAsMcp() {
+        assertEquals("mcp", ToolDataExtractor.classify(
+                MessageType.tool_call, "", null, "Reading Main.java", "nb_read_file").kind());
+    }
+
+    private static SessionUpdate toolCallWithName(String name, String title, String kind,
+                                                  String rawInput, String content) throws Exception {
+        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call)
+                .name(name)
+                .title(title)
+                .kind(kind)
+                .toolCallId("tc1")
+                .messageId("tc1")
+                .status(text("pending"))
+                .rawInput(rawInput == null ? null : MAPPER.readTree(rawInput))
+                .content(content == null ? null : MAPPER.readTree(content))
+                .build();
+        return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("s1", ud));
+    }
+
     private static SessionUpdate claudeToolCall(String title, String kind, String rawInput, String content)
             throws Exception {
         SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(

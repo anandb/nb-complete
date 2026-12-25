@@ -611,5 +611,17 @@ class PermissionDialogManagerTest {
         assertEquals("reject", response.get());
     }
 
+    @Test
+    void testResolveToolTitleUsesProgrammaticNameWhenTitleIsPathOrNull() {
+        assertEquals("read_file", PermissionDialogManager.resolveToolTitle(
+                toJsonNode(obj("title", "/tmp/App.java").put("kind", "other").put("name", "read_file"))));
+        assertEquals("read_file", PermissionDialogManager.resolveToolTitle(
+                toJsonNode(obj("title", "/tmp/App.java").put("name", "read_file"))));
+        assertEquals("read", PermissionDialogManager.resolveToolTitle(
+                toJsonNode(obj("title", "/tmp/App.java").put("kind", "read").put("name", "read_file"))));
+        assertEquals("grep", PermissionDialogManager.resolveToolTitle(
+                toJsonNode(obj("title", github.anandb.netbeans.json.Json.nullValue()).put("name", "grep"))));
+    }
+
 
 }
