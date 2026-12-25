@@ -136,6 +136,7 @@
         <module name="github.anandb.netbeans.checkstyle.MethodBlankLineCheck"/>
         <module name="github.anandb.netbeans.checkstyle.ExplicitAsyncExecutorCheck"/>
         <module name="github.anandb.netbeans.checkstyle.PrecompiledPatternCheck"/>
+        <module name="github.anandb.netbeans.checkstyle.IndirectBannedCallCheck"/>
 
         <module name="SuppressWarningsHolder"/>
     </module>
