@@ -76,6 +76,16 @@ class PermissionNotifierTest {
     }
 
     @Test
+    void reportsNotNotifiedWhenSinkProducesNoNotification() {
+        PermissionNotifier notifier = new PermissionNotifier(() -> true, () -> { },
+                (title, details, onClick) -> null);
+
+        assertFalse(notifier.notifyPermission(),
+                "a null notification must fall back to activation instead of suppressing it");
+        assertFalse(notifier.notifyElicitation());
+    }
+
+    @Test
     void notifiesWithGenericTextClearsPreviousAndRevealsOnClick() throws Exception {
         FakeSink sink = new FakeSink();
         AtomicInteger reveals = new AtomicInteger();
