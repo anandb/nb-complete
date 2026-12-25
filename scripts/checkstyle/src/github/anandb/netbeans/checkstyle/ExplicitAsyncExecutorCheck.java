@@ -127,9 +127,11 @@ public final class ExplicitAsyncExecutorCheck extends AbstractCheck {
         List<DetailAST> args = new ArrayList<>();
         if (elist != null) {
             for (DetailAST child = elist.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (child.getType() == TokenTypes.EXPR) {
-                    args.add(child.getFirstChild());
+                if (child.getType() == TokenTypes.COMMA) {
+                    continue;
                 }
+                // Arguments are EXPR-wrapped, except lambdas which appear bare.
+                args.add(child.getType() == TokenTypes.EXPR ? child.getFirstChild() : child);
             }
         }
         if (args.size() == 1) {

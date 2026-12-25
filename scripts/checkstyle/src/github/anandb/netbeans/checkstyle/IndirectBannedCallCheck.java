@@ -213,8 +213,8 @@ public final class IndirectBannedCallCheck extends AbstractCheck {
         List<DetailAST> args = new ArrayList<>();
         if (elist != null) {
             for (DetailAST child = elist.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (child.getType() == TokenTypes.EXPR) {
-                    args.add(child);
+                if (child.getType() != TokenTypes.COMMA) {
+                    args.add(child.getType() == TokenTypes.EXPR ? child.getFirstChild() : child);
                 }
             }
         }
