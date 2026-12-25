@@ -499,6 +499,10 @@ class ServerProcessLifecycle {
             sessionSteeringSupported = false;
             whisperSteeringSupported = false;
             kiroSteerSupported = false;
+            // Register handlers below with this connection's version, not the
+            // previous connection's: initializeProtocol sets the same value
+            // again, but only after registration has already happened.
+            protocolVersion = configuredHarness().protocolVersion();
 
             AcpProtocolClient client = new AcpProtocolClient(serverProcess);
             this.rpcClient.set(client);
