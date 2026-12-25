@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReleaseNotesExtractorTest {
@@ -110,10 +111,9 @@ class ReleaseNotesExtractorTest {
 
     @Test
     void extractsRealRepositoryChangelogSections() throws Exception {
-        Path changelog = Path.of("CHANGELOG.md");
-        if (!Files.isRegularFile(changelog)) {
-            return;
-        }
+        Path changelog = findChangelog();
+        assertNotNull(changelog,
+                "CHANGELOG.md not found walking up from " + System.getProperty("user.dir"));
         String content = Files.readString(changelog);
         String notes = ReleaseNotesExtractor.extractBetween(content, "1.35.1", "1.37.0");
 
@@ -121,5 +121,18 @@ class ReleaseNotesExtractorTest {
         assertTrue(notes.contains("## v1.36.1"));
         assertFalse(notes.contains("## Unreleased"));
         assertFalse(notes.contains("## v1.35.1 / v1.35.0"));
+    }
+
+    /** Walks up from the working directory to the checkout root holding CHANGELOG.md and pom.xml. */
+    private static Path findChangelog() {
+        Path dir = Path.of(System.getProperty("user.dir")).toAbsolutePath();
+        while (dir != null) {
+            Path candidate = dir.resolve("CHANGELOG.md");
+            if (Files.isRegularFile(candidate) && Files.isRegularFile(dir.resolve("pom.xml"))) {
+                return candidate;
+            }
+            dir = dir.getParent();
+        }
+        return null;
     }
 }
