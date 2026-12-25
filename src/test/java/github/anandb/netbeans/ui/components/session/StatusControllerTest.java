@@ -363,6 +363,30 @@ class StatusControllerTest {
             assertTrue(send.isEnabled(), "Go is restored");
             assertTrue(input.isEnabled(), "the composer is restored");
             assertEquals(send, visibleComponent(card), "the SEND card returns");
+            assertTrue(label.getText().startsWith(UIUtils.msg("STATUS_Ready")),
+                    "successful startup clears to Ready, got: " + label.getText());
+        });
+    }
+
+    @Test
+    void failedStartupShowsStartupFailedNotReady() throws Exception {
+        JLabel label = label();
+        JButton send = new JButton();
+        JButton stop = new JButton();
+        PlaceholderTextArea input = new PlaceholderTextArea("");
+        CircularSpinner spinner = new CircularSpinner(26);
+        StatusController c = new StatusController(
+                label, send, stop, input, new JButton(), meter(), spinner);
+
+        SwingUtilities.invokeAndWait(() -> {
+            c.setSessionActive(true);
+            c.setStartupInProgress(true);
+            assertTrue(label.getText().startsWith(UIUtils.msg("STATUS_StartingAgent")));
+            c.failStartup();
+            assertFalse(spinner.isSpinning(), "the spinner stops on failure");
+            assertTrue(input.isEnabled(), "the composer is restored on failure");
+            assertTrue(label.getText().startsWith(UIUtils.msg("STATUS_StartupFailed")),
+                    "failed startup must not claim Ready, got: " + label.getText());
         });
     }
 

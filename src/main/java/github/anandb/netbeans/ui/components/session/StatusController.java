@@ -58,6 +58,9 @@ public class StatusController {
     /** True from process spawn until the initialize handshake completes. */
     private volatile boolean startupInProgress = false;
 
+    /** True while the status label still shows this startup's StartingAgent text. */
+    private volatile boolean startupOwnsStatus = false;
+
     /** Last processing state passed to {@link #updateButtonState(boolean)}. */
     private volatile boolean processing = false;
 
@@ -495,18 +498,48 @@ public class StatusController {
      * even before a session exists.
      */
     public void setStartupInProgress(boolean starting) {
+        if (!starting) {
+            finishStartup(true);
+            return;
+        }
         Runnable apply = () -> {
-            if (startupInProgress == starting) {
+            if (startupInProgress) {
                 return;
             }
-            startupInProgress = starting;
+            startupInProgress = true;
+            startupOwnsStatus = true;
             if (startupSpinner != null) {
-                startupSpinner.setSpinning(starting);
+                startupSpinner.setSpinning(true);
             }
-            if (starting) {
-                setStatus("STATUS_StartingAgent");
-            } else if (statusRaw != null && statusRaw.equals(UIUtils.msg("STATUS_StartingAgent"))) {
-                setStatus("STATUS_Ready");
+            setStatus("STATUS_StartingAgent");
+            applyButtonEnablement();
+            showButtonCard(processing);
+            applyInputState();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            apply.run();
+        } else {
+            SwingUtilities.invokeLater(apply);
+        }
+    }
+
+    /** Ends startup after a failure: clears ownership without claiming Ready. */
+    public void failStartup() {
+        finishStartup(false);
+    }
+
+    private void finishStartup(boolean success) {
+        Runnable apply = () -> {
+            if (!startupInProgress) {
+                return;
+            }
+            startupInProgress = false;
+            if (startupSpinner != null) {
+                startupSpinner.setSpinning(false);
+            }
+            if (startupOwnsStatus) {
+                startupOwnsStatus = false;
+                setStatus(success ? "STATUS_Ready" : "STATUS_StartupFailed");
             }
             applyButtonEnablement();
             showButtonCard(processing);

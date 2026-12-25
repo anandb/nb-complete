@@ -513,7 +513,7 @@ public class ComponentLifecycleHandler {
         } catch (RuntimeException e) {
             LOG.severe("Failed to restart server", e);
             safetyTimeout.stop();
-            statusController.setStartupInProgress(false);
+            statusController.failStartup();
             restartServerBtn.setEnabled(true);
             statusController.setStatus("STATUS_RestartFailed", ExceptionUtils.getMessage(e));
             return;
@@ -525,7 +525,7 @@ public class ComponentLifecycleHandler {
         CompletableFuture<Void> ready = processService.get().whenReady();
         if (ready == null) {
             safetyTimeout.stop();
-            statusController.setStartupInProgress(false);
+            statusController.failStartup();
             restartServerBtn.setEnabled(true);
             return;
         }
@@ -555,7 +555,7 @@ public class ComponentLifecycleHandler {
                     return;
                 }
                 safetyTimeout.stop();
-                statusController.setStartupInProgress(false);
+                statusController.failStartup();
                 restartServerBtn.setEnabled(true);
                 Throwable cause = ex;
                 while (cause.getCause() != null) {
@@ -591,11 +591,11 @@ public class ComponentLifecycleHandler {
                 ready = processService.get().whenReady();
             } catch (RuntimeException e) {
                 LOG.severe("Failed to start server", e);
-                SwingUtilities.invokeLater(() -> statusController.setStartupInProgress(false));
+                SwingUtilities.invokeLater(statusController::failStartup);
                 return;
             }
             if (ready == null) {
-                SwingUtilities.invokeLater(() -> statusController.setStartupInProgress(false));
+                SwingUtilities.invokeLater(statusController::failStartup);
                 return;
             }
             ready.whenComplete((v, ex) -> {
@@ -605,7 +605,11 @@ public class ComponentLifecycleHandler {
                 }
                 Throwable rootCause = cause;
                 SwingUtilities.invokeLater(() -> {
-                    statusController.setStartupInProgress(false);
+                    if (ex == null) {
+                        statusController.setStartupInProgress(false);
+                    } else {
+                        statusController.failStartup();
+                    }
                     if (rootCause instanceof IllegalStateException
                             && ExceptionUtils.getMessage(rootCause) != null
                             && ExceptionUtils.getMessage(rootCause).contains("not found")) {
