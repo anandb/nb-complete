@@ -224,6 +224,31 @@ class PermissionNotifierTest {
     }
 
     @Test
+    void collapseAfterPromptShownRechecksNotification() throws Exception {
+        FakeSink sink = new FakeSink();
+        AtomicBoolean hidden = new AtomicBoolean(false);
+        AtomicInteger activations = new AtomicInteger();
+        PermissionNotifier notifier = new PermissionNotifier(hidden::get, () -> { }, sink);
+        PermissionDialogManager manager = createManager(notifier, activations::incrementAndGet);
+
+        JsonNode params = toJsonNode(obj("message", "Run tests?"));
+        CompletableFuture<String> response = new CompletableFuture<>();
+        SwingUtilities.invokeAndWait(() ->
+                manager.handlePermissionRequest(TEST_SESSION, params, response, activations::incrementAndGet));
+        assertTrue(sink.shown.isEmpty(), "visible at arrival: no notification");
+        assertEquals(1, activations.get());
+
+        hidden.set(true);
+        SwingUtilities.invokeAndWait(manager::notifyPendingIfCollapsed);
+        assertEquals(1, sink.shown.size(), "collapsing while pending must notify");
+        assertEquals(1, activations.get(), "recheck must not steal focus again");
+
+        response.complete("allow_once");
+        flushEdt();
+        assertTrue(sink.shown.get(0).cleared().get());
+    }
+
+    @Test
     void breakModeDoesNotNotifyWhenHidden() throws Exception {
         PermissionAutoAllow.setEnabled(true);
         FakeSink sink = new FakeSink();

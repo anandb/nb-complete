@@ -864,6 +864,19 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     public void componentClosed() {
         // Resources (listeners, handlers, messages) stay alive across all close/reopen cycles.
         saveDockState();
+        if (permissionDialogManager != null) {
+            permissionDialogManager.notifyPendingIfCollapsed();
+        }
+    }
+
+    @Override
+    protected void componentHidden() {
+        super.componentHidden();
+        if (permissionDialogManager != null) {
+            // Defer so the minimized/hidden state has settled before the
+            // collapsed check inside the notifier runs.
+            SwingUtilities.invokeLater(permissionDialogManager::notifyPendingIfCollapsed);
+        }
     }
 
     @Override
