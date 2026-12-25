@@ -18,6 +18,7 @@ import github.anandb.netbeans.model.SessionMetadata;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
+
 import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 
@@ -53,7 +54,7 @@ import github.anandb.netbeans.contract.SessionListener;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.ContextReportQuery;
 import github.anandb.netbeans.contract.SessionExportControl;
-import github.anandb.netbeans.manager.strategy.StrategyRegistry;
+import github.anandb.netbeans.manager.strategy.MessageTypeRegistry;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.ContextReport;
 import github.anandb.netbeans.model.MessageType;
@@ -66,9 +67,11 @@ import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.ProjectPaths;
 import github.anandb.netbeans.support.SlidingTask;
 import github.anandb.netbeans.support.TempImageDir;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
+
 import github.anandb.netbeans.model.Harness;
 
 /**
@@ -81,8 +84,8 @@ import github.anandb.netbeans.model.Harness;
  * <h3>SSE Message Routing</h3>
  * Incoming {@code session/update} messages from the ACP server are received
  * via {@code SessionLifecycleHandler.displayMessage()} and dispatched to
- * {@code StrategyRegistry.handle()} for type-based routing. See
- * {@code strategy/StrategyRegistry.java} for the dispatch chain.
+ * {@code MessageTypeRegistry.handle()} for type-based routing. See
+ * {@code strategy/MessageTypeRegistry.java} for the dispatch chain.
  *
  * <h3>Preamble</h3>
  * On new session creation, this class sends a combined prompt of
@@ -1263,7 +1266,7 @@ public class SessionManager implements SessionQuery, SessionControl,
             notifyLoadUnsupportedOnce();
             return false;
         }
-        StrategyRegistry.invalidateSession(sessionId);
+        MessageTypeRegistry.invalidateSession(sessionId);
         if (!stateMachine.transitionTo(SessionState.LOADING)) {
             LOG.warn("Cannot load session in state {0}", stateMachine.getState());
             return false;
@@ -1602,7 +1605,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         } else {
             events.sessionEvicted(sessionId);
         }
-        StrategyRegistry.invalidateSession(sessionId);
+        MessageTypeRegistry.invalidateSession(sessionId);
         List<Session> remaining = cacheManager.getCachedSessions().stream()
                 .filter(s -> !sessionId.equals(s.id()))
                 .toList();
@@ -1680,7 +1683,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         }
 
         if (sessionId != null) {
-            StrategyRegistry.invalidateSession(sessionId);
+            MessageTypeRegistry.invalidateSession(sessionId);
             events.sessionEvicted(sessionId);
         }
     }

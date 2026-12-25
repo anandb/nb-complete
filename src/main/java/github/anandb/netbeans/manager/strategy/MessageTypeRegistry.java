@@ -48,6 +48,9 @@ import github.anandb.netbeans.support.SteerEchoes;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.ServiceProvider;
 
+import static github.anandb.netbeans.json.Json.metaLong;
+import static github.anandb.netbeans.support.AgentUtils.newCache;
+import static org.openide.util.NbBundle.getMessage;
 import static org.apache.commons.lang3.ObjectUtils.firstNonNull;
 import static org.apache.commons.lang3.StringUtils.abbreviate;
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
@@ -60,8 +63,8 @@ import org.apache.commons.lang3.Strings;
 import java.util.logging.Level;
 
 @ServiceProvider(service = UpdateDispatcher.class)
-public class StrategyRegistry implements UpdateDispatcher {
-    private static final Logger LOG = Logger.from(StrategyRegistry.class);
+public class MessageTypeRegistry implements UpdateDispatcher {
+    private static final Logger LOG = Logger.from(MessageTypeRegistry.class);
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     private static final Cache<String, Map<String, ToolCallData>> TOOL_CALL_CACHE =
@@ -86,23 +89,30 @@ public class StrategyRegistry implements UpdateDispatcher {
     /** Per-session sequence behind the synthetic opencode compaction ids. */
     private static final Cache<String, AtomicInteger> OPENCODE_COMPACTION_SEQ = newCache(1024, 60);
 
-    private static <K, V> Cache<K, V> newCache(int maximumSize, long minutes) {
-        return Caffeine.newBuilder().expireAfterAccess(minutes, TimeUnit.MINUTES).maximumSize(maximumSize).build();
+    /** An image MIME type safe to place in a markdown data URL. */
+    private static final Pattern IMAGE_MIME = Pattern.compile("image/[A-Za-z0-9.+-]+", Pattern.CASE_INSENSITIVE);
+
+    /** Base64 payload characters, including the line breaks some agents insert. */
+    private static final Pattern BASE64_PAYLOAD = Pattern.compile("[A-Za-z0-9+/=\\r\\n]+");
+
+    /** Characters of base64 payload accepted for one inline image (~10 MB decoded). */
+    private static final int MAX_INLINE_IMAGE_CHARS = 14 * 1024 * 1024;
+
+    private static final String INLINE_MARKDOWN = "\\`*_[]<>~|";
+
+    public MessageTypeRegistry() {
     }
 
-    public StrategyRegistry() {
-    }
-
-    public static StrategyRegistry getInstance() {
+    public static MessageTypeRegistry getInstance() {
         UpdateDispatcher dispatcher = Lookup.getDefault().lookup(UpdateDispatcher.class);
-        if (dispatcher instanceof StrategyRegistry reg) {
+        if (dispatcher instanceof MessageTypeRegistry reg) {
             return reg;
         }
         throw new IllegalStateException(
                 "StrategyRegistry not found in Lookup — @ServiceProvider registration is broken");
     }
 
-    /** Invalidates the per-session deduplication and compaction caches. */
+    /** Invalidates the per-session de-duplication and compaction caches. */
     public static void invalidateSession(String sessionId) {
         TOOL_CALL_CACHE.invalidate(sessionId);
         COMPACTION_SUMMARIES.invalidate(sessionId);
@@ -143,9 +153,7 @@ public class StrategyRegistry implements UpdateDispatcher {
             }
 
             case "message_usage" -> captureMessageUsage(update);
-
             case "compaction_update", "compaction_summary_chunk" -> renderCompaction(update, handler, type);
-
             case "notice" -> renderNotice(update, handler);
 
             case "status_message" -> {
@@ -199,7 +207,7 @@ public class StrategyRegistry implements UpdateDispatcher {
 
             default -> {
                 LOG.warn("Received unknown ACP session update type: {0}", type);
-                LOG.fine("Unknown update payload: {0}", update);
+                LOG.info("Unknown update payload: {0}", update);
             }
         }
     }
@@ -481,15 +489,6 @@ public class StrategyRegistry implements UpdateDispatcher {
         }
         return result;
     }
-
-    /** An image MIME type safe to place in a markdown data URL. */
-    private static final Pattern IMAGE_MIME = Pattern.compile("image/[A-Za-z0-9.+-]+", Pattern.CASE_INSENSITIVE);
-
-    /** Base64 payload characters, including the line breaks some agents insert. */
-    private static final Pattern BASE64_PAYLOAD = Pattern.compile("[A-Za-z0-9+/=\\r\\n]+");
-
-    /** Characters of base64 payload accepted for one inline image (~10 MB decoded). */
-    private static final int MAX_INLINE_IMAGE_CHARS = 14 * 1024 * 1024;
 
     /**
      * Display markdown for an ACP content block. Text stays text; an {@code image}
@@ -1055,8 +1054,6 @@ public class StrategyRegistry implements UpdateDispatcher {
         };
     }
 
-    private static final String INLINE_MARKDOWN = "\\`*_[]<>~|";
-
     /**
      * CommonMark backslash escapes, so plain notice text renders literally: inline
      * emphasis/code/link markers anywhere, and block markers (#, >, -, +, ordered list
@@ -1145,11 +1142,11 @@ public class StrategyRegistry implements UpdateDispatcher {
     /** Title shown on the tool-style compaction entry for a wire status. */
     private static String compactionTitle(String status) {
         return switch (status) {
-            case "in_progress", "started" -> "Compacting context";
-            case "completed" -> "Context compacted";
-            case "failed" -> "Compaction failed";
-            case "cancelled", "canceled" -> "Compaction cancelled";
-            default -> "Context compaction (" + status + ")";
+            case "in_progress", "started" -> getMessage(MessageTypeRegistry.class, "LBL_CompactionInProgress");
+            case "completed" -> getMessage(MessageTypeRegistry.class, "LBL_CompactionCompleted");
+            case "failed" -> getMessage(MessageTypeRegistry.class, "LBL_CompactionFailed");
+            case "cancelled", "canceled" -> getMessage(MessageTypeRegistry.class, "LBL_CompactionCancelled");
+            default -> getMessage(MessageTypeRegistry.class, "LBL_CompactionOther", status);
         };
     }
 
@@ -1204,25 +1201,6 @@ public class StrategyRegistry implements UpdateDispatcher {
         if (!"started".equals(status) && !"in_progress".equals(status)) {
             OPENCODE_COMPACTION_IDS.invalidate(sessionKey);
         }
-    }
-
-    /** Numeric-or-numeric-string field reader; {@code fallback} when absent or not numeric. */
-    private static long metaLong(JsonNode node, String field, long fallback) {
-        JsonNode value = node.get(field);
-        if (value == null || value.isNull()) {
-            return fallback;
-        }
-        if (value.isNumber()) {
-            return value.asLong();
-        }
-        if (value.isTextual()) {
-            try {
-                return Long.parseLong(value.asText().strip());
-            } catch (NumberFormatException notNumeric) {
-                return fallback;
-            }
-        }
-        return fallback;
     }
 
 }

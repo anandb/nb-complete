@@ -108,4 +108,26 @@ public interface Json {
     static <Item extends Json> TypedArrayBuilder<Item> typedArray() {
         return new TypedArrayBuilder<>();
     }
+
+    /** Numeric-or-numeric-string field reader; {@code fallback} when absent or not numeric. */
+    static long metaLong(JsonNode node, String field, long fallback) {
+        if (node == null || field == null) {
+            return fallback;
+        }
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return fallback;
+        }
+        if (value.isNumber()) {
+            return value.asLong();
+        }
+        if (value.isTextual()) {
+            try {
+                return Long.parseLong(value.asText().strip());
+            } catch (NumberFormatException notNumeric) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
 }

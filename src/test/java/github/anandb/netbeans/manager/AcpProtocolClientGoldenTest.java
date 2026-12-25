@@ -6,13 +6,15 @@ import static github.anandb.netbeans.json.Json.toJsonNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import github.anandb.netbeans.contract.UIHandler;
-import github.anandb.netbeans.manager.strategy.StrategyRegistry;
+import github.anandb.netbeans.manager.strategy.MessageTypeRegistry;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.SteerEchoes;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -321,8 +324,8 @@ class AcpProtocolClientGoldenTest {
                 decoded.stream().map(u -> u.update().type()).toList());
 
         UIHandler handler = Mockito.mock(UIHandler.class);
-        StrategyRegistry registry = new StrategyRegistry();
-        StrategyRegistry.invalidateSession("s-notice");
+        MessageTypeRegistry registry = new MessageTypeRegistry();
+        MessageTypeRegistry.invalidateSession("s-notice");
         for (SessionUpdate u : decoded) {
             if (u.update().type() != MessageType.end_turn) {
                 registry.handle(u, handler);

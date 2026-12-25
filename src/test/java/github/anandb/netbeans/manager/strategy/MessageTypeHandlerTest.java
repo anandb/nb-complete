@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class StrategyRegistryTest {
+class MessageTypeHandlerTest {
 
     private static JsonNode text(String value) {
         return value == null ? null : toJsonNode(val(value));
@@ -32,7 +32,7 @@ class StrategyRegistryTest {
         SessionUpdate update = createUpdateWithOutput(
                 "[{\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}]"
         );
-        assertTrue(StrategyRegistry.isPlanToolCall(update));
+        assertTrue(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
@@ -40,7 +40,7 @@ class StrategyRegistryTest {
         SessionUpdate update = createUpdateWithOutput(
                 "[ {\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}]"
         );
-        assertTrue(StrategyRegistry.isPlanToolCall(update));
+        assertTrue(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
@@ -48,7 +48,7 @@ class StrategyRegistryTest {
         SessionUpdate update = createUpdateWithOutput(
                 "[\n  {\"content\":\"x\",\"status\":\"y\",\"priority\":\"z\"}\n]"
         );
-        assertTrue(StrategyRegistry.isPlanToolCall(update));
+        assertTrue(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
@@ -56,38 +56,38 @@ class StrategyRegistryTest {
         SessionUpdate update = createUpdateWithOutput(
                 "[main 4884fb0] fix: guard 5 potential NPE paths"
         );
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void nonJsonTextNotPlan() {
         SessionUpdate update = createUpdateWithOutput("hello world");
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void jsonObjectNotPlan() {
         SessionUpdate update = createUpdateWithOutput("{\"key\":\"val\"}");
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void jsonArrayOfPrimitivesNotPlan() {
         SessionUpdate update = createUpdateWithOutput("[1, 2, 3]");
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void emptyOutputNotPlan() {
         SessionUpdate update = createUpdateWithOutput("");
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void nullOutputIsNotPlan() {
         SessionUpdate.Params params = new SessionUpdate.Params("s1", null);
         SessionUpdate update = new SessionUpdate("2.0", "session/update", params);
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
@@ -97,7 +97,7 @@ class StrategyRegistryTest {
                 .type(MessageType.tool_call).messageId("m1").status(text("running")).rawOutput(rawOutput).build();
         SessionUpdate.Params params = new SessionUpdate.Params("s1", ud);
         SessionUpdate update = new SessionUpdate("2.0", "session/update", params);
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
@@ -105,16 +105,16 @@ class StrategyRegistryTest {
         SessionUpdate update = createUpdateWithOutput(
                 "[{\"name\":\"foo\",\"value\":\"bar\"}]"
         );
-        assertFalse(StrategyRegistry.isPlanToolCall(update));
+        assertFalse(MessageTypeRegistry.isPlanToolCall(update));
     }
 
     @Test
     void historyReplayIsNotCaptured() {
         // Replay during session/load must not re-count messages or re-record usage.
-        assertFalse(StrategyRegistry.shouldCapture(SessionState.LOADING));
-        assertTrue(StrategyRegistry.shouldCapture(SessionState.IDLE));
-        assertTrue(StrategyRegistry.shouldCapture(SessionState.STREAMING));
+        assertFalse(MessageTypeRegistry.shouldCapture(SessionState.LOADING));
+        assertTrue(MessageTypeRegistry.shouldCapture(SessionState.IDLE));
+        assertTrue(MessageTypeRegistry.shouldCapture(SessionState.STREAMING));
         // No session at all is not a replay.
-        assertTrue(StrategyRegistry.shouldCapture(null));
+        assertTrue(MessageTypeRegistry.shouldCapture(null));
     }
 }

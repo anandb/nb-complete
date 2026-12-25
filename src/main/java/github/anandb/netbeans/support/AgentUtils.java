@@ -5,7 +5,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.openide.modules.ModuleInfo;
@@ -30,6 +34,14 @@ public final class AgentUtils {
     /** RequestProcessor delays are int milliseconds; callers usually hold a long. */
     public static int clampMillis(long millis) {
         return (int) Math.min(Math.max(millis, 0), Integer.MAX_VALUE);
+    }
+
+    /** Creates a bounded Caffeine cache whose entries expire after the given idle minutes. */
+    public static <K, V> Cache<K, V> newCache(int maximumSize, long minutes) {
+        return Caffeine.newBuilder()
+                .expireAfterAccess(minutes, TimeUnit.MINUTES)
+                .maximumSize(maximumSize)
+                .build();
     }
 
     /**
