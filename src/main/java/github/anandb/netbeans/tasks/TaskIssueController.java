@@ -67,6 +67,9 @@ public final class TaskIssueController implements IssueController {
 
     @Override
     public void opened() {
+        if (component != null && !changed) {
+            form.populate(issue.getRecord());
+        }
     }
 
     @Override
@@ -105,10 +108,10 @@ public final class TaskIssueController implements IssueController {
                 cur.id(), statusVal, form.priority(), form.summary(),
                 List.copyOf(form.tags()), List.copyOf(form.projects()), dueDate(),
                 form.estimate(), form.consumed(), cur.createdAt(), completedAt, now);
+            issue.setRecord(updated);
             if (store != null) {
                 store.update(issue.getRepositoryId(), updated);
             }
-            issue.setRecord(updated);
         }
         changed = false;
         pcs.firePropertyChange(PROP_CHANGED, true, false);

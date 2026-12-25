@@ -137,6 +137,10 @@ public final class TaskIssueProvider implements IssueProvider<TaskIssue> {
             if (s != null) {
                 s.addListener((repoId, type, taskId) -> {
                     if (type == TaskRepositoryControl.ChangeType.UPDATED) {
+                        TaskRecord latest = s.get(repoId, taskId);
+                        if (latest != null) {
+                            TaskIssueCache.get(repoId, latest);
+                        }
                         pcs.firePropertyChange(EVENT_ISSUE_DATA_CHANGED, null, taskId);
                     } else if (type == TaskRepositoryControl.ChangeType.REMOVED) {
                         TaskIssueCache.invalidate(repoId, taskId);
