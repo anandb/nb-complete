@@ -55,6 +55,7 @@ final class TaskIssueForm {
     private JTextField estimateField;
     private JTextField consumedField;
     private JComponent component;
+    private boolean populating;
 
     TaskIssueForm(Runnable onChange, Supplier<Set<String>> availableProjects) {
         this.onChange = onChange;
@@ -73,7 +74,14 @@ final class TaskIssueForm {
     }
 
     String summary() {
-        return summaryField == null ? "" : summaryField.getText().trim();
+        if (summaryField == null) {
+            return "";
+        }
+        String text = summaryField.getText();
+        if (Color.GRAY.equals(summaryField.getForeground()) && text.equals(summaryPlaceholder())) {
+            return "";
+        }
+        return text.trim();
     }
 
     String status() {
@@ -108,33 +116,44 @@ final class TaskIssueForm {
         if (r == null) {
             return;
         }
-        if (summaryField != null) {
-            String s = r.summary() == null ? "" : r.summary();
-            if (s.isEmpty()) {
-                summaryField.setForeground(Color.GRAY);
-                summaryField.setText(summaryPlaceholder());
-            } else {
-                summaryField.setForeground(Color.BLACK);
-                summaryField.setText(s);
+        populating = true;
+        try {
+            if (summaryField != null) {
+                String s = r.summary() == null ? "" : r.summary();
+                if (s.isEmpty()) {
+                    summaryField.setForeground(Color.GRAY);
+                    summaryField.setText(summaryPlaceholder());
+                } else {
+                    summaryField.setForeground(Color.BLACK);
+                    summaryField.setText(s);
+                }
             }
+            if (statusBox != null) {
+                statusBox.setSelectedItem(TaskStatus.fromValue(r.status()));
+            }
+            if (priorityBox != null) {
+                priorityBox.setSelectedItem(letterToNato(r.priority()));
+            }
+            if (tagsEditor != null) {
+                tagsEditor.setTags(String.join(", ", r.tags()));
+            }
+            if (projectsEditor != null) {
+                projectsEditor.setSelected(Set.copyOf(r.projects()));
+            }
+            if (estimateField != null) {
+                estimateField.setText(Integer.toString(r.estimate()));
+            }
+            if (consumedField != null) {
+                consumedField.setText(Integer.toString(r.consumed()));
+            }
+        } finally {
+            populating = false;
         }
-        if (statusBox != null) {
-            statusBox.setSelectedItem(TaskStatus.fromValue(r.status()));
-        }
-        if (priorityBox != null) {
-            priorityBox.setSelectedItem(letterToNato(r.priority()));
-        }
-        if (tagsEditor != null) {
-            tagsEditor.setTags(String.join(", ", r.tags()));
-        }
-        if (projectsEditor != null) {
-            projectsEditor.setSelected(Set.copyOf(r.projects()));
-        }
-        if (estimateField != null) {
-            estimateField.setText(Integer.toString(r.estimate()));
-        }
-        if (consumedField != null) {
-            consumedField.setText(Integer.toString(r.consumed()));
+    }
+
+    private void notifyChange() {
+        if (!populating) {
+            onChange.run();
         }
     }
 
@@ -187,16 +206,26 @@ final class TaskIssueForm {
             @Override
             public void focusGained(FocusEvent e) {
                 if (summaryField.getText().equals(summaryPlaceholder())) {
-                    summaryField.setText("");
-                    summaryField.setForeground(Color.BLACK);
+                    populating = true;
+                    try {
+                        summaryField.setText("");
+                        summaryField.setForeground(Color.BLACK);
+                    } finally {
+                        populating = false;
+                    }
                 }
             }
 
             @Override
             public void focusLost(FocusEvent e) {
                 if (summaryField.getText().isEmpty()) {
-                    summaryField.setForeground(Color.GRAY);
-                    summaryField.setText(summaryPlaceholder());
+                    populating = true;
+                    try {
+                        summaryField.setForeground(Color.GRAY);
+                        summaryField.setText(summaryPlaceholder());
+                    } finally {
+                        populating = false;
+                    }
                 }
             }
         });
@@ -215,26 +244,26 @@ final class TaskIssueForm {
         DocumentListener dl = new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                onChange.run();
+                notifyChange();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                onChange.run();
+                notifyChange();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                onChange.run();
+                notifyChange();
             }
         };
         summaryField.getDocument().addDocumentListener(dl);
         estimateField.getDocument().addDocumentListener(dl);
         consumedField.getDocument().addDocumentListener(dl);
-        priorityBox.addActionListener(ev -> onChange.run());
-        statusBox.addActionListener(ev -> onChange.run());
-        tagsEditor.addChangeListener(() -> onChange.run());
-        projectsEditor.addChangeListener(() -> onChange.run());
+        priorityBox.addActionListener(ev -> notifyChange());
+        statusBox.addActionListener(ev -> notifyChange());
+        tagsEditor.addChangeListener(this::notifyChange);
+        projectsEditor.addChangeListener(this::notifyChange);
 
         JPanel panel = new JPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
