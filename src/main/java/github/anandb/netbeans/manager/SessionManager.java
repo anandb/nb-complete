@@ -318,12 +318,12 @@ public class SessionManager implements SessionQuery, SessionControl,
                 this::sendLoadSessionRequest,
                 () -> explicitSessionOps.incrementAndGet(),
                 () -> explicitSessionOps.decrementAndGet());
+        this.rpcClient = new SessionRpcClient(processManager);
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt,
-                processManager::supportsSystemPrompt);
+                () -> rpcClient.lastCreateAttachedSystemPrompt());
 
         // Register for SSE updates to route them to the active session
         processManager.addSseListener(sseListener);
-        this.rpcClient = new SessionRpcClient(processManager);
         this.sessionCatalog = new SessionCatalog(
                 processManager, rpcClient, cacheManager, retryCoordinator);
         this.sessionOptions = new SessionOptionsCoordinator(

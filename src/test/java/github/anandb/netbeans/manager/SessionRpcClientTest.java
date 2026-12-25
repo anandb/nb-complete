@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -444,6 +445,8 @@ class SessionRpcClientTest {
         assertEquals(Map.of("mode", "append",
                 "content", List.of(Map.of("type", "text", "text", "critical rules\n\nuser preamble"))),
                 sent.get("systemPrompt"));
+        assertTrue(withPreamble.lastCreateAttachedSystemPrompt(),
+                "an advertised non-blank preamble must be reported as attached");
     }
 
     @Test
@@ -461,6 +464,14 @@ class SessionRpcClientTest {
         verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
                 eq(TimeUnit.SECONDS));
         assertNull(((Map<?, ?>) params.getValue()).get("systemPrompt"));
+        assertFalse(unadvertised.lastCreateAttachedSystemPrompt(),
+                "an unadvertised capability must be reported as not attached");
+
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        SessionRpcClient blank = new SessionRpcClient(processManager, () -> "   ");
+        blank.createSession("/project");
+        assertFalse(blank.lastCreateAttachedSystemPrompt(),
+                "a blank preamble must be reported as not attached even when advertised");
 
         assertNull(SessionRpcClient.systemPromptParam(null));
         assertNull(SessionRpcClient.systemPromptParam("   "));

@@ -144,4 +144,20 @@ class PreambleSenderTest {
             PluginSettings.setPreamble(originalPreamble);
         }
     }
+
+    @Test
+    void sendOrSkipStillSignalsDoneWhenAttachedProbeThrows() {
+        SessionListener listener = mock(SessionListener.class);
+        SessionEventBus events = new SessionEventBus();
+        events.add(listener);
+        PreambleSender sender = new PreambleSender(events,
+                (sessionId, text, label) -> CompletableFuture.completedFuture(null),
+                () -> {
+                    throw new IllegalStateException("probe failed");
+                });
+
+        sender.sendForNewSession("s1", List.of());
+
+        verify(listener).onPreambleDone();
+    }
 }

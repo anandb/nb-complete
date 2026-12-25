@@ -27,6 +27,9 @@ final class SessionRpcClient {
     private final ProcessManager processManager;
     private final Supplier<String> systemPromptSupplier;
 
+    /** Whether the most recent {@code session/new} actually carried the system prompt. */
+    private volatile boolean lastCreateAttachedSystemPrompt;
+
     SessionRpcClient(ProcessManager processManager) {
         this(processManager, PreambleSender::fullPreamble);
     }
@@ -196,22 +199,27 @@ final class SessionRpcClient {
         return Map.of("antigravity", Map.of("systemPrompt", Map.of("append", preambleText)));
     }
 
-    /** Attaches {@code systemPrompt} (standard or Antigravity vendor {@code _meta}) when advertised. */
-    private void attachSystemPrompt(Map<String, Object> params) {
+    /**
+     * Attaches {@code systemPrompt} (standard or Antigravity vendor {@code _meta}) when advertised.
+     *
+     * @return true when a parameter was actually attached (capability advertised and text non-blank)
+     */
+    private boolean attachSystemPrompt(Map<String, Object> params) {
         boolean standard = processManager.supportsStandardSystemPrompt();
         boolean antigravity = processManager.supportsAntigravitySystemPrompt();
         if (!standard && !antigravity && !processManager.supportsSystemPrompt()) {
-            return;
+            return false;
         }
         String preamble = systemPromptSupplier.get();
         if (preamble == null || preamble.isBlank()) {
-            return;
+            return false;
         }
         if (standard || !antigravity) {
             params.put("systemPrompt", systemPromptParam(preamble));
         } else {
             params.put("_meta", antigravitySystemPromptMeta(preamble));
         }
+        return true;
     }
 
     /** Standard {@code session/fork}; the caller gates on the advertised capability. */
@@ -264,8 +272,13 @@ final class SessionRpcClient {
         Map<String, Object> params = new HashMap<>();
         params.put("cwd", cwd);
         params.put("mcpServers", mcpServers(true));
-        attachSystemPrompt(params);
+        lastCreateAttachedSystemPrompt = attachSystemPrompt(params);
         return processManager.sendRequest("session/new", params, 60, TimeUnit.SECONDS);
+    }
+
+    /** Whether the most recent {@code session/new} actually carried the system prompt. */
+    boolean lastCreateAttachedSystemPrompt() {
+        return lastCreateAttachedSystemPrompt;
     }
 
     CompletableFuture<JsonNode> loadSessionFromServer(String sessionId, String cwd) {
