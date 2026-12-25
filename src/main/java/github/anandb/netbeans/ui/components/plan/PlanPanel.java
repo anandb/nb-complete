@@ -241,6 +241,14 @@ public class PlanPanel extends JPanel {
                     if (active != null && !active.equals(visiblePlanKey)) {
                         visiblePlanKey = active;
                         removedAny = true;
+                    } else if (active == null) {
+                        // No plan is in progress (e.g. a replay of completed
+                        // plans): show the latest one, not the first replayed.
+                        String latest = latestNonCancelledKey(null);
+                        if (latest != null && !latest.equals(visiblePlanKey)) {
+                            visiblePlanKey = latest;
+                            removedAny = true;
+                        }
                     }
                 }
             }
