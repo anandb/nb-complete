@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import github.anandb.netbeans.model.Harness;
@@ -472,6 +473,15 @@ class SessionRpcClientTest {
         blank.createSession("/project");
         assertFalse(blank.lastCreateAttachedSystemPrompt(),
                 "a blank preamble must be reported as not attached even when advertised");
+
+        ArgumentCaptor<Object> allParams = ArgumentCaptor.forClass(Object.class);
+        verify(processManager, times(2)).sendRequest(eq("session/new"), allParams.capture(),
+                eq(60L), eq(TimeUnit.SECONDS));
+        Map<?, ?> blankSent = (Map<?, ?>) allParams.getAllValues().get(1);
+        assertNull(blankSent.get("systemPrompt"),
+                "an advertised capability with blank text must omit the systemPrompt parameter");
+        assertNull(blankSent.get("_meta"),
+                "an advertised capability with blank text must omit the Antigravity _meta block");
 
         assertNull(SessionRpcClient.systemPromptParam(null));
         assertNull(SessionRpcClient.systemPromptParam("   "));
