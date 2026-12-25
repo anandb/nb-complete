@@ -436,7 +436,8 @@ public class MessageTypeRegistry implements UpdateDispatcher {
             String text = (content != null && content.isObject() && content.has("text"))
                     ? content.get("text").asText()
                     : MAPPER.writeValueAsString(content);
-            var meta = ToolDataExtractor.classify(update.update().type(), text, update.kind(), update.update().title());
+            var meta = ToolDataExtractor.classify(update.update().type(), text, update.kind(),
+                    update.update().title(), update.toolName());
             if (meta.type() != update.update().type()) {
                 type = meta.type().name();
             }
@@ -582,6 +583,8 @@ public class MessageTypeRegistry implements UpdateDispatcher {
         MessageClassification m;
         synchronized (data) {
             String effectiveCommand = data.setCommand(command);
+            String effectiveName = data.setName(update.toolName());
+            String effectiveKind = data.setKind(kind);
             data.setStatus(defaultIfBlank(update.status(), "completed"));
 
             // For edit tools, include the file path in the body
@@ -591,7 +594,7 @@ public class MessageTypeRegistry implements UpdateDispatcher {
                 JsonNode ri = update.update().rawInput();
                 filePath = ri.has("path") ? ri.get("path").asText(null) : null;
             }
-            if (filePath == null && ToolDataExtractor.isEditToolCall(update, kind)) {
+            if (filePath == null && ToolDataExtractor.isEditToolCall(update, effectiveKind, effectiveName)) {
                 filePath = ToolDataExtractor.extractEditFilePath(update);
             }
             String pathPrefix = isNotBlank(filePath) ? filePath + "\n\n" : "";
@@ -603,12 +606,14 @@ public class MessageTypeRegistry implements UpdateDispatcher {
                     .append(isNotBlank(effectiveCommand) ? "\n\n" : "")
                     .append(firstNonNull(ToolDataExtractor.contentText(update.content()), ""))
                     .toString());
-            m = ToolDataExtractor.classify(update.update().type(), text, kind, update.update().title());
-            String extractedTitle = ToolDataExtractor.extractToolTitle(defaultString(messageId), text, m, update);
+            m = ToolDataExtractor.classify(update.update().type(), text, effectiveKind,
+                    update.update().title(), effectiveName);
+            String extractedTitle = ToolDataExtractor.extractToolTitle(
+                    defaultString(messageId), text, m, update, effectiveName);
             extractedTitle = SubAgentTitleResolver.resolve(extractedTitle,
                     update.sessionId(), "Sub-Agent", extractedTitle);
             tt = data.setTitle(titleWithIntent(extractedTitle, update));
-            kind = data.setKind(kind);
+            kind = data.setKind(m.kind());
         }
 
         return new ProcessedMessage.Builder()

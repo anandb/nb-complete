@@ -133,6 +133,20 @@ class AcpV2UpdateProjectorTest {
     }
 
     @Test
+    void toolCallNameSurvivesPatchesAndClearsOnNull() {
+        send("s1", json("{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"c1\","
+                + "\"name\":\"grep\",\"title\":\"Searching\",\"status\":\"in_progress\"}"));
+        send("s1", json("{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"c1\","
+                + "\"status\":\"completed\"}"));
+        send("s1", json("{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"c1\","
+                + "\"name\":null}"));
+        assertEquals(3, updates.size());
+        assertEquals("grep", updates.get(0).update().name());
+        assertEquals("grep", updates.get(1).update().name());
+        assertEquals(null, updates.get(2).update().name());
+    }
+
+    @Test
     void terminalSnapshotChunksAndReplacementProjectIntoToolContent() {
         String snapshot = Base64.getEncoder().encodeToString(
                 "hello\n".getBytes(StandardCharsets.UTF_8));

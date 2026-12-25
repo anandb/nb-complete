@@ -89,7 +89,7 @@ public record SessionUpdate(
         JsonNode usage,
         // The update's _meta block (goose inference attribution, output-limit flag, ...).
         @JsonProperty("_meta") JsonNode meta,
-        // The tool name on tool_call updates (opencode, codex); absent on most updates.
+        // Programmatic tool name on tool_call / tool_call_update (ACP v1/v2); absent on other updates.
         String name,
         // Run identity on compaction_update and compaction_summary_chunk; null elsewhere.
         String compactionId,
@@ -473,6 +473,12 @@ public record SessionUpdate(
     public String toolCallId() {
         UpdateData ud = update();
         return ud != null ? ud.toolCallId() : null;
+    }
+
+    /** Programmatic tool name on a {@code tool_call} / {@code tool_call_update}, or null. */
+    public String toolName() {
+        UpdateData ud = update();
+        return ud != null ? ud.name() : null;
     }
 
     public String command() {

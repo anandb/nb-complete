@@ -334,26 +334,35 @@ public final class PermissionDialogManager {
 
     /**
      * Prefers a human title ("Write /path") over a bare kind ("edit").
-     * Uses kind only when the title is a raw file path with no spaces.
+     * Uses kind or programmatic {@code name} when the title is a raw file path with no spaces.
      */
-    private static String resolveToolTitle(JsonNode toolCall) {
+    static String resolveToolTitle(JsonNode toolCall) {
         String kind = null;
-        if (toolCall.has("kind") && !toolCall.get("kind").asText().isEmpty()) {
+        if (toolCall.hasNonNull("kind") && !toolCall.get("kind").asText().isEmpty()) {
             kind = toolCall.get("kind").asText();
         }
+        String name = null;
+        if (toolCall.hasNonNull("name") && !toolCall.get("name").asText().isEmpty()) {
+            name = toolCall.get("name").asText();
+        }
         String named = null;
-        if (toolCall.has("title") && !toolCall.get("title").asText().isEmpty()) {
+        if (toolCall.hasNonNull("title") && !toolCall.get("title").asText().isEmpty()) {
             named = toolCall.get("title").asText();
-        } else if (toolCall.has("name") && !toolCall.get("name").asText().isEmpty()) {
-            named = toolCall.get("name").asText();
+        } else if (name != null) {
+            named = name;
         }
         if (named == null) {
             return kind != null ? kind : "tool";
         }
         boolean titleIsPath = !named.contains(" ")
                 && (named.contains("/") || named.contains("\\"));
-        if (titleIsPath && kind != null) {
-            return kind;
+        if (titleIsPath) {
+            if (kind != null && (!"other".equalsIgnoreCase(kind) || name == null)) {
+                return kind;
+            }
+            if (name != null) {
+                return name;
+            }
         }
         return named;
     }

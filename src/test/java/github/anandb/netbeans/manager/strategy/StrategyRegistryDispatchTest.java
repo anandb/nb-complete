@@ -472,6 +472,51 @@ class StrategyRegistryDispatchTest {
         assertFalse(pm.toolTitle().contains(" · "), pm.toolTitle());
     }
 
+    @Test
+    void toolCallNameFromInitialUpdateIsRetainedOnFollowUpUpdate() {
+        SessionUpdate.UpdateData initial = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call)
+                .name("web_search")
+                .title("ACP v2 spec")
+                .kind("other")
+                .toolCallId("tc-name-1")
+                .status(text("in_progress"))
+                .content(toJsonNode(arr(obj("type", "text").put("text", "searching"))))
+                .build();
+        SessionUpdate.UpdateData followUp = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call_update)
+                .title("ACP v2 spec")
+                .kind("other")
+                .toolCallId("tc-name-1")
+                .status(text("completed"))
+                .content(toJsonNode(arr(obj("type", "text").put("text", "found 3 results"))))
+                .build();
+
+        registry.handle(update("s1", initial), handler);
+        registry.handle(update("s1", followUp), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals("web_search ACP v2 spec", pm.toolTitle());
+    }
+
+    @Test
+    void toolCallWithNbPrefixedNameClassifiesAsMcp() {
+        SessionUpdate.UpdateData call = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call)
+                .name("nb_find_symbol")
+                .title("Finding MessageTypeRegistry")
+                .toolCallId("tc-mcp-1")
+                .status(text("completed"))
+                .content(toJsonNode(arr(obj("type", "text").put("text", "1 match"))))
+                .build();
+
+        registry.handle(update("s1", call), handler);
+
+        ProcessedMessage pm = captureDisplayed();
+        assertEquals("mcp", pm.kind());
+        assertEquals("mcp Finding MessageTypeRegistry", pm.toolTitle());
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     @Test

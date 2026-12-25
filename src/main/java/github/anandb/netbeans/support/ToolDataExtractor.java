@@ -54,6 +54,12 @@ public final class ToolDataExtractor {
     /** Tool kinds that Claude Code sends with nothing but the tool name. */
     private static final Set<String> DETAIL_LESS_KINDS = Set.of("read", "edit", "other", "execute");
 
+    /** Programmatic tool names that edit or write files when {@code kind} is omitted or generic. */
+    private static final Set<String> EDIT_TOOL_NAMES = Set.of(
+            "edit", "edit_file", "write", "write_file", "write_text_file", "writetextfile",
+            "write_to_file", "replace_lines", "insert_in_file", "delete_lines",
+            "apply_patch", "create_file", "multi_edit", "str_replace", "patch");
+
     private static final List<Pair<String, Function<String, Matcher>>> TOOL_CONTENT_PATTERNS = List.of(
         Pair.of("skill", SkillContentPattern::matcher),
         Pair.of("context", CompressedContextPattern::matcher),
@@ -85,11 +91,16 @@ public final class ToolDataExtractor {
     }
 
     public static MessageClassification classify(MessageType type, String text, String kind, String title) {
+        return classify(type, text, kind, title, null);
+    }
+
+    public static MessageClassification classify(MessageType type, String text, String kind,
+                                                 String title, String name) {
         if (isDcpCleanup(text)) {
             return new MessageClassification(MessageType.tool_call_update, "context cleanup");
         }
 
-        if (defaultString(title).startsWith("nb_")) {
+        if (defaultString(title).startsWith("nb_") || defaultString(name).startsWith("nb_")) {
             kind = "mcp";
         } else if (isBlank(kind)) {
             kind = titleKind(defaultString(title));
@@ -146,16 +157,26 @@ public final class ToolDataExtractor {
 
     public static String extractToolTitle(String messageId, String rawText,
                                            MessageClassification mc, SessionUpdate update) {
+        return extractToolTitle(messageId, rawText, mc, update, null);
+    }
+
+    public static String extractToolTitle(String messageId, String rawText,
+                                           MessageClassification mc, SessionUpdate update,
+                                           String cachedToolName) {
         String tag = defaultString(messageId);
         String kind = (mc != null) ? mc.kind() : null;
+        String toolName = defaultString(firstNonBlank(
+                update != null ? update.toolName() : null, cachedToolName)).strip();
         int pos = tag.indexOf(':');
         if (pos >= 0 && pos < tag.length()) {
             tag = tag.substring(0, pos);
+        } else if (isNotBlank(kind) && (!"other".equalsIgnoreCase(kind) || isBlank(toolName))) {
+            tag = kind;
         } else {
-            tag = firstNonBlank(kind, "Tool");
+            tag = firstNonBlank(toolName, kind, "Tool");
         }
 
-        String identifier = extractIdentifier(update);
+        String identifier = extractIdentifier(update, toolName);
         if (isBlank(identifier) && rawText != null) {
             for (var entry : TOOL_CONTENT_PATTERNS) {
                 Matcher m = entry.getValue().apply(rawText);
@@ -171,6 +192,10 @@ public final class ToolDataExtractor {
         }
 
         tag = tag.length() < MAX_KIND_CHARS ? tag : "Tool";
+
+        if (isNotBlank(toolName) && tag.equalsIgnoreCase(defaultString(identifier).strip())) {
+            identifier = "";
+        }
 
         // Some special handling - look for a better way
         if ("context".equals(tag) && identifier.startsWith("Compressed")) {
@@ -198,7 +223,11 @@ public final class ToolDataExtractor {
         // A title that is the bare tool name (single token, e.g. "Edit" or "execute")
         // adds no detail; a descriptive title keeps the bubble.
         String title = defaultString(ud.title()).strip();
-        if (isNotBlank(title) && !title.equalsIgnoreCase(kind) && title.indexOf(' ') >= 0) return false;
+        String name = defaultString(ud.name()).strip();
+        if (isNotBlank(title) && !title.equalsIgnoreCase(kind)
+                && !title.equalsIgnoreCase(name) && title.indexOf(' ') >= 0) {
+            return false;
+        }
         JsonNode rawInput = ud.rawInput();
         if (rawInput != null && rawInput.isObject()) {
             for (String key : RAW_INPUT_PATH_KEYS) {
@@ -237,7 +266,7 @@ public final class ToolDataExtractor {
         return sb.toString();
     }
 
-    private static String extractIdentifier(SessionUpdate update) {
+    private static String extractIdentifier(SessionUpdate update, String toolName) {
         SessionUpdate.UpdateData ud = update != null ? update.update() : null;
         JsonNode ri = ud != null ? ud.rawInput() : null;
 
@@ -258,9 +287,9 @@ public final class ToolDataExtractor {
             path = extractFirstLocationPath(ud);
         }
         String title = ud != null ? titleDetail(ud.title()) : null;
-        String toolName = ri != null && ri.has("tool") ? ri.get("tool").asText(null) : null;
+        String rawToolName = ri != null && ri.has("tool") ? ri.get("tool").asText(null) : null;
 
-        return firstNonBlank(path, title, toolName, "");
+        return firstNonBlank(path, title, toolName, rawToolName, "");
     }
 
     /** Returns the target path reported by an edit tool's arguments or diff content. */
@@ -291,11 +320,20 @@ public final class ToolDataExtractor {
         return path;
     }
 
-    /** True when the update identifies an edit tool, including goose's title-only kind. */
+    /** True when the update identifies an edit tool, including goose's title-only kind and ACP tool names. */
     public static boolean isEditToolCall(SessionUpdate update, String kind) {
+        return isEditToolCall(update, kind, null);
+    }
+
+    /** True when the update identifies an edit tool, using {@code cachedToolName} when the update omits {@code name}. */
+    public static boolean isEditToolCall(SessionUpdate update, String kind, String cachedToolName) {
         if ("edit".equalsIgnoreCase(defaultString(kind))) return true;
         SessionUpdate.UpdateData ud = update != null ? update.update() : null;
-        return ud != null && "edit".equalsIgnoreCase(defaultString(titleKind(ud.title())));
+        if (ud != null && "edit".equalsIgnoreCase(defaultString(titleKind(ud.title())))) {
+            return true;
+        }
+        String toolName = firstNonBlank(ud != null ? ud.name() : null, cachedToolName);
+        return isNotBlank(toolName) && EDIT_TOOL_NAMES.contains(toRootLowerCase(toolName.strip()));
     }
 
     private static String extractFirstDiffPath(JsonNode content) {

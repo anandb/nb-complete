@@ -8,6 +8,7 @@ import static org.apache.commons.lang3.StringUtils.length;
 
 public class ToolCallData {
     private String toolCallId;
+    private String name;
     private String title;
     private String command;
     private String kind;
@@ -27,6 +28,17 @@ public class ToolCallData {
 
     public void setToolCallId(String toolCallId) {
         this.toolCallId = toolCallId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String setName(String name) {
+        if (isNotBlank(name)) {
+            this.name = name;
+        }
+        return this.name;
     }
 
     public String getTitle() {

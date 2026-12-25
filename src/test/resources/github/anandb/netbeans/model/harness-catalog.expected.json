@@ -279,7 +279,7 @@
     "launchArgs" : "acp",
     "requiresMessageQueue" : true,
     "sendsMcpServerConfig" : true,
-    "injectsEditorContext" : false,
+    "injectsEditorContext" : true,
     "supportsMessageIds" : false,
     "supportsMcpServer" : true,
     "supportsSessionSetMode" : false,
