@@ -202,7 +202,8 @@ public final class ToolDataExtractor {
             identifier = toRootLowerCase(identifier);
         }
 
-        return tag + " " + abbreviateMiddle(defaultString(identifier), "...", MAX_TITLE_CHARS);
+        String suffix = abbreviateMiddle(defaultString(identifier), "...", MAX_TITLE_CHARS);
+        return isBlank(suffix) ? tag : tag + " " + suffix;
     }
 
     /**
