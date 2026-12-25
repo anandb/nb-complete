@@ -33,6 +33,7 @@ import github.anandb.netbeans.model.TaskStatus;
  * exact call order NetBeans' {@code IssueTopComponent.setIssue} uses:
  * {@code getComponent()} first, then {@code addPropertyChangeListener(...)}.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class TaskIssueControllerSaveTest {
 
     private static TaskRecord record(String id, String status, String summary) {

@@ -38,9 +38,14 @@ class EdtViolationRepaintManagerTest {
 
     @Test
     void backgroundThreadMutationThrowsInBackgroundGuardMode() throws Exception {
-        JPanel panel = new JPanel();
-        JLabel label = new JLabel("initial");
-        panel.add(label);
+        AtomicReference<JLabel> labelRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel panel = new JPanel();
+            JLabel label = new JLabel("initial");
+            panel.add(label);
+            labelRef.set(label);
+        });
+        JLabel label = labelRef.get();
 
         AtomicReference<RuntimeException> thrown = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -62,7 +67,9 @@ class EdtViolationRepaintManagerTest {
 
     @Test
     void threadSafeRepaintFromBackgroundThreadIsAllowed() throws Exception {
-        JPanel panel = new JPanel();
+        AtomicReference<JPanel> panelRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> panelRef.set(new JPanel()));
+        JPanel panel = panelRef.get();
         AtomicReference<RuntimeException> thrown = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
         Thread worker = new Thread(() -> {
@@ -82,9 +89,11 @@ class EdtViolationRepaintManagerTest {
     }
 
     @Test
-    void strictModeRejectsNonEdtMutationFromTestRunnerThread() {
+    void strictModeRejectsNonEdtMutationFromTestRunnerThread() throws Exception {
         RepaintManager previous = RepaintManager.currentManager(null);
-        JLabel label = new JLabel("initial");
+        AtomicReference<JLabel> labelRef = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> labelRef.set(new JLabel("initial")));
+        JLabel label = labelRef.get();
         try {
             EdtViolationRepaintManager.installStrict();
             assertThrows(EdtViolationRepaintManager.EdtViolationException.class,

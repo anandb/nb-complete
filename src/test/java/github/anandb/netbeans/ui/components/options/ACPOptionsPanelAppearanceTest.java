@@ -35,6 +35,7 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
  * values and write edits back. Colours use NetBeans' own {@link ColorComboBox}, whose first entry
  * is the theme colour (no override) and whose last entry opens the colour chooser.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ACPOptionsPanelAppearanceTest {
 
     private String userLight;

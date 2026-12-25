@@ -20,6 +20,7 @@ import github.anandb.netbeans.ui.UiTestSupport;
  * The diff-font switch replaced a system property, so the panel must show and persist it like any
  * other option rather than letting the checkbox drift from the stored value.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ACPOptionsPanelDiffFontTest {
 
     private boolean original;

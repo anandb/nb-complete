@@ -132,7 +132,7 @@ class MessageBubbleTest {
     }
 
     @Test
-    void theAssistantBubbleSpansTheWholeThreadWidth() {
+    void theAssistantBubbleSpansTheWholeThreadWidth() throws Exception {
         MessageBubble bubble = new MessageBubble(MessageType.agent_message_chunk,
                 "hello", null, null, MessageBubble.AvatarPosition.NONE);
 
@@ -145,8 +145,11 @@ class MessageBubbleTest {
             }
         }
         assertTrue(row != null, "assistant content must sit in a full-width row");
-        row.setSize(800, 100);
-        row.doLayout();
+        MessageBubble.AlignedRow laidOutRow = row;
+        SwingUtilities.invokeAndWait(() -> {
+            laidOutRow.setSize(800, 100);
+            laidOutRow.doLayout();
+        });
 
         // No reading-measure cap: the answer gets the whole row.
         assertEquals(800, row.getComponent(0).getWidth());
@@ -178,8 +181,10 @@ class MessageBubbleTest {
     }
 
     @Test
-    void aFullWidthRowUsesTheWholeRow() {
-        JLabel child = laidOutChild(MessageBubble.AlignedRow.fullWidth(), 800);
+    void aFullWidthRowUsesTheWholeRow() throws Exception {
+        MessageBubble.AlignedRow[] rows = new MessageBubble.AlignedRow[1];
+        SwingUtilities.invokeAndWait(() -> rows[0] = MessageBubble.AlignedRow.fullWidth());
+        JLabel child = laidOutChild(rows[0], 800);
 
         assertEquals(800, child.getWidth(), "no ratio, no absolute cap");
         assertEquals(0, child.getX());

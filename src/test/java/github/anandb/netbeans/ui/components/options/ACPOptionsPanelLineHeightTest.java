@@ -29,6 +29,7 @@ import github.anandb.netbeans.ui.UiTestSupport;
  * Verifies that the Editor Line Height Correction preference persists across
  * store/load cycles. Requires a graphical display — skipped in headless CI.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ACPOptionsPanelLineHeightTest {
 
     private Preferences editorPrefs;

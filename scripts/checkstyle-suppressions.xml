@@ -25,6 +25,9 @@
     <!-- Background retry task must complete the returned CompletableFuture even on Error/LinkageError. -->
     <suppress files="[/\\]manager[/\\]SessionRetryCoordinator\.java$" checks="IllegalCatch"/>
 
+    <!-- Test-method interceptor must capture Throwable to rethrow it on the runner thread. -->
+    <suppress files="[/\\]EdtTestMethodExtension\.java$" checks="IllegalCatch"/>
+
     <!-- Bounded off-EDT retry/polling loops with interrupt restoration. -->
     <suppress files="[/\\](db[/\\]DbLifecycle|mcp[/\\]EditorToolProvider|ui[/\\]components[/\\]composer[/\\]ImagePasteTransferHandler)\.java$"
               id="NoThreadSleep"/>

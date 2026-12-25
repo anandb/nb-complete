@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The card is the only place the elicitation UI is wired, so the sidebar panel
  * inherits whatever these assertions pin down.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ElicitationCardTest {
 
     @BeforeEach

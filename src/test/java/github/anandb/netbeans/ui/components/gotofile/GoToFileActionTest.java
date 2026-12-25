@@ -38,13 +38,14 @@ class GoToFileActionTest {
     }
 
     @Test
-    void toolbarButtonStartsHiddenWhenDisabled() {
+    void toolbarButtonStartsHiddenWhenDisabled() throws Exception {
         PluginSettings.setQuickJumpEnabled(false);
         GoToFileAction action = new GoToFileAction();
 
-        Component presenter = action.getToolbarPresenter();
+        Component[] presenter = new Component[1];
+        SwingUtilities.invokeAndWait(() -> presenter[0] = action.getToolbarPresenter());
         GoToFileAction.ToolbarButton button = assertInstanceOf(
-                GoToFileAction.ToolbarButton.class, presenter);
+                GoToFileAction.ToolbarButton.class, presenter[0]);
 
         assertFalse(button.isVisible());
         assertFalse(button.isEnabled());
@@ -55,8 +56,10 @@ class GoToFileActionTest {
     void toolbarButtonHidesAndShowsOnPreferenceChange() throws Exception {
         PluginSettings.setQuickJumpEnabled(true);
         GoToFileAction action = new GoToFileAction();
+        Component[] presenter = new Component[1];
+        SwingUtilities.invokeAndWait(() -> presenter[0] = action.getToolbarPresenter());
         GoToFileAction.ToolbarButton button = assertInstanceOf(
-                GoToFileAction.ToolbarButton.class, action.getToolbarPresenter());
+                GoToFileAction.ToolbarButton.class, presenter[0]);
 
         assertTrue(button.isVisible());
         assertTrue(button.isEnabled());
@@ -82,8 +85,10 @@ class GoToFileActionTest {
     void unrelatedPreferenceKeyDoesNotToggleButton() throws Exception {
         PluginSettings.setQuickJumpEnabled(true);
         GoToFileAction action = new GoToFileAction();
+        Component[] presenter = new Component[1];
+        SwingUtilities.invokeAndWait(() -> presenter[0] = action.getToolbarPresenter());
         GoToFileAction.ToolbarButton button = assertInstanceOf(
-                GoToFileAction.ToolbarButton.class, action.getToolbarPresenter());
+                GoToFileAction.ToolbarButton.class, presenter[0]);
 
         PluginSettings.setQuickJumpEnabled(false);
         SwingUtilities.invokeAndWait(() -> button.preferenceChanged(

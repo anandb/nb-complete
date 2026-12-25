@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * table past the sidebar. Swing has no {@code overflow-wrap}, so the wrapping kit lowers
  * the views' minimum span; these tests pin that behaviour and the preformatted exception.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class WrappingHtmlEditorKitTest {
 
     private static final String LONG_TOKEN =

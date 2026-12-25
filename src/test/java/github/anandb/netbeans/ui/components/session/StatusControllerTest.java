@@ -51,41 +51,46 @@ class StatusControllerTest {
     }
 
     @Test
-    void shortStatusTextIsUnchanged() {
+    void shortStatusTextIsUnchanged() throws Exception {
         JLabel label = label();
-        controller(label).setStatusText("Ready");
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText("Ready"));
         assertEquals("Ready", label.getText());
     }
 
     @Test
-    void textAtTheCapIsUnchanged() {
+    void textAtTheCapIsUnchanged() throws Exception {
         JLabel label = label();
         String text = "a".repeat(MAX);
-        controller(label).setStatusText(text);
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText(text));
         assertEquals(text, label.getText());
     }
 
     @Test
-    void overLongTextIsTruncatedToTheCapWithEllipsis() {
+    void overLongTextIsTruncatedToTheCapWithEllipsis() throws Exception {
         JLabel label = label();
-        controller(label).setStatusText("a".repeat(MAX + 20));
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText("a".repeat(MAX + 20)));
         String shown = label.getText();
         assertEquals("a".repeat(MAX - 3) + "...", shown);
         assertEquals(MAX, shown.length(), "the shown text must never exceed the cap");
     }
 
     @Test
-    void aStatusThatFitsGetsNoTooltip() {
+    void aStatusThatFitsGetsNoTooltip() throws Exception {
         JLabel label = label();
-        controller(label).setStatusText("Ready");
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText("Ready"));
         assertNull(label.getToolTipText(), "nothing was truncated, so there is nothing to explain");
     }
 
     @Test
-    void aTruncatedStatusKeepsItsFullTextInTheTooltip() {
+    void aTruncatedStatusKeepsItsFullTextInTheTooltip() throws Exception {
         JLabel label = label();
         String text = "a".repeat(MAX + 40);
-        controller(label).setStatusText(text);
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText(text));
 
         String tooltip = label.getToolTipText();
         assertTrue(tooltip.startsWith("<html><body style='width:"), tooltip);
@@ -134,8 +139,9 @@ class StatusControllerTest {
     }
 
     @Test
-    void nullTextClearsTheLabel() {        JLabel label = new JLabel("previous");
-        controller(label).setStatusText(null);
+    void nullTextClearsTheLabel() throws Exception {        JLabel label = new JLabel("previous");
+        StatusController c = controller(label);
+        SwingUtilities.invokeAndWait(() -> c.setStatusText(null));
         assertNull(label.getText());
     }
 

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * so a stand-in panel tree with the same layout is used (toolbar in the panel,
  * file-info checkbox + Search button in the toolbar's position).
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ShowHistoryRefreshTest {
 
     /** Mirror of SearchHistoryPanel: toolbar with summary/diff/check/search control order. */

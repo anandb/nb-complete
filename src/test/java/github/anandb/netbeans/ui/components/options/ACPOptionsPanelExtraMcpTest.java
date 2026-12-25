@@ -51,7 +51,7 @@ class ACPOptionsPanelExtraMcpTest {
         PluginSettings.setExtraMcpServers(ExtraMcpServers.HTTP_EXAMPLE);
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
 
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
 
         // The async pretty-printer may reformat the draft after load; the stored
         // servers are the contract, not the layout.
@@ -93,7 +93,7 @@ class ACPOptionsPanelExtraMcpTest {
     @Test
     void validationLabelTracksTheDraft() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         RSyntaxTextArea area = area(panel);
 
         SwingUtilities.invokeAndWait(() -> area.setText(ExtraMcpServers.HTTP_EXAMPLE));
@@ -112,7 +112,7 @@ class ACPOptionsPanelExtraMcpTest {
     @Test
     void oversizedValidDraftShowsTheStoreTimeLimit() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         RSyntaxTextArea area = area(panel);
         String oversized = "[{\"name\":\"x\",\"command\":\"/bin/x\",\"args\":[\""
                 + "A".repeat(Preferences.MAX_VALUE_LENGTH) + "\"],\"env\":[]}]";
@@ -127,7 +127,7 @@ class ACPOptionsPanelExtraMcpTest {
     @Test
     void blankDraftReportsNoServers() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         RSyntaxTextArea area = area(panel);
 
         SwingUtilities.invokeAndWait(() -> area.setText(" "));
@@ -139,12 +139,12 @@ class ACPOptionsPanelExtraMcpTest {
     void storePersistsAValidConfiguration() throws Exception {
         PluginSettings.setExtraMcpServers("");
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
 
         RSyntaxTextArea textArea = area(panel);
         SwingUtilities.invokeAndWait(() -> textArea.setText(ExtraMcpServers.STDIO_EXAMPLE));
         SwingUtilities.invokeAndWait(() -> { }); // drain the invokeLater for formatExtraMcpIfPossible
-        panel.store();
+        SwingUtilities.invokeAndWait(panel::store);
 
         assertEquals(1, ExtraMcpServers.parse(PluginSettings.getExtraMcpServers()).size());
     }
@@ -153,10 +153,10 @@ class ACPOptionsPanelExtraMcpTest {
     void storeKeepsThePreviousValueWhenTheDraftIsInvalid() throws Exception {
         PluginSettings.setExtraMcpServers(ExtraMcpServers.HTTP_EXAMPLE);
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
 
-        area(panel).setText("[{\"type\":\"http\"}]");
-        panel.store();
+        SwingUtilities.invokeAndWait(() -> area(panel).setText("[{\"type\":\"http\"}]"));
+        SwingUtilities.invokeAndWait(panel::store);
 
         assertEquals(ExtraMcpServers.HTTP_EXAMPLE.trim(), PluginSettings.getExtraMcpServers());
     }
@@ -165,7 +165,7 @@ class ACPOptionsPanelExtraMcpTest {
     void insertingAnExampleUndoesBackToThePreviousText() throws Exception {
         PluginSettings.setExtraMcpServers(ExtraMcpServers.HTTP_EXAMPLE);
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         // Drain the async pretty-print so `before` is deterministic.
         SwingUtilities.invokeAndWait(() -> {});
         RSyntaxTextArea area = area(panel);
@@ -195,7 +195,7 @@ class ACPOptionsPanelExtraMcpTest {
     void loadLeavesNoUndoableLoadStep() throws Exception {
         PluginSettings.setExtraMcpServers(ExtraMcpServers.HTTP_EXAMPLE);
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         RSyntaxTextArea area = area(panel);
 
         area.undoLastAction();

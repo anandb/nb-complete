@@ -3,8 +3,10 @@ package github.anandb.netbeans.ui;
 import java.util.List;
 
 import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
@@ -13,7 +15,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * Swing state off the EDT (even if the background thread catches exceptions).
  */
 public final class EdtViolationTestExtension
-        implements BeforeAllCallback, BeforeEachCallback, AfterEachCallback {
+        implements BeforeAllCallback, BeforeEachCallback, BeforeTestExecutionCallback,
+        AfterTestExecutionCallback, AfterEachCallback {
 
     @Override
     public void beforeAll(ExtensionContext context) {
@@ -27,6 +30,24 @@ public final class EdtViolationTestExtension
         EdtViolationRepaintManager active = EdtViolationRepaintManager.active();
         if (active != null) {
             active.drainViolations();
+        }
+    }
+
+    /** The test body is not setup: only stack-originated arrange stays exempt there. */
+    @Override
+    public void beforeTestExecution(ExtensionContext context) {
+        EdtViolationRepaintManager active = EdtViolationRepaintManager.active();
+        if (active != null) {
+            active.setSetupPhase(false);
+        }
+    }
+
+    /** Teardown runs with the setup exemption restored. */
+    @Override
+    public void afterTestExecution(ExtensionContext context) {
+        EdtViolationRepaintManager active = EdtViolationRepaintManager.active();
+        if (active != null) {
+            active.setSetupPhase(true);
         }
     }
 
