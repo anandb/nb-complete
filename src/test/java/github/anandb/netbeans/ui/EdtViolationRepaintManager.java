@@ -3,8 +3,9 @@ package github.anandb.netbeans.ui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import javax.swing.JComponent;
 import javax.swing.RepaintManager;
@@ -42,7 +43,7 @@ public final class EdtViolationRepaintManager extends RepaintManager {
     /** True during test setup/teardown; the runner-thread exemption applies there unconditionally. */
     private volatile boolean setupPhase = true;
 
-    private final List<EdtViolationException> recordedViolations = new CopyOnWriteArrayList<>();
+    private final Queue<EdtViolationException> recordedViolations = new ConcurrentLinkedQueue<>();
 
     private EdtViolationRepaintManager(boolean strict, Thread allowedSetupThread) {
         this.strict = strict;
@@ -106,11 +107,18 @@ public final class EdtViolationRepaintManager extends RepaintManager {
         }
     }
 
-    /** Returns and clears any recorded EDT violations. */
+    /**
+     * Returns and clears any recorded EDT violations. Polling a concurrent queue
+     * never loses a violation recorded concurrently with the drain: it either
+     * lands in this drain or stays queued for the next one.
+     */
     public List<EdtViolationException> drainViolations() {
-        List<EdtViolationException> copy = new ArrayList<>(recordedViolations);
-        recordedViolations.clear();
-        return copy;
+        List<EdtViolationException> drained = new ArrayList<>();
+        EdtViolationException violation;
+        while ((violation = recordedViolations.poll()) != null) {
+            drained.add(violation);
+        }
+        return drained;
     }
 
     @Override

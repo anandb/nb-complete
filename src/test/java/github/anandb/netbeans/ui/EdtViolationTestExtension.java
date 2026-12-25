@@ -28,8 +28,16 @@ public final class EdtViolationTestExtension
     @Override
     public void beforeEach(ExtensionContext context) {
         EdtViolationRepaintManager active = EdtViolationRepaintManager.active();
-        if (active != null) {
-            active.drainViolations();
+        if (active == null) {
+            return;
+        }
+        List<EdtViolationRepaintManager.EdtViolationException> leftover = active.drainViolations();
+        if (!leftover.isEmpty()) {
+            AssertionError error = new AssertionError(
+                    "EDT violations from earlier async work were still pending at test start ("
+                            + leftover.size() + "): a previous test's worker mutated Swing off the EDT");
+            leftover.forEach(error::addSuppressed);
+            throw error;
         }
     }
 
@@ -58,7 +66,13 @@ public final class EdtViolationTestExtension
             return;
         }
         List<EdtViolationRepaintManager.EdtViolationException> violations = active.drainViolations();
-        if (!violations.isEmpty() && context.getExecutionException().isEmpty()) {
+        if (violations.isEmpty()) {
+            return;
+        }
+        if (context.getExecutionException().isPresent()) {
+            Throwable failure = context.getExecutionException().get();
+            violations.forEach(failure::addSuppressed);
+        } else {
             throw violations.get(0);
         }
     }
