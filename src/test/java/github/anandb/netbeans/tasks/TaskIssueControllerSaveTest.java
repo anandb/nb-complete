@@ -22,6 +22,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.netbeans.modules.bugtracking.spi.IssueController;
 
 import github.anandb.netbeans.contract.TaskRepositoryControl;
@@ -82,7 +83,13 @@ class TaskIssueControllerSaveTest {
                 "issue record should be updated before store listeners fire");
         assertEquals(2, events.size());
         assertEquals(Boolean.FALSE, events.get(1).getNewValue());
-        verify(store).update(eq("r1"), any(TaskRecord.class));
+        ArgumentCaptor<TaskRecord> captor = ArgumentCaptor.forClass(TaskRecord.class);
+        verify(store).update(eq("r1"), captor.capture());
+        TaskRecord saved = captor.getValue();
+        assertEquals("t-100", saved.id());
+        assertEquals("Close me", saved.summary(), "the persisted record must carry the edited summary");
+        assertTrue(saved.isFinished(), "the persisted record must carry the closed status, not the stale open one");
+        assertFalse(saved.completedAt().isBlank(), "closing must stamp a completion time");
     }
 
     @Test
