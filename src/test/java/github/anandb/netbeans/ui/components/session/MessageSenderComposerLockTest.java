@@ -9,12 +9,14 @@ import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.HarnessCatalog;
 import java.lang.reflect.Field;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -95,5 +97,23 @@ class MessageSenderComposerLockTest {
         verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
         assertEquals("Explain the file I'm currently editing", input.toString(),
                 "the prompt must stay in the input while the gate is open");
+    }
+
+    @Test
+    void sendMessageKeepsTextWhenProcessVanishesBeforeDispatch() throws Exception {
+        when(statusController.isComposerLocked()).thenReturn(false);
+        AtomicInteger processCalls = new AtomicInteger();
+        Field pf = MessageSender.class.getDeclaredField("processService");
+        pf.setAccessible(true);
+        pf.set(sender, (ProcessService) () -> processCalls.getAndIncrement() == 0 ? proc : null);
+        input.append("Explain the file I'm currently editing");
+
+        sender.sendMessage();
+
+        verify(chatPanel, never()).addMessage(any());
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
+        assertEquals("Explain the file I'm currently editing", input.toString(),
+                "the prompt must stay in the input when no process is available");
+        verify(statusController).setStatus(eq("STATUS_NoProcess"));
     }
 }
