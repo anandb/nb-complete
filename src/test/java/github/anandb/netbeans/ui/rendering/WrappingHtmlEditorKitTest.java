@@ -48,6 +48,40 @@ class WrappingHtmlEditorKitTest {
     }
 
     @Test
+    void narrowColumnsKeepShortWordsIntactBesideWideProseColumns() {
+        String wideTable = "<table width='100%' style='width: 100%;' cellspacing='0' cellpadding='8'>"
+                + "<tr><th><b>Harness</b></th><th><b>Version</b></th><th><b>Protocol</b></th>"
+                + "<th><b>System Prompt / Instructions</b></th>"
+                + "<th><b>sessionCapabilities &amp; Notable _meta</b></th></tr>"
+                + "<tr><td><b>agy</b></td><td><code>1.6.4</code></td><td>v1</td>"
+                + "<td><code>_meta.antigravity.systemPrompt.append: true</code></td>"
+                + "<td><code>resume</code>, <code>close</code>, <code>load</code>, <code>list</code>, "
+                + "<code>additionalDirectories</code>, <code>fork</code>; "
+                + "<code>_meta.antigravity</code>: <code>tier</code>, <code>autoReview</code>, "
+                + "<code>turnUsage</code></td></tr>"
+                + "</table>";
+        JTextPane pane = htmlPane(wideTable);
+        int width = 460;
+
+        View table = findTableView(layout(pane, width));
+        assertNotNull(table, "the fixture must render a table");
+        assertTrue(tableWidth(table) <= width,
+                "the 5-column table must still fit within " + width + "px, got " + tableWidth(table));
+
+        // Short header words ("Harness", "Version", "Protocol") and short cell values ("1.6.4")
+        // must each stay on one line instead of breaking mid-word into 2-3 character fragments.
+        View headerRow = table.getView(0);
+        for (int col = 0; col < 3; col++) {
+            View paragraph = headerRow.getView(col).getView(0);
+            assertEquals(1, paragraph.getViewCount(),
+                    "column " + col + " header should stay on one line, got " + paragraph.getViewCount());
+        }
+        View versionParagraph = table.getView(1).getView(1).getView(0);
+        assertEquals(1, versionParagraph.getViewCount(),
+                "version cell '1.6.4' should stay on one line, got " + versionParagraph.getViewCount());
+    }
+
+    @Test
     void paragraphBreaksALongToken() {
         String body = "<p>" + "a".repeat(120) + "</p>";
 

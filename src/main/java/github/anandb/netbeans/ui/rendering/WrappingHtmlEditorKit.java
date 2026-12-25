@@ -24,18 +24,30 @@ import javax.swing.text.html.ParagraphView;
 public final class WrappingHtmlEditorKit extends HTMLEditorKit {
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Maximum horizontal minimum span (in px) preserved inside table cells.
+     *
+     * <p>A zero minimum inside {@code <th>}/{@code <td>} lets Swing's {@code TableView}
+     * crush narrow columns (such as "Harness", "Version", "Protocol") down to 2–3 characters
+     * whenever a sibling column holds long prose. Preserving real word widths up to this cap
+     * keeps short headers and values intact while still letting long paths, URLs and dotted
+     * identifiers wrap.</p>
+     */
+    static final float MAX_TABLE_CELL_MIN_SPAN = 72f;
+
     private static final ViewFactory WRAPPING_FACTORY = new HTMLFactory() {
         @Override
         public View create(Element elem) {
             Object name = elem.getAttributes().getAttribute(StyleConstants.NameAttribute);
             if (name instanceof HTML.Tag tag && !isPreformatted(elem)) {
+                float maxMinSpan = isInTableCell(elem) ? MAX_TABLE_CELL_MIN_SPAN : 0f;
                 if (tag == HTML.Tag.CONTENT) {
-                    return new ZeroMinimumInlineView(elem);
+                    return new CappedMinimumInlineView(elem, maxMinSpan);
                 }
                 if (tag == HTML.Tag.IMPLIED || tag == HTML.Tag.P || tag == HTML.Tag.H1
                         || tag == HTML.Tag.H2 || tag == HTML.Tag.H3 || tag == HTML.Tag.H4
                         || tag == HTML.Tag.H5 || tag == HTML.Tag.H6 || tag == HTML.Tag.DT) {
-                    return new ZeroMinimumParagraphView(elem);
+                    return new CappedMinimumParagraphView(elem, maxMinSpan);
                 }
             }
             return super.create(elem);
@@ -45,6 +57,17 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
     @Override
     public ViewFactory getViewFactory() {
         return WRAPPING_FACTORY;
+    }
+
+    /** True when the element lies inside a table header or data cell. */
+    private static boolean isInTableCell(Element elem) {
+        for (Element e = elem; e != null; e = e.getParentElement()) {
+            Object name = e.getAttributes().getAttribute(StyleConstants.NameAttribute);
+            if (name == HTML.Tag.TD || name == HTML.Tag.TH) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Preformatted runs keep whole lines unwrapped, so they keep the stock views. */
@@ -61,25 +84,37 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
         return false;
     }
 
-    private static final class ZeroMinimumInlineView extends InlineView {
-        ZeroMinimumInlineView(Element elem) {
+    private static final class CappedMinimumInlineView extends InlineView {
+        private final float maxMinSpan;
+
+        CappedMinimumInlineView(Element elem, float maxMinSpan) {
             super(elem);
+            this.maxMinSpan = maxMinSpan;
         }
 
         @Override
         public float getMinimumSpan(int axis) {
-            return axis == X_AXIS ? 0f : super.getMinimumSpan(axis);
+            if (axis != X_AXIS) {
+                return super.getMinimumSpan(axis);
+            }
+            return maxMinSpan <= 0f ? 0f : Math.min(super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 
-    private static final class ZeroMinimumParagraphView extends ParagraphView {
-        ZeroMinimumParagraphView(Element elem) {
+    private static final class CappedMinimumParagraphView extends ParagraphView {
+        private final float maxMinSpan;
+
+        CappedMinimumParagraphView(Element elem, float maxMinSpan) {
             super(elem);
+            this.maxMinSpan = maxMinSpan;
         }
 
         @Override
         public float getMinimumSpan(int axis) {
-            return axis == X_AXIS ? 0f : super.getMinimumSpan(axis);
+            if (axis != X_AXIS) {
+                return super.getMinimumSpan(axis);
+            }
+            return maxMinSpan <= 0f ? 0f : Math.min(super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 }
