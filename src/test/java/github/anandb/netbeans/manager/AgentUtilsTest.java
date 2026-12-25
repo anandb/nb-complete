@@ -56,7 +56,7 @@ class AgentUtilsTest {
     void testExtractToolTitleWithLongTag() {
         String longTag = "a".repeat(100);
         String result = ToolDataExtractor.extractToolTitle(longTag, "plain text", null, null);
-        assertEquals("Tool ", result);
+        assertEquals("Tool", result);
     }
 
     @Test
