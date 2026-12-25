@@ -86,7 +86,7 @@ public final class PermissionNotifier {
             revealAssistant.run();
         };
         activeNotification = sink.show(title, details, onClick);
-        return true;
+        return activeNotification != null;
     }
 
     private void clearOnEdt() {
