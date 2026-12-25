@@ -5,8 +5,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Dialog;
 import java.awt.Font;
-import java.awt.Frame;
+import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -44,9 +45,9 @@ public final class ReleaseNotesDialog extends JDialog {
     private static final Dimension MIN_SIZE = new Dimension(520, 360);
     private static ReleaseNotesDialog currentInstance;
 
-    private ReleaseNotesDialog(Frame owner, String currentVersion, String latestVersion,
+    private ReleaseNotesDialog(Window owner, String currentVersion, String latestVersion,
             String markdown, BiConsumer<String, String> onUrlCopied) {
-        super(owner, UIUtils.msg("TITLE_ReleaseNotes"), false);
+        super(owner, UIUtils.msg("TITLE_ReleaseNotes"), Dialog.ModalityType.MODELESS);
         setResizable(true);
         initComponents(currentVersion, latestVersion, markdown, onUrlCopied);
         setSize(DEFAULT_SIZE);
@@ -68,11 +69,18 @@ public final class ReleaseNotesDialog extends JDialog {
         if (currentInstance != null && currentInstance.isDisplayable()) {
             currentInstance.dispose();
         }
-        Frame owner = parent instanceof Frame ? (Frame) parent
-                : (Frame) SwingUtilities.getWindowAncestor(parent);
+        Window owner = resolveOwner(parent);
         currentInstance = new ReleaseNotesDialog(
                 owner, currentVersion, latestVersion, markdown, onUrlCopied);
         currentInstance.setVisible(true);
+    }
+
+    /** Resolves any ancestor window (frame or dialog) as the dialog owner, or null when none. */
+    static Window resolveOwner(Component parent) {
+        if (parent instanceof Window window) {
+            return window;
+        }
+        return parent == null ? null : SwingUtilities.getWindowAncestor(parent);
     }
 
     private void initComponents(String currentVersion, String latestVersion,
