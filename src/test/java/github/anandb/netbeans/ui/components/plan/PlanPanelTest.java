@@ -502,6 +502,23 @@ class PlanPanelTest {
     }
 
     @Test
+    void replayOfCompletedPlansShowsLatestPlan() {
+        PlanPanel panel = new PlanPanel();
+        panel.clear();
+        panel.setReplaying(true);
+        panel.setPlanItems("s1", "first", List.of(
+                new PlanEntry("high", "completed", "First step")));
+        panel.setPlanItems("s1", "second", List.of(
+                new PlanEntry("high", "completed", "Second step")));
+        panel.setPlanItems("s1", "third", List.of(
+                new PlanEntry("high", "completed", "Third step")));
+        panel.setReplaying(false);
+
+        assertEquals("third", panel.visiblePlanId(),
+                "with no plan in progress, reload shows the latest completed plan");
+    }
+
+    @Test
     void completedPlanReplayedAfterReloadStaysMinimized() {
         PlanPanel panel = new PlanPanel();
         panel.setEntries("s1", sample());
