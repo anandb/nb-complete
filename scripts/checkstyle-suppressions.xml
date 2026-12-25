@@ -20,10 +20,10 @@
 
     <!-- support.Logger wraps java.util.logging; model/ is a leaf forbidden from importing support/. -->
     <suppress files="[/\\]support[/\\]Logger\.java$" id="NoJulGetLogger"/>
-    <suppress files="[/\\]model[/\\]" id="NoJulGetLogger"/>
+    <suppress files="[/\\]model[/\\]ModelsInfoDeserializer\.java$" id="NoJulGetLogger"/>
 
     <!-- Background retry task must complete the returned CompletableFuture even on Error/LinkageError. -->
-    <suppress files="[/\\]manager[/\\]SessionRetryCoordinator\.java$" checks="IllegalCatch"/>
+    <suppress files="[/\\]manager[/\\]SessionRetryCoordinator\.java$" checks="IllegalCatch" lines="249-249"/>
 
     <!-- Test-method interceptor must capture Throwable to rethrow it on the runner thread. -->
     <suppress files="[/\\]EdtTestMethodExtension\.java$" checks="IllegalCatch"/>
@@ -32,11 +32,15 @@
     <suppress files="[/\\](db[/\\]DbLifecycle|mcp[/\\]EditorToolProvider|ui[/\\]components[/\\]composer[/\\]ImagePasteTransferHandler)\.java$"
               id="NoThreadSleep"/>
 
-    <!-- Startup/initialization readiness caps (not streaming ACP RPC calls). -->
-    <suppress files="[/\\]manager[/\\](ServerProcessLifecycle|SessionCatalog|SessionManager)\.java$"
-              id="NoCompletableFutureOrTimeout"/>
+    <!-- Startup/initialization readiness caps (not streaming ACP RPC calls), line by line. -->
+    <suppress files="[/\\]manager[/\\]ServerProcessLifecycle\.java$" id="NoCompletableFutureOrTimeout" lines="834-834"/>
+    <suppress files="[/\\]manager[/\\]SessionCatalog\.java$" id="NoCompletableFutureOrTimeout" lines="62-62"/>
+    <suppress files="[/\\]manager[/\\]SessionCatalog\.java$" id="NoCompletableFutureOrTimeout" lines="188-188"/>
+    <suppress files="[/\\]manager[/\\]SessionManager\.java$" id="NoCompletableFutureOrTimeout" lines="551-551"/>
+    <suppress files="[/\\]manager[/\\]SessionManager\.java$" id="NoCompletableFutureOrTimeout" lines="768-768"/>
 
     <!-- Non-context-menu window lookups for BeanBot's own TopComponent and StashDiffAction. -->
-    <suppress files="[/\\](project[/\\]ACPStartup|ui[/\\]components[/\\]assistant[/\\]AssistantTopComponent|ui[/\\]components[/\\]diffviewer[/\\]StashDiffAction)\.java$"
-              id="NoFindTopComponent"/>
+    <suppress files="[/\\]project[/\\]ACPStartup\.java$" id="NoFindTopComponent" lines="145-145"/>
+    <suppress files="[/\\]ui[/\\]components[/\\]assistant[/\\]AssistantTopComponent\.java$" id="NoFindTopComponent" lines="976-976"/>
+    <suppress files="[/\\]ui[/\\]components[/\\]diffviewer[/\\]StashDiffAction\.java$" id="NoFindTopComponent" lines="161-161"/>
 </suppressions>
