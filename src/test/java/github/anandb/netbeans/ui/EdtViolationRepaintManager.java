@@ -24,7 +24,7 @@ import javax.swing.SwingUtilities;
  *       off-EDT mutation of a showing component, and on runner-thread mutations during the
  *       test body whose call stack enters production code through a non-constructor method.
  *       Setup/teardown and test-originated arrange/construction stay exempt.</li>
- *   <li><b>Strict mode</b> (via {@link StrictEdtExtension} or {@link #installStrict()}): fails on
+ *   <li><b>Strict mode</b> (via {@link #installStrict()}): fails on
  *       every non-EDT repaint-reaching Swing mutation, including from the JUnit runner thread.</li>
  * </ul>
  *
