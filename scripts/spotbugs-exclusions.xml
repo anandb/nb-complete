@@ -9,10 +9,58 @@
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2,MS_EXPOSE_REP" />
     </Match>
 
-    <!-- SpotBugs 4.9.8 treats lambdas passed to SwingUtilities.invokeLater(...) as running
-         on a different thread from the EDT, producing false positives on EDT-only UI fields. -->
+    <!-- EDT-confined UI fields: every write is marshaled to the EDT (directly or via
+         SwingUtilities.invokeLater, which SpotBugs 4.9.8 treats as a different thread).
+         Narrowed per field so genuinely cross-thread writes elsewhere in ui/ still report;
+         truly cross-thread fields in these classes are already volatile. -->
     <Match>
-        <Package name="~github\.anandb\.netbeans\.ui\..*" />
+        <Class name="github.anandb.netbeans.ui.components.collapsible.BaseCollapsiblePane" />
+        <Field name="expanded" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.collapsible.BaseCollapsiblePane" />
+        <Field name="isThinking" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.collapsible.CollapsibleCodePane" />
+        <Field name="codeAreaInitialized" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.editor.CommitDialogHook" />
+        <Field name="awtListenerInstalled" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.messagebubble.BubbleStreamer" />
+        <Field name="savedCollapseState" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.messagebubble.BubbleStreamer" />
+        <Field name="lastDisplayedLength" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.options.HarnessSettingsPanel" />
+        <Field name="loadedUseWsl" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.options.HarnessSettingsPanel" />
+        <Field name="userEditedPath" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.permission.PermissionDialogManager" />
+        <Field name="isRequestShowing" />
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
+    </Match>
+    <Match>
+        <Class name="github.anandb.netbeans.ui.components.session.SessionLifecycleHandler" />
+        <Field name="optionsPanelCollapsed" />
         <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE" />
     </Match>
 </FindBugsFilter>
