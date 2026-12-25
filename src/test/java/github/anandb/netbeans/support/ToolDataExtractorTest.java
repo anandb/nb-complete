@@ -181,14 +181,14 @@ class ToolDataExtractorTest {
             "tool:subtype",
             "some text here", null, null
         );
-        assertEquals("tool ", result);
+        assertEquals("tool", result);
     }
 
     @Test
     void testExtractToolTitleWithLongTag() {
         String longTag = "a".repeat(100);
         String result = ToolDataExtractor.extractToolTitle(longTag, "plain text", null, null);
-        assertEquals("Tool ", result);
+        assertEquals("Tool", result);
     }
 
     @Test
@@ -197,7 +197,7 @@ class ToolDataExtractorTest {
             "tool",
             "just some plain text with no special tags", null, null
         );
-        assertEquals("Tool ", result);
+        assertEquals("Tool", result);
     }
 
     @Test
@@ -381,7 +381,7 @@ class ToolDataExtractorTest {
     void acpToolCallNameDoesNotDuplicateWhenTitleIsAbsent() throws Exception {
         SessionUpdate update = toolCallWithName("web_search", "", null, "{}", null);
 
-        assertEquals("web_search ", ToolDataExtractor.extractToolTitle("call_1", null, null, update));
+        assertEquals("web_search", ToolDataExtractor.extractToolTitle("call_1", null, null, update));
     }
 
     @Test
