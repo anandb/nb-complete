@@ -13,6 +13,7 @@ import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
@@ -307,6 +308,42 @@ class PlanPanelTest {
     }
 
     @Test
+    void tabStripScrollsHorizontallyWhenPlansOverflow() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "a", List.of(new PlanEntry("high", "pending", "First plan step")));
+        panel.setPlanItems("s1", "b", List.of(new PlanEntry("high", "pending", "Second plan step")));
+        panel.setPlanItems("s1", "c", List.of(new PlanEntry("high", "pending", "Third plan step")));
+
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        Component view = scroll.getColumnHeader().getView();
+        assertTrue(view instanceof JScrollPane,
+                "tab strip must sit in its own scroll pane so overflow tabs stay reachable");
+        JScrollPane tabScroll = (JScrollPane) view;
+        assertEquals(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED,
+                tabScroll.getHorizontalScrollBarPolicy());
+        assertEquals(3, planTabs(panel).size());
+    }
+
+    @Test
+    void focusedTabPlanKeyIdentifiesTheFocusedTab() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "a", List.of(new PlanEntry("high", "pending", "First plan step")));
+        panel.setPlanItems("s1", "b", List.of(new PlanEntry("high", "pending", "Second plan step")));
+
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        JScrollPane tabScroll = (JScrollPane) scroll.getColumnHeader().getView();
+        JPanel strip = (JPanel) tabScroll.getViewport().getView();
+        List<JButton> tabs = planTabs(panel);
+
+        assertEquals("b", PlanPanel.focusedTabPlanKey(tabs.get(1), strip),
+                "the focused tab's plan key is captured before the strip rebuild");
+        assertEquals("a", PlanPanel.focusedTabPlanKey(tabs.get(0), strip));
+        assertEquals(null, PlanPanel.focusedTabPlanKey(headerLabel(panel), strip),
+                "focus outside the strip captures nothing");
+        assertEquals(null, PlanPanel.focusedTabPlanKey(null, strip));
+    }
+
+    @Test
     void viewSwitchesToIncompletePlanWhenCurrentCompletes() {
         PlanPanel panel = new PlanPanel();
         panel.setPlanItems("s1", "a", List.of(
@@ -500,6 +537,10 @@ class PlanPanelTest {
         assertNotNull(scroll.getColumnHeader(), "tab strip viewport expected");
         Component view = scroll.getColumnHeader().getView();
         assertNotNull(view, "tab strip panel expected");
+        if (view instanceof JScrollPane tabScroll) {
+            view = tabScroll.getViewport().getView();
+            assertNotNull(view, "tab strip panel expected inside its scroll pane");
+        }
         List<JButton> tabs = new ArrayList<>();
         for (Component child : ((Container) view).getComponents()) {
             if (child instanceof JButton button) {

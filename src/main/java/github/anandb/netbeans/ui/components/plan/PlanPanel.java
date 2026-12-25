@@ -9,6 +9,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.TextAttribute;
@@ -26,6 +27,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -81,6 +83,7 @@ public class PlanPanel extends JPanel {
     private final JLabel planCountLabel = new JLabel();
     private final MiniProgressBar progressBar = new MiniProgressBar();
     private final JPanel tabStripPanel = new JPanel();
+    private final JScrollPane tabStripScroll;
     private final JPanel rowsPanel = new JPanel();
     private final JScrollPane rowsScroll;
 
@@ -90,6 +93,7 @@ public class PlanPanel extends JPanel {
 
     /** Current entries, kept so expanding/collapsing re-renders from them. */
     private List<PlanEntry> entries = List.of();
+    private static final String TAB_PLAN_KEY = "planKey";
     private static final String LEGACY_PLAN_KEY = "\u0000legacy";
     private static final int MAX_TAB_LABEL_CHARS = 24;
     private final Map<String, PlanState> plans = new LinkedHashMap<>();
@@ -168,6 +172,10 @@ public class PlanPanel extends JPanel {
 
         tabStripPanel.setOpaque(true);
         tabStripPanel.setLayout(new BoxLayout(tabStripPanel, BoxLayout.X_AXIS));
+        tabStripScroll = new JScrollPane(tabStripPanel);
+        tabStripScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tabStripScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        tabStripScroll.setBorder(BorderFactory.createEmptyBorder());
 
         rowsPanel.setOpaque(false);
         rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
@@ -606,7 +614,7 @@ public class PlanPanel extends JPanel {
         if (expanded) {
             planCountLabel.setVisible(false);
             buildTabStrip(activePlan.key, baseFont, theme);
-            rowsScroll.setColumnHeaderView(tabStripPanel);
+            rowsScroll.setColumnHeaderView(tabStripScroll);
         } else {
             planCountLabel.setFont(baseFont.deriveFont(Font.PLAIN, Math.max(10f, baseFont.getSize() - 1f)));
             planCountLabel.setForeground(theme.mutedForeground());
@@ -618,6 +626,8 @@ public class PlanPanel extends JPanel {
     }
 
     private void buildTabStrip(String selectedKey, Font baseFont, ColorTheme theme) {
+        Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        String focusedPlanKey = focusedTabPlanKey(focusOwner, tabStripPanel);
         tabStripPanel.removeAll();
         tabStripPanel.setBackground(theme.tableHeaderBackground());
         tabStripPanel.setBorder(BorderFactory.createCompoundBorder(
@@ -635,6 +645,26 @@ public class PlanPanel extends JPanel {
             tabStripPanel.add(tab);
         }
         tabStripPanel.add(Box.createHorizontalGlue());
+        tabStripPanel.revalidate();
+        if (focusedPlanKey != null) {
+            for (Component child : tabStripPanel.getComponents()) {
+                if (child instanceof JButton tab && focusedPlanKey.equals(tab.getClientProperty(TAB_PLAN_KEY))) {
+                    tab.requestFocusInWindow();
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Plan key of the tab holding keyboard focus, or null when focus is elsewhere. */
+    static String focusedTabPlanKey(Component owner, JPanel tabStripPanel) {
+        for (Component c = owner; c != null && c != tabStripPanel; c = c.getParent()) {
+            if (c.getParent() == tabStripPanel && c instanceof JComponent jc) {
+                Object key = jc.getClientProperty(TAB_PLAN_KEY);
+                return key instanceof String s ? s : null;
+            }
+        }
+        return null;
     }
 
     private JButton buildPlanTabButton(PlanState state, int index, boolean selected,
@@ -644,6 +674,7 @@ public class PlanPanel extends JPanel {
         String text = state.markdown ? shortLabel
                 : shortLabel + " (" + state.completedCount() + "/" + state.entries.size() + ")";
         JButton tab = new JButton(text);
+        tab.putClientProperty(TAB_PLAN_KEY, state.key);
         UIUtils.flattenButton(tab);
         tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         tab.setIconTextGap(4);
