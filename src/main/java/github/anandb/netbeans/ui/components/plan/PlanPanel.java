@@ -78,7 +78,9 @@ public class PlanPanel extends JPanel {
     private final JLabel chevron = new JLabel();
     private final JLabel badgeIcon = new JLabel();
     private final EllipsisLabel headerLabel = new EllipsisLabel();
+    private final JLabel planCountLabel = new JLabel();
     private final MiniProgressBar progressBar = new MiniProgressBar();
+    private final JPanel tabStripPanel = new JPanel();
     private final JPanel rowsPanel = new JPanel();
     private final JScrollPane rowsScroll;
 
@@ -89,9 +91,12 @@ public class PlanPanel extends JPanel {
     /** Current entries, kept so expanding/collapsing re-renders from them. */
     private List<PlanEntry> entries = List.of();
     private static final String LEGACY_PLAN_KEY = "\u0000legacy";
+    private static final int MAX_TAB_LABEL_CHARS = 24;
     private final Map<String, PlanState> plans = new LinkedHashMap<>();
     private String visiblePlanKey;
     private String renderedPlanKey;
+    private boolean userSelectedPlan;
+    private boolean replaying;
     private String visibleMarkdownContent;
     private String visibleMarkdownPath;
     private long planOrder;
@@ -125,6 +130,8 @@ public class PlanPanel extends JPanel {
         header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         headerLabel.setOpaque(false);
         badgeIcon.setOpaque(false);
+        planCountLabel.setOpaque(false);
+        planCountLabel.setVisible(false);
         progressBar.setVisible(false);
         JPanel prependSlot = new JPanel();
         prependSlot.setOpaque(false);
@@ -137,7 +144,9 @@ public class PlanPanel extends JPanel {
         JPanel barSlot = new JPanel();
         barSlot.setOpaque(false);
         barSlot.setLayout(new BoxLayout(barSlot, BoxLayout.X_AXIS));
-        barSlot.add(Box.createHorizontalStrut(8));
+        barSlot.add(Box.createHorizontalStrut(6));
+        barSlot.add(planCountLabel);
+        barSlot.add(Box.createHorizontalStrut(6));
         barSlot.add(progressBar);
         header.add(barSlot, BorderLayout.EAST);
         add(header);
@@ -157,6 +166,9 @@ public class PlanPanel extends JPanel {
         barSlot.add(Box.createHorizontalStrut(2));
         barSlot.add(closeButton);
 
+        tabStripPanel.setOpaque(true);
+        tabStripPanel.setLayout(new BoxLayout(tabStripPanel, BoxLayout.X_AXIS));
+
         rowsPanel.setOpaque(false);
         rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
         // leading inset: visible gap between the panel's left edge and the row text/icons;
@@ -170,7 +182,9 @@ public class PlanPanel extends JPanel {
             public Dimension getPreferredSize() {
                 Dimension size = super.getPreferredSize();
                 if (pinnedListHeight > 0) {
-                    size.height = pinnedListHeight;
+                    int tabHeight = getColumnHeader() != null && getColumnHeader().getView() != null
+                            ? getColumnHeader().getPreferredSize().height : 0;
+                    size.height = pinnedListHeight + tabHeight;
                 }
                 return size;
             }
@@ -199,6 +213,35 @@ public class PlanPanel extends JPanel {
         setPlanItems(sessionId, LEGACY_PLAN_KEY, entries);
     }
 
+    /**
+     * Marks whether incoming updates belong to a session reload replay. During replay,
+     * {@link #removePlan} deletes plans outright; when replay finishes, any cancelled
+     * plans are pruned so reloaded sessions never show cancelled plans.
+     */
+    public void setReplaying(boolean replaying) {
+        this.replaying = replaying;
+        if (!replaying) {
+            boolean removedAny = plans.values().removeIf(PlanState::isCancelled);
+            if (visiblePlanKey != null && !plans.containsKey(visiblePlanKey)) {
+                userSelectedPlan = false;
+                visiblePlanKey = bestPlanKey();
+                removedAny = true;
+            } else if (visiblePlanKey != null && !userSelectedPlan) {
+                PlanState current = plans.get(visiblePlanKey);
+                if (current != null && !current.isInProgress()) {
+                    String active = latestInProgressKey(null);
+                    if (active != null && !active.equals(visiblePlanKey)) {
+                        visiblePlanKey = active;
+                        removedAny = true;
+                    }
+                }
+            }
+            if (removedAny) {
+                renderVisiblePlan();
+            }
+        }
+    }
+
     /** Replaces the keyed items plan for {@code planId} (ACP plan_update type items). */
     public void setPlanItems(String sessionId, String planId, List<PlanEntry> entries) {
         beginUpdate(sessionId);
@@ -207,13 +250,15 @@ public class PlanPanel extends JPanel {
         if (copy.isEmpty()) {
             plans.remove(key);
             if (key.equals(visiblePlanKey)) {
-                visiblePlanKey = fallbackPlanKey();
+                userSelectedPlan = false;
+                visiblePlanKey = bestPlanKey();
             }
             renderVisiblePlan();
             return;
         }
-        plans.put(key, PlanState.items(key, copy, ++planOrder));
-        visiblePlanKey = key;
+        PlanState updated = PlanState.items(key, copy, ++planOrder);
+        plans.put(key, updated);
+        selectVisiblePlanAfterUpdate(key, updated);
         renderVisiblePlan();
     }
 
@@ -225,26 +270,88 @@ public class PlanPanel extends JPanel {
         if (text.trim().isEmpty()) {
             plans.remove(key);
             if (key.equals(visiblePlanKey)) {
-                visiblePlanKey = fallbackPlanKey();
+                userSelectedPlan = false;
+                visiblePlanKey = bestPlanKey();
             }
             renderVisiblePlan();
             return;
         }
-        plans.put(key, PlanState.markdown(key, text, path, ++planOrder));
-        visiblePlanKey = key;
+        PlanState updated = PlanState.markdown(key, text, path, ++planOrder);
+        plans.put(key, updated);
+        selectVisiblePlanAfterUpdate(key, updated);
         renderVisiblePlan();
     }
 
-    /** Removes one keyed plan; unknown ids are ignored. */
+    /**
+     * Marks a live plan as cancelled (so the user sees that it was cancelled), or removes it
+     * outright while replaying a reloaded session. Unknown ids are ignored.
+     */
     public void removePlan(String planId) {
         String key = planKey(planId);
-        if (plans.remove(key) == null) {
+        PlanState existing = plans.get(key);
+        if (existing == null) {
             return;
         }
+        if (replaying) {
+            plans.remove(key);
+            if (key.equals(visiblePlanKey)) {
+                userSelectedPlan = false;
+                visiblePlanKey = bestPlanKey();
+            }
+            renderVisiblePlan();
+            return;
+        }
+        plans.put(key, existing.markCancelled(++planOrder));
         if (key.equals(visiblePlanKey)) {
-            visiblePlanKey = fallbackPlanKey();
+            String replacement = latestInProgressKey(key);
+            if (replacement == null) {
+                replacement = latestNonCancelledKey(key);
+            }
+            if (replacement != null) {
+                visiblePlanKey = replacement;
+                userSelectedPlan = false;
+            }
         }
         renderVisiblePlan();
+    }
+
+    /** Switches the visible plan to the given keyed plan (used by the plan tab strip). */
+    void selectPlan(String key) {
+        if (key == null || !plans.containsKey(key)) {
+            return;
+        }
+        visiblePlanKey = key;
+        userSelectedPlan = true;
+        expanded = true;
+        renderVisiblePlan();
+    }
+
+    private void selectVisiblePlanAfterUpdate(String key, PlanState updated) {
+        if (visiblePlanKey == null || !plans.containsKey(visiblePlanKey)) {
+            visiblePlanKey = key;
+            userSelectedPlan = false;
+            return;
+        }
+        if (userSelectedPlan) {
+            return;
+        }
+        if (visiblePlanKey.equals(key)) {
+            if (!updated.isInProgress()) {
+                String otherActive = latestInProgressKey(key);
+                if (otherActive != null) {
+                    visiblePlanKey = otherActive;
+                }
+            }
+            return;
+        }
+        PlanState current = plans.get(visiblePlanKey);
+        if (current != null && current.isInProgress()) {
+            // Both plans are in progress (or current is still active): stay on the current one.
+            return;
+        }
+        if (updated.isInProgress() || (current != null && current.isCancelled() && !updated.isCancelled())) {
+            visiblePlanKey = key;
+        }
     }
 
     private void beginUpdate(String newSessionId) {
@@ -253,6 +360,7 @@ public class PlanPanel extends JPanel {
             plans.clear();
             visiblePlanKey = null;
             renderedPlanKey = null;
+            userSelectedPlan = false;
         }
         this.sessionId = newSessionId;
     }
@@ -261,10 +369,57 @@ public class PlanPanel extends JPanel {
         return planId == null ? "" : planId;
     }
 
-    private String fallbackPlanKey() {
+    private String bestPlanKey() {
+        String active = latestInProgressKey(null);
+        if (active != null) {
+            return active;
+        }
+        String nonCancelled = latestNonCancelledKey(null);
+        if (nonCancelled != null) {
+            return nonCancelled;
+        }
+        return latestPlanKey(null);
+    }
+
+    private String latestInProgressKey(String excludeKey) {
+        PlanState best = null;
+        String bestKey = null;
+        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
+            if (entry.getKey().equals(excludeKey)) {
+                continue;
+            }
+            PlanState state = entry.getValue();
+            if (state.isInProgress() && (best == null || state.order > best.order)) {
+                best = state;
+                bestKey = entry.getKey();
+            }
+        }
+        return bestKey;
+    }
+
+    private String latestNonCancelledKey(String excludeKey) {
+        PlanState best = null;
+        String bestKey = null;
+        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
+            if (entry.getKey().equals(excludeKey)) {
+                continue;
+            }
+            PlanState state = entry.getValue();
+            if (!state.isCancelled() && (best == null || state.order > best.order)) {
+                best = state;
+                bestKey = entry.getKey();
+            }
+        }
+        return bestKey;
+    }
+
+    private String latestPlanKey(String excludeKey) {
         PlanState latest = null;
         String latestKey = null;
         for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
+            if (entry.getKey().equals(excludeKey)) {
+                continue;
+            }
             PlanState state = entry.getValue();
             if (latest == null || state.order > latest.order) {
                 latest = state;
@@ -282,6 +437,8 @@ public class PlanPanel extends JPanel {
             visibleMarkdownPath = null;
             renderedPlanKey = null;
             expanded = false;
+            planCountLabel.setVisible(false);
+            rowsScroll.setColumnHeaderView(null);
             rowsPanel.removeAll();
             rowsScroll.setVisible(false);
             setVisible(false);
@@ -297,11 +454,16 @@ public class PlanPanel extends JPanel {
         }
         boolean previousAllCompleted = !previous.isEmpty()
                 && previous.stream().allMatch(PlanPanel::isCompleted);
+        boolean cancelled = plan.isCancelled();
         int done = 0;
         int activeIndex = -1;
         if (plan.markdown) {
             entries = List.of();
-            if (!samePlan) {
+            if (cancelled) {
+                if (!userSelectedPlan) {
+                    expanded = false;
+                }
+            } else if (!samePlan) {
                 expanded = true;
             }
             visibleMarkdownContent = plan.markdownContent;
@@ -311,14 +473,19 @@ public class PlanPanel extends JPanel {
             visibleMarkdownContent = null;
             visibleMarkdownPath = null;
             for (int i = 0; i < entries.size(); i++) {
-                if (isCompleted(entries.get(i))) {
+                PlanEntry entry = entries.get(i);
+                if (isCompleted(entry)) {
                     done++;
-                } else if (activeIndex < 0) {
+                } else if (!isCancelledEntry(entry) && activeIndex < 0) {
                     activeIndex = i;
                 }
             }
-            if (activeIndex < 0) {
-                if (previous.isEmpty() || !previousAllCompleted) {
+            if (cancelled) {
+                if (!userSelectedPlan) {
+                    expanded = false;
+                }
+            } else if (activeIndex < 0) {
+                if (!userSelectedPlan && (previous.isEmpty() || !previousAllCompleted)) {
                     expanded = false;
                 }
             } else if (previous.isEmpty() || entries.size() > previous.size()) {
@@ -337,6 +504,7 @@ public class PlanPanel extends JPanel {
         Font font = baseFont;
         chevron.setFont(font);
         headerLabel.setFont(font);
+        updatePlanCountAndTabs(plan, font, theme);
 
         rowsPanel.removeAll();
         if (plan.markdown) {
@@ -344,24 +512,29 @@ public class PlanPanel extends JPanel {
         } else {
             int rowCount = entries.size();
             for (int i = 0; i < rowCount; i++) {
-                rowsPanel.add(buildRow(entries.get(i), i == activeIndex, font, theme));
+                rowsPanel.add(buildRow(entries.get(i), !cancelled && i == activeIndex, font, theme));
                 if (i < rowCount - 1) {
                     rowsPanel.add(Box.createVerticalStrut(ROW_GAP));
                 }
             }
         }
+        int tabHeaderHeight = rowsScroll.getColumnHeader() != null && rowsScroll.getColumnHeader().getView() != null
+                ? rowsScroll.getColumnHeader().getPreferredSize().height : 0;
         if (plan.markdown) {
             String title = planTitle(plan.markdownContent);
+            if (cancelled) {
+                title = title + " (" + UIUtils.msg("LBL_PlanCancelledShort") + ")";
+            }
             if (expanded) {
                 setChevron("plan-chevron-down.svg", "v");
-                badgeIcon.setIcon(null);
+                badgeIcon.setIcon(cancelled ? ThemeManager.getIcon("plan-failed.svg", ICON_SIZE) : null);
                 headerLabel.setFullText(title);
                 rowsScroll.setVisible(true);
                 pinnedListHeight = 0;
                 rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
             } else {
                 setChevron("plan-chevron-right.svg", ">");
-                badgeIcon.setIcon(null);
+                badgeIcon.setIcon(cancelled ? ThemeManager.getIcon("plan-failed.svg", ICON_SIZE) : null);
                 headerLabel.setFullText(title);
                 rowsScroll.setVisible(false);
             }
@@ -371,8 +544,8 @@ public class PlanPanel extends JPanel {
             String count = " (" + done + "/" + total + ")";
             if (expanded) {
                 setChevron("plan-chevron-down.svg", "v");
-                badgeIcon.setIcon(null);
-                headerLabel.setFullText(UIUtils.msg("LBL_Plan") + count);
+                badgeIcon.setIcon(cancelled ? ThemeManager.getIcon("plan-failed.svg", ICON_SIZE) : null);
+                headerLabel.setFullText((cancelled ? UIUtils.msg("LBL_PlanCancelled") : UIUtils.msg("LBL_Plan")) + count);
                 rowsScroll.setVisible(true);
                 // Size the viewport from the rows themselves, never from the scrollpane's
                 // own preferred size: that would freeze the slideout at the height of the
@@ -381,10 +554,13 @@ public class PlanPanel extends JPanel {
                 int visibleRows = Math.min(entries.size(), MAX_VISIBLE_ROWS);
                 int listHeight = rowHeight * visibleRows + ROW_GAP * Math.max(0, visibleRows - 1);
                 pinnedListHeight = listHeight;
-                rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, listHeight));
+                rowsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, listHeight + tabHeaderHeight));
             } else {
                 setChevron("plan-chevron-right.svg", ">");
-                if (activeIndex >= 0) {
+                if (cancelled) {
+                    badgeIcon.setIcon(ThemeManager.getIcon("plan-failed.svg", ICON_SIZE));
+                    headerLabel.setFullText(UIUtils.msg("LBL_PlanCancelled") + count);
+                } else if (activeIndex >= 0) {
                     PlanEntry active = entries.get(activeIndex);
                     badgeIcon.setIcon(statusIcon(active));
                     headerLabel.setFullText(active.content() + count);
@@ -395,17 +571,125 @@ public class PlanPanel extends JPanel {
                 }
                 rowsScroll.setVisible(false);
             }
-            progressBar.setFraction(done, total, theme.accent(), theme.tableBorder());
-            progressBar.getAccessibleContext().setAccessibleName(
-                    UIUtils.msg("ACSN_PlanProgress", done, total));
+            if (cancelled) {
+                progressBar.setVisible(false);
+            } else {
+                progressBar.setFraction(done, total, theme.accent(), theme.tableBorder());
+                progressBar.getAccessibleContext().setAccessibleName(
+                        UIUtils.msg("ACSN_PlanProgress", done, total));
+            }
         }
-        headerLabel.setForeground(theme.foreground());
+        headerLabel.setForeground(cancelled ? theme.mutedForeground() : theme.foreground());
         chevron.setForeground(theme.mutedForeground());
         setVisible(!dismissed);
         revalidate();
         repaint();
-        LOG.fine("Plan slideout updated: {0} entries, markdown={1}, dismissed={2}",
-                entries.size(), plan.markdown, dismissed);
+        LOG.fine("Plan slideout updated: {0} entries, markdown={1}, cancelled={2}, plans={3}, dismissed={4}",
+                new Object[]{entries.size(), plan.markdown, cancelled, plans.size(), dismissed});
+    }
+
+    private void updatePlanCountAndTabs(PlanState activePlan, Font baseFont, ColorTheme theme) {
+        if (plans.size() <= 1) {
+            planCountLabel.setVisible(false);
+            rowsScroll.setColumnHeaderView(null);
+            return;
+        }
+        int position = 1;
+        int idx = 1;
+        for (String key : plans.keySet()) {
+            if (key.equals(activePlan.key)) {
+                position = idx;
+                break;
+            }
+            idx++;
+        }
+        if (expanded) {
+            planCountLabel.setVisible(false);
+            buildTabStrip(activePlan.key, baseFont, theme);
+            rowsScroll.setColumnHeaderView(tabStripPanel);
+        } else {
+            planCountLabel.setFont(baseFont.deriveFont(Font.PLAIN, Math.max(10f, baseFont.getSize() - 1f)));
+            planCountLabel.setForeground(theme.mutedForeground());
+            planCountLabel.setText(position + "/" + plans.size());
+            planCountLabel.setToolTipText(UIUtils.msg("TT_PlanCount", position, plans.size()));
+            planCountLabel.setVisible(true);
+            rowsScroll.setColumnHeaderView(null);
+        }
+    }
+
+    private void buildTabStrip(String selectedKey, Font baseFont, ColorTheme theme) {
+        tabStripPanel.removeAll();
+        tabStripPanel.setBackground(theme.tableHeaderBackground());
+        tabStripPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, theme.tableBorder()),
+                BorderFactory.createEmptyBorder(3, PAD, 4, PAD)));
+        Font tabFont = baseFont.deriveFont(Font.PLAIN, Math.max(10f, baseFont.getSize() - 1f));
+        int index = 0;
+        for (PlanState state : plans.values()) {
+            index++;
+            boolean selected = state.key.equals(selectedKey);
+            JButton tab = buildPlanTabButton(state, index, selected, tabFont, theme);
+            if (index > 1) {
+                tabStripPanel.add(Box.createHorizontalStrut(4));
+            }
+            tabStripPanel.add(tab);
+        }
+        tabStripPanel.add(Box.createHorizontalGlue());
+    }
+
+    private JButton buildPlanTabButton(PlanState state, int index, boolean selected,
+                                       Font tabFont, ColorTheme theme) {
+        String fullLabel = state.displayLabel(index);
+        String shortLabel = abbreviateTabLabel(fullLabel);
+        String text = state.markdown ? shortLabel
+                : shortLabel + " (" + state.completedCount() + "/" + state.entries.size() + ")";
+        JButton tab = new JButton(text);
+        UIUtils.flattenButton(tab);
+        tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        tab.setIconTextGap(4);
+        boolean cancelled = state.isCancelled();
+        if (cancelled) {
+            tab.setIcon(ThemeManager.getIcon("plan-failed.svg", ICON_SIZE));
+            Font base = selected ? tabFont.deriveFont(Font.BOLD) : tabFont;
+            tab.setFont(base.deriveFont(Collections.<TextAttribute, Boolean>singletonMap(
+                    TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON)));
+            tab.setForeground(theme.mutedForeground());
+        } else {
+            String iconName = state.isCompleted() ? "plan-done.svg" : "plan-active.svg";
+            tab.setIcon(ThemeManager.getIcon(iconName, ICON_SIZE));
+            tab.setFont(selected ? tabFont.deriveFont(Font.BOLD) : tabFont);
+            tab.setForeground(selected ? theme.foreground() : theme.mutedForeground());
+        }
+        if (selected) {
+            tab.setOpaque(true);
+            tab.setContentAreaFilled(true);
+            tab.setBackground(theme.sunkenBackground());
+            tab.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(theme.tableBorder(), 1),
+                    BorderFactory.createEmptyBorder(2, 6, 2, 6)));
+        } else {
+            tab.setOpaque(false);
+            tab.setBorder(BorderFactory.createEmptyBorder(3, 7, 3, 7));
+        }
+        String tooltip = fullLabel;
+        if (cancelled) {
+            tooltip = tooltip + " (" + UIUtils.msg("LBL_PlanCancelledShort") + ")";
+        } else if (!state.markdown) {
+            tooltip = tooltip + " (" + state.completedCount() + "/" + state.entries.size() + ")";
+        }
+        if (state.path != null && !state.path.isBlank()) {
+            tooltip = tooltip + " — " + state.path;
+        }
+        tab.setToolTipText(tooltip);
+        tab.addActionListener(e -> selectPlan(state.key));
+        return tab;
+    }
+
+    private static String abbreviateTabLabel(String label) {
+        if (label == null || label.length() <= MAX_TAB_LABEL_CHARS) {
+            return label == null ? "" : label;
+        }
+        return label.substring(0, MAX_TAB_LABEL_CHARS - 1) + "\u2026";
     }
 
     private void renderMarkdownPlan(PlanState plan, ColorTheme theme) {
@@ -418,8 +702,7 @@ public class PlanPanel extends JPanel {
         rowsPanel.add(pane);
     }
 
-    private static String planTitle(String markdown) {
-        String title = UIUtils.msg("LBL_Plan");
+    private static String markdownHeading(String markdown) {
         if (markdown != null) {
             for (String line : markdown.lines().toList()) {
                 String trimmed = line.stripLeading();
@@ -431,27 +714,44 @@ public class PlanPanel extends JPanel {
                         && Character.isWhitespace(trimmed.charAt(level))) {
                     String heading = trimmed.substring(level).trim();
                     if (!heading.isEmpty()) {
-                        return title + ": " + heading;
+                        return heading;
                     }
                 }
             }
         }
-        return title;
+        return null;
+    }
+
+    private static String planTitle(String markdown) {
+        String title = UIUtils.msg("LBL_Plan");
+        String heading = markdownHeading(markdown);
+        return heading != null ? title + ": " + heading : title;
+    }
+
+    private static String pathBasename(String path) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        String base = slash >= 0 ? path.substring(slash + 1) : path;
+        return base.isBlank() ? null : base;
     }
 
     private static final class PlanState {
         final String key;
         final boolean markdown;
+        final boolean cancelled;
         final List<PlanEntry> entries;
         final String markdownContent;
         final String path;
         final String signature;
         final long order;
 
-        private PlanState(String key, boolean markdown, List<PlanEntry> entries,
+        private PlanState(String key, boolean markdown, boolean cancelled, List<PlanEntry> entries,
                 String markdownContent, String path, String signature, long order) {
             this.key = key;
             this.markdown = markdown;
+            this.cancelled = cancelled;
             this.entries = entries;
             this.markdownContent = markdownContent;
             this.path = path;
@@ -462,12 +762,64 @@ public class PlanPanel extends JPanel {
         static PlanState items(String key, List<PlanEntry> entries, long order) {
             String steps = planSignature(entries);
             String signature = key.equals(LEGACY_PLAN_KEY) ? steps : key + "\u0003" + steps;
-            return new PlanState(key, false, List.copyOf(entries), null, null, signature, order);
+            return new PlanState(key, false, false, List.copyOf(entries), null, null, signature, order);
         }
 
         static PlanState markdown(String key, String content, String path, long order) {
             String signature = key + "\u0003md:" + content + "\u0001" + (path == null ? "" : path);
-            return new PlanState(key, true, List.of(), content, path, signature, order);
+            return new PlanState(key, true, false, List.of(), content, path, signature, order);
+        }
+
+        PlanState markCancelled(long newOrder) {
+            return new PlanState(key, markdown, true, entries, markdownContent, path, signature, newOrder);
+        }
+
+        boolean isCancelled() {
+            return cancelled || (!markdown && !entries.isEmpty()
+                    && entries.stream().allMatch(PlanPanel::isCancelledEntry));
+        }
+
+        boolean isCompleted() {
+            if (isCancelled() || markdown || entries.isEmpty()) {
+                return false;
+            }
+            for (PlanEntry entry : entries) {
+                if (!PlanPanel.isCompleted(entry) && !isCancelledEntry(entry)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        boolean isInProgress() {
+            return !isCancelled() && !isCompleted();
+        }
+
+        int completedCount() {
+            int done = 0;
+            for (PlanEntry entry : entries) {
+                if (PlanPanel.isCompleted(entry)) {
+                    done++;
+                }
+            }
+            return done;
+        }
+
+        String displayLabel(int fallbackIndex) {
+            if (markdown) {
+                String heading = markdownHeading(markdownContent);
+                if (heading != null) {
+                    return heading;
+                }
+                String base = pathBasename(path);
+                if (base != null) {
+                    return base;
+                }
+            }
+            if (key != null && !key.isBlank() && !LEGACY_PLAN_KEY.equals(key)) {
+                return key;
+            }
+            return UIUtils.msg("LBL_Plan") + " " + fallbackIndex;
         }
     }
 
@@ -489,10 +841,14 @@ public class PlanPanel extends JPanel {
         plans.clear();
         visiblePlanKey = null;
         renderedPlanKey = null;
+        userSelectedPlan = false;
+        replaying = false;
         entries = List.of();
         visibleMarkdownContent = null;
         visibleMarkdownPath = null;
         expanded = false;
+        planCountLabel.setVisible(false);
+        rowsScroll.setColumnHeaderView(null);
         rowsPanel.removeAll();
         rowsScroll.setVisible(false);
         setVisible(false);
@@ -541,8 +897,8 @@ public class PlanPanel extends JPanel {
         if (active) {
             label.setFont(font.deriveFont(Font.BOLD));
             label.setForeground(theme.foreground());
-        } else if (isCompleted(entry)) {
-            // strike-through + muted colour: instantly reads as "done" without HTML
+        } else if (isCompleted(entry) || isCancelledEntry(entry)) {
+            // strike-through + muted colour: instantly reads as done/cancelled without HTML
             label.setFont(font.deriveFont(Collections.<TextAttribute, Boolean>singletonMap(
                     TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON)));
             label.setForeground(theme.mutedForeground());
@@ -588,6 +944,21 @@ public class PlanPanel extends JPanel {
     private static boolean isCompleted(PlanEntry entry) {
         String status = entry.status() == null ? "" : entry.status().toLowerCase(Locale.ROOT);
         return "completed".equals(status) || "done".equals(status);
+    }
+
+    private static boolean isCancelledEntry(PlanEntry entry) {
+        String status = entry.status() == null ? "" : entry.status().toLowerCase(Locale.ROOT);
+        return "cancelled".equals(status) || "canceled".equals(status);
+    }
+
+    /** Test hook: number of plans currently held for the active session. */
+    int planCount() {
+        return plans.size();
+    }
+
+    /** Test hook: key of the currently displayed plan, or null when empty. */
+    String visiblePlanId() {
+        return visiblePlanKey;
     }
 
     /**

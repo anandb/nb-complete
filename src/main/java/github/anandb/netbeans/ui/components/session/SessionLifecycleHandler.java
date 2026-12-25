@@ -1143,6 +1143,7 @@ public class SessionLifecycleHandler implements SessionListener {
             if (isLoading) {
                 statusController.updateButtonState(false);
                 planPanel.clear();
+                planPanel.setReplaying(true);
                 // Until the new session reports its own config options, the combos and their
                 // ids still describe the previous harness; a selection made in that window
                 // must never be sent with the old harness's config id.
@@ -1150,6 +1151,8 @@ public class SessionLifecycleHandler implements SessionListener {
                 // A new session lifecycle re-locks the composer if it has a config gate;
                 // a gate abandoned mid-way must never keep the next session shut.
                 statusController.setComposerLocked(false);
+            } else {
+                planPanel.setReplaying(false);
             }
             statusController.setInputEnabled(!isLoading);
         });

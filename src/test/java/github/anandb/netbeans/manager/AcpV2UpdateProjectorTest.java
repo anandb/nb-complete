@@ -235,6 +235,26 @@ class AcpV2UpdateProjectorTest {
     }
 
     @Test
+    void planUpdateAndPlanRemovedAreProjected() {
+        send("s1", json("{\"sessionUpdate\":\"plan_update\",\"plan\":{"
+                + "\"type\":\"items\",\"planId\":\"p1\",\"entries\":["
+                + "{\"content\":\"Analyze\",\"priority\":\"high\",\"status\":\"pending\"}]}}"));
+        send("s1", json("{\"sessionUpdate\":\"plan_update\",\"plan\":{"
+                + "\"type\":\"markdown\",\"planId\":\"doc\",\"content\":\"# Plan\",\"path\":\"/tmp/PLAN.md\"}}"));
+        send("s1", json("{\"sessionUpdate\":\"plan_removed\",\"planId\":\"p1\"}"));
+
+        assertEquals(3, updates.size());
+        assertEquals(MessageType.plan_update, updates.get(0).update().type());
+        assertEquals("items", updates.get(0).update().plan().path("type").asText());
+        assertEquals("p1", updates.get(0).update().plan().path("planId").asText());
+        assertEquals(MessageType.plan_update, updates.get(1).update().type());
+        assertEquals("markdown", updates.get(1).update().plan().path("type").asText());
+        assertEquals("/tmp/PLAN.md", updates.get(1).update().plan().path("path").asText());
+        assertEquals(MessageType.plan_removed, updates.get(2).update().type());
+        assertEquals("p1", updates.get(2).update().planId());
+    }
+
+    @Test
     void unknownVendorUpdateIsIgnored() {
         send("s1", json("{\"sessionUpdate\":\"_crow/kernel_reset\",\"foo\":1}"));
         send("s1", json("{\"sessionUpdate\":\"future_update\",\"foo\":1}"));
