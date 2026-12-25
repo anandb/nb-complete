@@ -152,7 +152,8 @@ final class PermissionResultView {
         Color bg = theme.sunkenBackground();
         Color fg = theme.secondary2();
 
-        JLabel lbl = new JLabel(displayStatusText,
+        int safeCount = Math.max(1, count);
+        JLabel lbl = new JLabel(safeCount > 1 ? displayStatusText + " \u00D7" + safeCount : displayStatusText,
                 ThemeManager.getIcon(allowed ? "check.svg" : "x.svg", 16),
                 SwingConstants.LEFT);
         lbl.setIconTextGap(8);
@@ -231,7 +232,7 @@ final class PermissionResultView {
         }
         Boolean allowed = (Boolean) lbl.getClientProperty(PERM_ALLOWED_KEY);
         Integer count = (Integer) lbl.getClientProperty(PERM_COUNT_KEY);
-        return new PermissionSnapshot(lbl.getText(), Boolean.TRUE.equals(allowed),
+        return new PermissionSnapshot(baseText(lbl), Boolean.TRUE.equals(allowed),
                 count != null ? count : 1);
     }
 
