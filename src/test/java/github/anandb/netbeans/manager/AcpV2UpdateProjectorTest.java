@@ -315,6 +315,32 @@ class AcpV2UpdateProjectorTest {
     }
 
     @Test
+    void compactionSummaryStopsGrowingAtBlockCap() {
+        for (int i = 0; i < 1005; i++) {
+            send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"big\","
+                    + "\"content\":{\"type\":\"text\",\"text\":\"x\"}}"));
+        }
+        assertEquals(1000, updates.size(), "chunks past the cap must not emit");
+        assertEquals(1000, updates.get(updates.size() - 1).update().summary().size());
+    }
+
+    @Test
+    void terminalCompactionStatusEvictsRetainedSummary() {
+        send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"c1\","
+                + "\"content\":{\"type\":\"text\",\"text\":\"first\"}}"));
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"status\":\"completed\"}"));
+        send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"c1\","
+                + "\"content\":{\"type\":\"text\",\"text\":\"second-run\"}}"));
+
+        SessionUpdate.UpdateData restarted = updates.get(updates.size() - 1).update();
+        assertEquals(1, restarted.summary().size(),
+                "a chunk after terminal status must start a fresh summary, not append to the evicted one");
+        assertEquals("second-run", restarted.summary().get(0).path("text").asText());
+        assertEquals("in_progress", restarted.statusText());
+    }
+
+    @Test
     void unknownVendorUpdateIsIgnored() {
         send("s1", json("{\"sessionUpdate\":\"_crow/kernel_reset\",\"foo\":1}"));
         send("s1", json("{\"sessionUpdate\":\"future_update\",\"foo\":1}"));
