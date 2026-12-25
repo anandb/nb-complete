@@ -164,8 +164,8 @@ class StrategyRegistryCaptureTest {
         return mock(UIHandler.class);
     }
 
-    private static StrategyRegistry registry() {
-        return new StrategyRegistry();
+    private static MessageTypeRegistry registry() {
+        return new MessageTypeRegistry();
     }
 
     /** Builds a standard compaction_update for the capture session. */
@@ -294,7 +294,7 @@ class StrategyRegistryCaptureTest {
     @Test
     void repeatedMessageUsageForTheSameMessageIsRecordedOnce() {
         SessionUpdate update = messageUsage("dup-1", 10, 20, 30, 5, 0.002, 900);
-        StrategyRegistry registry = registry();
+        MessageTypeRegistry registry = registry();
         registry.handle(update, noopHandler());
         registry.handle(update, noopHandler());
 

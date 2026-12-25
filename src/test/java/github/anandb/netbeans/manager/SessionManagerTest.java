@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.List;
+
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
@@ -51,9 +52,8 @@ import org.openide.util.Lookup;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.contract.ProjectQuery;
-import github.anandb.netbeans.manager.strategy.StrategyRegistry;
+import github.anandb.netbeans.manager.strategy.MessageTypeRegistry;
 import github.anandb.netbeans.model.HarnessCatalog;
-
 
 import javax.swing.SwingUtilities;
 
@@ -1708,9 +1708,9 @@ class SessionManagerTest {
     @Test
     void closeSessionInvalidatesStrategyRegistry() throws Exception {
         driveToStreaming("s1");
-        try (MockedStatic<StrategyRegistry> registry = mockStatic(StrategyRegistry.class)) {
+        try (MockedStatic<MessageTypeRegistry> registry = mockStatic(MessageTypeRegistry.class)) {
             sessionManager.closeSession();
-            registry.verify(() -> StrategyRegistry.invalidateSession("s1"));
+            registry.verify(() -> MessageTypeRegistry.invalidateSession("s1"));
         }
     }
 

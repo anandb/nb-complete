@@ -15,7 +15,7 @@ import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.UpdateDispatcher;
-import github.anandb.netbeans.manager.strategy.StrategyRegistry;
+import github.anandb.netbeans.manager.strategy.MessageTypeRegistry;
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionConfigOption;
@@ -189,7 +189,7 @@ final class TranscriptExportCoordinator {
             }
             // Replay tool calls reuse live message ids, so invalidate only after
             // this capture has won admission.
-            StrategyRegistry.invalidateSession(sessionId);
+            MessageTypeRegistry.invalidateSession(sessionId);
         }
 
         beginExplicitOp.run();

@@ -36,13 +36,13 @@ class StrategyRegistryCompactionTest {
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     private UIHandler handler;
-    private StrategyRegistry registry;
+    private MessageTypeRegistry registry;
 
     @BeforeEach
     void setUp() {
         handler = mock(UIHandler.class);
-        registry = new StrategyRegistry();
-        StrategyRegistry.invalidateSession("s1");
+        registry = new MessageTypeRegistry();
+        MessageTypeRegistry.invalidateSession("s1");
     }
 
     @Test
