@@ -225,6 +225,9 @@ public class MessageSender {
         }
         SessionControl session = sessionService.get();
         ProcessControl sendProc = processService.get();
+        if (sendProc == null) {
+            return false;
+        }
         String sessionId = session.getCurrentSessionId();
         beginSending(true);
         String clientMessageId = UUID.randomUUID().toString();
@@ -378,6 +381,14 @@ public class MessageSender {
             return;
         }
         ProcessControl sendProc = processService.get();
+        if (sendProc == null) {
+            // Refused before any side effects: the text stays in the composer
+            // for a retry once a process exists, instead of being cleared and
+            // echoed into a turn that will never be sent.
+            LOG.warn("Prompt not sent for session {0}: no process service available", sessionId);
+            statusController.setStatus("STATUS_NoProcess");
+            return;
+        }
         // Accepted, so the forwarded command's own echo is safe to draw now.
         if (slash.forwardedEcho() != null) {
             drawSlashEcho(slash.forwardedEcho());
@@ -465,6 +476,7 @@ public class MessageSender {
     private void sendPrompt(ProcessControl sendProc, String sessionId, String text,
             PromptPayload payload, boolean midTurn, boolean preserveComposer) {
         if (sendProc == null) {
+            LOG.warn("Prompt not sent for session {0}: no process service available", sessionId);
             return;
         }
         // Editor Context — never for a slash command: the harness interprets the command
