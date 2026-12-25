@@ -329,7 +329,21 @@ public class AcpProtocolClient implements Closeable {
                     break;
                 }
                 if (token == JsonToken.START_ARRAY) {
-                    parser.skipChildren();
+                    boolean skipped;
+                    try {
+                        parser.skipChildren();
+                        skipped = true;
+                    } catch (Exception e) {
+                        // A malformed batch must not tear down the connection
+                        // when the parser can still find the batch end.
+                        if (running) {
+                            LOG.warn("Skipping malformed batch: {0}", ExceptionUtils.getMessage(e), e);
+                        }
+                        skipped = discardToBatchEnd(parser);
+                    }
+                    if (!skipped) {
+                        break;
+                    }
                     touch();
                     sendError(MAPPER.getNodeFactory().nullNode(), -32600,
                             "Invalid Request: batch messages are not supported");
@@ -359,6 +373,31 @@ public class AcpProtocolClient implements Closeable {
                 notifyDisconnection();
             }
         }
+    }
+
+    /**
+     * After a malformed batch array, discards tokens until the array's end so the
+     * next top-level message can still be read. Bounded: some malformations (an
+     * unquoted token, a truncated string) leave the parser expecting array commas
+     * forever, consuming whatever follows — those return false and the caller
+     * stops the loop instead.
+     */
+    private static boolean discardToBatchEnd(JsonParser parser) {
+        for (int attempts = 0; attempts < 1_000; attempts++) {
+            JsonToken token;
+            try {
+                token = parser.nextToken();
+            } catch (Exception e) {
+                continue;
+            }
+            if (token == null) {
+                return false;
+            }
+            if (token == JsonToken.END_ARRAY) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void startWatchdog() {

@@ -347,6 +347,50 @@ class AcpProtocolClientTest {
     }
 
     @Test
+    void malformedBatchDoesNotKillConnection() throws Exception {
+        PipedOutputStream serverToClient = new PipedOutputStream();
+        PipedInputStream clientIn = new PipedInputStream(serverToClient);
+        PipedOutputStream clientOut = new PipedOutputStream();
+        PipedInputStream clientToServer = new PipedInputStream(clientOut);
+
+        try (AcpProtocolClient batchClient = new AcpProtocolClient(clientIn, clientOut)) {
+            batchClient.onRequest("session/request_permission", params ->
+                    CompletableFuture.completedFuture(toJsonNode(obj("outcome",
+                            obj("outcome", "selected").put("optionId", "allow_once")))));
+            batchClient.start();
+
+            // Invalid escape inside a top-level array makes skipChildren() throw;
+            // the parser can still find the batch end and recover.
+            serverToClient.write("[\"\\x\"]\n".getBytes(StandardCharsets.UTF_8));
+            String incoming = "{\"jsonrpc\":\"2.0\",\"id\":\"perm-2\","
+                    + "\"method\":\"session/request_permission\",\"params\":{\"sessionId\":\"s1\"}}\n";
+            serverToClient.write(incoming.getBytes(StandardCharsets.UTF_8));
+            serverToClient.flush();
+
+            JsonParser parser = mapper.getFactory().createParser(clientToServer);
+            JsonNode batchError = readReply(parser);
+            assertEquals(-32600, batchError.path("error").path("code").asInt(),
+                    "the recovered batch must still be answered with the batch error");
+            JsonNode reply = readReply(parser);
+            assertEquals("perm-2", reply.path("id").asText());
+            assertEquals("allow_once", reply.path("result").path("outcome").path("optionId").asText());
+        } finally {
+            serverToClient.close();
+            clientToServer.close();
+        }
+    }
+
+    private JsonNode readReply(JsonParser parser) throws Exception {
+        return CompletableFuture.<JsonNode>supplyAsync(() -> {
+            try {
+                return mapper.readTree(parser);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }).get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     void wireLoggerRecordsOutboundResponses(@TempDir Path tmp) throws Exception {
         PipedOutputStream serverToClient = new PipedOutputStream();
         PipedInputStream clientIn = new PipedInputStream(serverToClient);
