@@ -265,6 +265,12 @@ class ServerProcessLifecycleTest {
         assertFalse(capabilities.containsKey("fs"));
         assertFalse(capabilities.containsKey("terminal"));
         assertTrue(capabilities.get("elicitation") instanceof Map);
+        Object session = capabilities.get("session");
+        assertTrue(session instanceof Map);
+        assertTrue(((Map<?, ?>) session).get("compaction") instanceof Map,
+                "v2 initialize must advertise session.compaction");
+        assertTrue(((Map<?, ?>) session).get("notices") instanceof Map,
+                "v2 initialize must advertise session.notices");
         assertTrue(params.get("info") instanceof Map);
 
         Field versionField = ServerProcessLifecycle.class.getDeclaredField("protocolVersion");

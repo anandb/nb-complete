@@ -136,10 +136,11 @@ final class AcpV2UpdateProjector {
                 case "terminal_update" -> handleTerminalUpdate(sessionId, update);
                 case "terminal_output_chunk" -> handleTerminalOutputChunk(sessionId, update);
                 case "usage_update" -> handleUsageUpdate(sessionId, update);
+                case "compaction_update" -> handleCompactionUpdate(sessionId, update);
+                case "compaction_summary_chunk" -> handleCompactionSummaryChunk(sessionId, update);
                 case "_prefill_progress" -> handlePrefillProgress(sessionId, update);
                 case "available_commands_update", "config_option_update",
-                        "session_info_update", "compaction_update",
-                        "compaction_summary_chunk", "notice",
+                        "session_info_update", "notice",
                         "plan_update", "plan_removed" ->
                         emitMapped(sessionId, update, type);
                 default -> LOG.fine("Ignoring ACP v2 update type {0}", type);
@@ -487,6 +488,87 @@ final class AcpV2UpdateProjector {
         emitUpdateNode(sessionId, copy);
     }
 
+    private void handleCompactionUpdate(String sessionId, JsonNode update) {
+        String compactionId = update.path("compactionId").asText("");
+        if (compactionId.isBlank()) {
+            return;
+        }
+        SessionState state = state(sessionId);
+        ObjectNode compaction = state.compactions.computeIfAbsent(compactionId,
+                k -> MAPPER.createObjectNode());
+        synchronized (compaction) {
+            boolean clearSummary = applyCompactionPatch(compaction, update);
+            if (!compaction.has("status") || compaction.get("status").isNull()) {
+                compaction.put("status", "in_progress");
+            }
+            emitCompaction(sessionId, compactionId, compaction, clearSummary);
+        }
+    }
+
+    private void handleCompactionSummaryChunk(String sessionId, JsonNode update) {
+        String compactionId = update.path("compactionId").asText("");
+        JsonNode content = update.get("content");
+        if (compactionId.isBlank() || content == null || content.isNull()) {
+            return;
+        }
+        SessionState state = state(sessionId);
+        ObjectNode compaction = state.compactions.computeIfAbsent(compactionId,
+                k -> MAPPER.createObjectNode());
+        synchronized (compaction) {
+            ArrayNode summary = compaction.has("summary") && compaction.get("summary").isArray()
+                    ? (ArrayNode) compaction.get("summary")
+                    : compaction.putArray("summary");
+            summary.add(content.deepCopy());
+            if (!compaction.has("status") || compaction.get("status").isNull()) {
+                compaction.put("status", "in_progress");
+            }
+            emitCompaction(sessionId, compactionId, compaction, false);
+        }
+    }
+
+    private static boolean applyCompactionPatch(ObjectNode target, JsonNode patch) {
+        boolean clearSummary = false;
+        Iterator<Map.Entry<String, JsonNode>> fields = patch.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> field = fields.next();
+            String name = field.getKey();
+            JsonNode value = field.getValue();
+            if ("sessionUpdate".equals(name) || "compactionId".equals(name)) {
+                continue;
+            }
+            if ("_meta".equals(name)) {
+                applyMetaPatch(target, value);
+                continue;
+            }
+            if ("summary".equals(name)) {
+                if (value == null || value.isNull()) {
+                    target.remove("summary");
+                    clearSummary = true;
+                } else if (value.isArray()) {
+                    target.set("summary", value.deepCopy());
+                }
+                continue;
+            }
+            if (value == null || value.isNull()) {
+                target.remove(name);
+            } else {
+                target.set(name, value.deepCopy());
+            }
+        }
+        return clearSummary;
+    }
+
+    private void emitCompaction(String sessionId, String compactionId, ObjectNode compaction,
+                                boolean clearSummary) {
+        ObjectNode copy = compaction.deepCopy();
+        copy.put("sessionUpdate", "compaction_update");
+        copy.put("compactionId", compactionId);
+        if (clearSummary && !copy.has("summary")) {
+            copy.putNull("summary");
+        }
+        emitUpdateNode(sessionId, copy);
+    }
+
     private void handlePrefillProgress(String sessionId, JsonNode update) {
         long processed = update.path("processed").asLong(0);
         long total = update.path("total").asLong(0);
@@ -537,6 +619,7 @@ final class AcpV2UpdateProjector {
     private static final class SessionState {
         final Map<String, ObjectNode> tools = new ConcurrentHashMap<>();
         final Map<String, TerminalState> terminals = new ConcurrentHashMap<>();
+        final Map<String, ObjectNode> compactions = new ConcurrentHashMap<>();
         final Deque<String> ackedIds = new java.util.ArrayDeque<>();
         final Set<String> suppressedEarlyIds = new HashSet<>();
         int expectedLocalEchoes;
