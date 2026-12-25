@@ -38,6 +38,7 @@ import github.anandb.netbeans.contract.PermissionHandler;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
+import github.anandb.netbeans.pattern.EditorContextSelectionPattern;
 import github.anandb.netbeans.support.PreferenceKeys;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -454,7 +455,9 @@ public class ProcessManager implements ProcessControl {
                 if (selContentObj instanceof String selectionContent && !selectionContent.isEmpty()) {
                     Map<String, Object> selectionPart = new HashMap<>();
                     selectionPart.put("type", "text");
-                    selectionPart.put("text", "\nSelection from `" + fileName + "`:\n```" + lang + "\n" + selectionContent + "\n```\n");
+                    String fence = EditorContextSelectionPattern.fenceFor(selectionContent);
+                    selectionPart.put("text", "\nSelection from `" + fileName + "`:\n" + fence + lang
+                            + "\n" + selectionContent + "\n" + fence + "\n");
                     selectionPart.put("annotations", Map.of("audience", List.of("assistant")));
                     promptBlocks.add(selectionPart);
                 }

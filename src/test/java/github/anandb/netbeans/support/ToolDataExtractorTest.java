@@ -4,6 +4,7 @@ import github.anandb.netbeans.json.MapperSupplier;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.pattern.EditorContextSelectionPattern;
 import github.anandb.netbeans.model.ModelRecords.MessageClassification;
 import github.anandb.netbeans.model.SessionUpdate;
 import org.junit.jupiter.api.Test;
@@ -123,6 +124,20 @@ class ToolDataExtractorTest {
                 + "now ?";
         assertEquals("now ?", ToolDataExtractor.stripEditorContext(text));
         assertEquals("now ?", ToolDataExtractor.stripMessageNoise(text));
+    }
+
+    @Test
+    void testStripEditorContextWithInnerFencesUsesLongFence() {
+        String text = "Selection from `Doc.md`:\n````markdown\n# Doc\n```\ninner\n```\n````\n\nnow ?";
+        assertEquals("now ?", ToolDataExtractor.stripEditorContext(text));
+    }
+
+    @Test
+    void testFenceForExceedsLongestBacktickRun() {
+        assertEquals("```", EditorContextSelectionPattern.fenceFor("plain `code` text"));
+        assertEquals("````", EditorContextSelectionPattern.fenceFor("has ``` inside"));
+        assertEquals("`````", EditorContextSelectionPattern.fenceFor("has ```` inside"));
+        assertEquals("```", EditorContextSelectionPattern.fenceFor(null));
     }
 
     @Test
