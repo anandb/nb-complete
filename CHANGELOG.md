@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Features
+- **Session preamble as system prompt**: when the agent advertises standard ACP
+  `systemPrompt` (v1 and v2) or Antigravity's vendor append block, the whole constructed
+  preamble is attached in append mode during session setup and the prompt-turn preamble
+  is skipped; the config-confirmation gate and startup card are unchanged.
+- **ACP v2 notices and compaction patches**: the v2 `notices` session capability is
+  advertised, and `compaction_update` notifications are applied as patches (partial
+  fields merge, explicit null clears the summary) in the v2 projector.
+- **ACP v2 plan updates and multi-plan tabs**: `plan_update`/`plan_removed` are forwarded
+  to the plan panel, which shows a tab strip for multiple plans (a `1/N` indicator when
+  collapsed), stays on the active incomplete plan without jumping between concurrent
+  plans, keeps cancelled plans viewable, and prunes cancelled plans on reload replay.
+- **Release notes between versions**: a Help-menu item checks the latest published
+  release, fetches `CHANGELOG.md` off the EDT, extracts the sections between the
+  installed and latest versions, and renders them in a themed dialog with download and
+  full-changelog actions; Check for Updates also explains when no newer release exists.
+- **Hidden-prompt notifications and startup indicator**: permission and elicitation
+  prompts post IDE notifications while the sidebar is collapsed, a circular spinner and
+  status line show while the harness starts, and adjacent permission results aggregate
+  into one row.
+- **Status-bar harness indicator**: the IDE status line shows the active harness and
+  coarse turn state (offline, loading, ready, working, stopping, error).
+- **Programmatic tool call names**: ACP tool call names are retained across updates and
+  used for MCP/edit classification, tool bubble tags and identifiers, detail-less call
+  detection, and permission prompt titles.
+- **Obsidian MCP template**: Obsidian added to the common MCP service templates.
+- **Update dialog Maven Central link**: the update notification shows a visible,
+  clickable Maven Central URL instead of a Download button.
+
+### Improvements
+- **HTML table cells**: minimum word span inside table cells is capped so short headers
+  and values stay on one line next to wide prose columns, while long paths still wrap.
+- **Task form population**: dirty-change notifications are suppressed while the issue
+  form populates or toggles its summary placeholder, clean forms refresh on open, and
+  the issue cache stays in sync with store update events.
+- **Editor context for Hermes**: editor-context injection is enabled for the Hermes
+  harness.
+
 ### Fixes
 - **ACP v2 handler registration**: client request handlers are now registered with the
   configured protocol version, so v2 connections no longer receive the removed v1
@@ -29,6 +67,19 @@
 - **Permission result merging**: restored permission results keep their base text, so they
   merge with following results and display the correct `×N` count suffix.
 - **Tool titles**: blank tool titles no longer carry a trailing space.
+- **Welcome screen stuck in chat**: `setSessionList` now runs inline when already on
+  the EDT instead of deferring the welcome screen past a following `clearMessages()`.
+- **Replayed editor context**: metadata and selection blocks injected into prompts are
+  stripped when replayed user messages render, so the selection does not reappear.
+- **Core hardening**: preference-change notifications dispatch on the EDT, localhost
+  CORS origins are validated and reconstructed, lifecycle locking is consistent
+  (`AtomicLong` generation, single monitor), native command output decodes as UTF-8,
+  and non-serializable Swing fields are transient.
+- **ACP v2 envelope rules**: top-level batch arrays and null request ids are rejected
+  with `-32600`, and filesystem request handlers are registered only on v1 connections.
+- **EDT bridges and casing**: editor-tool `invokeAndWait` bridges are EDT-guarded,
+  pre-preamble config sends run on a dedicated request processor instead of the common
+  pool, and no-arg case conversions pass `Locale.ROOT`.
 
 ### Housekeeping
 - **EDT test guard**: the test-suite EDT guard now scopes its runner-thread exemption to
@@ -40,6 +91,14 @@
   `Locale.getDefault()` case conversions, nested `getPath()` in `new File(...)`).
 - **Build gates**: whole-file Checkstyle suppressions narrowed to exact lines; the SpotBugs
   stale-write exclusion narrowed from all of `ui..*` to eleven named EDT-confined fields.
+- **Checkstyle expansion**: Lombok, internal JDK, and legacy JUnit 4 imports are banned;
+  standard bug-catching checks and NetBeans/Swing regex rules were added with documented
+  suppressions.
+- **SpotBugs gate**: the check is bound to `verify` with `failOnError` and a curated
+  high-signal filter for production bytecode.
+- **Refactors**: `StrategyRegistry` renamed to `MessageTypeRegistry` (cache factory moved
+  to `AgentUtils`, `metaLong` to `Json`, compaction titles externalized to the bundle).
+- **Docs**: README gained an SVG-icons Credits section; docs use short names.
 
 ## v1.37.0 (Changes since v1.36.1)
 
