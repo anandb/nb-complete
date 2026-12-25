@@ -19,14 +19,20 @@ import javax.swing.SwingUtilities;
  * <p>Supports two modes:
  * <ul>
  *   <li><b>Background-guard mode</b> (installed automatically across the test suite): fails on any
- *       Swing component mutation from a background/worker thread (e.g. {@code RequestProcessor},
- *       {@code CompletableFuture}, or Jetty workers), on any off-EDT mutation of a showing
- *       component, and on runner-thread mutations during the test body whose call stack
- *       enters production code through a non-constructor method. Setup/teardown and
- *       test-originated arrange/construction stay exempt.</li>
+ *       repaint-reaching Swing mutation from a background/worker thread (e.g.
+ *       {@code RequestProcessor}, {@code CompletableFuture}, or Jetty workers), on any
+ *       off-EDT mutation of a showing component, and on runner-thread mutations during the
+ *       test body whose call stack enters production code through a non-constructor method.
+ *       Setup/teardown and test-originated arrange/construction stay exempt.</li>
  *   <li><b>Strict mode</b> (via {@link StrictEdtExtension} or {@link #installStrict()}): fails on
- *       every non-EDT Swing component mutation, including from the JUnit runner thread.</li>
+ *       every non-EDT repaint-reaching Swing mutation, including from the JUnit runner thread.</li>
  * </ul>
+ *
+ * <p>Scope limit: detection happens in the {@link RepaintManager} hooks, so only mutations
+ * that reach the repaint manager (dirty regions, invalid components, complete repaints)
+ * are seen. Property-only setters that never repaint (e.g. {@code setToolTipText},
+ * {@code putClientProperty}), model-only edits on non-showing components, and off-EDT
+ * reads escape detection.</p>
  *
  * <p>Thread-safe {@code repaint()} / {@code imageUpdate()} calls are permitted per Swing's
  * documented threading contract. Never install in production NetBeans.
@@ -131,6 +137,12 @@ public final class EdtViolationRepaintManager extends RepaintManager {
     public void addDirtyRegion(JComponent component, int x, int y, int w, int h) {
         checkThreadViolations(component, true);
         super.addDirtyRegion(component, x, y, w, h);
+    }
+
+    @Override
+    public void markCompletelyDirty(JComponent component) {
+        checkThreadViolations(component, true);
+        super.markCompletelyDirty(component);
     }
 
     private void checkThreadViolations(JComponent component, boolean allowRepaintCall) {
