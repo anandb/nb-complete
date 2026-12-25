@@ -139,7 +139,8 @@ final class AcpV2UpdateProjector {
                 case "_prefill_progress" -> handlePrefillProgress(sessionId, update);
                 case "available_commands_update", "config_option_update",
                         "session_info_update", "compaction_update",
-                        "compaction_summary_chunk", "notice" ->
+                        "compaction_summary_chunk", "notice",
+                        "plan_update", "plan_removed" ->
                         emitMapped(sessionId, update, type);
                 default -> LOG.fine("Ignoring ACP v2 update type {0}", type);
             }

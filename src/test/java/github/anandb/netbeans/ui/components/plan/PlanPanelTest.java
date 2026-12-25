@@ -277,30 +277,138 @@ class PlanPanelTest {
     }
 
     @Test
-    void keyedPlansReplaceByIdAndRemovalFallsBackToPrevious() {
+    void multipleInProgressPlansStayOnCurrentAndExposeTabStrip() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "a", List.of(
+                new PlanEntry("high", "pending", "First plan step")));
+        assertEquals(1, panel.planCount());
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        assertTrue(scroll.getColumnHeader() == null || scroll.getColumnHeader().getView() == null,
+                "single plan renders no tab strip");
+
+        panel.setPlanItems("s1", "b", List.of(
+                new PlanEntry("high", "pending", "Second plan step")));
+        assertEquals(2, panel.planCount());
+        assertEquals("a", panel.visiblePlanId(),
+                "when both plans are in progress, stay on the current one");
+        List<JButton> tabs = planTabs(panel);
+        assertEquals(2, tabs.size(), "tab strip exposes both plans");
+
+        // Clicking tab "b" switches to it.
+        tabs.get(1).doClick();
+        assertEquals("b", panel.visiblePlanId());
+        assertTrue(scroll.isVisible());
+
+        // Collapsing shows the 2/2 plan count indicator and hides the tab strip.
+        toggleHeader(panel);
+        assertTrue(headerLabel(panel).getText().contains("Second plan step"),
+                "collapsed header shows selected plan: " + headerLabel(panel).getText());
+        assertEquals("2/2", planCountText(panel));
+    }
+
+    @Test
+    void viewSwitchesToIncompletePlanWhenCurrentCompletes() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "a", List.of(
+                new PlanEntry("high", "in_progress", "Plan A step")));
+        panel.setPlanItems("s1", "b", List.of(
+                new PlanEntry("high", "pending", "Plan B step")));
+        assertEquals("a", panel.visiblePlanId());
+
+        // Completing "a" moves focus to the still-incomplete plan "b".
+        panel.setPlanItems("s1", "a", List.of(
+                new PlanEntry("high", "completed", "Plan A step")));
+        assertEquals("b", panel.visiblePlanId(),
+                "completing the visible plan should switch to the incomplete plan");
+
+        // Clicking the completed tab "a" keeps the slideout open so the user can view it.
+        planTabs(panel).get(0).doClick();
+        assertEquals("a", panel.visiblePlanId());
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        assertTrue(scroll.isVisible(), "selecting a completed tab stays expanded");
+    }
+
+    @Test
+    void completedPlanSwitchesWhenNewIncompletePlanArrives() {
+        PlanPanel panel = new PlanPanel();
+        panel.setPlanItems("s1", "done", List.of(
+                new PlanEntry("high", "completed", "Already finished")));
+        assertEquals("done", panel.visiblePlanId());
+
+        panel.setPlanItems("s1", "active", List.of(
+                new PlanEntry("high", "pending", "New work")));
+        assertEquals("active", panel.visiblePlanId(),
+                "an incoming incomplete plan replaces a completed one as the visible view");
+    }
+
+    @Test
+    void liveRemovedPlanIsMarkedCancelledAndKeptViewable() {
         PlanPanel panel = new PlanPanel();
         panel.setPlanItems("s1", "a", List.of(
                 new PlanEntry("high", "pending", "First plan step")));
         panel.setPlanItems("s1", "b", List.of(
                 new PlanEntry("high", "pending", "Second plan step")));
-        assertTrue(panel.isVisible());
-        toggleHeader(panel);
-        assertTrue(headerLabel(panel).getText().contains("Second plan step"),
-                "the latest keyed plan is visible: " + headerLabel(panel).getText());
-
-        panel.removePlan("b");
-        assertTrue(panel.isVisible());
-        toggleHeader(panel);
-        assertTrue(headerLabel(panel).getText().contains("First plan step"),
-                "removing the visible plan falls back to the previous one: "
-                        + headerLabel(panel).getText());
-
-        panel.removePlan("missing");
-        assertTrue(headerLabel(panel).getText().contains("First plan step"),
-                "removing an unknown id is ignored");
 
         panel.removePlan("a");
-        assertFalse(panel.isVisible(), "removing the last plan hides the slideout");
+        assertTrue(panel.isVisible());
+        assertEquals(2, panel.planCount(), "live removal marks plan cancelled instead of deleting it");
+        assertEquals("b", panel.visiblePlanId(), "cancelling the visible plan switches to the active one");
+
+        // The cancelled plan remains viewable via its tab and carries cancelled tooltip/indicator.
+        List<JButton> tabs = planTabs(panel);
+        assertEquals(2, tabs.size());
+        assertTrue(tabs.get(0).getToolTipText().contains("cancelled"),
+                "cancelled tab indicates cancelled state: " + tabs.get(0).getToolTipText());
+        tabs.get(0).doClick();
+        assertEquals("a", panel.visiblePlanId());
+        assertTrue(headerLabel(panel).getText().contains("cancelled"),
+                "header indicates cancelled plan: " + headerLabel(panel).getText());
+
+        // Unknown id is ignored.
+        panel.removePlan("missing");
+        assertEquals(2, panel.planCount());
+
+        // Cancelling the remaining active plan leaves the slideout visible (collapsed) with cancelled state.
+        panel.selectPlan("b");
+        panel.removePlan("b");
+        assertTrue(panel.isVisible());
+        assertTrue(headerLabel(panel).getText().contains("cancelled"),
+                "header indicates cancelled plan: " + headerLabel(panel).getText());
+    }
+
+    @Test
+    void cancelledPlansAreExcludedWhenReloadingSession() {
+        PlanPanel panel = new PlanPanel();
+        panel.clear();
+        panel.setReplaying(true);
+
+        // Plan "removed" is created then removed during replay.
+        panel.setPlanItems("s1", "removed", List.of(
+                new PlanEntry("high", "pending", "Abandoned step")));
+        panel.removePlan("removed");
+
+        // Plan "all-cancelled" only has cancelled entries.
+        panel.setPlanItems("s1", "all-cancelled", List.of(
+                new PlanEntry("high", "cancelled", "Dropped step")));
+
+        // Plan "live" is active.
+        panel.setPlanItems("s1", "live", List.of(
+                new PlanEntry("high", "in_progress", "Real step")));
+
+        panel.setReplaying(false);
+
+        assertTrue(panel.isVisible());
+        assertEquals(1, panel.planCount(), "cancelled plans must be excluded after reload");
+        assertEquals("live", panel.visiblePlanId());
+
+        // Reloading a session with only cancelled plans leaves the slideout hidden.
+        panel.clear();
+        panel.setReplaying(true);
+        panel.setPlanItems("s1", "only-cancelled", List.of(
+                new PlanEntry("high", "canceled", "Dropped step")));
+        panel.setReplaying(false);
+        assertFalse(panel.isVisible(), "session with only cancelled plans hides the slideout");
+        assertEquals(0, panel.planCount());
     }
 
     @Test
@@ -385,6 +493,32 @@ class PlanPanelTest {
                 new PlanEntry("low", "completed", "Analyze config")));
         assertFalse(scroll.isVisible(),
                 "the final all-completed snapshot must collapse it again");
+    }
+
+    private static List<JButton> planTabs(PlanPanel panel) {
+        JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+        assertNotNull(scroll.getColumnHeader(), "tab strip viewport expected");
+        Component view = scroll.getColumnHeader().getView();
+        assertNotNull(view, "tab strip panel expected");
+        List<JButton> tabs = new ArrayList<>();
+        for (Component child : ((Container) view).getComponents()) {
+            if (child instanceof JButton button) {
+                tabs.add(button);
+            }
+        }
+        return tabs;
+    }
+
+    private static String planCountText(PlanPanel panel) {
+        Container header = (Container) panel.getComponent(0);
+        Container east = (Container) ((BorderLayout) header.getLayout())
+                .getLayoutComponent(BorderLayout.EAST);
+        for (Component child : east.getComponents()) {
+            if (child instanceof JLabel label && label.isVisible()) {
+                return label.getText();
+            }
+        }
+        return null;
     }
 
     private static JButton closeButton(PlanPanel panel) {
