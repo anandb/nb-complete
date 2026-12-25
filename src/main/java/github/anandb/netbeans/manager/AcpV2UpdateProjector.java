@@ -40,6 +40,10 @@ final class AcpV2UpdateProjector {
     /** Cap the retained terminal transcript so a runaway process cannot exhaust memory. */
     private static final int MAX_TERMINAL_BYTES = 1_048_576;
 
+    /** Bounds on a retained compaction summary: block count and single-block size. */
+    private static final int MAX_SUMMARY_BLOCKS = 1_000;
+    private static final int MAX_SUMMARY_BLOCK_CHARS = 262_144;
+
     private static final Pattern ANSI_OSC =
             Pattern.compile("\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)");
     private static final Pattern ANSI_CSI =
@@ -502,6 +506,9 @@ final class AcpV2UpdateProjector {
                 compaction.put("status", "in_progress");
             }
             emitCompaction(sessionId, compactionId, compaction, clearSummary);
+            if (isTerminalCompactionStatus(compaction.path("status").asText(""))) {
+                state.compactions.remove(compactionId, compaction);
+            }
         }
     }
 
@@ -518,6 +525,11 @@ final class AcpV2UpdateProjector {
             ArrayNode summary = compaction.has("summary") && compaction.get("summary").isArray()
                     ? (ArrayNode) compaction.get("summary")
                     : compaction.putArray("summary");
+            if (summary.size() >= MAX_SUMMARY_BLOCKS
+                    || content.toString().length() > MAX_SUMMARY_BLOCK_CHARS) {
+                LOG.fine("Dropping compaction summary chunk over size cap for {0}", compactionId);
+                return;
+            }
             summary.add(content.deepCopy());
             if (!compaction.has("status") || compaction.get("status").isNull()) {
                 compaction.put("status", "in_progress");
@@ -546,6 +558,7 @@ final class AcpV2UpdateProjector {
                     clearSummary = true;
                 } else if (value.isArray()) {
                     target.set("summary", value.deepCopy());
+                    trimCompactionSummary(target);
                 }
                 continue;
             }
@@ -556,6 +569,22 @@ final class AcpV2UpdateProjector {
             }
         }
         return clearSummary;
+    }
+
+    private static boolean isTerminalCompactionStatus(String status) {
+        return "completed".equals(status) || "failed".equals(status)
+                || "cancelled".equals(status) || "canceled".equals(status);
+    }
+
+    /** Drops summary blocks past the cap, keeping the earliest blocks. Caller holds the compaction lock. */
+    private static void trimCompactionSummary(ObjectNode compaction) {
+        JsonNode summary = compaction.get("summary");
+        if (summary != null && summary.isArray()) {
+            ArrayNode blocks = (ArrayNode) summary;
+            while (blocks.size() > MAX_SUMMARY_BLOCKS) {
+                blocks.remove(blocks.size() - 1);
+            }
+        }
     }
 
     private void emitCompaction(String sessionId, String compactionId, ObjectNode compaction,
