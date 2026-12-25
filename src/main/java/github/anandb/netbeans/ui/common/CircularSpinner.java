@@ -11,6 +11,7 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
@@ -26,7 +27,7 @@ public final class CircularSpinner extends JComponent {
     private final int size;
     private final Timer timer;
     private int angle;
-    private boolean spinning;
+    private volatile boolean spinning;
 
     public CircularSpinner(int size) {
         this.size = size;
@@ -87,8 +88,10 @@ public final class CircularSpinner extends JComponent {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             float stroke = Math.max(2f, size * 0.12f);
             g2.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            Color accent = ThemeManager.getCurrentTheme().accent();
-            g2.setColor(accent);
+            ColorTheme theme = ThemeManager.getCurrentTheme();
+            Color accent = theme != null ? theme.accent() : null;
+            Color fallback = getForeground();
+            g2.setColor(accent != null ? accent : fallback != null ? fallback : Color.GRAY);
             int inset = (int) Math.ceil(stroke / 2f) + 1;
             int arcSize = size - 2 * inset;
             g2.drawArc(inset, inset, arcSize, arcSize, angle, ARC_DEGREES);
