@@ -182,6 +182,48 @@ class PermissionNotifierTest {
     }
 
     @Test
+    void notificationFailureActivatesInsteadOfRejectingPermission() throws Exception {
+        PermissionNotifier notifier = new PermissionNotifier(() -> true, () -> { },
+                (title, details, onClick) -> {
+                    throw new IllegalStateException("displayer unavailable");
+                });
+        AtomicInteger activations = new AtomicInteger();
+        PermissionDialogManager manager = createManager(notifier, activations::incrementAndGet);
+
+        JsonNode params = toJsonNode(obj("message", "Run tests?"));
+        CompletableFuture<String> response = new CompletableFuture<>();
+        SwingUtilities.invokeAndWait(() ->
+                manager.handlePermissionRequest(TEST_SESSION, params, response, activations::incrementAndGet));
+
+        assertFalse(response.isDone(), "a cosmetic notification failure must not reject the request");
+        assertEquals(1, activations.get(), "activation is the fallback when notification fails");
+        response.complete("allow_once");
+        flushEdt();
+    }
+
+    @Test
+    void notificationFailureActivatesInsteadOfCancellingElicitation() throws Exception {
+        PermissionNotifier notifier = new PermissionNotifier(() -> true, () -> { },
+                (title, details, onClick) -> {
+                    throw new IllegalStateException("displayer unavailable");
+                });
+        AtomicInteger activations = new AtomicInteger();
+        PermissionDialogManager manager = createManager(notifier, activations::incrementAndGet);
+
+        ElicitationRequest request = new ElicitationRequest(
+                "form", TEST_SESSION, "tc-1", "req-1", "Confirm deployment target",
+                new ElicitationSchema("Deploy", null, List.of(), Map.of()));
+        CompletableFuture<ElicitationOutcome> response = new CompletableFuture<>();
+        SwingUtilities.invokeAndWait(() ->
+                manager.handleElicitationRequest(request, response, activations::incrementAndGet));
+
+        assertFalse(response.isDone(), "a cosmetic notification failure must not cancel the elicitation");
+        assertEquals(1, activations.get(), "activation is the fallback when notification fails");
+        response.complete(ElicitationOutcome.cancel());
+        flushEdt();
+    }
+
+    @Test
     void breakModeDoesNotNotifyWhenHidden() throws Exception {
         PermissionAutoAllow.setEnabled(true);
         FakeSink sink = new FakeSink();
