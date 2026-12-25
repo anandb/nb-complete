@@ -218,7 +218,8 @@ class ServerProcessLifecycleTest {
         JsonNode response = toJsonNode(obj("agentCapabilities",
                 obj("promptCapabilities",
                         obj("embeddedContext", true).put("image", true).put("audio", false))
-                        .put("mcpCapabilities", obj("http", true).put("sse", false))));
+                        .put("mcpCapabilities", obj("http", true).put("sse", false))
+                        .put("sessionCapabilities", obj("systemPrompt", obj()))));
 
         lifecycle.capturePromptAndMcpCapabilities(response);
 
@@ -227,6 +228,21 @@ class ServerProcessLifecycleTest {
         assertFalse(lifecycle.isAudioSupported());
         assertTrue(lifecycle.isMcpHttpSupported());
         assertFalse(lifecycle.isMcpSseSupported());
+        assertTrue(lifecycle.isSystemPromptSupported());
+        assertTrue(lifecycle.isStandardSystemPromptSupported());
+        assertFalse(lifecycle.isAntigravitySystemPromptSupported());
+    }
+
+    @Test
+    void initializeResponseCapturesAntigravityVendorSystemPrompt() {
+        JsonNode response = toJsonNode(obj("agentCapabilities",
+                obj("_meta", obj("antigravity", obj("systemPrompt", obj("append", true))))));
+
+        lifecycle.capturePromptAndMcpCapabilities(response);
+
+        assertTrue(lifecycle.isSystemPromptSupported());
+        assertFalse(lifecycle.isStandardSystemPromptSupported());
+        assertTrue(lifecycle.isAntigravitySystemPromptSupported());
     }
 
     @Test
@@ -238,6 +254,7 @@ class ServerProcessLifecycleTest {
         assertFalse(lifecycle.isAudioSupported());
         assertFalse(lifecycle.isMcpHttpSupported());
         assertFalse(lifecycle.isMcpSseSupported());
+        assertFalse(lifecycle.isSystemPromptSupported());
     }
 
     @Test
@@ -255,7 +272,8 @@ class ServerProcessLifecycleTest {
         versionField.set(lifecycle, AcpProtocolVersion.V2);
         JsonNode response = toJsonNode(obj("capabilities", obj("session",
                 obj("prompt", obj("image", obj()).put("embeddedContext", obj()).put("audio", java.util.Map.of()))
-                        .put("mcp", obj("http", obj()).put("stdio", obj())))));
+                        .put("mcp", obj("http", obj()).put("stdio", obj()))
+                        .put("systemPrompt", obj()))));
         lifecycle.capturePromptAndMcpCapabilities(response);
 
         assertTrue(lifecycle.isImageSupported());
@@ -263,6 +281,9 @@ class ServerProcessLifecycleTest {
         assertTrue(lifecycle.isAudioSupported());
         assertTrue(lifecycle.isMcpHttpSupported());
         assertFalse(lifecycle.isMcpSseSupported());
+        assertTrue(lifecycle.isSystemPromptSupported());
+        assertTrue(lifecycle.isStandardSystemPromptSupported());
+        assertFalse(lifecycle.isAntigravitySystemPromptSupported());
     }
 
     @Test

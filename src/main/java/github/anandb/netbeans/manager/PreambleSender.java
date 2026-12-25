@@ -3,6 +3,7 @@ package github.anandb.netbeans.manager;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
@@ -33,11 +34,17 @@ final class PreambleSender {
 
     private final SessionEventBus events;
     private final PromptSender promptSender;
+    private final BooleanSupplier systemPromptSupported;
     private volatile BiFunction<String, List<SessionConfigOption>, CompletableFuture<Void>> beforeHandler;
 
     PreambleSender(SessionEventBus events, PromptSender promptSender) {
+        this(events, promptSender, () -> false);
+    }
+
+    PreambleSender(SessionEventBus events, PromptSender promptSender, BooleanSupplier systemPromptSupported) {
         this.events = events;
         this.promptSender = promptSender;
+        this.systemPromptSupported = systemPromptSupported != null ? systemPromptSupported : () -> false;
     }
 
     void setBeforeHandler(
@@ -47,6 +54,8 @@ final class PreambleSender {
 
     /**
      * Runs the optional pre-preamble handler (config dialog), then sends the preamble.
+     * When the agent supports client-provided system prompts, the preamble was already
+     * delivered in {@code session/new}, so no {@code session/prompt} chunks are posted.
      * A skipped or empty preamble still reports done so the loading indicator clears.
      */
     void sendForNewSession(String sessionId, List<SessionConfigOption> options) {
@@ -59,6 +68,13 @@ final class PreambleSender {
     }
 
     private void sendOrSkip(String sessionId) {
+        if (systemPromptSupported.getAsBoolean()) {
+            if (fullPreamble() != null) {
+                events.preambleStarted(sessionId);
+            }
+            events.preambleDone();
+            return;
+        }
         if (!send(sessionId)) {
             events.preambleDone();
         }
@@ -76,17 +92,15 @@ final class PreambleSender {
     }
 
     /**
-     * Builds the startup prompt chunks (critical rules, detected IDE inline renderers,
-     * then the user preamble) or returns {@code null} when the Enable Session Preamble
-     * checkbox is off or both rules and preamble are empty. The checkbox gates the whole
-     * prompt: no critical rules, no WSL block, no renderer line, no user preamble.
-     * Chunks are split on {@code "\n---\n"}.
+     * Builds the full constructed startup preamble (critical rules, detected IDE inline
+     * renderers, then the user preamble) or returns {@code null} when the Enable Session
+     * Preamble checkbox is off or both rules and preamble are empty.
      */
-    static String[] preambleChunks() {
-        return preambleChunks(ExternalToolAvailability::preambleLine);
+    static String fullPreamble() {
+        return fullPreamble(ExternalToolAvailability::preambleLine);
     }
 
-    static String[] preambleChunks(Supplier<String> renderersLineSupplier) {
+    static String fullPreamble(Supplier<String> renderersLineSupplier) {
         if (!PluginSettings.isPreambleEnabled()) {
             return null;
         }
@@ -115,7 +129,23 @@ final class PreambleSender {
         }
 
         String text = combined.toString().trim();
-        if (text.isEmpty()) {
+        return text.isEmpty() ? null : text;
+    }
+
+    /**
+     * Builds the startup prompt chunks (critical rules, detected IDE inline renderers,
+     * then the user preamble) or returns {@code null} when the Enable Session Preamble
+     * checkbox is off or both rules and preamble are empty. The checkbox gates the whole
+     * prompt: no critical rules, no WSL block, no renderer line, no user preamble.
+     * Chunks are split on {@code "\n---\n"}.
+     */
+    static String[] preambleChunks() {
+        return preambleChunks(ExternalToolAvailability::preambleLine);
+    }
+
+    static String[] preambleChunks(Supplier<String> renderersLineSupplier) {
+        String text = fullPreamble(renderersLineSupplier);
+        if (text == null) {
             return null;
         }
         return StringUtils.splitByWholeSeparator(text, "\n---\n");

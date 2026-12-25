@@ -424,4 +424,119 @@ class SessionRpcClientTest {
 
         assertTrue(loadRan.get(), "a failed session/close must not skip the load that follows");
     }
+
+    @Test
+    void createSessionIncludesSystemPromptWhenAdvertised() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager,
+                () -> "critical rules\n\nuser preamble");
+
+        withPreamble.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertEquals(Map.of("mode", "append",
+                "content", List.of(Map.of("type", "text", "text", "critical rules\n\nuser preamble"))),
+                sent.get("systemPrompt"));
+    }
+
+    @Test
+    void createSessionOmitsSystemPromptWhenNotAdvertisedOrBlank() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(false);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient unadvertised = new SessionRpcClient(processManager, () -> "rules");
+
+        unadvertised.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        assertNull(((Map<?, ?>) params.getValue()).get("systemPrompt"));
+
+        assertNull(SessionRpcClient.systemPromptParam(null));
+        assertNull(SessionRpcClient.systemPromptParam("   "));
+    }
+
+    @Test
+    void resumeAndLoadAttachSystemPromptOnlyWhenNotReadOnly() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        when(processManager.sendRequest(eq("session/load"), any(), eq(2L), eq(TimeUnit.MINUTES)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager, () -> "rules");
+
+        withPreamble.resumeSession("sid", "/cwd", true, false);
+        withPreamble.loadSessionFromServer("sid", "/cwd", false);
+
+        ArgumentCaptor<Object> resumeParams = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/resume"), resumeParams.capture(), eq(2L),
+                eq(TimeUnit.MINUTES));
+        assertEquals(Map.of("mode", "append",
+                "content", List.of(Map.of("type", "text", "text", "rules"))),
+                ((Map<?, ?>) resumeParams.getValue()).get("systemPrompt"));
+
+        ArgumentCaptor<Object> loadParams = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/load"), loadParams.capture(), eq(2L),
+                eq(TimeUnit.MINUTES));
+        assertNull(((Map<?, ?>) loadParams.getValue()).get("systemPrompt"),
+                "read-only attach must omit systemPrompt");
+    }
+
+    @Test
+    void createSessionUsesAntigravityVendorMetaWhenOnlyAntigravitySystemPromptIsAdvertised() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.supportsStandardSystemPrompt()).thenReturn(false);
+        when(processManager.supportsAntigravitySystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager,
+                () -> "critical rules\n\nuser preamble");
+
+        withPreamble.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertNull(sent.get("systemPrompt"));
+        assertEquals(Map.of("antigravity", Map.of("systemPrompt",
+                Map.of("append", "critical rules\n\nuser preamble"))), sent.get("_meta"));
+    }
+
+    @Test
+    void createSessionPrefersStandardSystemPromptOverAntigravityVendorMeta() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.supportsStandardSystemPrompt()).thenReturn(true);
+        when(processManager.supportsAntigravitySystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager, () -> "rules");
+
+        withPreamble.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertEquals(Map.of("mode", "append",
+                "content", List.of(Map.of("type", "text", "text", "rules"))),
+                sent.get("systemPrompt"));
+        assertNull(sent.get("_meta"));
+    }
 }

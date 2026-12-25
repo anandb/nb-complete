@@ -143,6 +143,14 @@ public interface ProcessControl {
     }
 
     /**
+     * Whether the current agent advertised client-provided {@code systemPrompt} support
+     * in the {@code initialize} handshake.
+     */
+    default boolean supportsSystemPrompt() {
+        return false;
+    }
+
+    /**
      * Whether the current agent advertised {@code promptCapabilities.embeddedContext}
      * in the {@code initialize} handshake. False before the handshake completes and
      * after a restart until the new process answers.
