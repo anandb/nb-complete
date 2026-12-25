@@ -355,6 +355,23 @@ public final class PermissionDialogManager {
     }
 
     /**
+     * Re-checks notification for the showing request. Called when the sidebar
+     * collapses after the request was already shown while visible, so the
+     * pending prompt does not stay hidden without a notification.
+     */
+    public void notifyPendingIfCollapsed() {
+        PendingRequest active = activeRequest;
+        if (active == null || active.isDone()) {
+            return;
+        }
+        if (active.isElicitation()) {
+            notifyElicitationSafely();
+        } else {
+            notifyPermissionSafely();
+        }
+    }
+
+    /**
      * Prefers a human title ("Write /path") over a bare kind ("edit").
      * Uses kind or programmatic {@code name} when the title is a raw file path with no spaces.
      */
