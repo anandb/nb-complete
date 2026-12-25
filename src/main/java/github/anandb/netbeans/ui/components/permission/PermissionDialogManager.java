@@ -236,7 +236,7 @@ public final class PermissionDialogManager {
                     });
                 });
 
-                if (!response.isDone() && !notifier.notifyPermission()
+                if (!response.isDone() && !notifyPermissionSafely()
                         && activateCallback != null) {
                     activateCallback.run();
                 }
@@ -307,7 +307,7 @@ public final class PermissionDialogManager {
                     processNextRequest();
                 }));
                 if (!response.isDone()
-                        && !notifier.notifyElicitation()
+                        && !notifyElicitationSafely()
                         && activateCallback != null) {
                     activateCallback.run();
                 }
@@ -329,6 +329,28 @@ public final class PermissionDialogManager {
         requestQueue.offer(pending);
         if (!isRequestShowing) {
             processNextRequest();
+        }
+    }
+
+    /**
+     * Notification is cosmetic: a failure here must never reject or cancel the
+     * request. Logs and reports "not notified" so the caller activates instead.
+     */
+    private boolean notifyPermissionSafely() {
+        try {
+            return notifier.notifyPermission();
+        } catch (RuntimeException e) {
+            LOG.severe("Failed to notify about permission request", e);
+            return false;
+        }
+    }
+
+    private boolean notifyElicitationSafely() {
+        try {
+            return notifier.notifyElicitation();
+        } catch (RuntimeException e) {
+            LOG.severe("Failed to notify about elicitation request", e);
+            return false;
         }
     }
 
