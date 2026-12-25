@@ -3,6 +3,7 @@ package github.anandb.netbeans.manager;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -252,6 +253,65 @@ class AcpV2UpdateProjectorTest {
         assertEquals("/tmp/PLAN.md", updates.get(1).update().plan().path("path").asText());
         assertEquals(MessageType.plan_removed, updates.get(2).update().type());
         assertEquals("p1", updates.get(2).update().planId());
+    }
+
+    @Test
+    void noticeIsProjectedWithSeverityTitleAndDescription() {
+        send("s1", json("{\"sessionUpdate\":\"notice\",\"severity\":\"warning\","
+                + "\"title\":\"MCP server unavailable\",\"description\":\"Continuing without it.\"}"));
+
+        assertEquals(1, updates.size());
+        SessionUpdate.UpdateData data = updates.get(0).update();
+        assertEquals(MessageType.notice, data.type());
+        assertEquals("warning", data.severity());
+        assertEquals("MCP server unavailable", data.title());
+        assertEquals("Continuing without it.", data.description());
+    }
+
+    @Test
+    void compactionUpdateAppliesPatchSemanticsAndAccumulatesChunks() {
+        // Initial update sets custom status and _meta.
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"status\":\"summarizing\",\"_meta\":{\"a\":1,\"b\":2}}"));
+        // Chunks append to summary while retaining prior status.
+        send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"c1\","
+                + "\"content\":{\"type\":\"text\",\"text\":\"Part 1. \"}}"));
+        send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"c1\","
+                + "\"content\":{\"type\":\"text\",\"text\":\"Part 2.\"}}"));
+        // Partial patch omits status and summary, sets error, patches _meta (add c, remove a).
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"error\":{\"message\":\"retrying\"},\"_meta\":{\"a\":null,\"c\":3}}"));
+        // Null summary clears summary while retaining status and error.
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"summary\":null}"));
+        // Replay reset with empty array, then chunk, then terminal status clearing error.
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"summary\":[]}"));
+        send("s1", json("{\"sessionUpdate\":\"compaction_summary_chunk\",\"compactionId\":\"c1\","
+                + "\"content\":{\"type\":\"text\",\"text\":\"Final summary\"}}"));
+        send("s1", json("{\"sessionUpdate\":\"compaction_update\",\"compactionId\":\"c1\","
+                + "\"status\":\"completed\",\"error\":null}"));
+
+        assertEquals(8, updates.size());
+
+        SessionUpdate.UpdateData patchedMeta = updates.get(3).update();
+        assertEquals("summarizing", patchedMeta.statusText());
+        assertEquals(2, patchedMeta.summary().size());
+        assertEquals("retrying", patchedMeta.error().path("message").asText());
+        assertFalse(patchedMeta.meta().has("a"));
+        assertEquals(2, patchedMeta.meta().path("b").asInt());
+        assertEquals(3, patchedMeta.meta().path("c").asInt());
+
+        SessionUpdate.UpdateData cleared = updates.get(4).update();
+        assertEquals("summarizing", cleared.statusText());
+        assertEquals("retrying", cleared.error().path("message").asText());
+        assertTrue(cleared.summary().isNull(), "explicit null summary must propagate to clear buffer");
+
+        SessionUpdate.UpdateData completed = updates.get(7).update();
+        assertEquals("completed", completed.statusText());
+        assertNull(completed.error());
+        assertEquals(1, completed.summary().size());
+        assertEquals("Final summary", completed.summary().get(0).path("text").asText());
     }
 
     @Test

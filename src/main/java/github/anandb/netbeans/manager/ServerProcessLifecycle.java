@@ -688,6 +688,9 @@ class ServerProcessLifecycle {
     static Map<String, Object> initializeParamsV2() {
         Map<String, Object> caps = new HashMap<>();
         caps.put("elicitation", Map.of("form", Map.of(), "url", Map.of()));
+        caps.put("session", Map.of(
+                "compaction", Map.of(),
+                "notices", Map.of()));
         Map<String, Object> params = new HashMap<>();
         params.put("protocolVersion", 2);
         params.put("info", clientInfo());
