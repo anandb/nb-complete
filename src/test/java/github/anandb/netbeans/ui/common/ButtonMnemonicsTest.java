@@ -17,6 +17,7 @@ import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ButtonMnemonicsTest {
 
     @Test

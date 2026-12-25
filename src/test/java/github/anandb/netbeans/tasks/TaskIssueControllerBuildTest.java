@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Dashboard still routes through the bugtracking SPI, but our component itself
  * stays local and headless-safe.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class TaskIssueControllerBuildTest {
 
     private static TaskRecord rec(String id, String status, String summary) {

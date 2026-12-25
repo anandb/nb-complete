@@ -41,7 +41,7 @@ class ACPOptionsPanelSpacingTest {
     @Test
     void serviceSectionRowsAreEvenlySpaced() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
 
         List<Integer> gaps = chain(panel, "pathCombo", "argsField", "harnessCombo", "harnessHintRow");
         int min = gaps.stream().mapToInt(Integer::intValue).min().orElseThrow();
@@ -53,7 +53,7 @@ class ACPOptionsPanelSpacingTest {
     @Test
     void limitsSpinnersShareWidthAndRightEdge() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         Component[] spinners = {
             field(panel, "idleTimeoutSpinner"),
             field(panel, "maxMessagesSpinner"),
@@ -72,7 +72,7 @@ class ACPOptionsPanelSpacingTest {
     @Test
     void emptyPathErrorDoesNotOpenARow() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         // The row's height is look-and-feel dependent, so an empty message would change
         // the gap above Process Arguments on some look and feels but not on others.
         assertFalse(field(panel, "pathErrorLabel").isVisible());
@@ -81,7 +81,7 @@ class ACPOptionsPanelSpacingTest {
     @Test
     void iconPreviewKeepsASquareOfItsOwn() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         Component preview = field(panel, "iconPreviewLabel");
         Component box = field(panel, "iconPreviewBox");
         Container appearance = box.getParent().getParent();
@@ -132,7 +132,7 @@ class ACPOptionsPanelSpacingTest {
     @Test
     void scrollSpeedMatchesThePreambleButtonColumn() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
-        panel.load();
+        SwingUtilities.invokeAndWait(panel::load);
         Component combo = field(panel, "scrollSpeedCombo");
         Component button = field(panel, "editPreambleButton");
         layout(combo.getParent());
@@ -150,7 +150,11 @@ class ACPOptionsPanelSpacingTest {
     }
 
     /** Sizes a section to its preferred height, lays it out, and lays out its nested containers. */
-    private static void layout(Container section) {
+    private static void layout(Container section) throws Exception {
+        SwingUtilities.invokeAndWait(() -> layoutOnEdt(section));
+    }
+
+    private static void layoutOnEdt(Container section) {
         Dimension preferred = section.getPreferredSize();
         section.setSize(preferred.width, preferred.height);
         section.doLayout();

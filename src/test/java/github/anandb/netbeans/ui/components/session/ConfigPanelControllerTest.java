@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  * incoming list that introduces an unseen id must update even when it is no
  * larger — otherwise a same-size model swap would be silently dropped.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ConfigPanelControllerTest {
 
     private static final ConfigItem ALPHA = new ConfigItem("alpha", "alpha");

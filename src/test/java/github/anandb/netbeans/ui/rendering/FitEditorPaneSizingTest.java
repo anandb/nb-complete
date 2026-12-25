@@ -14,6 +14,7 @@ import github.anandb.netbeans.ui.TestUiUtils;
  * applied here, which clipped a table (its columns cannot shrink past their minimum) and
  * made resizing the sidebar do nothing.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class FitEditorPaneSizingTest {
 
     private static final String TABLE_HTML = "<html><body>"

@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and tooltip behavior. Lightweight component only — no JFrame/JDialog
  * (HeadlessException).
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ContextUsageMeterTest {
 
     private static double fraction(long used, long size) {

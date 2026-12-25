@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,12 +64,30 @@ class TaskRepositoryControllerTest {
         }
     }
 
-    private TaskRepositoryController newController() {
+    private TaskRepositoryController newController() throws Exception {
         TaskRepository repo = new TaskRepository();
         repo.setRepositoryId("r-mine");
         TaskRepositoryController c = new TaskRepositoryController(repo);
-        c.getComponent(); // builds the private JTextField fields headlessly
+        SwingUtilities.invokeAndWait(c::getComponent); // builds the private JTextField fields headlessly
         return c;
+    }
+
+    /**
+     * Runs validation on the EDT with the static mocks recreated there: mockStatic
+     * registrations are thread-local, so the runner-thread stubs from setUp are
+     * invisible to code executing on the EDT.
+     */
+    private void runWithEdtMocks(Runnable r) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<Lookup> lm = mockStatic(Lookup.class);
+                    MockedStatic<TasksMetadata> mm = mockStatic(TasksMetadata.class)) {
+                Lookup ml = mock(Lookup.class);
+                lm.when(Lookup::getDefault).thenReturn(ml);
+                when(ml.lookup(TaskRepositoryControl.class)).thenReturn(store);
+                mm.when(TasksMetadata::allIds).thenReturn(List.of());
+                r.run();
+            }
+        });
     }
 
     private void setText(TaskRepositoryController c, String field, String value)
@@ -82,7 +101,9 @@ class TaskRepositoryControllerTest {
     void rejectsMissingFields() throws Exception {
         when(store.repositoryIds()).thenReturn(List.of());
         TaskRepositoryController c = newController();
-        assertFalse(c.isValid(), "empty name/path must be invalid");
+        boolean[] valid = new boolean[1];
+        runWithEdtMocks(() -> valid[0] = c.isValid());
+        assertFalse(valid[0], "empty name/path must be invalid");
     }
 
     @Test
@@ -93,7 +114,9 @@ class TaskRepositoryControllerTest {
         TaskRepositoryController c = newController();
         setText(c, "nameField", "My Tasks");
         setText(c, "pathField", tempDir.resolve("mine.txt").toString());
-        assertTrue(c.isValid(), "unique path must be valid");
+        boolean[] valid = new boolean[1];
+        runWithEdtMocks(() -> valid[0] = c.isValid());
+        assertTrue(valid[0], "unique path must be valid");
     }
 
     @Test
@@ -106,9 +129,15 @@ class TaskRepositoryControllerTest {
         setText(c, "nameField", "My Tasks");
         setText(c, "pathField", shared.toString());
 
-        assertFalse(c.isValid(), "path claimed by another repository must be invalid");
-        assertTrue(c.getErrorMessage() != null
-                && c.getErrorMessage().contains("already uses this tasks file"),
+        boolean[] valid = new boolean[1];
+        String[] error = new String[1];
+        runWithEdtMocks(() -> {
+            valid[0] = c.isValid();
+            error[0] = c.getErrorMessage();
+        });
+        assertFalse(valid[0], "path claimed by another repository must be invalid");
+        assertTrue(error[0] != null
+                && error[0].contains("already uses this tasks file"),
             "error message must explain the duplicate path");
     }
 
@@ -121,6 +150,8 @@ class TaskRepositoryControllerTest {
         TaskRepositoryController c = newController();
         setText(c, "nameField", "My Tasks");
         setText(c, "pathField", mine.toString());
-        assertTrue(c.isValid(), "a repository may keep its own current path");
+        boolean[] valid = new boolean[1];
+        runWithEdtMocks(() -> valid[0] = c.isValid());
+        assertTrue(valid[0], "a repository may keep its own current path");
     }
 }

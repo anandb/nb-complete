@@ -114,36 +114,46 @@ class StashDiffActionTest {
     }
 
     @Test
-    void toolbarButtonIsEnabledEvenWhenGitRepositoriesIsClosedAndOpensItOnClick() {
-        mockStashDiffEnabled(true);
+    void toolbarButtonIsEnabledEvenWhenGitRepositoriesIsClosedAndOpensItOnClick() throws Exception {
         AtomicInteger openCalls = new AtomicInteger();
-        StashDiffAction action = new StashDiffAction(() -> null, openCalls::incrementAndGet);
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<PluginSettings> mocked = mockStatic(PluginSettings.class)) {
+                mocked.when(PluginSettings::isStashDiffEnabled).thenReturn(true);
+                mocked.when(PluginSettings::getToolbarIconSize).thenReturn(16);
+                StashDiffAction action = new StashDiffAction(() -> null, openCalls::incrementAndGet);
 
-        Component presenter = action.getToolbarPresenter();
-        JButton button = assertInstanceOf(JButton.class, presenter);
+                Component presenter = action.getToolbarPresenter();
+                JButton button = assertInstanceOf(JButton.class, presenter);
 
-        assertTrue(button.isVisible());
-        assertTrue(button.isEnabled());
-        assertTrue(action.isEnabled());
-        assertEquals(UIUtils.msg("CTL_StashDiffAction_Tip"),
-                button.getToolTipText());
+                assertTrue(button.isVisible());
+                assertTrue(button.isEnabled());
+                assertTrue(action.isEnabled());
+                assertEquals(UIUtils.msg("CTL_StashDiffAction_Tip"),
+                        button.getToolTipText());
 
-        button.doClick();
-        assertEquals(1, openCalls.get());
+                button.doClick();
+                assertEquals(1, openCalls.get());
+            }
+        });
     }
 
     @Test
-    void toolbarButtonHiddenWhenFeatureDisabled() {
-        mockStashDiffEnabled(false);
-        StashDiffAction action = new StashDiffAction(() -> null, () -> {});
+    void toolbarButtonHiddenWhenFeatureDisabled() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try (MockedStatic<PluginSettings> mocked = mockStatic(PluginSettings.class)) {
+                mocked.when(PluginSettings::isStashDiffEnabled).thenReturn(false);
+                mocked.when(PluginSettings::getToolbarIconSize).thenReturn(16);
+                StashDiffAction action = new StashDiffAction(() -> null, () -> {});
 
-        JButton button = assertInstanceOf(JButton.class, action.getToolbarPresenter());
+                JButton button = assertInstanceOf(JButton.class, action.getToolbarPresenter());
 
-        assertFalse(button.isVisible());
-        assertFalse(button.isEnabled());
-        assertFalse(action.isEnabled());
-        assertEquals(UIUtils.msg("CTL_StashDiffAction_DisabledTip"),
-                button.getToolTipText());
+                assertFalse(button.isVisible());
+                assertFalse(button.isEnabled());
+                assertFalse(action.isEnabled());
+                assertEquals(UIUtils.msg("CTL_StashDiffAction_DisabledTip"),
+                        button.getToolTipText());
+            }
+        });
     }
 
     @Test
@@ -152,8 +162,10 @@ class StashDiffActionTest {
         try {
             PluginSettings.setStashDiffEnabled(true);
             StashDiffAction action = new StashDiffAction(() -> null, () -> {});
+            Component[] presenter = new Component[1];
+            SwingUtilities.invokeAndWait(() -> presenter[0] = action.getToolbarPresenter());
             StashDiffAction.ToolbarButton button = assertInstanceOf(
-                    StashDiffAction.ToolbarButton.class, action.getToolbarPresenter());
+                    StashDiffAction.ToolbarButton.class, presenter[0]);
             assertTrue(button.isVisible());
             assertTrue(button.isEnabled());
 

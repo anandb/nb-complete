@@ -26,6 +26,7 @@ import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /** Headless construction tests for the multi-harness onboarding bubble. */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class OnboardingBubbleTest {
 
     @BeforeAll

@@ -514,8 +514,8 @@ class SessionLifecycleHandlerTest {
 
         SessionLifecycleHandler handler = newHandler();
         // A plan from the archived session is showing when the archive happens.
-        planPanel.setEntries(List.of(
-                new PlanEntry("high", "pending", "Verify extension functionality")));
+        SwingUtilities.invokeAndWait(() -> planPanel.setEntries(List.of(
+                new PlanEntry("high", "pending", "Verify extension functionality"))));
         assertTrue(planPanel.isVisible());
 
         handler.onSessionListUpdated(list);

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 30% away from that surface (darker on light themes, lighter on dark ones); code blocks keep
  * their own header-rule colour.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class CollapsiblePaneBorderTest {
 
     /** 30% toward black or white, with a pixel of slack for rounding and antialiasing. */

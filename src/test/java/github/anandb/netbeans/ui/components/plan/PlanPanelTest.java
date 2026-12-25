@@ -19,6 +19,7 @@ import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 
@@ -31,6 +32,7 @@ import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
+@ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class PlanPanelTest {
 
     @BeforeAll

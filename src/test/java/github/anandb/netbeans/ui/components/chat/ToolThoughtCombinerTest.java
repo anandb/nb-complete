@@ -37,7 +37,7 @@ class ToolThoughtCombinerTest {
     }
 
     @Test
-    void compositeAdoptsLivePanesInsteadOfRebuilding() {
+    void compositeAdoptsLivePanesInsteadOfRebuilding() throws Exception {
         JPanel container = new JPanel();
         MessageBubble tool = toolBubble("output", "Search");
         MessageBubble thought = thoughtBubble("thinking");
@@ -49,7 +49,7 @@ class ToolThoughtCombinerTest {
         BaseCollapsiblePane toolPane = tool.childPanes().get(0);
         BaseCollapsiblePane thoughtPane = thought.childPanes().get(0);
 
-        ToolThoughtCombiner.combine(container, true, null);
+        SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
         assertEquals(2, container.getComponentCount());
         assertTrue(container.getComponent(0) instanceof MessageBubble);
@@ -62,17 +62,19 @@ class ToolThoughtCombinerTest {
         List<CollapsibleToolPane.ToolSegment> segments =
                 (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("nb-complete.segments");
         assertEquals(2, segments.size());
-        assertEquals(2, combined.applyCompositeFilter());
+        int[] applied = new int[1];
+        SwingUtilities.invokeAndWait(() -> applied[0] = combined.applyCompositeFilter());
+        assertEquals(2, applied[0]);
     }
 
     @Test
-    void readToolPaneKeepsHeaderOnlyBody() {
+    void readToolPaneKeepsHeaderOnlyBody() throws Exception {
         JPanel container = new JPanel();
         MessageBubble read = toolBubble("file bytes", "read /tmp/x.txt");
         container.add(read);
         container.add(Box.createVerticalStrut(4));
 
-        ToolThoughtCombiner.combine(container, true, null);
+        SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
         assertTrue(container.getComponent(0) instanceof MessageBubble);
         MessageBubble combined = (MessageBubble) container.getComponent(0);
@@ -81,7 +83,7 @@ class ToolThoughtCombinerTest {
     }
 
     @Test
-    void aCompactionEntrySeparatesToolActivityIntoTurns() {
+    void aCompactionEntrySeparatesToolActivityIntoTurns() throws Exception {
         JPanel container = new JPanel();
         MessageBubble before = toolBubble("first output", "Search");
         MessageBubble compaction = new MessageBubble(MessageType.compaction_update, "retained",
@@ -93,7 +95,7 @@ class ToolThoughtCombinerTest {
         container.add(Box.createVerticalStrut(4));
         container.add(after);
 
-        ToolThoughtCombiner.combine(container, true, null);
+        SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
         java.util.List<MessageBubble> bubbles = new java.util.ArrayList<>();
         for (Component c : container.getComponents()) {
@@ -110,35 +112,35 @@ class ToolThoughtCombinerTest {
     }
 
     @Test
-    void noToolThoughtLeavesContainerAlone() {
+    void noToolThoughtLeavesContainerAlone() throws Exception {
         JPanel container = new JPanel();
         MessageBubble user = new MessageBubble(MessageType.user_message_chunk, "hi", null,
                 null, MessageBubble.AvatarPosition.NONE);
         container.add(user);
 
-        ToolThoughtCombiner.combine(container, true, null);
+        SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
         assertEquals(1, container.getComponentCount());
     }
 
     @Test
-    void compositeHeaderHidesPanesWithoutRemoving() {
+    void compositeHeaderHidesPanesWithoutRemoving() throws Exception {
         JPanel container = new JPanel();
         container.add(toolBubble("output", "Search"));
         container.add(Box.createVerticalStrut(4));
         container.add(thoughtBubble("thinking"));
         container.add(Box.createVerticalStrut(4));
 
-        ToolThoughtCombiner.combine(container, true, null);
+        SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
         MessageBubble combined = (MessageBubble) container.getComponent(0);
         assertEquals(2, combined.childPanes().size());
 
-        combined.setExpanded(false);
+        SwingUtilities.invokeAndWait(() -> combined.setExpanded(false));
         assertEquals(2, combined.childPanes().size());
         assertTrue(combined.childPanes().stream().noneMatch(Component::isVisible));
 
-        combined.setExpanded(true);
+        SwingUtilities.invokeAndWait(() -> combined.setExpanded(true));
         assertTrue(combined.childPanes().stream().allMatch(Component::isVisible));
     }
 
@@ -175,7 +177,7 @@ class ToolThoughtCombinerTest {
     }
 
     @Test
-    void combineUnderHiddenFiltersKeepsHiddenCompositeAndRevealsOnUnhide() {
+    void combineUnderHiddenFiltersKeepsHiddenCompositeAndRevealsOnUnhide() throws Exception {
         MessageFilterManager.setTypeHidden("tool", true);
         MessageFilterManager.setTypeHidden("thought", true);
         try {
@@ -185,7 +187,7 @@ class ToolThoughtCombinerTest {
             container.add(thoughtBubble("thinking"));
             container.add(Box.createVerticalStrut(4));
 
-            ToolThoughtCombiner.combine(container, true, null);
+            SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
             assertEquals(2, container.getComponentCount(),
                     "combined bubble and trailing strut must stay in container when all segments are filtered");
@@ -202,7 +204,7 @@ class ToolThoughtCombinerTest {
 
             MessageFilterManager.setTypeHidden("tool", false);
             MessageFilterManager.setTypeHidden("thought", false);
-            TypeFilterApplier.applyVisibilityNow(container);
+            SwingUtilities.invokeAndWait(() -> TypeFilterApplier.applyVisibilityNow(container));
 
             assertTrue(combined.isVisible(), "composite bubble must reappear when filters are un-hidden");
             assertEquals(2, combined.childPanes().size());

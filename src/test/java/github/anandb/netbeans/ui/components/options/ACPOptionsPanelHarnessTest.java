@@ -28,6 +28,7 @@ import github.anandb.netbeans.support.PreferenceKeys;
  * cannot explain (custom binary, container launcher) survives, an explanation by the
  * binary name is reported as Auto-detect, and store() persists the visible choice.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class ACPOptionsPanelHarnessTest {
 
     private Preferences prefs;

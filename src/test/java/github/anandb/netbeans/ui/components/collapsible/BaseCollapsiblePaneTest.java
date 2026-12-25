@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BaseCollapsiblePaneTest {
 
     @Test
-    void testToggleCollapse() {
+    void testToggleCollapse() throws Exception {
         BaseCollapsiblePane pane = new BaseCollapsiblePane(10, "Title", null, true) {
 
             @Override
@@ -43,10 +43,10 @@ class BaseCollapsiblePaneTest {
         };
         assertTrue(pane.isExpanded());
 
-        pane.setExpanded(false);
+        SwingUtilities.invokeAndWait(() -> pane.setExpanded(false));
         assertFalse(pane.isExpanded());
 
-        pane.toggle();
+        SwingUtilities.invokeAndWait(pane::toggle);
         assertTrue(pane.isExpanded());
     }
 
@@ -103,18 +103,22 @@ class BaseCollapsiblePaneTest {
     }
 
     @Test
-    void theSegmentTitleFitsItsWidthToo() {
+    void theSegmentTitleFitsItsWidthToo() throws Exception {
         BaseCollapsiblePane.ElidingHeaderLabel label =
                 new BaseCollapsiblePane.ElidingHeaderLabel(LONG_PATH, null);
-        label.setSize(220, 30);
-        label.fitText();
+        SwingUtilities.invokeAndWait(() -> {
+            label.setSize(220, 30);
+            label.fitText();
+        });
 
         assertTrue(label.getText().contains("\u2026"), label.getText());
         assertTrue(label.getText().endsWith("MessageBubble.java"), label.getText());
         assertEquals(LONG_PATH, label.getToolTipText(), "the full title stays reachable");
 
-        label.setSize(4000, 30);
-        label.fitText();
+        SwingUtilities.invokeAndWait(() -> {
+            label.setSize(4000, 30);
+            label.fitText();
+        });
         assertEquals(LONG_PATH, label.getText(), "a wide header shows the whole title");
         assertEquals(null, label.getToolTipText());
     }

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Page Up/Down behaviour of the slash-command list. The popup itself cannot be shown headless, so the
  * paging logic is driven directly and the closed-popup contract through {@code handleKeyPressed}.
  */
+@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
 class AutocompleteManagerPagingTest {
 
     private static KeyEvent key(PlaceholderTextArea source, int keyCode) {

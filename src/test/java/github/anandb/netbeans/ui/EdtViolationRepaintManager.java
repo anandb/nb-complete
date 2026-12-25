@@ -2,6 +2,8 @@ package github.anandb.netbeans.ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import javax.swing.JComponent;
@@ -17,9 +19,10 @@ import javax.swing.SwingUtilities;
  * <ul>
  *   <li><b>Background-guard mode</b> (installed automatically across the test suite): fails on any
  *       Swing component mutation from a background/worker thread (e.g. {@code RequestProcessor},
- *       {@code CompletableFuture}, or Jetty workers) and on any off-EDT mutation of a showing
- *       component, while permitting single-threaded headless component setup on the JUnit runner
- *       thread.</li>
+ *       {@code CompletableFuture}, or Jetty workers), on any off-EDT mutation of a showing
+ *       component, and on runner-thread mutations during the test body whose call stack
+ *       enters production code through a non-constructor method. Setup/teardown and
+ *       test-originated arrange/construction stay exempt.</li>
  *   <li><b>Strict mode</b> (via {@link StrictEdtExtension} or {@link #installStrict()}): fails on
  *       every non-EDT Swing component mutation, including from the JUnit runner thread.</li>
  * </ul>
@@ -35,6 +38,10 @@ public final class EdtViolationRepaintManager extends RepaintManager {
 
     private final boolean strict;
     private final Thread allowedSetupThread;
+
+    /** True during test setup/teardown; the runner-thread exemption applies there unconditionally. */
+    private volatile boolean setupPhase = true;
+
     private final List<EdtViolationException> recordedViolations = new CopyOnWriteArrayList<>();
 
     private EdtViolationRepaintManager(boolean strict, Thread allowedSetupThread) {
@@ -45,6 +52,11 @@ public final class EdtViolationRepaintManager extends RepaintManager {
     /** Installs background-guard mode allowing only the current test runner thread for non-showing setup. */
     public static EdtViolationRepaintManager installBackgroundGuard() {
         return install(false, Thread.currentThread());
+    }
+
+    /** Scopes the unconditional runner-thread exemption to setup/teardown phases. */
+    void setSetupPhase(boolean setupPhase) {
+        this.setupPhase = setupPhase;
     }
 
     /** Installs strict EDT-only mode (every non-EDT Swing mutation throws). */
@@ -118,7 +130,9 @@ public final class EdtViolationRepaintManager extends RepaintManager {
             return;
         }
         Thread current = Thread.currentThread();
-        if (!strict && current == allowedSetupThread && (component == null || !component.isShowing())) {
+        if (!strict && current == allowedSetupThread
+                && (component == null || !component.isShowing())
+                && (setupPhase || isTestOriginatedMutation())) {
             return;
         }
         if (allowRepaintCall && isThreadSafeRepaintCall()) {
@@ -129,6 +143,62 @@ public final class EdtViolationRepaintManager extends RepaintManager {
                 "Swing EDT violation on thread '" + current.getName() + "' mutating " + compName);
         recordedViolations.add(violation);
         throw violation;
+    }
+
+    private static final Map<String, Boolean> TEST_CLASS_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * True when this runner-thread mutation originates in test code: walking the stack
+     * down to the first test-class frame, the production frame closest to it (if any) is
+     * a constructor — the test is arranging/construction, not invoking production behavior.
+     */
+    private static boolean isTestOriginatedMutation() {
+        String closestProdMethod = null;
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            String className = frame.getClassName();
+            if (!className.startsWith("github.anandb.netbeans.")
+                    || className.equals(EdtViolationRepaintManager.class.getName())) {
+                continue;
+            }
+            if (isTestClass(className)) {
+                return closestProdMethod == null
+                        || "<init>".equals(closestProdMethod) || "<clinit>".equals(closestProdMethod);
+            }
+            closestProdMethod = frame.getMethodName();
+        }
+        return closestProdMethod == null
+                || "<init>".equals(closestProdMethod) || "<clinit>".equals(closestProdMethod);
+    }
+
+    private static boolean isTestClass(String className) {
+        return TEST_CLASS_CACHE.computeIfAbsent(className, name -> {
+            String base = name;
+            int lambda = base.indexOf("$$Lambda");
+            if (lambda >= 0) {
+                base = base.substring(0, lambda);
+            }
+            if (base.contains("MockitoMock")) {
+                return false;
+            }
+            try {
+                Class<?> clazz = Class.forName(base, false,
+                        Thread.currentThread().getContextClassLoader());
+                var source = clazz.getProtectionDomain().getCodeSource();
+                if (source != null && source.getLocation().toString().contains("test-classes")) {
+                    return true;
+                }
+            } catch (ClassNotFoundException | LinkageError e) {
+                // Fall through to the naming convention below.
+            }
+            // Surefire's booter jar hides the test-classes code source, so also
+            // accept the naming convention: *Test/*IT/Test*, inner classes via outer.
+            String simple = base.substring(base.lastIndexOf('.') + 1);
+            int inner = simple.indexOf('$');
+            if (inner >= 0) {
+                simple = simple.substring(0, inner);
+            }
+            return simple.endsWith("Test") || simple.endsWith("IT") || simple.startsWith("Test");
+        });
     }
 
     private static boolean isThreadSafeRepaintCall() {
