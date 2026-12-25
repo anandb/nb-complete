@@ -34,17 +34,19 @@ final class PreambleSender {
 
     private final SessionEventBus events;
     private final PromptSender promptSender;
-    private final BooleanSupplier systemPromptSupported;
+
+    /** True only when the preamble was actually delivered inside {@code session/new}. */
+    private final BooleanSupplier systemPromptAttached;
     private volatile BiFunction<String, List<SessionConfigOption>, CompletableFuture<Void>> beforeHandler;
 
     PreambleSender(SessionEventBus events, PromptSender promptSender) {
         this(events, promptSender, () -> false);
     }
 
-    PreambleSender(SessionEventBus events, PromptSender promptSender, BooleanSupplier systemPromptSupported) {
+    PreambleSender(SessionEventBus events, PromptSender promptSender, BooleanSupplier systemPromptAttached) {
         this.events = events;
         this.promptSender = promptSender;
-        this.systemPromptSupported = systemPromptSupported != null ? systemPromptSupported : () -> false;
+        this.systemPromptAttached = systemPromptAttached != null ? systemPromptAttached : () -> false;
     }
 
     void setBeforeHandler(
@@ -68,14 +70,18 @@ final class PreambleSender {
     }
 
     private void sendOrSkip(String sessionId) {
-        if (systemPromptSupported.getAsBoolean()) {
-            if (fullPreamble() != null) {
+        try {
+            if (systemPromptAttached.getAsBoolean()) {
                 events.preambleStarted(sessionId);
+                events.preambleDone();
+                return;
             }
-            events.preambleDone();
-            return;
-        }
-        if (!send(sessionId)) {
+            if (!send(sessionId)) {
+                events.preambleDone();
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Failed to post preamble for session {0}: {1}", sessionId,
+                    ExceptionUtils.getRootCauseMessage(e));
             events.preambleDone();
         }
     }
