@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -22,6 +23,7 @@ import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionListener;
 import github.anandb.netbeans.model.HarnessCatalog;
+import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.TurnState;
 
 class AssistantStatusElementTest {
@@ -98,6 +100,52 @@ class AssistantStatusElementTest {
         JLabel label = getLabelOnEdt(element);
 
         assertEquals("OpenCode · ready", label.getText());
+    }
+
+    @Test
+    void attachRetriesUntilSessionControlIsAvailable() throws Exception {
+        AtomicReference<SessionControl> sessionsRef = new AtomicReference<>();
+        ProcessControl process = mock(ProcessControl.class);
+        when(process.getCapabilities()).thenReturn(HarnessCatalog.CLAUDE);
+
+        AssistantStatusElement element = new AssistantStatusElement(sessionsRef::get, () -> process);
+        JLabel label = getLabelOnEdt(element);
+        assertEquals("Claude Code · offline", label.getText());
+
+        SessionControl sessions = mock(SessionControl.class);
+        sessionsRef.set(sessions);
+        getLabelOnEdt(element);
+
+        ArgumentCaptor<SessionListener> captor = ArgumentCaptor.forClass(SessionListener.class);
+        verify(sessions).addSessionListener(captor.capture());
+        captor.getValue().onSessionLoaded("s1", List.of(), false);
+        flushEdt();
+        assertEquals("Claude Code · ready", label.getText());
+    }
+
+    @Test
+    void restartFollowedByNonEmptySessionListReturnsToReady() throws Exception {
+        SessionControl sessions = mock(SessionControl.class);
+        ProcessControl process = mock(ProcessControl.class);
+        when(process.getCapabilities()).thenReturn(HarnessCatalog.CLAUDE);
+
+        AssistantStatusElement element = new AssistantStatusElement(() -> sessions, () -> process);
+        JLabel label = getLabelOnEdt(element);
+        ArgumentCaptor<SessionListener> captor = ArgumentCaptor.forClass(SessionListener.class);
+        verify(sessions).addSessionListener(captor.capture());
+        SessionListener listener = captor.getValue();
+
+        listener.onServerRestarted();
+        flushEdt();
+        assertEquals("Claude Code · offline", label.getText());
+
+        listener.onSessionListUpdated(List.of());
+        flushEdt();
+        assertEquals("Claude Code · offline", label.getText(), "an empty list must stay offline");
+
+        listener.onSessionListUpdated(List.of(mock(Session.class)));
+        flushEdt();
+        assertEquals("Claude Code · ready", label.getText());
     }
 
     private static JLabel getLabelOnEdt(AssistantStatusElement element) throws Exception {

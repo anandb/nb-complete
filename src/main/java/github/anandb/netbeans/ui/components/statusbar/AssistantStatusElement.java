@@ -35,6 +35,7 @@ public final class AssistantStatusElement implements StatusLineElementProvider {
     private final Supplier<SessionControl> sessionControlSupplier;
     private final Supplier<ProcessControl> processControlSupplier;
     private JLabel label;
+    private boolean listenerAttached;
     private volatile State state = State.OFFLINE;
     private volatile String error = "";
 
@@ -50,10 +51,16 @@ public final class AssistantStatusElement implements StatusLineElementProvider {
 
     @Override
     public synchronized Component getStatusLineElement() {
+        boolean created = false;
         if (label == null) {
             label = new JLabel();
             label.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+            created = true;
+        }
+        if (!listenerAttached) {
             attach();
+        }
+        if (created) {
             refresh();
         }
         return label;
@@ -66,6 +73,7 @@ public final class AssistantStatusElement implements StatusLineElementProvider {
                 state = State.READY;
             }
             sessions.addSessionListener(new Listener());
+            listenerAttached = true;
         }
     }
 
@@ -101,7 +109,9 @@ public final class AssistantStatusElement implements StatusLineElementProvider {
     private final class Listener implements SessionListener {
         @Override
         public void onSessionListUpdated(List<Session> sessions) {
-            // not shown
+            if (sessions != null && !sessions.isEmpty() && state == State.OFFLINE) {
+                set(State.READY, null);
+            }
         }
 
         @Override
