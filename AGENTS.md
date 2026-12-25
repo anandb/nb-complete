@@ -1,7 +1,6 @@
-<!-- bmad:context -->
-<!-- Verified 2026-12-20 against 9ea18f82. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+<!-- Verified 2026-12-25 against 92e53ad0. Managed by bmad-project-context. -->
 
-## nb-complete
+# nb-complete
 
 NetBeans IDE plugin (Java 17, Maven, NetBeans RELEASE220) that wraps harness CLIs as ACP agents: chat,
 streaming, sessions, MCP tools, usage stats. Detailed rules live in `docs/agent/`, one file per area — read
@@ -16,10 +15,9 @@ only the ones the task touches.
 - Releases are tags: `.github/workflows/release.yml` fires on `v*`, running `./mvnw -B deploy -P release`.
 - Deferrals go to the `beanbot_todo.txt` backlog (todo.txt format, gitignored) — `TODO`/`FIXME`/`HACK`
   comments fail the build. `tasks/` holds per-topic notes, also gitignored.
-- Planning output, specs and working notes go in `_bmad-output/` (gitignored). `docs/` is tracked project
-  documentation; never write generated notes there. Never commit or cite `_bmad-output/` as a repo artifact.
+- `docs/` is part of the codebase (tracked). Planning output, specs and working notes go in `_bmad-output/` (gitignored); never write generated notes into `docs/` and never commit or cite `_bmad-output/` as a repo artifact.
 - Specs carry `title/type/created/status` frontmatter; `done` and `superseded` go to `archive/`, and
-  `index.md` follows. Run `python3 _bmad/check_artifacts.py` after spec work when `_bmad/` tooling exists.
+  `index.md` follows.
 - Edit bundle strings only under `src/main/resources/`; `target/generated-sources/bundles` is generated.
 - Conversation is plain, literal English — no idioms or figurative phrasing.
 
@@ -86,8 +84,6 @@ only the ones the task touches.
   snapshot inline (see docs/agent/coding-rules.md), or a write-then-read races the stale cache.
 - Never assert on the output of unawaited async work: await the API's settle hook (`isReady`),
   or compare content semantics (parsed JSON) rather than text an async formatter may rewrite.
-
-<!-- /bmad:context -->
 
 ## Wire logs
 

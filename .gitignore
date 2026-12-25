@@ -117,3 +117,4 @@ package-lock.json
 .junie/
 .kimchi/
 .kiro/
+.devcontainer

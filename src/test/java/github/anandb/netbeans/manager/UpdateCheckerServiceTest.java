@@ -1,5 +1,7 @@
 package github.anandb.netbeans.manager;
 
+import java.awt.Component;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.net.Authenticator;
 import java.net.CookieHandler;
@@ -24,6 +26,8 @@ import java.util.prefs.Preferences;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSession;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
 import org.openide.NotifyDescriptor;
@@ -40,6 +44,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -292,7 +297,7 @@ class UpdateCheckerServiceTest {
                 + "</release></versioning></metadata>";
         System.setProperty(PreferenceKeys.UPDATE_URL_PROP, "https://example.test/metadata");
         try {
-            for (String result : List.of("Download Now", "Skip this Version",
+            for (String result : List.of("Skip this Version",
                     "View Release Notes", "Remind me Later")) {
                 RecordingUpdateUi ui = new RecordingUpdateUi(result);
                 RecordingHttpClient client = new RecordingHttpClient();
@@ -301,12 +306,8 @@ class UpdateCheckerServiceTest {
                         null, ui, client, () -> "0.9.0");
                 assertEquals(UpdateCheckResult.UPDATE_AVAILABLE, service.checkForUpdates());
                 assertEquals(1, ui.notifications.size());
-                assertEquals(4, ui.lastDescriptor.getOptions().length);
-                if ("Download Now".equals(result)) {
-                    assertEquals(List.of("https://repo1.maven.org/maven2/io/github/anandb/beanbot/"
-                            + UPDATE_VERSION + "/beanbot-" + UPDATE_VERSION
-                            + ".nbm"), ui.openedUrls);
-                } else if ("View Release Notes".equals(result)) {
+                assertEquals(3, ui.lastDescriptor.getOptions().length);
+                if ("View Release Notes".equals(result)) {
                     assertEquals(List.of("https://github.com/anandb/nb-complete/blob/main/CHANGELOG.md"),
                             ui.openedUrls);
                 } else if ("Skip this Version".equals(result)) {
@@ -316,6 +317,32 @@ class UpdateCheckerServiceTest {
                 }
                 prefs.remove(PreferenceKeys.SKIPPED_UPDATE_VERSION);
             }
+
+            RecordingUpdateUi linkUi = new RecordingUpdateUi("Remind me Later");
+            RecordingHttpClient linkClient = new RecordingHttpClient();
+            linkClient.respond(200, manifest);
+            UpdateCheckerService linkService = new UpdateCheckerService(
+                    null, linkUi, linkClient, () -> "0.9.0");
+            assertEquals(UpdateCheckResult.UPDATE_AVAILABLE, linkService.checkForUpdates());
+            String expectedDownloadUrl = "https://repo1.maven.org/maven2/io/github/anandb/beanbot/"
+                    + UPDATE_VERSION + "/beanbot-" + UPDATE_VERSION + ".nbm";
+            JPanel panel = (JPanel) linkUi.lastDescriptor.getMessage();
+            JLabel linkLabel = null;
+            for (Component comp : panel.getComponents()) {
+                if (comp instanceof JLabel label && label.getMouseListeners().length > 0) {
+                    linkLabel = label;
+                    break;
+                }
+            }
+            assertNotNull(linkLabel, "Expected a clickable download link label in the dialog panel");
+            assertTrue(linkLabel.getText().contains("Click here to download from Maven Central:"));
+            assertTrue(linkLabel.getText().contains(">" + expectedDownloadUrl + "</a>"));
+            MouseEvent click = new MouseEvent(
+                    linkLabel, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false);
+            for (var listener : linkLabel.getMouseListeners()) {
+                listener.mouseClicked(click);
+            }
+            assertEquals(List.of(expectedDownloadUrl), linkUi.openedUrls);
         } finally {
             restoreSystemProperty(PreferenceKeys.UPDATE_URL_PROP, previousUrl);
             restore(prefs, PreferenceKeys.SKIPPED_UPDATE_VERSION, previousSkipped);

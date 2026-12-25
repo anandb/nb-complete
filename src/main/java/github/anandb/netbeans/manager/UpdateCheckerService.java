@@ -3,6 +3,9 @@ package github.anandb.netbeans.manager;
 import static org.openide.util.NbBundle.getMessage;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import java.awt.Cursor;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.StringReader;
 import java.net.ProxySelector;
 import java.net.URI;
@@ -19,6 +22,10 @@ import java.util.logging.Level;
 import java.util.prefs.Preferences;
 import java.util.function.Supplier;
 
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
@@ -476,7 +483,6 @@ public class UpdateCheckerService implements UpdateCheckerControl {
         // during startup would cancel/close the dialog. The scheduling of the
         // check cycle can happen anytime; it's the dialog that must wait.
         updateUi.whenReady(() -> {
-            String downloadBtn = msg("BTN_DownloadNow");
             String remindBtn = msg("BTN_RemindMeLater");
             String skipBtn = msg("BTN_SkipThisVersion");
             String notesBtn = msg("BTN_ViewReleaseNotes");
@@ -484,11 +490,11 @@ public class UpdateCheckerService implements UpdateCheckerControl {
             String body = getMessage(UpdateCheckerService.class,
                     "MSG_UpdateAvailableBody", latestVersion, currentVersion.get());
 
-            List<String> options = new ArrayList<>(List.of(downloadBtn, remindBtn, skipBtn));
-            // The notes URL is derived from the version, so it is always available.
-            options.add(0, notesBtn);
+            JPanel panel = buildNotificationPanel(body, downloadUrl);
+
+            List<String> options = new ArrayList<>(List.of(notesBtn, remindBtn, skipBtn));
             NotifyDescriptor nd = new NotifyDescriptor(
-                    body,
+                    panel,
                     msg("TITLE_UpdateAvailable"),
                     NotifyDescriptor.DEFAULT_OPTION,
                     NotifyDescriptor.INFORMATION_MESSAGE,
@@ -496,15 +502,57 @@ public class UpdateCheckerService implements UpdateCheckerControl {
                     remindBtn
             );
             Object result = updateUi.notify(nd);
-            if (downloadBtn.equals(result)) {
-                updateUi.openUrl(downloadUrl);
-            } else if (skipBtn.equals(result)) {
+            if (skipBtn.equals(result)) {
                 prefs().put(PreferenceKeys.SKIPPED_UPDATE_VERSION, latestVersion);
             } else if (notesBtn.equals(result)) {
                 updateUi.openUrl(notesUrl);
             }
             // Remind me later — just dismiss, the next cycle prompts again
         });
+    }
+
+    private JPanel buildNotificationPanel(String body, String downloadUrl) {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setOpaque(false);
+
+        String htmlBody = "<html>" + escapeHtml(body).replace("\n", "<br>") + "</html>";
+        JLabel bodyLabel = new JLabel(htmlBody);
+        bodyLabel.setAlignmentX(JLabel.LEFT_ALIGNMENT);
+        panel.add(bodyLabel);
+
+        panel.add(Box.createVerticalStrut(10));
+
+        String escapedUrl = escapeHtml(downloadUrl);
+        JLabel linkLabel = new JLabel(
+                "<html>" + escapeHtml(msg("LNK_DownloadPrompt"))
+                        + "<br><a href=\"" + escapedUrl + "\">" + escapedUrl + "</a></html>");
+        linkLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        linkLabel.setAlignmentX(JLabel.LEFT_ALIGNMENT);
+        linkLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                updateUi.openUrl(downloadUrl);
+            }
+        });
+        panel.add(linkLabel);
+
+        panel.add(Box.createVerticalStrut(10));
+
+        JLabel installLabel = new JLabel(
+                "<html><body style='width: 490px'>"
+                        + escapeHtml(msg("MSG_UpdateAvailableInstall")) + "</body></html>");
+        installLabel.setAlignmentX(JLabel.LEFT_ALIGNMENT);
+        panel.add(installLabel);
+
+        return panel;
+    }
+
+    private static String escapeHtml(String text) {
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 
     private static String msg(String key) {
