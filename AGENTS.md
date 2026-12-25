@@ -1,4 +1,4 @@
-<!-- Verified 2026-12-25 against 92e53ad0. Managed by bmad-project-context. -->
+<!-- Verified 2026-12-26 against 03c553ab. Managed by bmad-project-context. -->
 
 # nb-complete
 
