@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
@@ -24,9 +25,16 @@ final class SessionRpcClient {
     private static final Logger LOG = Logger.from(SessionRpcClient.class);
 
     private final ProcessManager processManager;
+    private final Supplier<String> systemPromptSupplier;
 
     SessionRpcClient(ProcessManager processManager) {
+        this(processManager, PreambleSender::fullPreamble);
+    }
+
+    SessionRpcClient(ProcessManager processManager, Supplier<String> systemPromptSupplier) {
         this.processManager = processManager;
+        this.systemPromptSupplier = systemPromptSupplier != null
+                ? systemPromptSupplier : PreambleSender::fullPreamble;
     }
 
 
@@ -170,6 +178,42 @@ final class SessionRpcClient {
         return accepted;
     }
 
+    /** Builds the ACP {@code systemPrompt} parameter in {@code append} mode, or null when empty. */
+    static Map<String, Object> systemPromptParam(String preambleText) {
+        if (preambleText == null || preambleText.isBlank()) {
+            return null;
+        }
+        return Map.of(
+                "mode", "append",
+                "content", List.of(Map.of("type", "text", "text", preambleText)));
+    }
+
+    /** Builds Antigravity's {@code _meta.antigravity.systemPrompt.append} block, or null when empty. */
+    static Map<String, Object> antigravitySystemPromptMeta(String preambleText) {
+        if (preambleText == null || preambleText.isBlank()) {
+            return null;
+        }
+        return Map.of("antigravity", Map.of("systemPrompt", Map.of("append", preambleText)));
+    }
+
+    /** Attaches {@code systemPrompt} (standard or Antigravity vendor {@code _meta}) when advertised. */
+    private void attachSystemPrompt(Map<String, Object> params) {
+        boolean standard = processManager.supportsStandardSystemPrompt();
+        boolean antigravity = processManager.supportsAntigravitySystemPrompt();
+        if (!standard && !antigravity && !processManager.supportsSystemPrompt()) {
+            return;
+        }
+        String preamble = systemPromptSupplier.get();
+        if (preamble == null || preamble.isBlank()) {
+            return;
+        }
+        if (standard || !antigravity) {
+            params.put("systemPrompt", systemPromptParam(preamble));
+        } else {
+            params.put("_meta", antigravitySystemPromptMeta(preamble));
+        }
+    }
+
     /** Standard {@code session/fork}; the caller gates on the advertised capability. */
     CompletableFuture<JsonNode> forkSession(String sessionId, String cwd) {
         Map<String, Object> params = new HashMap<>();
@@ -178,6 +222,7 @@ final class SessionRpcClient {
             params.put("cwd", cwd);
         }
         params.put("mcpServers", mcpServers(true));
+        attachSystemPrompt(params);
         return processManager.sendRequest("session/fork", params, 2, TimeUnit.MINUTES);
     }
 
@@ -206,6 +251,9 @@ final class SessionRpcClient {
         params.put("sessionId", sessionId);
         params.put("cwd", cwd);
         params.put("mcpServers", mcpServers(editorMcp));
+        if (editorMcp) {
+            attachSystemPrompt(params);
+        }
         if (processManager.isAcpV2() && replayFromStart) {
             params.put("replayFrom", Map.of("type", "start"));
         }
@@ -216,6 +264,7 @@ final class SessionRpcClient {
         Map<String, Object> params = new HashMap<>();
         params.put("cwd", cwd);
         params.put("mcpServers", mcpServers(true));
+        attachSystemPrompt(params);
         return processManager.sendRequest("session/new", params, 60, TimeUnit.SECONDS);
     }
 
@@ -236,6 +285,9 @@ final class SessionRpcClient {
             params.put("cwd", cwd);
         }
         params.put("mcpServers", mcpServers(editorMcp));
+        if (editorMcp) {
+            attachSystemPrompt(params);
+        }
         return processManager.sendRequest("session/load", params, 2, TimeUnit.MINUTES);
     }
 

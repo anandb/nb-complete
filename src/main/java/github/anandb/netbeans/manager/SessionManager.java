@@ -318,7 +318,8 @@ public class SessionManager implements SessionQuery, SessionControl,
                 this::sendLoadSessionRequest,
                 () -> explicitSessionOps.incrementAndGet(),
                 () -> explicitSessionOps.decrementAndGet());
-        this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt);
+        this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt,
+                processManager::supportsSystemPrompt);
 
         // Register for SSE updates to route them to the active session
         processManager.addSseListener(sseListener);

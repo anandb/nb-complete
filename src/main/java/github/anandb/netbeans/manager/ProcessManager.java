@@ -569,6 +569,19 @@ public class ProcessManager implements ProcessControl {
     }
 
     @Override
+    public boolean supportsSystemPrompt() {
+        return serverLifecycle.isSystemPromptSupported();
+    }
+
+    boolean supportsStandardSystemPrompt() {
+        return serverLifecycle.isStandardSystemPromptSupported();
+    }
+
+    boolean supportsAntigravitySystemPrompt() {
+        return serverLifecycle.isAntigravitySystemPromptSupported();
+    }
+
+    @Override
     public boolean supportsWhisperSteering() {
         return serverLifecycle.isWhisperSteeringSupported();
     }

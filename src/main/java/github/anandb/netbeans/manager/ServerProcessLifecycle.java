@@ -130,6 +130,12 @@ class ServerProcessLifecycle {
     /** Whether the agent advertised {@code mcpCapabilities.sse}. */
     private volatile boolean mcpSseSupported;
 
+    /** Whether the agent advertised standard client-provided {@code systemPrompt} support. */
+    private volatile boolean systemPromptSupported;
+
+    /** Whether the agent advertised Antigravity's {@code _meta.antigravity.systemPrompt.append}. */
+    private volatile boolean antigravitySystemPromptSupported;
+
     /**
      * Whether this agent advertised the {@code _session/steering} extension at
      * {@code _meta.steering.supported} in the {@code initialize} response. Per connection,
@@ -281,6 +287,21 @@ class ServerProcessLifecycle {
     /** Whether the agent advertised {@code mcpCapabilities.sse}. */
     boolean isMcpSseSupported() {
         return mcpSseSupported;
+    }
+
+    /** Whether the agent advertised standard client-provided {@code systemPrompt} support. */
+    boolean isStandardSystemPromptSupported() {
+        return systemPromptSupported;
+    }
+
+    /** Whether the agent advertised Antigravity's {@code _meta.antigravity.systemPrompt.append}. */
+    boolean isAntigravitySystemPromptSupported() {
+        return antigravitySystemPromptSupported;
+    }
+
+    /** Whether the agent advertised any client-provided {@code systemPrompt} transport. */
+    boolean isSystemPromptSupported() {
+        return systemPromptSupported || antigravitySystemPromptSupported;
     }
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */
@@ -473,6 +494,8 @@ class ServerProcessLifecycle {
             audioSupported = false;
             mcpHttpSupported = false;
             mcpSseSupported = false;
+            systemPromptSupported = false;
+            antigravitySystemPromptSupported = false;
             sessionSteeringSupported = false;
             whisperSteeringSupported = false;
             kiroSteerSupported = false;
@@ -692,7 +715,7 @@ class ServerProcessLifecycle {
         return caps;
     }
 
-    /** Captures the prompt-content and MCP transport capabilities from initialize. */
+    /** Captures the prompt-content, MCP transport, and system-prompt capabilities from initialize. */
     void capturePromptAndMcpCapabilities(JsonNode res) {
         if (protocolVersion.isV2()) {
             JsonNode sessionCaps = res == null ? null : res.path("capabilities").path("session");
@@ -703,6 +726,8 @@ class ServerProcessLifecycle {
             JsonNode mcpCaps = sessionCaps == null ? null : sessionCaps.path("mcp");
             mcpHttpSupported = hasObjectMarker(mcpCaps, "http");
             mcpSseSupported = false;
+            systemPromptSupported = hasObjectMarker(sessionCaps, "systemPrompt");
+            antigravitySystemPromptSupported = false;
             return;
         }
         JsonNode agentCaps = res == null ? null : res.path("agentCapabilities");
@@ -714,6 +739,13 @@ class ServerProcessLifecycle {
         JsonNode mcpCaps = agentCaps == null ? null : agentCaps.path("mcpCapabilities");
         mcpHttpSupported = mcpCaps != null && mcpCaps.path("http").asBoolean(false);
         mcpSseSupported = mcpCaps != null && mcpCaps.path("sse").asBoolean(false);
+        JsonNode sessionCaps = agentCaps == null ? null : agentCaps.path("sessionCapabilities");
+        JsonNode sysPrompt = sessionCaps == null ? null : sessionCaps.get("systemPrompt");
+        systemPromptSupported = sysPrompt != null && !sysPrompt.isNull()
+                && (sysPrompt.isObject() || sysPrompt.asBoolean(false));
+        antigravitySystemPromptSupported = agentCaps != null
+                && agentCaps.path("_meta").path("antigravity").path("systemPrompt")
+                        .path("append").asBoolean(false);
     }
 
     /** v2 support markers are present objects; absent or null means unsupported. */

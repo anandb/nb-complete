@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
+import github.anandb.netbeans.contract.SessionListener;
 import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.PluginSettings;
 
@@ -15,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class PreambleSenderTest {
 
@@ -88,6 +91,54 @@ class PreambleSenderTest {
                         "posted preamble must end with end marker");
             }
             assertEquals(PreambleBlockPattern.wrap("chunk-two"), sent.get(1));
+        } finally {
+            PluginSettings.setPreambleEnabled(originalEnabled);
+            PluginSettings.setPreamble(originalPreamble);
+        }
+    }
+
+    @Test
+    void fullPreambleBuildsEntireConstructedPreambleWithoutSplitting() {
+        boolean originalEnabled = PluginSettings.isPreambleEnabled();
+        String originalPreamble = PluginSettings.getPreamble();
+        try {
+            PluginSettings.setPreambleEnabled(true);
+            PluginSettings.setPreamble("part-one\n---\npart-two");
+            String rendererLine = "IDE inline renderers — installed: SVG.";
+
+            String full = PreambleSender.fullPreamble(() -> rendererLine);
+
+            assertNotNull(full);
+            assertTrue(full.startsWith(PluginSettings.getCriticalRules().trim()));
+            assertTrue(full.contains(rendererLine));
+            assertTrue(full.contains("part-one\n---\npart-two"));
+        } finally {
+            PluginSettings.setPreambleEnabled(originalEnabled);
+            PluginSettings.setPreamble(originalPreamble);
+        }
+    }
+
+    @Test
+    void sendForNewSessionSkipsPromptChunksWhenSystemPromptIsSupported() {
+        boolean originalEnabled = PluginSettings.isPreambleEnabled();
+        String originalPreamble = PluginSettings.getPreamble();
+        try {
+            PluginSettings.setPreambleEnabled(true);
+            PluginSettings.setPreamble("chunk-one\n---\nchunk-two");
+            List<String> sent = new ArrayList<>();
+            SessionListener listener = mock(SessionListener.class);
+            SessionEventBus events = new SessionEventBus();
+            events.add(listener);
+            PreambleSender sender = new PreambleSender(events, (sessionId, text, label) -> {
+                sent.add(text);
+                return CompletableFuture.completedFuture(null);
+            }, () -> true);
+
+            sender.sendForNewSession("s1", List.of());
+
+            assertTrue(sent.isEmpty(), "must not send session/prompt chunks when systemPrompt was used");
+            verify(listener).onPreambleStarted("s1");
+            verify(listener).onPreambleDone();
         } finally {
             PluginSettings.setPreambleEnabled(originalEnabled);
             PluginSettings.setPreamble(originalPreamble);
