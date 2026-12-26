@@ -293,17 +293,33 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
-    void initializeAdvertisesGooseCustomNotifications() {
-        Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+    void initializeAdvertisesGooseCustomNotificationsOnlyForGoose() {
+        var prefs = org.openide.util.NbPreferences.forModule(
+                github.anandb.netbeans.support.PreferenceKeys.MODULE_ANCHOR);
+        String original = prefs.get(
+                github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, null);
+        try {
+            Map<String, Object> otherCaps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+            assertTrue(otherCaps.containsKey("fs"), "fs capabilities stay advertised");
+            assertEquals(Boolean.FALSE, otherCaps.get("terminal"));
+            assertFalse(otherCaps.containsKey("_meta"),
+                    "vendor _meta.goose.customNotifications must not be advertised to other harnesses");
 
-        assertTrue(caps.containsKey("fs"), "fs capabilities stay advertised");
-        assertEquals(Boolean.FALSE, caps.get("terminal"));
-        Object meta = caps.get("_meta");
-        assertTrue(meta instanceof Map, "client capabilities carry a _meta block");
-        Object goose = ((Map<?, ?>) meta).get("goose");
-        assertTrue(goose instanceof Map, "_meta carries the goose section");
-        assertEquals(Boolean.TRUE, ((Map<?, ?>) goose).get("customNotifications"),
-                "goose only sends _goose/unstable/session/update when this flag is set");
+            prefs.put(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, HarnessCatalog.GOOSE.id());
+            Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+            Object meta = caps.get("_meta");
+            assertTrue(meta instanceof Map, "client capabilities carry a _meta block for goose");
+            Object goose = ((Map<?, ?>) meta).get("goose");
+            assertTrue(goose instanceof Map, "_meta carries the goose section");
+            assertEquals(Boolean.TRUE, ((Map<?, ?>) goose).get("customNotifications"),
+                    "goose only sends _goose/unstable/session/update when this flag is set");
+        } finally {
+            if (original == null) {
+                prefs.remove(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID);
+            } else {
+                prefs.put(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, original);
+            }
+        }
     }
 
     @Test
