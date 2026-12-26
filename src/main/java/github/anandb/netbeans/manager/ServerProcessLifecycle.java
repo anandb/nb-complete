@@ -718,7 +718,11 @@ class ServerProcessLifecycle {
                 "notices", Map.of(),
                 "configOptions", Map.of("boolean", Map.of())));
         caps.put("plan", Map.of());
-        caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
+        // Goose-only vendor opt-in for _goose/unstable/session/update; never
+        // advertise another harness's vendor _meta namespace.
+        if (configuredHarness() == HarnessCatalog.GOOSE) {
+            caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
+        }
         return caps;
     }
 
