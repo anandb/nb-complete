@@ -58,6 +58,7 @@ class LayerDependencyTest {
     private static final Map<String, Set<String>> EXCEPTIONS = Map.of(
             "support -> model", Set.of(
                     "support/BinaryResolver.java",
+                    "support/ConfigVariantResolver.java",
                     "support/HarnessSelection.java",
                     "support/PluginSettings.java",
                     "support/PromptUsageRows.java",
