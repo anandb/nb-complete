@@ -14,6 +14,9 @@ import github.anandb.netbeans.model.UsageRecords.PromptUsageRow;
  */
 public final class PromptUsageRows {
 
+    /** xAI reports turn cost in ticks of 10^-10 USD (10,000,000,000 ticks = $1.00). */
+    private static final double USD_TICKS_PER_DOLLAR = 1e10;
+
     private PromptUsageRows() {
     }
 
@@ -38,7 +41,14 @@ public final class PromptUsageRows {
             thought = number(usage, "reasoningTokens");
         }
         return new PromptUsageRow(attribution, System.currentTimeMillis(),
-                input, output, total, thought, number(usage, "cachedReadTokens"));
+                input, output, total, thought, number(usage, "cachedReadTokens"),
+                costUsd(usage));
+    }
+
+    /** Converts xAI's {@code costUsdTicks} (10^-10 USD) to USD, or null when absent. */
+    private static Double costUsd(JsonNode usage) {
+        Long ticks = number(usage, "costUsdTicks");
+        return ticks != null ? Math.max(ticks, 0L) / USD_TICKS_PER_DOLLAR : null;
     }
 
     /**

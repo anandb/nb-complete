@@ -103,6 +103,7 @@ final class UsageCapture {
                 ps.setLong(8, UsageQueries.nonNegative(row.totalTokens()));
                 UsageQueries.setNullableLong(ps, 9, UsageQueries.nonNegative(row.thoughtTokens()));
                 UsageQueries.setNullableLong(ps, 10, UsageQueries.nonNegative(row.cachedReadTokens()));
+                UsageQueries.setNullableDouble(ps, 11, UsageQueries.nonNegative(row.costAmount()));
                 ps.executeUpdate();
             } catch (SQLException e) {
                 LOG.log(Level.WARNING, "Failed to record prompt usage row", e);

@@ -61,8 +61,10 @@ final class DbLifecycle {
      * rows are untouched and no migration branch is needed.
      * Version 10 adds the {@code harness_state} table for per-harness UI state
      * (last viewed session id); purely additive, so no migration branch is needed.
+     * Version 11 adds nullable {@code prompt_usage.cost_amount} for per-turn cost
+     * reported by harnesses that never emit {@code usage_update} (Grok {@code costUsdTicks}).
      */
-    private static final int SCHEMA_VERSION = 10;
+    private static final int SCHEMA_VERSION = 11;
 
     /**
      * Open attempts allowed per process: the startup attempt plus the single
@@ -309,6 +311,9 @@ final class DbLifecycle {
         }
         if (dbVersion >= 2 && dbVersion < 8) {
             Sql.runScript(conn, "migration-v8.sql");
+        }
+        if (dbVersion >= 2 && dbVersion < 11) {
+            Sql.runScript(conn, "migration-v11.sql");
         }
         try (PreparedStatement ps = conn.prepareStatement(Sql.get("merge_meta_value"))) {
             ps.setString(1, SCHEMA_VERSION_KEY);

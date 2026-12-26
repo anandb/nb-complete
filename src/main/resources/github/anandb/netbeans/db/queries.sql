@@ -19,8 +19,8 @@ VALUES (?,?,?,?,?,?,?,?,?)
 -- name: insert_prompt_usage
 INSERT INTO prompt_usage
     (session_id, harness_id, model_id, project, captured_at, input_tokens, output_tokens,
-     total_tokens, thought_tokens, cached_read_tokens)
-VALUES (?,?,?,?,?,?,?,?,?,?)
+     total_tokens, thought_tokens, cached_read_tokens, cost_amount)
+VALUES (?,?,?,?,?,?,?,?,?,?,?)
 
 -- name: insert_message_event
 INSERT INTO message_event
@@ -161,7 +161,8 @@ SELECT COUNT(*) FROM (
 ) day_rows
 
 -- name: sum_cost
-SELECT COALESCE(SUM(cost_amount), 0) FROM usage_update WHERE {{scope}}
+SELECT (SELECT COALESCE(SUM(cost_amount), 0) FROM usage_update WHERE {{scope}})
+     + (SELECT COALESCE(SUM(cost_amount), 0) FROM prompt_usage WHERE {{scope}})
 
 -- name: sum_tokens
 SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
@@ -194,7 +195,7 @@ SELECT g.grp,
        COALESCE(t.input_tokens, 0) AS input_tokens,
        COALESCE(t.output_tokens, 0) AS output_tokens,
        COALESCE(t.cached_read_tokens, 0) AS cached_read_tokens,
-       COALESCE(c.cost, 0.0) AS cost
+       COALESCE(c.cost, 0.0) + COALESCE(t.cost, 0.0) AS cost
   FROM (
         SELECT DISTINCT COALESCE(ids, '(unknown)') AS grp FROM (
             SELECT {{column}} AS ids FROM prompt_usage WHERE {{scope}}
@@ -206,7 +207,8 @@ SELECT g.grp,
         SELECT COALESCE({{column}}, '(unknown)') AS grp,
                COALESCE(SUM(input_tokens), 0) AS input_tokens,
                COALESCE(SUM(output_tokens), 0) AS output_tokens,
-               COALESCE(SUM(cached_read_tokens), 0) AS cached_read_tokens
+               COALESCE(SUM(cached_read_tokens), 0) AS cached_read_tokens,
+               COALESCE(SUM(cost_amount), 0.0) AS cost
           FROM prompt_usage WHERE {{scope}}
          GROUP BY COALESCE({{column}}, '(unknown)')
   ) t ON t.grp = g.grp

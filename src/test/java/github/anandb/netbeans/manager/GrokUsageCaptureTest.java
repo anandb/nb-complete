@@ -121,6 +121,18 @@ class GrokUsageCaptureTest {
         assertEquals(15245, row.totalTokens());
         assertEquals(170L, row.thoughtTokens());
         assertEquals(1664L, row.cachedReadTokens());
+        assertEquals(0.028678, row.costAmount(), 1e-9);
+    }
+
+    @Test
+    void replayTurnCompletedIsIgnored() throws Exception {
+        GrokUsageCapture.onNotification(MAPPER.readTree("""
+            {"sessionId":"ses_grok","update":{"sessionUpdate":"turn_completed","prompt_id":"p-replay",
+             "usage":{"inputTokens":15074,"outputTokens":171,"costUsdTicks":286780000}},
+             "_meta":{"isReplay":true}}
+            """));
+
+        assertTrue(store.prompts.isEmpty(), "replayed turn_completed frames must not double-count");
     }
 
     @Test

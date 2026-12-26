@@ -106,7 +106,7 @@ class SqlTest {
     @Test
     void migrationScriptsAreBundled() {
         for (String script : List.of("migration-v2.sql", "migration-v3.sql", "migration-v7.sql",
-                "migration-v8.sql")) {
+                "migration-v8.sql", "migration-v11.sql")) {
             assertTrue(Sql.class.getResourceAsStream(script) != null, script);
         }
     }

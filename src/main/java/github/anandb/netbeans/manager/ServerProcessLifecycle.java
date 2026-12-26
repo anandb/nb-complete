@@ -486,9 +486,9 @@ class ServerProcessLifecycle {
                 }
             });
 
-            // Grok Build never sends a standard usage_update; per-turn usage arrives
-            // in _x.ai/session_notification turn_completed frames (and the prompt result _meta).
+            // Grok Build reports per-turn usage on _x.ai/session_notification or _x.ai/session/update.
             client.onNotification("_x.ai/session_notification", GrokUsageCapture::onNotification);
+            client.onNotification("_x.ai/session/update", GrokUsageCapture::onNotification);
 
             // Dirac confirms an accepted whisper here (queued, then sent). Log at FINE and
             // surface a session-scoped status notice so the user sees that guidance landed.
