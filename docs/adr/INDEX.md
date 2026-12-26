@@ -62,6 +62,8 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0049](0049-elicitation-form-validation-limits.md) | Elicitation form validation limits | Accepted |
 | [0051](0051-elicitation-url-consent.md) | URL-mode elicitation is consent-gated browsing | Accepted |
 | [0052](0052-mini-assistant-removal-collapsible-header.md) | Mini assistant removed; one sidebar with a collapsible header | Accepted |
+| [0053](0053-preamble-system-prompt-transports.md) | Preamble as a system prompt through handshake-advertised transports | Accepted |
+| [0054](0054-acp-v2-minimal-client-path.md) | ACP v2 client path (minimal, crow-focused) | Accepted |
 
 ## How to add one
 

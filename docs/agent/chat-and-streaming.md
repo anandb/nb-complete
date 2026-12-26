@@ -49,6 +49,27 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   call patch semantics, and projects terminal output as sanitized text on the tool
   bubble. It never sends v2 `fs/*` or `terminal/*` methods.
 
+## Tool Call Names (ACP `name`)
+- ACP `tool_call` / `tool_call_update` may carry a programmatic `name`
+  (`SessionUpdate.toolName()`). Retain it per tool call: `ToolCallData.setName` keeps the
+  last non-blank name across updates that omit it; in the v2 projector the name follows
+  patch rules (omitted unchanged, `null` clears, value replaces).
+- A programmatic name outranks kind/title-derived classification:
+  - `ToolDataExtractor.classify` treats an `nb_`-prefixed name as `mcp`.
+  - `extractToolTitle` uses the name as the bubble tag where the message id carries no
+    tag and `kind` is missing or `"other"`, and as an identifier after path/title; when
+    the identifier equals the tag (case-insensitive) the identifier is dropped.
+  - `isEditToolCall` matches the name (current or cached) against `EDIT_TOOL_NAMES` when
+    `kind` is absent or generic.
+  - `isDetailLessToolCall` treats a title that is only the tool name as no added detail;
+    a descriptive title, a command, content, a path or raw input keeps the bubble.
+  - Permission prompt titles (`PermissionDialogManager.resolveToolTitle`) fall back to
+    `kind` or the name when the title is a bare path, and an `"other"` kind yields to the
+    name.
+- Keep name resolution in `ToolCallData` / `ToolDataExtractor`; `MessageTypeRegistry`
+  passes the effective name into classification and title extraction rather than
+  re-deriving it in the renderer.
+
 ## Inline Images From Agents
 - ACP has no client capability for receiving images: `clientCapabilities` carries `fs`,
   `terminal` and vendor `_meta` only, and agents may emit `image` content blocks at any time.
