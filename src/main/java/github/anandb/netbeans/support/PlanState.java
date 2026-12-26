@@ -3,6 +3,7 @@ package github.anandb.netbeans.support;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
@@ -30,6 +31,15 @@ public record PlanState(String key, boolean markdown, boolean cancelled, List<Pl
 
     /** Key of the legacy unkeyed plan reported through plain {@code setEntries}. */
     public static final String LEGACY_KEY = "\u0000legacy";
+
+    /**
+     * Enforces the factory invariants for every construction path: a non-null key
+     * and an immutable copy of the entries (null list or elements rejected).
+     */
+    public PlanState {
+        Objects.requireNonNull(key, "key");
+        entries = List.copyOf(entries);
+    }
 
     /** Builds an items plan; the step signature is keyed by {@code key} except for the legacy plan. */
     public static PlanState items(String key, List<PlanEntry> entries, long order) {

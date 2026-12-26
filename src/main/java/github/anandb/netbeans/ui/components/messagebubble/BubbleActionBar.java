@@ -36,6 +36,7 @@ import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.components.session.MessageQueueManager;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
+import github.anandb.netbeans.ui.common.DelegatingIcon;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.common.RoundedPanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -730,12 +731,11 @@ class BubbleActionBar {
     }
 
     /** Wraps an SVG icon so the queued indicator can pulse its opacity cleanly. */
-    private static final class PulsingIcon implements Icon {
-        private final Icon delegate;
+    private static final class PulsingIcon extends DelegatingIcon {
         private float alpha = 1.0f;
 
         PulsingIcon(Icon delegate) {
-            this.delegate = delegate;
+            super(delegate);
         }
 
         void setAlpha(float alpha) {
@@ -743,20 +743,10 @@ class BubbleActionBar {
         }
 
         @Override
-        public int getIconWidth() {
-            return delegate.getIconWidth();
-        }
-
-        @Override
-        public int getIconHeight() {
-            return delegate.getIconHeight();
-        }
-
-        @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             UIUtils.paintWith(g, g2 -> {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-                delegate.paintIcon(c, g2, x, y);
+                base.paintIcon(c, g2, x, y);
             });
         }
     }

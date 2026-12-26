@@ -42,6 +42,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -319,6 +320,17 @@ public class FileSystemToolProvider {
         Files.writeString(file.toPath(), String.join("\n", lines), StandardCharsets.UTF_8);
     }
 
+    /** Replaces the 1-indexed inclusive range {@code [start, end]} with {@code replacement}. */
+    private static void replaceLineRange(List<String> lines, int start, int end, String[] replacement) {
+        lines.subList(start - 1, end).clear();
+        lines.addAll(start - 1, Arrays.asList(replacement));
+    }
+
+    /** Inserts {@code insertion} at the 1-indexed {@code line} (before the current line there). */
+    private static void insertLines(List<String> lines, int line, String[] insertion) {
+        lines.addAll(line - 1, Arrays.asList(insertion));
+    }
+
     /**
      * Validates the file path and reads all lines. Returns {@code null} when
      * {@code filePath} is blank; throws an {@link IOException} when the file
@@ -363,10 +375,7 @@ public class FileSystemToolProvider {
                             return ToolResults.error("startLine > endLine");
                         }
                         String[] replacementLines = args.content().split("\n", -1);
-                        lines.subList(start - 1, end).clear();
-                        for (int i = replacementLines.length - 1; i >= 0; i--) {
-                            lines.add(start - 1, replacementLines[i]);
-                        }
+                        replaceLineRange(lines, start, end, replacementLines);
                         writeJoinedLines(file, lines);
                         return Map.of("status", "ok", "linesReplaced", end - start + 1);
                     }
@@ -396,9 +405,7 @@ public class FileSystemToolProvider {
                         File file = new File(args.filePath());
                         int line = Math.max(1, Math.min(lines.size() + 1, args.line()));
                         String[] insertionLines = args.content().split("\n", -1);
-                        for (int i = 0; i < insertionLines.length; i++) {
-                            lines.add(line - 1 + i, insertionLines[i]);
-                        }
+                        insertLines(lines, line, insertionLines);
                         writeJoinedLines(file, lines);
                         return Map.of("status", "ok", "linesInserted", insertionLines.length);
                     }

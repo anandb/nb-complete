@@ -470,10 +470,27 @@ public class MessageTypeRegistry implements UpdateDispatcher {
                 .build();
     }
 
-    /** Extracts plain text from a JsonNode content structure. */
-    private static String extractText(JsonNode content) {
+    /**
+     * Extracts plain text from a message-chunk content structure. Only {@code text}
+     * parts contribute their own {@code text}; a nested {@code content.text} (the
+     * tool-call shape {@link ToolDataExtractor#contentText} accepts) is not message
+     * text and must not surface here. Package-private for tests.
+     */
+    static String extractText(JsonNode content) {
         if (content == null) return "";
-        String result = ToolDataExtractor.contentText(content);
+        if (content.isTextual()) return content.asText();
+        if (content.has("text")) return content.get("text").asText();
+
+        StringBuilder sb = new StringBuilder();
+        if (content.isArray()) {
+            for (JsonNode part : content) {
+                if (part.has("type") && "text".equals(part.get("type").asText()) && part.has("text")) {
+                    sb.append(part.get("text").asText());
+                }
+            }
+        }
+
+        String result = sb.toString();
         if (result.isEmpty()) {
             LOG.fine("Could not extract non-empty text from content: {0}", content);
         }

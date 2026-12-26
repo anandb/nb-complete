@@ -92,8 +92,16 @@ class ServerProcessLifecycle {
     private volatile Harness launchedHarness = HarnessCatalog.UNKNOWN;
 
     /**
-     * Live state of the current connection: resolved harness, current session,
-     * and the capabilities advertised at {@code initialize}. Reset at every spawn.
+     * Binary name resolved at spawn time for the current server generation, next to
+     * {@link #launchedHarness}. {@code clientCapabilities} gates the goose opt-in on
+     * this snapshot only; re-resolving the executable at handshake time would read
+     * live preferences that may have flipped during the spawn grace.
+     */
+    private volatile String launchedBinaryName;
+
+    /**
+     * Live state of the current connection: resolved harness and the capabilities
+     * advertised at {@code initialize}. Reset at every spawn.
      */
     private final ConnectedSession connectedSession = new ConnectedSession();
 
@@ -425,8 +433,8 @@ class ServerProcessLifecycle {
             // Seed the harness name from preferences so the wire log is named
             // correctly from the first write, before the initialize response
             // carries the full agentInfo.
-            AcpSessionInfo.getInstance().setHarnessInfo(
-                    BinaryResolver.resolveBinaryName(), null);
+            String resolvedBinaryName = BinaryResolver.resolveBinaryName();
+            AcpSessionInfo.getInstance().setHarnessInfo(resolvedBinaryName, null);
             // A restart may land on a different harness, which must not inherit
             // the previous one's advertised capabilities.
             connectedSession.reset();
@@ -434,6 +442,7 @@ class ServerProcessLifecycle {
             // previous connection's: initializeProtocol sets the same value
             // again, but only after registration has already happened.
             launchedHarness = configuredHarness();
+            launchedBinaryName = resolvedBinaryName;
             protocolVersion = launchedHarness.protocolVersion();
 
             AcpProtocolClient client = new AcpProtocolClient(serverProcess);
@@ -652,10 +661,9 @@ class ServerProcessLifecycle {
         caps.put("plan", Map.of());
         // Goose-only vendor opt-in for _goose/unstable/session/update; never
         // advertise another harness's vendor _meta namespace. Gated on the
-        // spawn-time snapshot, with the resolved executable's binary name as a
-        // fallback for auto-detected Goose under an explicit unknown harness id.
-        if (isGooseLaunch(launchedHarness,
-                BinaryResolver.binaryNameFromPath(BinaryResolver.findExecutablePathOrNull()))) {
+        // spawn-time snapshots (harness and resolved binary name), never on live
+        // preferences, which may flip during the spawn grace.
+        if (isGooseLaunch(launchedHarness, launchedBinaryName)) {
             caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         }
         return caps;
@@ -663,9 +671,9 @@ class ServerProcessLifecycle {
 
     /**
      * True when this connection launched Goose, by its spawn-time harness snapshot
-     * or by the resolved executable's normalized binary name. The binary fallback
-     * covers an explicit {@code unknown} stored id, which short-circuits the
-     * snapshot to {@link HarnessCatalog#UNKNOWN} before the binary check.
+     * or by the spawn-time resolved binary name. The binary fallback covers an
+     * explicit {@code unknown} stored id, which short-circuits the snapshot to
+     * {@link HarnessCatalog#UNKNOWN} before the binary check.
      */
     static boolean isGooseLaunch(Harness launched, String binaryName) {
         return launched == HarnessCatalog.GOOSE || HarnessCatalog.GOOSE.matchesBinary(binaryName);
@@ -769,12 +777,17 @@ class ServerProcessLifecycle {
         launchedHarness = harness;
     }
 
+    /** Test hook: sets the spawn-time binary-name snapshot without resolving the executable. */
+    void setLaunchedBinaryNameForTest(String binaryName) {
+        launchedBinaryName = binaryName;
+    }
+
     private void initializeProtocol(AcpProtocolClient client, CompletableFuture<Void> generation) {
         if (isClosing || !isCurrentGeneration(client, generation)) {
             LOG.fine("Skipping initialize for a closed or superseded server generation");
             return;
         }
-        AcpProtocolVersion requestedVersion = configuredHarness().protocolVersion();
+        AcpProtocolVersion requestedVersion = launchedHarness.protocolVersion();
         protocolVersion = requestedVersion;
         Map<String, Object> params = requestedVersion.isV2()
                 ? initializeParamsV2()
@@ -857,7 +870,10 @@ class ServerProcessLifecycle {
                         // server configs are shaped; the schema defaults are false.
                         capturePromptAndMcpCapabilities(res);
                         // Resolve harness from stored preferences, ignoring the
-                        // agent name from the initialize response.
+                        // agent name from the initialize response. The handshake above
+                        // remains the final arbiter for the advertised flags (steering,
+                        // whisper, session capabilities); the spawn-time snapshot only
+                        // gates what must be sent before it.
                         Harness capabilities = configuredHarness();
                         // Version-dependent deltas win over the static catalog entry, but the
                         // steering advertisement wins over both: OpenCode 2.x only queues when
@@ -1059,6 +1075,8 @@ class ServerProcessLifecycle {
 
         serverProcess = null;
         connectedSession.setHarness(HarnessCatalog.UNKNOWN);
+        launchedHarness = HarnessCatalog.UNKNOWN;
+        launchedBinaryName = null;
         protocolVersion = AcpProtocolVersion.V1;
     }
 

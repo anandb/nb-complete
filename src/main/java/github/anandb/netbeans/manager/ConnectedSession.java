@@ -2,23 +2,19 @@ package github.anandb.netbeans.manager;
 
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
-import github.anandb.netbeans.model.Session;
 
 /**
- * Live state of one ACP connection: the harness resolved for it, the session it
- * currently serves (when known), and the capabilities the agent advertised in
- * the {@code initialize} response. {@link ServerProcessLifecycle} owns one
- * instance for its whole life and calls {@link #reset()} at every spawn, so the
- * advertised flags of a previous connection never leak into the next one.
+ * Live state of one ACP connection: the harness resolved for it and the
+ * capabilities the agent advertised in the {@code initialize} response.
+ * {@link ServerProcessLifecycle} owns one instance for its whole life and calls
+ * {@link #reset()} at every spawn, so the advertised flags (and harness) of a
+ * previous connection never leak into the next one.
  * Fully encapsulated: every field is private behind a getter and a setter.
  */
 final class ConnectedSession {
 
     /** Harness resolved for this connection, with runtime-stamped capability flags. */
     private volatile Harness harness = HarnessCatalog.UNKNOWN;
-
-    /** Session currently served on this connection, or null when none is known. */
-    private volatile Session session;
 
     /**
      * Whether this agent advertised {@code sessionCapabilities.close} in the
@@ -85,10 +81,9 @@ final class ConnectedSession {
     private volatile boolean whisperSteeringSupported;
     private volatile boolean kiroSteerSupported;
 
-    /** Clears every advertised flag and the held harness/session for a fresh connection. */
+    /** Clears every advertised flag and the held harness for a fresh connection. */
     void reset() {
         harness = HarnessCatalog.UNKNOWN;
-        session = null;
         sessionCloseSupported = false;
         sessionDeleteSupported = false;
         sessionForkSupported = false;
@@ -112,14 +107,6 @@ final class ConnectedSession {
 
     void setHarness(Harness harness) {
         this.harness = harness;
-    }
-
-    Session session() {
-        return session;
-    }
-
-    void setSession(Session session) {
-        this.session = session;
     }
 
     boolean isSessionCloseSupported() {

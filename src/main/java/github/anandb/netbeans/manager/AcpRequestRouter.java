@@ -586,13 +586,13 @@ class AcpRequestRouter {
             if (entry == null || !entry.isObject() || !entry.hasNonNull("const")) {
                 continue;
             }
-            JsonNode value = entry.get("const");
-            if (!value.isValueNode() || value.isNull() || value.isBinary()) {
+            String text = scalarText(entry.get("const"));
+            if (text == null) {
                 // A container const has no scalar value to answer with; asText() on one is "".
                 continue;
             }
             options.add(new EnumOption(
-                    value.asText(),
+                    text,
                     JsonFields.firstText(entry, "title"),
                     JsonFields.firstText(entry, "description")));
         }
@@ -606,12 +606,19 @@ class AcpRequestRouter {
         }
         List<EnumOption> options = new ArrayList<>();
         for (JsonNode entry : array) {
-            if (entry == null || entry.isNull() || !entry.isValueNode() || entry.isBinary()) {
+            String text = scalarText(entry);
+            if (text == null) {
                 continue;
             }
-            options.add(new EnumOption(entry.asText(), null, null));
+            options.add(new EnumOption(text, null, null));
         }
         return options;
+    }
+
+    /** Scalar text of a value node, or null for absent/container/binary nodes. */
+    private static String scalarText(JsonNode value) {
+        return value == null || !value.isValueNode() || value.isNull() || value.isBinary()
+                ? null : value.asText();
     }
 
     /** Parses the choices of an array property's {@code items} schema. */

@@ -193,4 +193,18 @@ class ConfigVariantResolverTest {
         assertEquals("<html>glm-latest:free - <font color='#3A7FBF'><b>Plan</b></font>",
                 ConfigVariantResolver.tabLabel("~z-ai/glm-latest:free", "openrouter:~z-ai/glm-latest:free", "plan"));
     }
+
+    @Test
+    void tabLabelKeepsColonStripForFormattedOpenRouterNames() {
+        // A formatted "Provider: name" display name is not a raw OpenRouter id:
+        // the provider prefix is stripped exactly as for any other harness.
+        assertEquals("gemini-pro",
+                ConfigVariantResolver.tabLabel("Google: gemini-pro", "openrouter:google/gemini-pro", null));
+    }
+
+    @Test
+    void tabLabelEscapesServerSuppliedNamesInHtmlBranch() {
+        assertEquals("<html>&lt;script> - <font color='#3A7FBF'><b>Pl&lt;an</b></font>",
+                ConfigVariantResolver.tabLabel("<script>", "prov/<script>", "pl<an"));
+    }
 }

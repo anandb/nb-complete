@@ -45,4 +45,14 @@ class UsageHtmlRendererTest {
         assertTrue(html.contains("title='read_file — 120 (79%) · 3 failed'"), html);
         assertTrue(html.contains("width:79%;"), html);
     }
+
+    @Test
+    void toolRowEscapesQuotesInsideTooltipAttribute() {
+        StringBuilder sb = new StringBuilder();
+        UsageHtmlRenderer.appendToolRow(sb, 0, "weird'tool", 10, "1 (10%)",
+                "it's a \"quoted\" tooltip", "#2A7D7D", "#eeeeee");
+
+        String html = sb.toString();
+        assertTrue(html.contains("title='it&#39;s a &quot;quoted&quot; tooltip'"), html);
+    }
 }

@@ -43,7 +43,8 @@ public final class SessionFallbackSelection {
         if (lastViewedEligible && lastViewedId != null && !lastViewedId.equals(lastAutoLoadId)) {
             for (int i = 0; i < sessions.size(); i++) {
                 Descriptor candidate = sessions.get(i);
-                if (lastViewedId.equals(candidate.id()) && visible(candidate, showHidden)) {
+                if (candidate != null && lastViewedId.equals(candidate.id())
+                        && visible(candidate, showHidden)) {
                     return i;
                 }
             }
@@ -51,7 +52,7 @@ public final class SessionFallbackSelection {
         if (previousDirectory != null) {
             for (int i = 0; i < sessions.size(); i++) {
                 Descriptor candidate = sessions.get(i);
-                if (previousDirectory.equals(candidate.directory())
+                if (candidate != null && previousDirectory.equals(candidate.directory())
                         && candidate.id() != null && !candidate.id().equals(lastAutoLoadId)
                         && visible(candidate, showHidden)) {
                     return i;
@@ -60,7 +61,7 @@ public final class SessionFallbackSelection {
         }
         for (int i = 0; i < sessions.size(); i++) {
             Descriptor candidate = sessions.get(i);
-            if (candidate.id() != null && !candidate.id().equals(lastAutoLoadId)
+            if (candidate != null && candidate.id() != null && !candidate.id().equals(lastAutoLoadId)
                     && visible(candidate, showHidden)) {
                 return i;
             }

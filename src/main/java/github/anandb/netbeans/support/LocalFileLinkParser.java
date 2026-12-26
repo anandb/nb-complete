@@ -97,6 +97,8 @@ public final class LocalFileLinkParser {
             return null;
         }
         if (authority != null && !authority.isEmpty()) {
+            // UNC path: resolved here, but FitEditorPane.openLocalFile only opens
+            // files inside an open project (canonical gate, background thread).
             return new LocalFileLink(new File("//" + authority + linkPath.path()),
                     linkPath.line(), linkPath.column());
         }

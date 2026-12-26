@@ -818,26 +818,32 @@ public class SessionLifecycleHandler implements SessionListener {
                         // would show a session that never opens and, with the
                         // refresh after each refusal, walk the whole list — so fall
                         // through to the WelcomeScreen instead.
-                        List<SessionFallbackSelection.Descriptor> descriptors =
-                                new ArrayList<>(sessionDropdown.getItemCount());
-                        for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
-                            SessionItem item = sessionDropdown.getItemAt(i);
-                            if (item == null) {
-                                descriptors.add(new SessionFallbackSelection.Descriptor(null, null, false));
-                            } else {
-                                descriptors.add(new SessionFallbackSelection.Descriptor(
-                                        item.session().id(), item.session().effectiveDirectory(),
-                                        hiddenById.getOrDefault(item.session().id(), false)));
+                        int fallbackIndex = -1;
+                        if (sessionService.get().canLoadSessions()) {
+                            // Built only when a fallback can actually be picked; a
+                            // null item or null session becomes a placeholder
+                            // descriptor instead of dereferencing it here.
+                            List<SessionFallbackSelection.Descriptor> descriptors =
+                                    new ArrayList<>(sessionDropdown.getItemCount());
+                            for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
+                                SessionItem item = sessionDropdown.getItemAt(i);
+                                if (item == null || item.session() == null) {
+                                    descriptors.add(new SessionFallbackSelection.Descriptor(null, null, false));
+                                } else {
+                                    descriptors.add(new SessionFallbackSelection.Descriptor(
+                                            item.session().id(), item.session().effectiveDirectory(),
+                                            hiddenById.getOrDefault(item.session().id(), false)));
+                                }
                             }
+                            fallbackIndex = SessionFallbackSelection.selectFallbackIndex(
+                                    descriptors,
+                                    true,
+                                    currentId == null,
+                                    currentId == null ? sessionService.get().getLastViewedSessionId() : null,
+                                    sessionService.get().getCurrentSessionDirectory(),
+                                    lastAutoLoadSessionId,
+                                    showHidden);
                         }
-                        int fallbackIndex = SessionFallbackSelection.selectFallbackIndex(
-                                descriptors,
-                                sessionService.get().canLoadSessions(),
-                                currentId == null,
-                                currentId == null ? sessionService.get().getLastViewedSessionId() : null,
-                                sessionService.get().getCurrentSessionDirectory(),
-                                lastAutoLoadSessionId,
-                                showHidden);
                         SessionItem fallback = fallbackIndex >= 0
                                 ? sessionDropdown.getItemAt(fallbackIndex) : null;
                         if (fallback != null) {

@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
+import javax.swing.border.Border;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -664,6 +665,13 @@ public class OnboardingBubble extends JPanel {
         }
     }
 
+    /** The secondary button's compound border: 1px line in {@code line} around the standard padding. */
+    private static Border secondaryBorder(Color line) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(line, 1),
+                BorderFactory.createEmptyBorder(6, 14, 6, 14));
+    }
+
     /** Styles a button as secondary action: subtle border + hover tint, matching
      *  the Use button's icon+text treatment but without filled brand color. */
     private void styleSecondaryButton(JButton btn) {
@@ -674,23 +682,17 @@ public class OnboardingBubble extends JPanel {
         btn.setForeground(fg);
         btn.setOpaque(true);
         btn.setBackground(theme.isDark() ? new Color(0x1E1E1E) : Color.WHITE);
-        btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(border, 1),
-                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+        btn.setBorder(secondaryBorder(border));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new MouseAdapter() {
             @Override public void mouseEntered(MouseEvent e) {
                 btn.setBackground(hoverBg);
-                btn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(hoverBorder, 1),
-                        BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+                btn.setBorder(secondaryBorder(hoverBorder));
             }
 
             @Override public void mouseExited(MouseEvent e) {
                 btn.setBackground(theme.isDark() ? new Color(0x1E1E1E) : Color.WHITE);
-                btn.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(border, 1),
-                        BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+                btn.setBorder(secondaryBorder(border));
             }
         });
     }

@@ -49,13 +49,10 @@ public final class PromptUsageRows {
      */
     public static void recordFirst(UsageStatsStore store, SessionQuery sessions,
                                    String sessionId, JsonNode usage, String turnId) {
-        if (usage == null || !usage.isObject() || sessionId == null || sessionId.isBlank()) {
+        if (usage == null || !usage.isObject() || sessionId == null || sessionId.isBlank() || store == null) {
             return;
         }
         if (!UsageTurnDedup.firstCapture(sessionId, turnId)) {
-            return;
-        }
-        if (store == null) {
             return;
         }
         Attribution attribution = new Attribution(sessionId,
