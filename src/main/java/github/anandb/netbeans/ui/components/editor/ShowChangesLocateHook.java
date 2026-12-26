@@ -7,7 +7,6 @@ import org.openide.nodes.Node;
 import org.openide.windows.TopComponent;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.SystemLauncher;
-import github.anandb.netbeans.support.PluginSettings;
 
 import java.awt.Component;
 import java.awt.Desktop;
@@ -17,10 +16,12 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
-import javax.swing.SwingUtilities;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -44,7 +45,7 @@ import github.anandb.netbeans.ui.common.UIUtils;
  * "Enable View File History" option.</p>
  */
 @OnStart
-public final class ShowChangesLocateHook implements Runnable {
+public final class ShowChangesLocateHook extends PopupMenuHook {
 
     private static final Logger LOG = Logger.from(ShowChangesLocateHook.class);
 
@@ -70,33 +71,31 @@ public final class ShowChangesLocateHook implements Runnable {
     /** Popup client property marking a popup as already injected (idempotency). */
     private static final String CLIENT_PROP_INJECTED = "beanbot.locateInSystemInjected"; // NOI18N
 
-    /** The toolkit keeps AWT listeners via weak references; hold a strong one. */
-    private static ShowChangesLocateHook instance;
-
-    /** Popup-trigger hook; the field keeps it strongly reachable. */
-    private PopupProbe probe;
+    private static final AtomicBoolean STARTED = new AtomicBoolean();
 
     @Override
-    public void run() {
-        if (instance != null) {
-            return; // @OnStart can fire again on module reload; register exactly once
-        }
-        // Gated on the plugin's "Enable View File History" option; takes effect at startup.
-        if (!PluginSettings.isViewFileHistoryEnabled()) {
-            return; // no AWT listener, no polling while disabled
-        }
-        instance = this;
-        // @OnStart runs off the EDT; the AWT listener and the timer must be created on the EDT
-        SwingUtilities.invokeLater(this::register);
+    protected AtomicBoolean startedFlag() {
+        return STARTED;
     }
 
-    private void register() {
-        // Repeats while the IDE is still assembling/showing the popup (its own path
-        // runs through a request-processor + invokeLater); stops on first injection
-        // or after the probe's tick cap, so a click costs at most about one second of scans.
-        probe = new PopupProbe("Show Changes", ShowChangesLocateHook::matchesShowChangesWindow,
-                ShowChangesLocateHook::accepts, ShowChangesLocateHook::inject);
-        probe.start();
+    @Override
+    protected String probeName() {
+        return "Show Changes";
+    }
+
+    @Override
+    protected Predicate<Component> scope() {
+        return ShowChangesLocateHook::matchesShowChangesWindow;
+    }
+
+    @Override
+    protected Predicate<JPopupMenu> accepts() {
+        return ShowChangesLocateHook::accepts;
+    }
+
+    @Override
+    protected Consumer<JPopupMenu> injectItem() {
+        return ShowChangesLocateHook::inject;
     }
 
     /** Adds Locate in System to the Show Changes popup (runs with the popup on screen). */
@@ -106,12 +105,11 @@ public final class ShowChangesLocateHook implements Runnable {
             LOG.fine("probe: selection could not be resolved; no item added"); // NOI18N
             return;
         }
-        popup.putClientProperty(CLIENT_PROP_INJECTED, Boolean.TRUE);
-        popup.addSeparator();
+        if (!markInjected(popup, CLIENT_PROP_INJECTED)) {
+            return;
+        }
         popup.add(UIUtils.createMenuItem("CTL_LocateInSystem", e -> revealInSystem(files)));
-        // the menu is already on screen; it must be repacked or the added item is cut off
-        popup.pack();
-        popup.repaint();
+        finishInject(popup);
     }
 
     /** A popup qualifies when its invoker is a row-table of a git/Mercurial Show Changes window. */

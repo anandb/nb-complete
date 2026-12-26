@@ -89,26 +89,20 @@ public final class CommitDialogIntrospection {
             }
             return new TableFiles(List.copyOf(included), sample);
         }
+        List<Object> items = null;
         if (rawFiles instanceof Collection<?> col) {
+            items = new ArrayList<>(col);
+        } else if (rawFiles.getClass().isArray()) {
+            int len = Array.getLength(rawFiles);
+            items = new ArrayList<>(len);
+            for (int i = 0; i < len; i++) {
+                items.add(Array.get(rawFiles, i));
+            }
+        }
+        if (items != null) {
             List<File> included = new ArrayList<>();
             File sample = null;
-            for (Object item : col) {
-                File file = extractFile(item);
-                if (file != null && sample == null) {
-                    sample = file;
-                }
-                if (file != null && !isExcludedNode(item)) {
-                    included.add(file);
-                }
-            }
-            return new TableFiles(List.copyOf(included), sample);
-        }
-        if (rawFiles.getClass().isArray()) {
-            int len = Array.getLength(rawFiles);
-            List<File> included = new ArrayList<>(len);
-            File sample = null;
-            for (int i = 0; i < len; i++) {
-                Object item = Array.get(rawFiles, i);
+            for (Object item : items) {
                 File file = extractFile(item);
                 if (file != null && sample == null) {
                     sample = file;

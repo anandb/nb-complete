@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -254,20 +255,8 @@ final class SystemNoticeSplitter {
             out.add(cloneMessageWithText(params, containerKey, segments.get(0).text()));
             return true;
         }
-        boolean emitted = false;
-        for (TextSegment seg : segments) {
-            if (seg.isNotice()) {
-                JsonNode notice = buildNoticeParams(sessionId, seg.attrs(), seg.text());
-                if (notice != null) {
-                    out.add(notice);
-                    emitted = true;
-                }
-            } else if (!isBlank(seg.text())) {
-                out.add(cloneMessageWithText(params, containerKey, seg.text()));
-                emitted = true;
-            }
-        }
-        return emitted;
+        return emitSegments(sessionId, segments, out,
+                segText -> out.add(cloneMessageWithText(params, containerKey, segText)));
     }
 
     private static boolean splitStaticMessagePart(String sessionId, JsonNode params, String containerKey,
@@ -278,6 +267,16 @@ final class SystemNoticeSplitter {
             out.add(cloneMessageWithParts(params, containerKey, List.of(part), false));
             return true;
         }
+        return emitSegments(sessionId, segments, out, segText -> {
+            ObjectNode partCopy = part.deepCopy();
+            partCopy.put("text", segText);
+            out.add(cloneMessageWithParts(params, containerKey, List.of(partCopy), false));
+        });
+    }
+
+    /** Emits notice segments as built notices and plain segments via {@code emitPlain}. */
+    private static boolean emitSegments(String sessionId, List<TextSegment> segments, List<JsonNode> out,
+                                        Consumer<String> emitPlain) {
         boolean emitted = false;
         for (TextSegment seg : segments) {
             if (seg.isNotice()) {
@@ -287,9 +286,7 @@ final class SystemNoticeSplitter {
                     emitted = true;
                 }
             } else if (!isBlank(seg.text())) {
-                ObjectNode partCopy = part.deepCopy();
-                partCopy.put("text", seg.text());
-                out.add(cloneMessageWithParts(params, containerKey, List.of(partCopy), false));
+                emitPlain.accept(seg.text());
                 emitted = true;
             }
         }

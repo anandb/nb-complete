@@ -2,6 +2,7 @@ package github.anandb.netbeans.manager;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.contract.RpcFailure;
+import github.anandb.netbeans.json.Json;
 
 /**
  * JSON-RPC error response returned by the ACP server, preserving the numeric
@@ -62,25 +63,7 @@ public final class AcpRpcException extends RuntimeException implements RpcFailur
 
     @Override
     public long dataLong(String field, long fallback) {
-        if (data == null || field == null) {
-            return fallback;
-        }
-        JsonNode value = data.get(field);
-        if (value == null || value.isNull()) {
-            return fallback;
-        }
-        if (value.isNumber()) {
-            return value.asLong();
-        }
-        // Some harnesses encode numeric fields as strings ("429").
-        if (value.isTextual()) {
-            try {
-                return Long.parseLong(value.asText().strip());
-            } catch (NumberFormatException notNumeric) {
-                return fallback;
-            }
-        }
-        return fallback;
+        return Json.metaLong(data, field, fallback);
     }
 
     /** True when the server does not implement the requested method. */

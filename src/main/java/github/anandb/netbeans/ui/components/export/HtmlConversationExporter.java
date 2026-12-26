@@ -14,11 +14,6 @@ import java.util.logging.Level;
 
 import javax.swing.JPanel;
 
-import com.vladsch.flexmark.ext.tables.TablesExtension;
-import com.vladsch.flexmark.html.HtmlRenderer;
-import com.vladsch.flexmark.parser.Parser;
-import com.vladsch.flexmark.util.data.MutableDataSet;
-
 import github.anandb.netbeans.pattern.TitleSanitizePattern;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.Logger;
@@ -27,6 +22,7 @@ import github.anandb.netbeans.support.XmlUtils;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 import github.anandb.netbeans.ui.rendering.CssTemplates;
+import github.anandb.netbeans.ui.rendering.HtmlContentPreparer;
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleToolPane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -40,18 +36,7 @@ public final class HtmlConversationExporter {
 
     private static final Logger LOG = Logger.from(HtmlConversationExporter.class);
 
-    // ---- Flexmark markdown renderer (same setup as HtmlContentPreparer) ----
-
-    private static final Parser FLEXMARK_PARSER;
-    private static final HtmlRenderer FLEXMARK_RENDERER;
-
-    static {
-        MutableDataSet options = new MutableDataSet();
-        options.set(HtmlRenderer.SOFT_BREAK, "\n");
-        options.set(Parser.EXTENSIONS, List.of(TablesExtension.create()));
-        FLEXMARK_PARSER = Parser.builder(options).build();
-        FLEXMARK_RENDERER = HtmlRenderer.builder(options).build();
-    }
+    // Markdown rendering delegates to HtmlContentPreparer (same flexmark setup).
 
     private HtmlConversationExporter() {}
 
@@ -205,9 +190,7 @@ public final class HtmlConversationExporter {
 
         for (Component c : messagesContainer.getComponents()) {
             if (c instanceof MessageBubble bubble) {
-                List<CollapsibleToolPane.ToolSegment> segments =
-                        (List<CollapsibleToolPane.ToolSegment>)
-                                bubble.getClientProperty("nb-complete.segments");
+                List<CollapsibleToolPane.ToolSegment> segments = ConversationExporter.segmentsOf(bubble);
                 if (segments != null && !segments.isEmpty()) {
                     setup.body().append(buildActivityHtml(segments, setup.theme()));
                     continue;
@@ -402,7 +385,7 @@ public final class HtmlConversationExporter {
 
     private static String renderMarkdown(String markdown) {
         if (isBlank(markdown)) return "";
-        return FLEXMARK_RENDERER.render(FLEXMARK_PARSER.parse(markdown));
+        return HtmlContentPreparer.htmlFor(markdown);
     }
 
     /** Minimal post-processing: double-space suppression and table wrapping. */

@@ -109,41 +109,49 @@ public class ScrollController implements KeyEventDispatcher {
         }
     }
 
+    /** True for Page Up/Down and Ctrl+Home/End presses — the keys that scroll the thread. */
+    public static boolean isPageNavigationKey(KeyEvent e) {
+        if (e.getID() != KeyEvent.KEY_PRESSED) {
+            return false;
+        }
+        int keyCode = e.getKeyCode();
+        return keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN
+                || ((e.getModifiersEx() & KeyEvent.CTRL_DOWN_MASK) != 0
+                    && (keyCode == KeyEvent.VK_HOME || keyCode == KeyEvent.VK_END));
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getID() == KeyEvent.KEY_PRESSED) {
-            int keyCode = e.getKeyCode();
-            if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN
-                    || ((e.getModifiersEx() & KeyEvent.CTRL_DOWN_MASK) != 0
-                        && (keyCode == KeyEvent.VK_HOME || keyCode == KeyEvent.VK_END))) {
-                // External components (e.g. slash command autocomplete popup) can
-                // request that Page Up/Down be left for their own navigation.
-                if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN) {
-                    if (scrollBlocker != null && scrollBlocker.getAsBoolean()) {
+        if (!isPageNavigationKey(e)) {
+            return false;
+        }
+        int keyCode = e.getKeyCode();
+        // External components (e.g. slash command autocomplete popup) can
+        // request that Page Up/Down be left for their own navigation.
+        if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN) {
+            if (scrollBlocker != null && scrollBlocker.getAsBoolean()) {
+                return false;
+            }
+        }
+        Component src = e.getComponent();
+        if (src != null && SwingUtilities.isDescendingFrom(src, parentComponent)) {
+            if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN) {
+                Component c = src;
+                while (c != null) {
+                    if (c instanceof JComboBox) {
                         return false;
                     }
-                }
-                Component src = e.getComponent();
-                if (src != null && SwingUtilities.isDescendingFrom(src, parentComponent)) {
-                    if (keyCode == KeyEvent.VK_PAGE_UP || keyCode == KeyEvent.VK_PAGE_DOWN) {
-                        Component c = src;
-                        while (c != null) {
-                            if (c instanceof JComboBox) {
-                                return false;
-                            }
-                            c = c.getParent();
-                        }
-                    }
-                    switch (keyCode) {
-                        case KeyEvent.VK_PAGE_UP -> scrollByBlock(true);
-                        case KeyEvent.VK_PAGE_DOWN -> scrollByBlock(false);
-                        case KeyEvent.VK_HOME -> scrollToTop();
-                        case KeyEvent.VK_END -> scrollToBottom(true);
-                        default -> {}
-                    }
-                    return true;
+                    c = c.getParent();
                 }
             }
+            switch (keyCode) {
+                case KeyEvent.VK_PAGE_UP -> scrollByBlock(true);
+                case KeyEvent.VK_PAGE_DOWN -> scrollByBlock(false);
+                case KeyEvent.VK_HOME -> scrollToTop();
+                case KeyEvent.VK_END -> scrollToBottom(true);
+                default -> {}
+            }
+            return true;
         }
         return false;
     }

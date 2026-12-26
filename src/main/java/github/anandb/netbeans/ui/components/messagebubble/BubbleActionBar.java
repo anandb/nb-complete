@@ -165,14 +165,7 @@ class BubbleActionBar {
             applyPinAccent(true);
         }
 
-        copyBtn = UIUtils.createToolbarButton("copy.svg", ACTION_ICON_SIZE,
-                UIUtils.msg("HINT_CopyAssistantMessage"),
-                e -> copyMessageToClipboard());
-        copyBtn.setBorder(BorderFactory.createEmptyBorder());
-        UIUtils.flattenButton(copyBtn);
-        copyBtn.setOpaque(false);
-        copyBtn.setForeground(theme.foreground());
-        this.copyBtnIcon = copyBtn.getIcon();
+        initCopyButton(theme);
 
         saveBtn = createSaveButton(theme);
 
@@ -186,27 +179,11 @@ class BubbleActionBar {
         actionsOverlay.add(pinBtn);
         actionsOverlay.setVisible(false);
         this.actionsPlaceholder = actionsOverlay;
-        GridBagConstraints ogbc = new GridBagConstraints();
-        ogbc.gridx = 0;
-        ogbc.gridy = 0;
-        ogbc.weightx = 0;
-        ogbc.weighty = 0;
-        ogbc.anchor = GridBagConstraints.SOUTHEAST;
-        ogbc.insets = new Insets(0, 0, OVERLAY_BOTTOM_INSET, OVERLAY_RIGHT_INSET);
-        owner.add(actionsOverlay, ogbc, 0);
-
-        installHoverListeners();
+        installOverlay(actionsOverlay);
     }
 
     private void setupCopyOnlyButton(ColorTheme theme) {
-        copyBtn = UIUtils.createToolbarButton("copy.svg", ACTION_ICON_SIZE,
-                UIUtils.msg("HINT_CopyAssistantMessage"),
-                e -> copyMessageToClipboard());
-        copyBtn.setBorder(BorderFactory.createEmptyBorder());
-        UIUtils.flattenButton(copyBtn);
-        copyBtn.setOpaque(false);
-        copyBtn.setForeground(theme.foreground());
-        this.copyBtnIcon = copyBtn.getIcon();
+        initCopyButton(theme);
 
         saveBtn = createSaveButton(theme);
 
@@ -216,6 +193,23 @@ class BubbleActionBar {
         copyOverlay.add(copyBtn);
         copyOverlay.setVisible(false);
         this.actionsPlaceholder = copyOverlay;
+        installOverlay(copyOverlay);
+    }
+
+    /** Creates the shared copy button and captures its icon for state refreshes. */
+    private void initCopyButton(ColorTheme theme) {
+        copyBtn = UIUtils.createToolbarButton("copy.svg", ACTION_ICON_SIZE,
+                UIUtils.msg("HINT_CopyAssistantMessage"),
+                e -> copyMessageToClipboard());
+        copyBtn.setBorder(BorderFactory.createEmptyBorder());
+        UIUtils.flattenButton(copyBtn);
+        copyBtn.setOpaque(false);
+        copyBtn.setForeground(theme.foreground());
+        this.copyBtnIcon = copyBtn.getIcon();
+    }
+
+    /** Adds the overlay at the bubble cell's start (above content) and installs hover listeners. */
+    private void installOverlay(JPanel overlay) {
         GridBagConstraints ogbc = new GridBagConstraints();
         ogbc.gridx = 0;
         ogbc.gridy = 0;
@@ -223,7 +217,7 @@ class BubbleActionBar {
         ogbc.weighty = 0;
         ogbc.anchor = GridBagConstraints.SOUTHEAST;
         ogbc.insets = new Insets(0, 0, OVERLAY_BOTTOM_INSET, OVERLAY_RIGHT_INSET);
-        owner.add(copyOverlay, ogbc, 0);
+        owner.add(overlay, ogbc, 0);
 
         installHoverListeners();
     }

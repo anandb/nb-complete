@@ -208,13 +208,7 @@ public class AutocompleteManager {
             return;
         }
 
-        int start = caret - 1;
-        while (start >= 0 && !Character.isWhitespace(text.charAt(start))) {
-            if (text.charAt(start) == '/' || text.charAt(start) == '@') {
-                break;
-            }
-            start--;
-        }
+        int start = triggerStart(text, caret);
 
         if (start < 0 || (text.charAt(start) != '/' && text.charAt(start) != '@')) {
             autocompletePopup.setVisible(false);
@@ -278,18 +272,24 @@ public class AutocompleteManager {
         inputArea.requestFocusInWindow();
     }
 
+    /** Index of the {@code /} or {@code @} starting the word at {@code caret}, or -1 when there is none. */
+    private static int triggerStart(String text, int caret) {
+        int start = caret - 1;
+        while (start >= 0 && !Character.isWhitespace(text.charAt(start))) {
+            if (text.charAt(start) == '/' || text.charAt(start) == '@') {
+                break;
+            }
+            start--;
+        }
+        return start;
+    }
+
     public void selectCommand() {
         SessionUpdate.AvailableCommand selected = commandList.getSelectedValue();
         if (selected != null) {
             String text = inputArea.getText();
             int caret = inputArea.getCaretPosition();
-            int start = caret - 1;
-            while (start >= 0 && !Character.isWhitespace(text.charAt(start))) {
-                if (text.charAt(start) == '/' || text.charAt(start) == '@') {
-                    break;
-                }
-                start--;
-            }
+            int start = triggerStart(text, caret);
 
             if (start >= 0) {
                 String before = text.substring(0, start);

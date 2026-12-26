@@ -42,16 +42,13 @@ final class FindTypeToolProvider {
 
     private static final Logger LOG = Logger.from(FindTypeToolProvider.class);
 
-    private static final int DEFAULT_LIMIT = 50;
-    private static final int MAX_LIMIT = 200;
-
     public void registerTools(McpTools mcpTools) {
         Json schema = ToolSchema.object()
                 .str("query", "Type name. camel (default) matches camel-case initials: NPE finds NullPointerException")
                 .str("kind", "camel (default), prefix, exact (whole simple name) or regexp (case-insensitive)")
                 .str("scope", "all (default: sources plus dependencies), project, or dependencies (JDK and libraries)")
                 .str("projectPath", "Absolute root of one open project to search; defaults to all open projects")
-                .integer("limit", "Maximum matches returned (1-200)", DEFAULT_LIMIT)
+                .integer("limit", "Maximum matches returned (1-200)", TypeSearchSupport.DEFAULT_LIMIT)
                 .require("query")
                 .build();
 
@@ -87,22 +84,18 @@ final class FindTypeToolProvider {
         if (scopes == null) {
             return ToolResults.error("scope must be one of: all, project, dependencies");
         }
-        int limit = clampLimit(args.limit());
+        int limit = TypeSearchSupport.clampLimit(args.limit());
 
         ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
         if (projectQuery == null) {
             return ToolResults.unavailable("ProjectQuery");
         }
-        Project[] projects = projectQuery.getAllOpenProjects();
-        if (projects == null || projects.length == 0) {
-            return ToolResults.error("No project is open");
+        TypeSearchSupport.ProjectResolution resolved =
+                TypeSearchSupport.resolveOpenProjects(projectQuery, args.projectPath(), "No project is open");
+        if (resolved.error() != null) {
+            return resolved.error();
         }
-        if (!isBlank(args.projectPath())) {
-            projects = ProjectPathGuard.restrictToOpenProject(projects, args.projectPath());
-            if (projects == null) {
-                return ToolResults.error("Not an open project: " + args.projectPath());
-            }
-        }
+        Project[] projects = resolved.projects();
 
         Map<String, Map<String, Object>> matches = new TreeMap<>();
         for (Project project : projects) {
@@ -116,15 +109,7 @@ final class FindTypeToolProvider {
         if (truncated) {
             list = list.subList(0, limit);
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("status", "ok");
-        result.put("query", query);
-        result.put("count", list.size());
-        result.put("matches", list);
-        if (truncated) {
-            result.put("truncated", true);
-        }
-        return result;
+        return TypeSearchSupport.envelope(query, list, null, truncated);
     }
 
     /**
@@ -201,13 +186,6 @@ final class FindTypeToolProvider {
             case "dependencies" -> EnumSet.of(ClassIndex.SearchScope.DEPENDENCIES);
             default -> null;
         };
-    }
-
-    private static int clampLimit(Integer value) {
-        if (value == null) {
-            return DEFAULT_LIMIT;
-        }
-        return Math.max(1, Math.min(MAX_LIMIT, value));
     }
 
     private static String findSourcePath(ClassPath sourcePath, String fqn) {

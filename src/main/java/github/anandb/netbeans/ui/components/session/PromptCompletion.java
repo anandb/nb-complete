@@ -18,10 +18,8 @@ import github.anandb.netbeans.contract.UsageStatsStore;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
-import github.anandb.netbeans.model.UsageRecords.Attribution;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PromptUsageRows;
-import github.anandb.netbeans.support.UsageTurnDedup;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -332,18 +330,8 @@ final class PromptCompletion {
         // Grok reports the turn usage in the result _meta; the same turn also arrives
         // in an _x.ai/session_notification frame, so dedupe on the turn id.
         String turnId = meta != null ? meta.path("promptId").asText("") : "";
-        if (!UsageTurnDedup.firstCapture(sessionId, turnId)) {
-            return;
-        }
         UsageStatsStore store = PlatformBridge.serviceSafe(UsageStatsStore.class);
-        if (store == null) {
-            return;
-        }
         SessionQuery sessions = PlatformBridge.serviceSafe(SessionQuery.class);
-        Attribution attribution = new Attribution(sessionId,
-                sessions != null ? sessions.getHarnessId() : null,
-                sessions != null ? sessions.getSessionModelId(sessionId) : null,
-                sessions != null ? sessions.getSessionDirectory(sessionId) : null);
-        store.recordPromptUsage(PromptUsageRows.from(attribution, usage));
+        PromptUsageRows.recordFirst(store, sessions, sessionId, usage, turnId);
     }
 }

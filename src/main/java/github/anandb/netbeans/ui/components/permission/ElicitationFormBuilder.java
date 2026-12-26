@@ -272,6 +272,26 @@ final class ElicitationFormBuilder {
                 listener.run();
             }
         }
+
+        /** Document listener firing {@link #fireChange()} on every edit. */
+        final DocumentListener changeListener() {
+            return new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent event) {
+                    fireChange();
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent event) {
+                    fireChange();
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent event) {
+                    fireChange();
+                }
+            };
+        }
     }
 
     private final class StringField extends Field {
@@ -309,22 +329,7 @@ final class ElicitationFormBuilder {
                 input = textField;
                 component = textField;
             }
-            input.getDocument().addDocumentListener(new DocumentListener() {
-                @Override
-                public void insertUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-
-                @Override
-                public void removeUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-
-                @Override
-                public void changedUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-            });
+            input.getDocument().addDocumentListener(changeListener());
         }
 
         @Override
@@ -506,22 +511,7 @@ final class ElicitationFormBuilder {
             input = new JTextField(initial, 12);
             input.setMaximumSize(new Dimension(Integer.MAX_VALUE,
                     input.getPreferredSize().height));
-            input.getDocument().addDocumentListener(new DocumentListener() {
-                @Override
-                public void insertUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-
-                @Override
-                public void removeUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-
-                @Override
-                public void changedUpdate(DocumentEvent event) {
-                    fireChange();
-                }
-            });
+            input.getDocument().addDocumentListener(changeListener());
         }
 
         @Override

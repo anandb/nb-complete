@@ -3,31 +3,27 @@ package github.anandb.netbeans.ui.components.editor;
 import java.awt.event.ActionEvent;
 import java.util.Arrays;
 import java.util.Comparator;
+import javax.swing.JMenuItem;
 import javax.swing.text.BadLocationException;
-import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 import org.netbeans.api.editor.EditorRegistry;
-
-import org.openide.util.actions.Presenter;
-import javax.swing.JMenuItem;
-import javax.swing.AbstractAction;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.common.UIUtils;
 
-public abstract class BaseSortLinesAction extends AbstractAction implements Presenter.Popup {
+public abstract class BaseSortLinesAction extends BaseEditorTextAction {
 
     protected abstract Comparator<String> getComparator();
 
     protected abstract String getDisplayName();
 
     @Override
-    public JMenuItem getPopupPresenter() {
-        if (!PluginSettings.isSortLinesEnabled()) {
-            JMenuItem item = new JMenuItem();
-            item.setVisible(false);
-            return item;
-        }
+    protected boolean isActionEnabled() {
+        return PluginSettings.isSortLinesEnabled();
+    }
+
+    @Override
+    protected JMenuItem createMenuItem() {
         return UIUtils.createMenuItemWithText(getDisplayName(), this);
     }
 
@@ -39,24 +35,12 @@ public abstract class BaseSortLinesAction extends AbstractAction implements Pres
             return;
         }
 
-        Document doc = editor.getDocument();
-        String selection = editor.getSelectedText();
-        int start;
-        int end;
-        if (selection == null || selection.isEmpty()) {
-            start = 0;
-            end = doc.getLength();
-            try {
-                selection = doc.getText(start, end);
-            } catch (BadLocationException ex) {
-                return;
-            }
-        } else {
-            start = editor.getSelectionStart();
-            end = editor.getSelectionEnd();
+        Selection selection = selectedTextOrDocument(editor);
+        if (selection == null) {
+            return;
         }
 
-        String[] lines = selection.split("\n", -1);
+        String[] lines = selection.text().split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
             lines[i] = lines[i].stripLeading();
         }
@@ -71,8 +55,7 @@ public abstract class BaseSortLinesAction extends AbstractAction implements Pres
         String sorted = String.join("\n", lines);
 
         try {
-            doc.remove(start, end - start);
-            doc.insertString(start, sorted, null);
+            replaceSelection(editor, selection, sorted);
         } catch (BadLocationException ex) {
             // not expected
         }

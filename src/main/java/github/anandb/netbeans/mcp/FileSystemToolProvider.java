@@ -306,6 +306,19 @@ public class FileSystemToolProvider {
                 });
     }
 
+    /** Blank-path plus write-guard check shared by the write tools; null when the path may be written. */
+    private Map<String, Object> guardWritablePath(String filePath) {
+        if (isBlank(filePath)) {
+            return ToolResults.required("filePath");
+        }
+        return validateWritePath(filePath);
+    }
+
+    /** Writes lines back joined with {@code \n}. */
+    private void writeJoinedLines(File file, List<String> lines) throws IOException {
+        Files.writeString(file.toPath(), String.join("\n", lines), StandardCharsets.UTF_8);
+    }
+
     /**
      * Validates the file path and reads all lines. Returns {@code null} when
      * {@code filePath} is blank; throws an {@link IOException} when the file
@@ -338,10 +351,7 @@ public class FileSystemToolProvider {
                 new ToolExecutor<ReplaceLinesInput, Map<String, Object>>(ReplaceLinesInput.class) {
                     @Override
                     public Map<String, Object> execute(ReplaceLinesInput args) throws Exception {
-                        if (isBlank(args.filePath())) {
-                            return ToolResults.required("filePath");
-                        }
-                        Map<String, Object> pathGuard = validateWritePath(args.filePath());
+                        Map<String, Object> pathGuard = guardWritablePath(args.filePath());
                         if (pathGuard != null) {
                             return pathGuard;
                         }
@@ -357,7 +367,7 @@ public class FileSystemToolProvider {
                         for (int i = replacementLines.length - 1; i >= 0; i--) {
                             lines.add(start - 1, replacementLines[i]);
                         }
-                        Files.writeString(file.toPath(), String.join("\n", lines), StandardCharsets.UTF_8);
+                        writeJoinedLines(file, lines);
                         return Map.of("status", "ok", "linesReplaced", end - start + 1);
                     }
                 });
@@ -378,10 +388,7 @@ public class FileSystemToolProvider {
                 new ToolExecutor<InsertInFileInput, Map<String, Object>>(InsertInFileInput.class) {
                     @Override
                     public Map<String, Object> execute(InsertInFileInput args) throws Exception {
-                        if (isBlank(args.filePath())) {
-                            return ToolResults.required("filePath");
-                        }
-                        Map<String, Object> pathGuard = validateWritePath(args.filePath());
+                        Map<String, Object> pathGuard = guardWritablePath(args.filePath());
                         if (pathGuard != null) {
                             return pathGuard;
                         }
@@ -392,7 +399,7 @@ public class FileSystemToolProvider {
                         for (int i = 0; i < insertionLines.length; i++) {
                             lines.add(line - 1 + i, insertionLines[i]);
                         }
-                        Files.writeString(file.toPath(), String.join("\n", lines), StandardCharsets.UTF_8);
+                        writeJoinedLines(file, lines);
                         return Map.of("status", "ok", "linesInserted", insertionLines.length);
                     }
                 });
@@ -414,10 +421,7 @@ public class FileSystemToolProvider {
                 new ToolExecutor<DeleteLinesInput, Map<String, Object>>(DeleteLinesInput.class) {
                     @Override
                     public Map<String, Object> execute(DeleteLinesInput args) throws Exception {
-                        if (isBlank(args.filePath())) {
-                            return ToolResults.required("filePath");
-                        }
-                        Map<String, Object> pathGuard = validateWritePath(args.filePath());
+                        Map<String, Object> pathGuard = guardWritablePath(args.filePath());
                         if (pathGuard != null) {
                             return pathGuard;
                         }

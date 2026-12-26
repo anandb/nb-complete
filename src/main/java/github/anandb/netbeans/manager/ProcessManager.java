@@ -543,27 +543,25 @@ public class ProcessManager implements ProcessControl {
     @Override
     public CompletableFuture<JsonNode> steerSession(String sessionId, String text,
                                                     List<Map<String, Object>> additionalBlocks) {
-        AcpProtocolClient client = rpcClient.get();
-        if (client == null) {
-            return CompletableFuture.failedFuture(new RuntimeException(operationalError()));
-        }
-        int idleTimeoutSec = PluginSettings.getSessionIdleTimeout();
-        return client.sendRequest(SteeringRequest.METHOD,
-                SteeringRequest.params(sessionId, text, additionalBlocks),
-                idleTimeoutSec, TimeUnit.SECONDS);
+        return sendSteerRequest(SteeringRequest.METHOD,
+                SteeringRequest.params(sessionId, text, additionalBlocks));
     }
 
     @Override
     public CompletableFuture<JsonNode> interjectMessage(String sessionId, String text,
                                                         List<Map<String, Object>> additionalBlocks) {
+        return sendSteerRequest(InterjectRequest.METHOD,
+                InterjectRequest.params(sessionId, text, additionalBlocks));
+    }
+
+    /** Sends one steer-extension request, failing fast when no client is connected. */
+    private CompletableFuture<JsonNode> sendSteerRequest(String method, Map<String, Object> params) {
         AcpProtocolClient client = rpcClient.get();
         if (client == null) {
             return CompletableFuture.failedFuture(new RuntimeException(operationalError()));
         }
         int idleTimeoutSec = PluginSettings.getSessionIdleTimeout();
-        return client.sendRequest(InterjectRequest.METHOD,
-                InterjectRequest.params(sessionId, text, additionalBlocks),
-                idleTimeoutSec, TimeUnit.SECONDS);
+        return client.sendRequest(method, params, idleTimeoutSec, TimeUnit.SECONDS);
     }
 
     @Override

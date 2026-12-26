@@ -46,25 +46,27 @@ public final class ToolThoughtCombiner {
      * belong to a previous turn and must not be included.
      * Used as a fast-path early exit before the full combine scan.
      */
+    /**
+     * A bubble that ends a turn segment: user/assistant bubbles, an already-combined
+     * bubble, and a compaction entry (tool activity on its far side belongs to a
+     * different segment of the conversation).
+     */
+    private static boolean isTurnBoundary(MessageBubble mb) {
+        String role = mb.getRole();
+        return "user".equals(role) || "assistant".equals(role)
+                || Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))
+                || isCompactionBubble(mb);
+    }
+
     private static boolean hasPendingIndividualToolThought(JPanel messagesContainer) {
         Component[] comps = messagesContainer.getComponents();
         for (int i = comps.length - 1; i >= 0; i--) {
             Component c = comps[i];
             if (c instanceof MessageBubble mb) {
+                if (isTurnBoundary(mb)) {
+                    return false;
+                }
                 String role = mb.getRole();
-                // User/assistant bubbles act as turn separators — stop here
-                if ("user".equals(role) || "assistant".equals(role)) {
-                    return false;
-                }
-                // Already-combined bubble also acts as a boundary
-                if (Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))) {
-                    return false;
-                }
-                // A compaction entry is a turn event marker: tool activity on its far side
-                // belongs to a different segment of the conversation.
-                if (isCompactionBubble(mb)) {
-                    return false;
-                }
                 if ("tool".equals(role) || "thought".equals(role)) {
                     return true;
                 }
@@ -111,14 +113,9 @@ public final class ToolThoughtCombiner {
         int scanStart = 0;
         for (int i = comps.length - 1; i >= 0; i--) {
             Component c = comps[i];
-            if (c instanceof MessageBubble mb) {
-                String role = mb.getRole();
-                if ("user".equals(role) || "assistant".equals(role)
-                        || Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))
-                        || isCompactionBubble(mb)) {
-                    scanStart = i + 1;
-                    break;
-                }
+            if (c instanceof MessageBubble mb && isTurnBoundary(mb)) {
+                scanStart = i + 1;
+                break;
             }
         }
 

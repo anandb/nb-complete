@@ -3,9 +3,7 @@ package github.anandb.netbeans.manager;
 import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.contract.SessionQuery;
 import github.anandb.netbeans.contract.UsageStatsStore;
-import github.anandb.netbeans.model.UsageRecords.Attribution;
 import github.anandb.netbeans.support.PromptUsageRows;
-import github.anandb.netbeans.support.UsageTurnDedup;
 import org.openide.util.Lookup;
 
 /**
@@ -42,21 +40,8 @@ final class GrokUsageCapture {
 
     /** Records one per-turn usage object, deduped by (session, turn). Absent usage writes nothing. */
     static void capture(String sessionId, JsonNode usage, String turnId) {
-        if (usage == null || !usage.isObject() || sessionId == null || sessionId.isBlank()) {
-            return;
-        }
-        if (!UsageTurnDedup.firstCapture(sessionId, turnId)) {
-            return;
-        }
         UsageStatsStore store = Lookup.getDefault().lookup(UsageStatsStore.class);
-        if (store == null) {
-            return;
-        }
         SessionQuery sessions = Lookup.getDefault().lookup(SessionQuery.class);
-        Attribution attribution = new Attribution(sessionId,
-                sessions != null ? sessions.getHarnessId() : null,
-                sessions != null ? sessions.getSessionModelId(sessionId) : null,
-                sessions != null ? sessions.getSessionDirectory(sessionId) : null);
-        store.recordPromptUsage(PromptUsageRows.from(attribution, usage));
+        PromptUsageRows.recordFirst(store, sessions, sessionId, usage, turnId);
     }
 }

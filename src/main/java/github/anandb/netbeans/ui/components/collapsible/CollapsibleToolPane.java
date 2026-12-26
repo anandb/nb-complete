@@ -50,8 +50,8 @@ public class CollapsibleToolPane extends BaseCollapsiblePane {
     }
 
     @Override
-    protected Color getHeaderForeground(ColorTheme theme) {
-        return expanded ? theme.foreground() : theme.secondary2();
+    protected Color collapsedHeaderForeground(ColorTheme theme) {
+        return theme.secondary2();
     }
 
     @Override

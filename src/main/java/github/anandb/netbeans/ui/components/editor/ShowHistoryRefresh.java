@@ -195,18 +195,7 @@ public class ShowHistoryRefresh implements Runnable, PropertyChangeListener {
     }
 
     static <T extends Component> T findChild(Container root, Class<T> type) {
-        for (Component child : root.getComponents()) {
-            if (type.isInstance(child)) {
-                return type.cast(child);
-            }
-            if (child instanceof Container) {
-                T found = findChild((Container) child, type);
-                if (found != null) {
-                    return found;
-                }
-            }
-        }
-        return null;
+        return UIUtils.findChild(root, type);
     }
 
     private static boolean componentIs(Component c, Set<String> classNames) {

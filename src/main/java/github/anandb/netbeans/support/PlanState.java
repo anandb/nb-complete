@@ -3,6 +3,7 @@ package github.anandb.netbeans.support;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 
@@ -175,23 +176,21 @@ public record PlanState(String key, boolean markdown, boolean cancelled, List<Pl
 
     /** Key of the newest in-progress plan other than {@code excludeKey}, or null. */
     public static String latestInProgressKey(Map<String, PlanState> plans, String excludeKey) {
-        PlanState best = null;
-        String bestKey = null;
-        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
-            if (entry.getKey().equals(excludeKey)) {
-                continue;
-            }
-            PlanState state = entry.getValue();
-            if (state.isInProgress() && (best == null || state.order() > best.order())) {
-                best = state;
-                bestKey = entry.getKey();
-            }
-        }
-        return bestKey;
+        return latestKey(plans, excludeKey, PlanState::isInProgress);
     }
 
     /** Key of the newest non-cancelled plan other than {@code excludeKey}, or null. */
     public static String latestNonCancelledKey(Map<String, PlanState> plans, String excludeKey) {
+        return latestKey(plans, excludeKey, state -> !state.isCancelled());
+    }
+
+    private static String latestPlanKey(Map<String, PlanState> plans, String excludeKey) {
+        return latestKey(plans, excludeKey, state -> true);
+    }
+
+    /** Key of the newest plan matching {@code matches} other than {@code excludeKey}, or null. */
+    private static String latestKey(Map<String, PlanState> plans, String excludeKey,
+                                    Predicate<PlanState> matches) {
         PlanState best = null;
         String bestKey = null;
         for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
@@ -199,28 +198,12 @@ public record PlanState(String key, boolean markdown, boolean cancelled, List<Pl
                 continue;
             }
             PlanState state = entry.getValue();
-            if (!state.isCancelled() && (best == null || state.order() > best.order())) {
+            if (matches.test(state) && (best == null || state.order() > best.order())) {
                 best = state;
                 bestKey = entry.getKey();
             }
         }
         return bestKey;
-    }
-
-    private static String latestPlanKey(Map<String, PlanState> plans, String excludeKey) {
-        PlanState latest = null;
-        String latestKey = null;
-        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
-            if (entry.getKey().equals(excludeKey)) {
-                continue;
-            }
-            PlanState state = entry.getValue();
-            if (latest == null || state.order() > latest.order()) {
-                latest = state;
-                latestKey = entry.getKey();
-            }
-        }
-        return latestKey;
     }
 
     /**

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -116,14 +117,7 @@ final class SessionRpcClient {
      */
     static List<Map<String, Object>> filterMcpServersForV2(
             List<Map<String, Object>> servers, boolean httpSupported) {
-        if (servers == null || servers.isEmpty()) {
-            return List.of();
-        }
-        List<Map<String, Object>> accepted = new ArrayList<>(servers.size());
-        for (Map<String, Object> server : servers) {
-            if (server == null) {
-                continue;
-            }
+        return filterServers(servers, server -> {
             Map<String, Object> copy = new HashMap<>(server);
             Object type = copy.get("type");
             if (type == null || type.toString().isBlank()) {
@@ -131,28 +125,24 @@ final class SessionRpcClient {
                 copy.put("type", type);
             }
             if ("sse".equals(type)) {
-                continue;
+                return null;
             }
             if ("http".equals(type)) {
-                if (httpSupported) {
-                    accepted.add(copy);
-                }
-                continue;
+                return httpSupported ? copy : null;
             }
             if (!"stdio".equals(type)) {
-                continue;
+                return null;
             }
             Object command = copy.get("command");
             if (!(command instanceof String cmd) || cmd.isBlank()) {
-                continue;
+                return null;
             }
             if (!new java.io.File(cmd).isAbsolute()) {
                 LOG.warn("Dropping v2 stdio MCP server with relative command: {0}", cmd);
-                continue;
+                return null;
             }
-            accepted.add(copy);
-        }
-        return accepted;
+            return copy;
+        });
     }
 
     /**
@@ -161,6 +151,21 @@ final class SessionRpcClient {
      */
     static List<Map<String, Object>> filterMcpServersByTransport(
             List<Map<String, Object>> servers, boolean httpSupported, boolean sseSupported) {
+        return filterServers(servers, server -> {
+            Object type = server.get("type");
+            if ("http".equals(type) && !httpSupported) {
+                return null;
+            }
+            if ("sse".equals(type) && !sseSupported) {
+                return null;
+            }
+            return server;
+        });
+    }
+
+    /** Applies {@code transform} to each non-null entry, keeping the non-null results in order. */
+    private static List<Map<String, Object>> filterServers(List<Map<String, Object>> servers,
+            Function<Map<String, Object>, Map<String, Object>> transform) {
         if (servers == null || servers.isEmpty()) {
             return List.of();
         }
@@ -169,14 +174,10 @@ final class SessionRpcClient {
             if (server == null) {
                 continue;
             }
-            Object type = server.get("type");
-            if ("http".equals(type) && !httpSupported) {
-                continue;
+            Map<String, Object> kept = transform.apply(server);
+            if (kept != null) {
+                accepted.add(kept);
             }
-            if ("sse".equals(type) && !sseSupported) {
-                continue;
-            }
-            accepted.add(server);
         }
         return accepted;
     }

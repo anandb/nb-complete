@@ -372,22 +372,14 @@ public class ImagePasteTransferHandler extends TransferHandler {
                 for (File child : children) {
                     if (child != null && child.isFile() && !child.getName().startsWith(".")
                             && !child.isHidden() && !SecretPaths.isSecret(child.getPath())) {
-                        addUnique(child, seen, expanded);
+                        UIUtils.addUniqueFile(child, seen, expanded);
                     }
                 }
             } else if (candidate.isFile()) {
-                addUnique(candidate, seen, expanded);
+                UIUtils.addUniqueFile(candidate, seen, expanded);
             }
         }
         return expanded;
-    }
-
-    private static void addUnique(File file, Set<Path> seen, List<File> out) {
-        File normalized = FileUtil.normalizeFile(file);
-        Path key = normalized.toPath().toAbsolutePath().normalize();
-        if (seen.add(key)) {
-            out.add(normalized);
-        }
     }
 
     private static String currentSessionId() {

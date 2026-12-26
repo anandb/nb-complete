@@ -113,6 +113,15 @@ public class BubbleContentRenderer {
         composite = true;
     }
 
+    /** The first segment when it is a collapsible pane, else null. */
+    private BaseCollapsiblePane firstPane() {
+        if (segments.getComponentCount() == 0) {
+            return null;
+        }
+        Component first = segments.getComponent(0);
+        return first instanceof BaseCollapsiblePane pane ? pane : null;
+    }
+
     private void handleToolThoughtContent(ColorTheme theme, boolean expanded, String toolTitle) {
         // Composite bubbles own live panes; never touch the first pane here.
         if (composite) {
@@ -121,17 +130,17 @@ public class BubbleContentRenderer {
         String displayContent = text.toString();
         String title = toolTitle != null ? toolTitle
                 : UIUtils.msg("LBL_ExecutionStepsPlain");
+        BaseCollapsiblePane existing = firstPane();
+        if (existing != null) {
+            updatePaneContent(existing, title, displayContent, expanded);
+            // No explicit segments.revalidate() — JTextArea.append() inside
+            // appendContent() already invalidates the text area and all
+            // ancestors via BasicTextUI.update(). The natural invalidation
+            // chain is sufficient; the container layout pass (triggered by
+            // scrollToBottom or the next EDT dispatch) handles layout.
+            return;
+        }
         if (segments.getComponentCount() > 0) {
-            Component first = segments.getComponent(0);
-            if (first instanceof BaseCollapsiblePane pane) {
-                updatePaneContent(pane, title, displayContent, expanded);
-                // No explicit segments.revalidate() — JTextArea.append() inside
-                // appendContent() already invalidates the text area and all
-                // ancestors via BasicTextUI.update(). The natural invalidation
-                // chain is sufficient; the container layout pass (triggered by
-                // scrollToBottom or the next EDT dispatch) handles layout.
-                return;
-            }
             // Unexpected state: first component is not a collapsible pane.
             // Clear it before adding the correct pane.
             segments.removeAll();
@@ -167,8 +176,8 @@ public class BubbleContentRenderer {
         String displayContent = text.toString();
         String title = toolTitle != null ? toolTitle
                 : UIUtils.msg("LBL_ExecutionStepsPlain");
-        if (segments.getComponentCount() > 0
-                && segments.getComponent(0) instanceof BaseCollapsiblePane pane) {
+        BaseCollapsiblePane pane = firstPane();
+        if (pane != null) {
             pane.setTitle(title);
             pane.setContent(displayContent);
             streamer.setLastDisplayedLength(displayContent.length());

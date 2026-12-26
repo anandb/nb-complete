@@ -136,13 +136,7 @@ public class AttachmentManager {
     private static Map<String, Object> toContentBlock(AttachedFile af, boolean embeddedContextSupported,
             boolean imageSupported, boolean audioSupported) {
         if (af.reference()) {
-            Map<String, Object> block = new HashMap<>();
-            block.put("type", "resource_link");
-            block.put("uri", af.uri());
-            block.put("name", af.filename());
-            block.put("mimeType", af.mimeType());
-            block.put("size", af.size());
-            return block;
+            return resourceLinkBlock(af);
         }
 
         if (af.isImage() && imageSupported) {
@@ -194,6 +188,11 @@ public class AttachmentManager {
             return block;
         }
 
+        return resourceLinkBlock(af);
+    }
+
+    /** The {@code resource_link} block for a referenced or bare attachment. */
+    private static Map<String, Object> resourceLinkBlock(AttachedFile af) {
         Map<String, Object> block = new HashMap<>();
         block.put("type", "resource_link");
         block.put("uri", af.uri());

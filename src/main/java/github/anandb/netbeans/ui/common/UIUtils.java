@@ -5,6 +5,7 @@ import static org.openide.util.NbBundle.getMessage;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
@@ -32,6 +33,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -69,6 +71,7 @@ import github.anandb.netbeans.support.SystemLauncher;
 import github.anandb.netbeans.support.XmlUtils;
 import github.anandb.netbeans.ui.UIBundle;
 
+import org.openide.filesystems.FileUtil;
 import org.openide.util.ImageUtilities;
 import org.openide.util.RequestProcessor;
 import github.anandb.netbeans.ui.rendering.RaisedIcon;
@@ -286,7 +289,12 @@ public class UIUtils {
                 return tooltipAboveButton(event, this);
             }
         };
-        Icon icon = ThemeManager.getIcon(iconName, iconSize);
+        styleIconButton(btn, ThemeManager.getIcon(iconName, iconSize), toolTip, l);
+        return btn;
+    }
+
+    /** Shared icon/tooltip/disabled-icon styling for toolbar buttons. */
+    private static void styleIconButton(AbstractButton btn, Icon icon, String toolTip, ActionListener l) {
         btn.setIcon(icon);
         if (icon != null) {
             btn.setDisabledIcon(ImageUtilities.createDisabledIcon(icon));
@@ -296,7 +304,6 @@ public class UIUtils {
         if (l != null) {
             btn.addActionListener(l);
         }
-        return btn;
     }
 
     /**
@@ -348,21 +355,16 @@ public class UIUtils {
 
     public static AttentionButton createAttentionToolbarButton(String iconName, int iconSize, String toolTip, ActionListener l) {
         AttentionButton btn = new AttentionButton();
-        Icon icon = ThemeManager.getIcon(iconName, iconSize);
-        btn.setIcon(icon);
-        if (icon != null) {
-            btn.setDisabledIcon(ImageUtilities.createDisabledIcon(icon));
-        }
-        setToolTip(btn, toolTip);
-        styleToolbarButton(btn);
-        if (l != null) {
-            btn.addActionListener(l);
-        }
+        styleIconButton(btn, ThemeManager.getIcon(iconName, iconSize), toolTip, l);
         return btn;
     }
 
     public static JButton createTextButton(String text, ActionListener l) {
-        JButton btn = new JButton(text);
+        return styleTextButton(new JButton(text), text, l);
+    }
+
+    /** Shared sizing/focus/accessible-name styling for text buttons. */
+    private static JButton styleTextButton(JButton btn, String text, ActionListener l) {
         btn.setFocusPainted(false);
         btn.setMargin(new Insets(2, 12, 2, 12));
         btn.setPreferredSize(new Dimension(80, 32));
@@ -393,14 +395,7 @@ public class UIUtils {
                 return new Point(ins.left, -tip.getPreferredSize().height - 4);
             }
         };
-        btn.setFocusPainted(false);
-        btn.setMargin(new Insets(2, 12, 2, 12));
-        btn.setPreferredSize(new Dimension(80, 32));
-        setAccessibleName(btn, text);
-        if (l != null) {
-            btn.addActionListener(l);
-        }
-        return btn;
+        return styleTextButton(btn, text, l);
     }
 
     public static void styleToolbarButton(AbstractButton btn) {
@@ -663,12 +658,71 @@ public class UIUtils {
         }
     }
 
+    /** First descendant of {@code root} (depth-first) assignable to {@code type}, or null. */
+    public static <T extends Component> T findChild(Container root, Class<T> type) {
+        for (Component child : root.getComponents()) {
+            if (type.isInstance(child)) {
+                return type.cast(child);
+            }
+            if (child instanceof Container container) {
+                T found = findChild(container, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
     /** Paints through an antialiased, disposable copy of {@code g}. */
     public static void paintAntialiased(Graphics g, Consumer<Graphics2D> body) {
         paintWith(g, g2 -> {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             body.accept(g2);
         });
+    }
+
+    /** Adds {@code file} (normalized) to {@code out} unless its absolute path was already seen. */
+    public static void addUniqueFile(File file, Set<Path> seen, List<File> out) {
+        File normalized = FileUtil.normalizeFile(file);
+        Path key = normalized.toPath().toAbsolutePath().normalize();
+        if (seen.add(key)) {
+            out.add(normalized);
+        }
+    }
+
+    /** Paints inside a square icon box at {@code paintIcon} call time. */
+    public interface IconPainter {
+        void paint(Graphics2D g2, int size);
+    }
+
+    /**
+     * A square icon painted antialiased in {@code color} (gray when null) at the
+     * origin, with pure stroke control so thin strokes stay crisp.
+     */
+    public static Icon paintedIcon(int size, Color color, IconPainter painter) {
+        Color ink = color != null ? color : Color.GRAY;
+        return new Icon() {
+            @Override
+            public int getIconWidth() {
+                return size;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return size;
+            }
+
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                paintAntialiased(g, g2 -> {
+                    g2.translate(x, y);
+                    g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                    g2.setColor(ink);
+                    painter.paint(g2, size);
+                });
+            }
+        };
     }
 
     public static JPanel createPanel(LayoutManager layout, boolean opaque, Color bg, Border border) {

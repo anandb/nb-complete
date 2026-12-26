@@ -508,6 +508,7 @@
                     <configuration>
                         <failOnViolation>false</failOnViolation>
                         <includeTests>false</includeTests>
+                        <minimumTokens>50</minimumTokens>
                         <printFailingErrors>true</printFailingErrors>
                         <rulesets>
                             <ruleset>scripts/pmd-ruleset.xml</ruleset>
