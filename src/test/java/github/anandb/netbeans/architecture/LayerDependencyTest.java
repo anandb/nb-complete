@@ -47,6 +47,9 @@ class LayerDependencyTest {
             "json -> ui", "json -> manager", "json -> mcp", "json -> db",
             "json -> contract", "json -> model", "json -> support",
             "json -> tasks", "json -> project", "json -> pattern", "json -> stereotype",
+            "pattern -> ui", "pattern -> manager", "pattern -> mcp", "pattern -> db",
+            "pattern -> contract", "pattern -> model", "pattern -> support",
+            "pattern -> json", "pattern -> tasks", "pattern -> project", "pattern -> stereotype",
             "db -> ui", "db -> manager", "db -> mcp",
             "tasks -> manager", "tasks -> mcp",
             "project -> ui", "project -> manager", "project -> mcp");
