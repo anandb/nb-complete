@@ -204,6 +204,28 @@ and render as notice bubbles.
   item: the replacement removes the object that was selected, which clears the
   combo selection, and the closed dropdown then renders blank or the old title.
 
+## Client-Provided System Prompt Transports
+
+Three handshake-advertised transports carry the constructed preamble as a system prompt; the
+plugin never guesses from the harness id (all are per-connection, reset on restart):
+
+| Transport | Advertisement | Request |
+|---|---|---|
+| Standard | `agentCapabilities.sessionCapabilities.systemPrompt` (v1) or `capabilities.session.systemPrompt` (v2) | `params.systemPrompt = {mode:"append", content:[{type:"text", text}]}` |
+| Antigravity vendor | `agentCapabilities._meta.antigravity.systemPrompt.append: true` | `params._meta.antigravity.systemPrompt.append = <text>` |
+| Bare meta (Pi, claude-agent-acp) | `result._meta.systemPrompt: {append?, replace?}` | `params._meta.systemPrompt = {append: <text>}` |
+
+- `_meta.systemPrompt` is the shape `@automatalabs/pi-acp` reads on `session/new`,
+  `session/load`, `session/resume` and `session/fork`: an object with `append` and/or `replace`
+  strings (a bare string means replace; unknown keys are rejected as `-32602
+  invalid_system_prompt`). Do not send the standard `systemPrompt` parameter to a bare-meta
+  agent — Pi reads only `_meta`, and `jetbrains-pi-acp` rejects the standard parameter.
+- Precedence when a build advertises several: standard, then Antigravity, then bare meta. The
+  legacy fallback (`supportsSystemPrompt()` true with no specific transport) keeps the standard
+  parameter.
+- Attachment happens only on non-read-only session setup, and `lastCreateAttachedSystemPrompt()`
+  is what tells `PreambleSender` to skip the prompt-turn preamble.
+
 ## Dirac ACP Quirks
 
 - `dirac --acp` advertises no MCP capability and its `newSession` ignores `mcpServers`, so the

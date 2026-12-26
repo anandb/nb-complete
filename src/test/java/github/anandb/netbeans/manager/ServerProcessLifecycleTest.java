@@ -246,6 +246,39 @@ class ServerProcessLifecycleTest {
     }
 
     @Test
+    void initializeResponseCapturesPiBareMetaSystemPrompt() {
+        // @automatalabs/pi-acp 0.9.4: _meta.systemPrompt {replace, append} at the result top level.
+        JsonNode response = toJsonNode(obj("_meta",
+                obj("systemPrompt", obj("replace", true).put("append", true))));
+
+        lifecycle.capturePromptAndMcpCapabilities(response);
+
+        assertTrue(lifecycle.isSystemPromptSupported());
+        assertFalse(lifecycle.isStandardSystemPromptSupported());
+        assertFalse(lifecycle.isAntigravitySystemPromptSupported());
+        assertTrue(lifecycle.isMetaSystemPromptSupported());
+    }
+
+    @Test
+    void nonAdvertisingMetaDoesNotEnableTheBareSystemPromptTransport() {
+        // @geohar/pi-acp 0.4.0 advertises _meta (steering etc.) but no systemPrompt; its
+        // session/new gets neither the standard parameter nor the bare meta block, so the
+        // regular prompt-turn preamble is posted. A non-object value must not qualify either.
+        lifecycle.capturePromptAndMcpCapabilities(toJsonNode(obj("_meta",
+                obj("steering", obj("supported", true))
+                        .put("terminal_input", obj("supported", true)))));
+
+        assertFalse(lifecycle.isMetaSystemPromptSupported());
+        assertFalse(lifecycle.isSystemPromptSupported());
+
+        lifecycle.capturePromptAndMcpCapabilities(toJsonNode(obj("_meta",
+                obj("systemPrompt", "replace-everything"))));
+
+        assertFalse(lifecycle.isMetaSystemPromptSupported());
+        assertFalse(lifecycle.isSystemPromptSupported());
+    }
+
+    @Test
     void missingInitializeCapabilitiesDefaultToFalse() {
         lifecycle.capturePromptAndMcpCapabilities(toJsonNode(obj()));
 
@@ -255,6 +288,7 @@ class ServerProcessLifecycleTest {
         assertFalse(lifecycle.isMcpHttpSupported());
         assertFalse(lifecycle.isMcpSseSupported());
         assertFalse(lifecycle.isSystemPromptSupported());
+        assertFalse(lifecycle.isMetaSystemPromptSupported());
     }
 
     @Test
@@ -290,6 +324,7 @@ class ServerProcessLifecycleTest {
         assertTrue(lifecycle.isSystemPromptSupported());
         assertTrue(lifecycle.isStandardSystemPromptSupported());
         assertFalse(lifecycle.isAntigravitySystemPromptSupported());
+        assertFalse(lifecycle.isMetaSystemPromptSupported());
     }
 
     @Test

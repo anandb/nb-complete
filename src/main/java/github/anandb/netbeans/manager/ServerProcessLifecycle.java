@@ -252,6 +252,11 @@ class ServerProcessLifecycle {
         return connectedSession.isAntigravitySystemPromptSupported();
     }
 
+    /** Whether the agent advertised a bare {@code _meta.systemPrompt} block (Pi / claude-agent-acp). */
+    boolean isMetaSystemPromptSupported() {
+        return connectedSession.isMetaSystemPromptSupported();
+    }
+
     /** Whether the agent advertised any client-provided {@code systemPrompt} transport. */
     boolean isSystemPromptSupported() {
         return connectedSession.isAnySystemPromptSupported();
@@ -692,6 +697,7 @@ class ServerProcessLifecycle {
             connectedSession.setMcpSseSupported(false);
             connectedSession.setSystemPromptSupported(hasObjectMarker(sessionCaps, "systemPrompt"));
             connectedSession.setAntigravitySystemPromptSupported(false);
+            connectedSession.setMetaSystemPromptSupported(false);
             return;
         }
         JsonNode agentCaps = res == null ? null : res.path("agentCapabilities");
@@ -710,6 +716,10 @@ class ServerProcessLifecycle {
         connectedSession.setAntigravitySystemPromptSupported(agentCaps != null
                 && agentCaps.path("_meta").path("antigravity").path("systemPrompt")
                         .path("append").asBoolean(false));
+        // Pi (@automatalabs/pi-acp) and claude-agent-acp advertise the capability at the top
+        // level of the initialize result as `_meta.systemPrompt: {append?, replace?}`.
+        connectedSession.setMetaSystemPromptSupported(res != null
+                && hasObjectMarker(res.path("_meta"), "systemPrompt"));
     }
 
     /** v2 support markers are present objects; absent or null means unsupported. */

@@ -65,6 +65,10 @@ final class ConnectedSession {
     /** Whether the agent advertised Antigravity's {@code _meta.antigravity.systemPrompt.append}. */
     private volatile boolean antigravitySystemPromptSupported;
 
+    /** Whether the agent advertised a bare {@code _meta.systemPrompt} ({@code append}/{@code replace}) —
+     *  the shape {@code @automatalabs/pi-acp} (and claude-agent-acp) reads on session requests. */
+    private volatile boolean metaSystemPromptSupported;
+
     /**
      * Whether this agent advertised the {@code _session/steering} extension at
      * {@code _meta.steering.supported} in the {@code initialize} response. Per connection,
@@ -96,6 +100,7 @@ final class ConnectedSession {
         mcpSseSupported = false;
         systemPromptSupported = false;
         antigravitySystemPromptSupported = false;
+        metaSystemPromptSupported = false;
         sessionSteeringSupported = false;
         whisperSteeringSupported = false;
         kiroSteerSupported = false;
@@ -205,9 +210,17 @@ final class ConnectedSession {
         this.antigravitySystemPromptSupported = antigravitySystemPromptSupported;
     }
 
+    boolean isMetaSystemPromptSupported() {
+        return metaSystemPromptSupported;
+    }
+
+    void setMetaSystemPromptSupported(boolean metaSystemPromptSupported) {
+        this.metaSystemPromptSupported = metaSystemPromptSupported;
+    }
+
     /** Whether the agent advertised any client-provided {@code systemPrompt} transport. */
     boolean isAnySystemPromptSupported() {
-        return systemPromptSupported || antigravitySystemPromptSupported;
+        return systemPromptSupported || antigravitySystemPromptSupported || metaSystemPromptSupported;
     }
 
     boolean isSessionSteeringSupported() {
