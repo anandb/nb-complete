@@ -81,9 +81,6 @@ class ServerProcessLifecycle {
     private volatile boolean isClosing = false;
     private volatile boolean serverStarted = false;
 
-    /** Resolved harness with capability flags. */
-    private volatile Harness capabilities = HarnessCatalog.UNKNOWN;
-
     /** ACP version selected for the current server generation. */
     private volatile AcpProtocolVersion protocolVersion = AcpProtocolVersion.V1;
 
@@ -95,69 +92,10 @@ class ServerProcessLifecycle {
     private volatile Harness launchedHarness = HarnessCatalog.UNKNOWN;
 
     /**
-     * Whether this agent advertised {@code sessionCapabilities.close} in the
-     * {@code initialize} response. Per connection, not part of the static
-     * catalog: ACP forbids calling {@code session/close} on an agent that did
-     * not advertise it, so every close is gated on this.
+     * Live state of the current connection: resolved harness, current session,
+     * and the capabilities advertised at {@code initialize}. Reset at every spawn.
      */
-    private volatile boolean sessionCloseSupported;
-
-    /**
-     * Whether this agent advertised {@code sessionCapabilities.delete}. Like {@code close},
-     * it is per connection, so a delete is gated on the handshake rather than the catalog.
-     */
-    private volatile boolean sessionDeleteSupported;
-
-    /** Whether this agent advertised {@code sessionCapabilities.fork}, per connection. */
-    private volatile boolean sessionForkSupported;
-
-    /** Whether this agent advertised {@code sessionCapabilities.resume}, per connection. */
-    private volatile boolean sessionResumeSupported;
-
-    /**
-     * Set when a {@code session/load} request fails with JSON-RPC
-     * {@code -32601}. Some agents advertise {@code loadSession} but do not
-     * implement the method; the flag is per server process and stops the client
-     * from clearing and re-issuing a load it knows cannot succeed.
-     */
-    private volatile boolean sessionLoadUnsupported;
-
-    /** Whether the agent advertised {@code promptCapabilities.embeddedContext}. */
-    private volatile boolean embeddedContextSupported;
-
-    /** Whether the agent advertised {@code promptCapabilities.image}. */
-    private volatile boolean imageSupported;
-
-    /** Whether the agent advertised {@code promptCapabilities.audio}. */
-    private volatile boolean audioSupported;
-
-    /** Whether the agent advertised {@code mcpCapabilities.http}. */
-    private volatile boolean mcpHttpSupported;
-
-    /** Whether the agent advertised {@code mcpCapabilities.sse}. */
-    private volatile boolean mcpSseSupported;
-
-    /** Whether the agent advertised standard client-provided {@code systemPrompt} support. */
-    private volatile boolean systemPromptSupported;
-
-    /** Whether the agent advertised Antigravity's {@code _meta.antigravity.systemPrompt.append}. */
-    private volatile boolean antigravitySystemPromptSupported;
-
-    /**
-     * Whether this agent advertised the {@code _session/steering} extension at
-     * {@code _meta.steering.supported} in the {@code initialize} response. Per connection,
-     * like {@code sessionCapabilities.close}: it decides whether a mid-turn message is
-     * injected into the running turn instead of being queued.
-     */
-    private volatile boolean sessionSteeringSupported;
-
-    /**
-     * Whether Dirac advertised {@code dev.dirac/whisper} at
-     * {@code agentCapabilities._meta} in the {@code initialize} response. Per connection:
-     * older builds ignore the notification, so mid-turn input queues until it is advertised.
-     */
-    private volatile boolean whisperSteeringSupported;
-    private volatile boolean kiroSteerSupported;
+    private final ConnectedSession connectedSession = new ConnectedSession();
 
     /** Listener fired once the harness is resolved after the initialize handshake. */
     private volatile Consumer<Harness> harnessListener;
@@ -206,7 +144,7 @@ class ServerProcessLifecycle {
 
     /** Returns the resolved harness with capability flags. */
     Harness getCapabilities() {
-        return capabilities;
+        return connectedSession.harness();
     }
 
     /** True when this connection negotiated ACP v2. */
@@ -228,87 +166,87 @@ class ServerProcessLifecycle {
 
     /** Whether the agent advertised {@code sessionCapabilities.close}. */
     boolean isSessionCloseSupported() {
-        return sessionCloseSupported;
+        return connectedSession.isSessionCloseSupported();
     }
 
     /** Whether the agent advertised the {@code _session/steering} extension
      *  ({@code _meta.steering.supported}). */
     boolean isSessionSteeringSupported() {
-        return sessionSteeringSupported;
+        return connectedSession.isSessionSteeringSupported();
     }
 
     /** Whether the agent advertised Dirac's {@code dev.dirac/whisper} guidance notification. */
     boolean isWhisperSteeringSupported() {
-        return whisperSteeringSupported;
+        return connectedSession.isWhisperSteeringSupported();
     }
 
     boolean isKiroSteerSupported() {
-        return kiroSteerSupported;
+        return connectedSession.isKiroSteerSupported();
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.delete}. */
     boolean isSessionDeleteSupported() {
-        return sessionDeleteSupported;
+        return connectedSession.isSessionDeleteSupported();
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.fork}. */
     boolean isSessionForkSupported() {
-        return sessionForkSupported;
+        return connectedSession.isSessionForkSupported();
     }
 
     /** Whether the agent advertised {@code sessionCapabilities.resume}. */
     boolean isSessionResumeSupported() {
-        return sessionResumeSupported;
+        return connectedSession.isSessionResumeSupported();
     }
 
     /** True once {@code session/load} was rejected as an unknown method. */
     boolean isSessionLoadUnsupported() {
-        return sessionLoadUnsupported;
+        return connectedSession.isSessionLoadUnsupported();
     }
 
     /** Marks {@code session/load} unsupported for this server process. */
     void markSessionLoadUnsupported() {
-        sessionLoadUnsupported = true;
+        connectedSession.setSessionLoadUnsupported(true);
     }
 
     /** Whether the agent advertised {@code promptCapabilities.embeddedContext}. */
     boolean isEmbeddedContextSupported() {
-        return embeddedContextSupported;
+        return connectedSession.isEmbeddedContextSupported();
     }
 
     /** Whether the agent advertised {@code promptCapabilities.image}. */
     boolean isImageSupported() {
-        return imageSupported;
+        return connectedSession.isImageSupported();
     }
 
     /** Whether the agent advertised {@code promptCapabilities.audio}. */
     boolean isAudioSupported() {
-        return audioSupported;
+        return connectedSession.isAudioSupported();
     }
 
     /** Whether the agent advertised {@code mcpCapabilities.http}. */
     boolean isMcpHttpSupported() {
-        return mcpHttpSupported;
+        return connectedSession.isMcpHttpSupported();
     }
 
     /** Whether the agent advertised {@code mcpCapabilities.sse}. */
     boolean isMcpSseSupported() {
-        return mcpSseSupported;
+        return connectedSession.isMcpSseSupported();
     }
 
     /** Whether the agent advertised standard client-provided {@code systemPrompt} support. */
     boolean isStandardSystemPromptSupported() {
-        return systemPromptSupported;
+        return connectedSession.isSystemPromptSupported();
     }
 
     /** Whether the agent advertised Antigravity's {@code _meta.antigravity.systemPrompt.append}. */
     boolean isAntigravitySystemPromptSupported() {
-        return antigravitySystemPromptSupported;
+        return connectedSession.isAntigravitySystemPromptSupported();
     }
 
     /** Whether the agent advertised any client-provided {@code systemPrompt} transport. */
     boolean isSystemPromptSupported() {
-        return systemPromptSupported || antigravitySystemPromptSupported;
+        return connectedSession.isAnySystemPromptSupported();
     }
 
     /** Generation of the current (or most recent) server process; 0 before the first start. */
@@ -491,21 +429,7 @@ class ServerProcessLifecycle {
                     BinaryResolver.resolveBinaryName(), null);
             // A restart may land on a different harness, which must not inherit
             // the previous one's advertised capabilities.
-            sessionCloseSupported = false;
-            sessionDeleteSupported = false;
-            sessionForkSupported = false;
-            sessionResumeSupported = false;
-            sessionLoadUnsupported = false;
-            embeddedContextSupported = false;
-            imageSupported = false;
-            audioSupported = false;
-            mcpHttpSupported = false;
-            mcpSseSupported = false;
-            systemPromptSupported = false;
-            antigravitySystemPromptSupported = false;
-            sessionSteeringSupported = false;
-            whisperSteeringSupported = false;
-            kiroSteerSupported = false;
+            connectedSession.reset();
             // Register handlers below with this connection's version, not the
             // previous connection's: initializeProtocol sets the same value
             // again, but only after registration has already happened.
@@ -752,32 +676,32 @@ class ServerProcessLifecycle {
         if (protocolVersion.isV2()) {
             JsonNode sessionCaps = res == null ? null : res.path("capabilities").path("session");
             JsonNode promptCaps = sessionCaps == null ? null : sessionCaps.path("prompt");
-            embeddedContextSupported = hasObjectMarker(promptCaps, "embeddedContext");
-            imageSupported = hasObjectMarker(promptCaps, "image");
-            audioSupported = hasObjectMarker(promptCaps, "audio");
+            connectedSession.setEmbeddedContextSupported(hasObjectMarker(promptCaps, "embeddedContext"));
+            connectedSession.setImageSupported(hasObjectMarker(promptCaps, "image"));
+            connectedSession.setAudioSupported(hasObjectMarker(promptCaps, "audio"));
             JsonNode mcpCaps = sessionCaps == null ? null : sessionCaps.path("mcp");
-            mcpHttpSupported = hasObjectMarker(mcpCaps, "http");
-            mcpSseSupported = false;
-            systemPromptSupported = hasObjectMarker(sessionCaps, "systemPrompt");
-            antigravitySystemPromptSupported = false;
+            connectedSession.setMcpHttpSupported(hasObjectMarker(mcpCaps, "http"));
+            connectedSession.setMcpSseSupported(false);
+            connectedSession.setSystemPromptSupported(hasObjectMarker(sessionCaps, "systemPrompt"));
+            connectedSession.setAntigravitySystemPromptSupported(false);
             return;
         }
         JsonNode agentCaps = res == null ? null : res.path("agentCapabilities");
         JsonNode promptCaps = agentCaps == null ? null : agentCaps.path("promptCapabilities");
-        embeddedContextSupported = promptCaps != null
-                && promptCaps.path("embeddedContext").asBoolean(false);
-        imageSupported = promptCaps != null && promptCaps.path("image").asBoolean(false);
-        audioSupported = promptCaps != null && promptCaps.path("audio").asBoolean(false);
+        connectedSession.setEmbeddedContextSupported(promptCaps != null
+                && promptCaps.path("embeddedContext").asBoolean(false));
+        connectedSession.setImageSupported(promptCaps != null && promptCaps.path("image").asBoolean(false));
+        connectedSession.setAudioSupported(promptCaps != null && promptCaps.path("audio").asBoolean(false));
         JsonNode mcpCaps = agentCaps == null ? null : agentCaps.path("mcpCapabilities");
-        mcpHttpSupported = mcpCaps != null && mcpCaps.path("http").asBoolean(false);
-        mcpSseSupported = mcpCaps != null && mcpCaps.path("sse").asBoolean(false);
+        connectedSession.setMcpHttpSupported(mcpCaps != null && mcpCaps.path("http").asBoolean(false));
+        connectedSession.setMcpSseSupported(mcpCaps != null && mcpCaps.path("sse").asBoolean(false));
         JsonNode sessionCaps = agentCaps == null ? null : agentCaps.path("sessionCapabilities");
         JsonNode sysPrompt = sessionCaps == null ? null : sessionCaps.get("systemPrompt");
-        systemPromptSupported = sysPrompt != null && !sysPrompt.isNull()
-                && (sysPrompt.isObject() || sysPrompt.asBoolean(false));
-        antigravitySystemPromptSupported = agentCaps != null
+        connectedSession.setSystemPromptSupported(sysPrompt != null && !sysPrompt.isNull()
+                && (sysPrompt.isObject() || sysPrompt.asBoolean(false)));
+        connectedSession.setAntigravitySystemPromptSupported(agentCaps != null
                 && agentCaps.path("_meta").path("antigravity").path("systemPrompt")
-                        .path("append").asBoolean(false);
+                        .path("append").asBoolean(false));
     }
 
     /** v2 support markers are present objects; absent or null means unsupported. */
@@ -901,10 +825,10 @@ class ServerProcessLifecycle {
                             JsonNode v2Session = res.path("capabilities").path("session");
                             boolean baseline = v2Session.isObject();
                             if (baseline) {
-                                sessionCloseSupported = true;
-                                sessionResumeSupported = true;
-                                sessionDeleteSupported = hasObjectMarker(v2Session, "delete");
-                                sessionForkSupported = hasObjectMarker(v2Session, "fork");
+                                connectedSession.setSessionCloseSupported(true);
+                                connectedSession.setSessionResumeSupported(true);
+                                connectedSession.setSessionDeleteSupported(hasObjectMarker(v2Session, "delete"));
+                                connectedSession.setSessionForkSupported(hasObjectMarker(v2Session, "fork"));
                             }
                             // No session capabilities object: keep catalog/default values.
                             sessionCaps = null;
@@ -912,34 +836,34 @@ class ServerProcessLifecycle {
                             sessionCaps = res.get("agentCapabilities") == null
                                     ? null : res.get("agentCapabilities").get("sessionCapabilities");
                             if (sessionCaps != null) {
-                                sessionCloseSupported = sessionCaps.has("close");
-                                sessionDeleteSupported = sessionCaps.has("delete");
-                                sessionForkSupported = sessionCaps.has("fork");
-                                sessionResumeSupported = sessionCaps.has("resume");
+                                connectedSession.setSessionCloseSupported(sessionCaps.has("close"));
+                                connectedSession.setSessionDeleteSupported(sessionCaps.has("delete"));
+                                connectedSession.setSessionForkSupported(sessionCaps.has("fork"));
+                                connectedSession.setSessionResumeSupported(sessionCaps.has("resume"));
                             }
                             // Session capabilities absent: keep catalog/default values.
                         }
                         // `_session/steering` is advertised per agent at the top level of the
                         // handshake (`_meta.steering`), a sibling of agentCapabilities, so it is
                         // captured here like session/close rather than read from the catalog.
-                        sessionSteeringSupported = res.path("_meta").path("steering")
-                                .path("supported").asBoolean(false);
+                        connectedSession.setSessionSteeringSupported(res.path("_meta").path("steering")
+                                .path("supported").asBoolean(false));
                         // Dirac nests its vendor capability inside agentCapabilities._meta,
                         // not at the top level, and only a build that advertises whisper
                         // accepts the guidance notification.
-                        whisperSteeringSupported = WhisperRequest.advertised(res);
-                        kiroSteerSupported = KiroSteerRequest.advertised(res);
+                        connectedSession.setWhisperSteeringSupported(WhisperRequest.advertised(res));
+                        connectedSession.setKiroSteerSupported(KiroSteerRequest.advertised(res));
                         // Prompt and MCP capabilities decide how outbound content and
                         // server configs are shaped; the schema defaults are false.
                         capturePromptAndMcpCapabilities(res);
                         // Resolve harness from stored preferences, ignoring the
                         // agent name from the initialize response.
-                        capabilities = configuredHarness();
+                        Harness capabilities = configuredHarness();
                         // Version-dependent deltas win over the static catalog entry, but the
                         // steering advertisement wins over both: OpenCode 2.x only queues when
                         // it does not offer `_session/steering` (before 2.2.7).
                         capabilities = HarnessCatalog.forAgentVersion(
-                                capabilities, agentVersion, sessionSteeringSupported);
+                                capabilities, agentVersion, connectedSession.isSessionSteeringSupported());
                         // session/list is stamped per connection like close/delete: the
                         // handshake is authoritative, the catalog default only fills the
                         // window before the response arrives.
@@ -950,6 +874,7 @@ class ServerProcessLifecycle {
                         } else if (sessionCaps != null) {
                             capabilities = capabilities.withSessionList(sessionCaps.has("list"));
                         }
+                        connectedSession.setHarness(capabilities);
                         if (capabilities != null && capabilities.supportsInterject()) {
                             probeInterject(client);
                         }
@@ -1010,9 +935,9 @@ class ServerProcessLifecycle {
      */
     void applySessionConfigCapabilities(List<SessionConfigOption> options,
                                         boolean configOptionsOnWire) {
-        Harness stamped = deriveSessionFlags(capabilities, options, configOptionsOnWire);
-        if (stamped != capabilities) {
-            capabilities = stamped;
+        Harness stamped = deriveSessionFlags(connectedSession.harness(), options, configOptionsOnWire);
+        if (stamped != connectedSession.harness()) {
+            connectedSession.setHarness(stamped);
         }
     }
 
@@ -1133,7 +1058,7 @@ class ServerProcessLifecycle {
         }
 
         serverProcess = null;
-        capabilities = HarnessCatalog.UNKNOWN;
+        connectedSession.setHarness(HarnessCatalog.UNKNOWN);
         protocolVersion = AcpProtocolVersion.V1;
     }
 

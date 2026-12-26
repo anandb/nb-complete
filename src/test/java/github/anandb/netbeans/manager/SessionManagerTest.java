@@ -1706,7 +1706,7 @@ class SessionManagerTest {
     }
 
     @Test
-    void closeSessionInvalidatesStrategyRegistry() throws Exception {
+    void closeSessionInvalidatesMessageTypeRegistry() throws Exception {
         driveToStreaming("s1");
         try (MockedStatic<MessageTypeRegistry> registry = mockStatic(MessageTypeRegistry.class)) {
             sessionManager.closeSession();

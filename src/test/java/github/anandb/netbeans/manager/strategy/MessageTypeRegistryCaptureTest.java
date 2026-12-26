@@ -50,13 +50,13 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /**
- * Headless tests for the StrategyRegistry capture hooks. A fake
+ * Headless tests for the MessageTypeRegistry capture hooks. A fake
  * {@code UsageStatsStore} is injected through the Lookup seam, so the tests
  * observe exactly the rows the registry hands over — no H2, no Swirlds, no
  * UI. {@code Lookup} is mocked statically like ProcessManager in
  * SessionManagerTest: the factory method is static on a final-ish class.
  */
-class StrategyRegistryCaptureTest {
+class MessageTypeRegistryCaptureTest {
 
     /** Collects every row handed to the fake store. */
     static final class RecordingStore implements UsageStatsStore {
@@ -355,7 +355,7 @@ class StrategyRegistryCaptureTest {
     /**
      * The steer-echo skip must sit *after* capture: the text was typed by the user, so it
      * still belongs in the stats even though the panel already drew it locally. Swapping the
-     * two statements in StrategyRegistry's user_message_chunk case would keep the display
+     * two statements in MessageTypeRegistry's user_message_chunk case would keep the display
      * assertion below green and silently drop the message from the usage data.
      */
     @Test

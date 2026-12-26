@@ -116,7 +116,7 @@ class SessionUpdateDecoderTest {
     void acpDiscriminantsDecodeToNonNullTypes() throws IOException {
         // The enum must carry the exact ACP wire names (singular): a mismatch makes
         // Jackson null the type (READ_UNKNOWN_ENUM_VALUES_AS_NULL), and
-        // StrategyRegistry then drops the update as "NULL type".
+        // MessageTypeRegistry then drops the update as "NULL type".
         SessionUpdate cfg = SessionUpdateDecoder.decode(json(
             "{\"sessionId\":\"oc-cfg\",\"update\":{\"sessionUpdate\":\"config_option_update\","
                 + "\"configOptions\":[{\"id\":\"mode\",\"name\":\"Mode\",\"category\":\"mode\","

@@ -29,7 +29,7 @@ import github.anandb.netbeans.model.SessionUpdate;
  * Standard ACP notice updates: rendered as notice bubbles with severity, title and
  * plain-text description, never dropped as chatter or reclassified as tool text.
  */
-class StrategyRegistryNoticeTest {
+class MessageTypeRegistryNoticeTest {
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 

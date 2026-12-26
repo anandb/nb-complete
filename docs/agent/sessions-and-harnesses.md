@@ -266,7 +266,7 @@ and render as notice bubbles.
   wait. `ServerProcessLifecycle.decodeKiroSystemNotice` turns it into a synthetic
   `system_notice` update with no session id; `SessionManager` routes a session-less one to the
   active panel (a wire-sent `system_notice` carrying a session id goes through the ordinary
-  filter), `StrategyRegistry` calls `UIHandler.onSystemNotice`, and the thread renders the
+  filter), `MessageTypeRegistry` calls `UIHandler.onSystemNotice`, and the thread renders the
   message as the info bubble, or the red error bubble when the level is `error`. The
   notification itself resets the connection idle watchdog (`handleMessage` touches on any
   inbound JSON), so the retry window restarts when it arrives; a pause longer than the session

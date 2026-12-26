@@ -367,9 +367,9 @@ class ServerProcessLifecycleTest {
 
     @Test
     void stopServerResetsCapabilities() throws Exception {
-        Field field = ServerProcessLifecycle.class.getDeclaredField("capabilities");
+        Field field = ServerProcessLifecycle.class.getDeclaredField("connectedSession");
         field.setAccessible(true);
-        field.set(lifecycle, HarnessCatalog.GEMINI);
+        ((ConnectedSession) field.get(lifecycle)).setHarness(HarnessCatalog.GEMINI);
         assertEquals(HarnessCatalog.GEMINI, lifecycle.getCapabilities());
 
         lifecycle.stopServer();
