@@ -540,7 +540,7 @@ class H2UsageStatsStoreTest {
     }
 
     @Test
-    void daysCountsDistinctCalendarDays() {
+    void daysCountsDistinctTwentyFourHourIntervals() {
         store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW, MessageKind.USER));
         store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW - DAY, MessageKind.USER));
         store.recordMessage(new MessageEvent(att("s2", "opencode", "m1", "/proj/a"), NOW - 2 * DAY, MessageKind.USER));
@@ -549,6 +549,44 @@ class H2UsageStatsStoreTest {
         UsageSummary summary = store.query(3, null, NOW);
         assertEquals(4, summary.messages());
         assertEquals(3, summary.days());
+    }
+
+    @Test
+    void oneDayWindowAcrossUtcMidnightCountsAsOneActiveDay() {
+        // 2026-12-26 17:50:00 UTC: a 24-hour window straddles 2026-12-26 00:00:00 UTC.
+        long utcEvening = 1_798_307_400_000L;
+        long previousUtcDay = utcEvening - 20 * HOUR; // 2026-12-25 21:50:00 UTC
+        long currentUtcDay = utcEvening - 1 * HOUR;   // 2026-12-26 16:50:00 UTC
+
+        assertEquals(previousUtcDay / DAY + 1, currentUtcDay / DAY,
+                "fixture must straddle UTC midnight");
+
+        costRow(1.50, previousUtcDay);
+        costRow(4.00, currentUtcDay);
+        store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), previousUtcDay, MessageKind.USER));
+        store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), currentUtcDay, MessageKind.USER));
+
+        UsageSummary summary = store.query(1, null, utcEvening);
+        assertEquals(2, summary.messages());
+        assertEquals(1, summary.days(), "a 24-hour window must never report 2 days across UTC midnight");
+        assertEquals(4.00, summary.totalCost(), 0.001);
+        assertEquals(4.00, summary.avgCostPerDay(), 0.001);
+    }
+
+    @Test
+    void windowUsesExactTwentyFourHourTimestampInterval() {
+        // Exact cutoff (NOW - DAY) is outside a 1-day window; 1 ms later is inside.
+        store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW - DAY, MessageKind.USER));
+        store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW - DAY + 1, MessageKind.USER));
+        store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW, MessageKind.USER));
+
+        UsageSummary oneDay = store.query(1, null, NOW);
+        assertEquals(2, oneDay.messages(), "exact 24h cutoff is excluded from 1-day window");
+        assertEquals(1, oneDay.days());
+
+        UsageSummary twoDays = store.query(2, null, NOW);
+        assertEquals(3, twoDays.messages(), "exact 24h cutoff falls in the second 24h interval");
+        assertEquals(2, twoDays.days());
     }
 
     @Test

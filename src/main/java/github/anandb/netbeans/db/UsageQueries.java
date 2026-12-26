@@ -104,7 +104,7 @@ final class UsageQueries {
 
         long sessions = countScope(conn, "session_id", cutoff, projectDir);
         long messages = countMessages(conn, cutoff, projectDir);
-        long dayCount = countDays(conn, cutoff, projectDir);
+        long dayCount = countDays(conn, now, cutoff, projectDir);
         double totalCost = sumCost(conn, cutoff, projectDir);
         long[] tokens = sumTokens(conn, cutoff, projectDir);
         double[] perSession = perSessionTokenSums(conn, cutoff, projectDir);
@@ -145,10 +145,16 @@ final class UsageQueries {
         return queryOne(conn, statement, rs -> rs.getLong(1), 0L);
     }
 
-    private static long countDays(Connection conn, long cutoff, String projectFilter) throws SQLException {
+    /**
+     * Counts distinct 24-hour intervals anchored at {@code now} that contain at least
+     * one row within the window, rather than UTC calendar dates (which would split a
+     * single 24-hour window across UTC midnight into two days).
+     */
+    private static long countDays(Connection conn, long now, long cutoff, String projectFilter) throws SQLException {
         Sql.Statement statement = Sql.render("count_days", Map.of(
                 "scope", scopeSlot(cutoff, projectFilter),
-                "dayExpr", Sql.Slot.of("FLOOR(captured_at / " + DAY_MILLIS + ".0)")));
+                "dayExpr", Sql.Slot.of("FLOOR(GREATEST(0, CAST(? AS BIGINT) - captured_at) / " + DAY_MILLIS + ".0)",
+                        now)));
         return queryOne(conn, statement, rs -> rs.getLong(1), 0L);
     }
 
@@ -209,9 +215,9 @@ final class UsageQueries {
 
     // ---- Binding helpers ----
 
-    /** The window predicate every aggregate shares; the project filter is optional. */
+    /** The window predicate every aggregate shares; half-open {@code (cutoff, now]} of {@code days * 24h}. */
     private static String scopePredicate(String projectDir) {
-        return projectDir != null ? "captured_at >= ? AND project = ?" : "captured_at >= ?";
+        return projectDir != null ? "captured_at > ? AND project = ?" : "captured_at > ?";
     }
 
     /** A {@code {{scope}}} slot, with the parameters it binds at every occurrence. */

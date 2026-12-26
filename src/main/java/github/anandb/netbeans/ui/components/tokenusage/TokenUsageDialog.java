@@ -367,19 +367,20 @@ public class TokenUsageDialog extends JDialog {
                     // the database file locked by another process.
                     store.retryAfterFailure();
                 }
+                long now = System.currentTimeMillis();
                 UsageSummary summary = store != null
-                        ? store.query(days, projectDir, System.currentTimeMillis())
+                        ? store.query(days, projectDir, now)
                         : UsageSummary.empty();
                 List<GroupTotals> byModel = store != null
-                        ? store.queryGrouped(days, projectDir, System.currentTimeMillis(),
+                        ? store.queryGrouped(days, projectDir, now,
                                 UsageStatsStore.GroupBy.MODEL)
                         : List.of();
                 List<GroupTotals> byAgent = store != null
-                        ? store.queryGrouped(days, projectDir, System.currentTimeMillis(),
+                        ? store.queryGrouped(days, projectDir, now,
                                 UsageStatsStore.GroupBy.HARNESS)
                         : List.of();
                 List<ToolTotals> byTool = store != null
-                        ? store.queryToolTotals(days, projectDir, System.currentTimeMillis())
+                        ? store.queryToolTotals(days, projectDir, now)
                         : List.of();
                 ContextReport context = readContextReport();
                 String styledHtml = renderSummaryHtml(summary, byModel, byAgent, byTool, context,
