@@ -11,7 +11,6 @@ import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ProcessedMessage;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -290,14 +289,11 @@ class MessageSenderPermissionGuardTest {
     /** Invokes the failure handler with a payload carrying {@code attachedFiles}. */
     private void callOnPromptFailed(int gen, boolean steeringSend, String text,
             List<AttachedFile> attachedFiles) throws Exception {
-        Class<?> payloadType = Class.forName("github.anandb.netbeans.ui.components.session.MessageSender$PromptPayload");
-        var ctor = payloadType.getDeclaredConstructor(List.class, String.class, List.class);
-        ctor.setAccessible(true);
-        Object payload = ctor.newInstance(List.of(), "echo-1", attachedFiles);
-        Method m = MessageSender.class.getDeclaredMethod("onPromptFailed",
-                int.class, int.class, boolean.class, String.class, Throwable.class, payloadType);
-        m.setAccessible(true);
-        m.invoke(sender, gen, -1, steeringSend, text, new RuntimeException("boom"), payload);
+        PromptPayload payload = new PromptPayload(List.of(), "echo-1", attachedFiles);
+        Field f = MessageSender.class.getDeclaredField("promptCompletion");
+        f.setAccessible(true);
+        PromptCompletion completion = (PromptCompletion) f.get(sender);
+        completion.onPromptFailed(gen, -1, steeringSend, text, new RuntimeException("boom"), payload);
     }
 
     @Test
