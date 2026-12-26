@@ -62,7 +62,7 @@ Active debt — four entries, verified against the current tree by
 `src/test/.../architecture/LayerDependencyTest`, which fails on any edge not listed here:
 
 - **support/ → model/ (ACCEPTED)**: `support/` types itself against `model/` records in
-  seven files. Four are pure static utilities (string/pattern parsing, binary discovery,
+  eight files. Four are pure static utilities (string/pattern parsing, binary discovery,
   todo.txt codec, usage rows) rather than data classes, so they do not
   belong in `model/`: `ToolDataExtractor` (`MessageClassification`, `MessageType`,
   `SessionUpdate`), `BinaryResolver` (`HarnessCatalog`), `TaskTxtCodec` (`TaskRecord`),
@@ -73,6 +73,8 @@ Active debt — four entries, verified against the current tree by
   computes session config combo rows (primary/secondary option classification, thinking-variant
   intersection, model-row merge, tab label) against `SessionConfigOption`, `SessionConfigSelectOption`
   and `ConfigItem`; it was extracted from `ConfigPanelController`, whose remaining Swing code stays in `ui/`.
+  The eighth, `PlanState`, holds one keyed plan's entries and the visible-plan selection rules
+  against `PlanEntry`; it was extracted from `PlanPanel`, whose rendering stays in `ui/`.
   **Exception — `HarnessCatalog`/`Harness`**: any `support/` file may import those two
   (currently `BinaryResolver`, `HarnessSelection`, `PluginSettings`). A catalog lookup is
   not record data, so it does not leak model shape into `support/`. Do NOT add further

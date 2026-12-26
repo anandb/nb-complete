@@ -35,6 +35,7 @@ import javax.swing.SwingUtilities;
 
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.PlanState;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.HtmlContentPreparer;
@@ -94,7 +95,6 @@ public class PlanPanel extends JPanel {
     /** Current entries, kept so expanding/collapsing re-renders from them. */
     private List<PlanEntry> entries = List.of();
     private static final String TAB_PLAN_KEY = "planKey";
-    private static final String LEGACY_PLAN_KEY = "\u0000legacy";
     private static final int MAX_TAB_LABEL_CHARS = 24;
     private final Map<String, PlanState> plans = new LinkedHashMap<>();
     private String visiblePlanKey;
@@ -218,7 +218,7 @@ public class PlanPanel extends JPanel {
      * a changed plan (different steps or priorities) reopens the slideout.
      */
     public void setEntries(String sessionId, List<PlanEntry> entries) {
-        setPlanItems(sessionId, LEGACY_PLAN_KEY, entries);
+        setPlanItems(sessionId, PlanState.LEGACY_KEY, entries);
     }
 
     /**
@@ -232,19 +232,19 @@ public class PlanPanel extends JPanel {
             boolean removedAny = plans.values().removeIf(PlanState::isCancelled);
             if (visiblePlanKey != null && !plans.containsKey(visiblePlanKey)) {
                 userSelectedPlan = false;
-                visiblePlanKey = bestPlanKey();
+                visiblePlanKey = PlanState.bestKey(plans);
                 removedAny = true;
             } else if (visiblePlanKey != null && !userSelectedPlan) {
                 PlanState current = plans.get(visiblePlanKey);
                 if (current != null && !current.isInProgress()) {
-                    String active = latestInProgressKey(null);
+                    String active = PlanState.latestInProgressKey(plans, null);
                     if (active != null && !active.equals(visiblePlanKey)) {
                         visiblePlanKey = active;
                         removedAny = true;
                     } else if (active == null) {
                         // No plan is in progress (e.g. a replay of completed
                         // plans): show the latest one, not the first replayed.
-                        String latest = latestNonCancelledKey(null);
+                        String latest = PlanState.latestNonCancelledKey(plans, null);
                         if (latest != null && !latest.equals(visiblePlanKey)) {
                             visiblePlanKey = latest;
                             removedAny = true;
@@ -267,7 +267,7 @@ public class PlanPanel extends JPanel {
             plans.remove(key);
             if (key.equals(visiblePlanKey)) {
                 userSelectedPlan = false;
-                visiblePlanKey = bestPlanKey();
+                visiblePlanKey = PlanState.bestKey(plans);
             }
             renderVisiblePlan();
             return;
@@ -287,7 +287,7 @@ public class PlanPanel extends JPanel {
             plans.remove(key);
             if (key.equals(visiblePlanKey)) {
                 userSelectedPlan = false;
-                visiblePlanKey = bestPlanKey();
+                visiblePlanKey = PlanState.bestKey(plans);
             }
             renderVisiblePlan();
             return;
@@ -312,16 +312,16 @@ public class PlanPanel extends JPanel {
             plans.remove(key);
             if (key.equals(visiblePlanKey)) {
                 userSelectedPlan = false;
-                visiblePlanKey = bestPlanKey();
+                visiblePlanKey = PlanState.bestKey(plans);
             }
             renderVisiblePlan();
             return;
         }
         plans.put(key, existing.markCancelled(++planOrder));
         if (key.equals(visiblePlanKey)) {
-            String replacement = latestInProgressKey(key);
+            String replacement = PlanState.latestInProgressKey(plans, key);
             if (replacement == null) {
-                replacement = latestNonCancelledKey(key);
+                replacement = PlanState.latestNonCancelledKey(plans, key);
             }
             if (replacement != null) {
                 visiblePlanKey = replacement;
@@ -343,30 +343,10 @@ public class PlanPanel extends JPanel {
     }
 
     private void selectVisiblePlanAfterUpdate(String key, PlanState updated) {
-        if (visiblePlanKey == null || !plans.containsKey(visiblePlanKey)) {
-            visiblePlanKey = key;
+        boolean wasMissing = visiblePlanKey == null || !plans.containsKey(visiblePlanKey);
+        visiblePlanKey = PlanState.visibleKeyAfterUpdate(plans, visiblePlanKey, userSelectedPlan, key, updated);
+        if (wasMissing) {
             userSelectedPlan = false;
-            return;
-        }
-        if (userSelectedPlan) {
-            return;
-        }
-        if (visiblePlanKey.equals(key)) {
-            if (!updated.isInProgress()) {
-                String otherActive = latestInProgressKey(key);
-                if (otherActive != null) {
-                    visiblePlanKey = otherActive;
-                }
-            }
-            return;
-        }
-        PlanState current = plans.get(visiblePlanKey);
-        if (current != null && current.isInProgress()) {
-            // Both plans are in progress (or current is still active): stay on the current one.
-            return;
-        }
-        if (updated.isInProgress() || (current != null && current.isCancelled() && !updated.isCancelled())) {
-            visiblePlanKey = key;
         }
     }
 
@@ -383,66 +363,6 @@ public class PlanPanel extends JPanel {
 
     private static String planKey(String planId) {
         return planId == null ? "" : planId;
-    }
-
-    private String bestPlanKey() {
-        String active = latestInProgressKey(null);
-        if (active != null) {
-            return active;
-        }
-        String nonCancelled = latestNonCancelledKey(null);
-        if (nonCancelled != null) {
-            return nonCancelled;
-        }
-        return latestPlanKey(null);
-    }
-
-    private String latestInProgressKey(String excludeKey) {
-        PlanState best = null;
-        String bestKey = null;
-        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
-            if (entry.getKey().equals(excludeKey)) {
-                continue;
-            }
-            PlanState state = entry.getValue();
-            if (state.isInProgress() && (best == null || state.order > best.order)) {
-                best = state;
-                bestKey = entry.getKey();
-            }
-        }
-        return bestKey;
-    }
-
-    private String latestNonCancelledKey(String excludeKey) {
-        PlanState best = null;
-        String bestKey = null;
-        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
-            if (entry.getKey().equals(excludeKey)) {
-                continue;
-            }
-            PlanState state = entry.getValue();
-            if (!state.isCancelled() && (best == null || state.order > best.order)) {
-                best = state;
-                bestKey = entry.getKey();
-            }
-        }
-        return bestKey;
-    }
-
-    private String latestPlanKey(String excludeKey) {
-        PlanState latest = null;
-        String latestKey = null;
-        for (Map.Entry<String, PlanState> entry : plans.entrySet()) {
-            if (entry.getKey().equals(excludeKey)) {
-                continue;
-            }
-            PlanState state = entry.getValue();
-            if (latest == null || state.order > latest.order) {
-                latest = state;
-                latestKey = entry.getKey();
-            }
-        }
-        return latestKey;
     }
 
     private void renderVisiblePlan() {
@@ -462,18 +382,18 @@ public class PlanPanel extends JPanel {
             repaint();
             return;
         }
-        boolean samePlan = plan.key.equals(renderedPlanKey);
+        boolean samePlan = plan.key().equals(renderedPlanKey);
         List<PlanEntry> previous = samePlan ? entries : List.of();
-        boolean dismissed = sessionId != null && plan.signature.equals(dismissedPlans.get(sessionId));
+        boolean dismissed = sessionId != null && plan.signature().equals(dismissedPlans.get(sessionId));
         if (!dismissed && sessionId != null) {
             dismissedPlans.remove(sessionId);
         }
         boolean previousAllCompleted = !previous.isEmpty()
-                && previous.stream().allMatch(PlanPanel::isCompleted);
+                && previous.stream().allMatch(PlanState::isCompleted);
         boolean cancelled = plan.isCancelled();
         int done = 0;
         int activeIndex = -1;
-        if (plan.markdown) {
+        if (plan.markdown()) {
             entries = List.of();
             if (cancelled) {
                 if (!userSelectedPlan) {
@@ -482,17 +402,17 @@ public class PlanPanel extends JPanel {
             } else if (!samePlan) {
                 expanded = true;
             }
-            visibleMarkdownContent = plan.markdownContent;
-            visibleMarkdownPath = plan.path;
+            visibleMarkdownContent = plan.markdownContent();
+            visibleMarkdownPath = plan.path();
         } else {
-            entries = plan.entries;
+            entries = plan.entries();
             visibleMarkdownContent = null;
             visibleMarkdownPath = null;
             for (int i = 0; i < entries.size(); i++) {
                 PlanEntry entry = entries.get(i);
-                if (isCompleted(entry)) {
+                if (PlanState.isCompleted(entry)) {
                     done++;
-                } else if (!isCancelledEntry(entry) && activeIndex < 0) {
+                } else if (!PlanState.isCancelledEntry(entry) && activeIndex < 0) {
                     activeIndex = i;
                 }
             }
@@ -508,7 +428,7 @@ public class PlanPanel extends JPanel {
                 expanded = true;
             }
         }
-        renderedPlanKey = plan.key;
+        renderedPlanKey = plan.key();
         ColorTheme theme = ThemeManager.getCurrentTheme();
         Color headerBg = theme.tableHeaderBackground();
         setBackground(headerBg);
@@ -523,7 +443,7 @@ public class PlanPanel extends JPanel {
         updatePlanCountAndTabs(plan, font, theme);
 
         rowsPanel.removeAll();
-        if (plan.markdown) {
+        if (plan.markdown()) {
             renderMarkdownPlan(plan, theme);
         } else {
             int rowCount = entries.size();
@@ -536,8 +456,8 @@ public class PlanPanel extends JPanel {
         }
         int tabHeaderHeight = rowsScroll.getColumnHeader() != null && rowsScroll.getColumnHeader().getView() != null
                 ? rowsScroll.getColumnHeader().getPreferredSize().height : 0;
-        if (plan.markdown) {
-            String title = planTitle(plan.markdownContent);
+        if (plan.markdown()) {
+            String title = planTitle(plan.markdownContent());
             if (cancelled) {
                 title = title + " (" + UIUtils.msg("LBL_PlanCancelledShort") + ")";
             }
@@ -601,7 +521,7 @@ public class PlanPanel extends JPanel {
         revalidate();
         repaint();
         LOG.fine("Plan slideout updated: {0} entries, markdown={1}, cancelled={2}, plans={3}, dismissed={4}",
-                new Object[]{entries.size(), plan.markdown, cancelled, plans.size(), dismissed});
+                new Object[]{entries.size(), plan.markdown(), cancelled, plans.size(), dismissed});
     }
 
     private void updatePlanCountAndTabs(PlanState activePlan, Font baseFont, ColorTheme theme) {
@@ -613,7 +533,7 @@ public class PlanPanel extends JPanel {
         int position = 1;
         int idx = 1;
         for (String key : plans.keySet()) {
-            if (key.equals(activePlan.key)) {
+            if (key.equals(activePlan.key())) {
                 position = idx;
                 break;
             }
@@ -621,7 +541,7 @@ public class PlanPanel extends JPanel {
         }
         if (expanded) {
             planCountLabel.setVisible(false);
-            buildTabStrip(activePlan.key, baseFont, theme);
+            buildTabStrip(activePlan.key(), baseFont, theme);
             rowsScroll.setColumnHeaderView(tabStripScroll);
         } else {
             planCountLabel.setFont(baseFont.deriveFont(Font.PLAIN, Math.max(10f, baseFont.getSize() - 1f)));
@@ -645,7 +565,7 @@ public class PlanPanel extends JPanel {
         int index = 0;
         for (PlanState state : plans.values()) {
             index++;
-            boolean selected = state.key.equals(selectedKey);
+            boolean selected = state.key().equals(selectedKey);
             JButton tab = buildPlanTabButton(state, index, selected, tabFont, theme);
             if (index > 1) {
                 tabStripPanel.add(Box.createHorizontalStrut(4));
@@ -677,12 +597,12 @@ public class PlanPanel extends JPanel {
 
     private JButton buildPlanTabButton(PlanState state, int index, boolean selected,
                                        Font tabFont, ColorTheme theme) {
-        String fullLabel = state.displayLabel(index);
+        String fullLabel = state.displayLabel(index, UIUtils.msg("LBL_Plan"));
         String shortLabel = abbreviateTabLabel(fullLabel);
-        String text = state.markdown ? shortLabel
-                : shortLabel + " (" + state.completedCount() + "/" + state.entries.size() + ")";
+        String text = state.markdown() ? shortLabel
+                : shortLabel + " (" + state.completedCount() + "/" + state.entries().size() + ")";
         JButton tab = new JButton(text);
-        tab.putClientProperty(TAB_PLAN_KEY, state.key);
+        tab.putClientProperty(TAB_PLAN_KEY, state.key());
         UIUtils.flattenButton(tab);
         tab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         tab.setIconTextGap(4);
@@ -713,14 +633,14 @@ public class PlanPanel extends JPanel {
         String tooltip = fullLabel;
         if (cancelled) {
             tooltip = tooltip + " (" + UIUtils.msg("LBL_PlanCancelledShort") + ")";
-        } else if (!state.markdown) {
-            tooltip = tooltip + " (" + state.completedCount() + "/" + state.entries.size() + ")";
+        } else if (!state.markdown()) {
+            tooltip = tooltip + " (" + state.completedCount() + "/" + state.entries().size() + ")";
         }
-        if (state.path != null && !state.path.isBlank()) {
-            tooltip = tooltip + " — " + state.path;
+        if (state.path() != null && !state.path().isBlank()) {
+            tooltip = tooltip + " — " + state.path();
         }
         tab.setToolTipText(tooltip);
-        tab.addActionListener(e -> selectPlan(state.key));
+        tab.addActionListener(e -> selectPlan(state.key()));
         return tab;
     }
 
@@ -732,134 +652,19 @@ public class PlanPanel extends JPanel {
     }
 
     private void renderMarkdownPlan(PlanState plan, ColorTheme theme) {
-        String html = HtmlContentPreparer.prepareHtml(plan.markdownContent, theme, "assistant", false);
+        String html = HtmlContentPreparer.prepareHtml(plan.markdownContent(), theme, "assistant", false);
         FitEditorPane pane = FitEditorPane.createHtmlPane(html, theme.sunkenBackground(), "assistant", false);
         pane.setBorder(BorderFactory.createEmptyBorder(4, PAD, 4, SCROLL_INSET_PX));
-        if (plan.path != null && !plan.path.isBlank()) {
-            pane.setToolTipText(plan.path);
+        if (plan.path() != null && !plan.path().isBlank()) {
+            pane.setToolTipText(plan.path());
         }
         rowsPanel.add(pane);
     }
 
-    private static String markdownHeading(String markdown) {
-        if (markdown != null) {
-            for (String line : markdown.lines().toList()) {
-                String trimmed = line.stripLeading();
-                int level = 0;
-                while (level < trimmed.length() && trimmed.charAt(level) == '#') {
-                    level++;
-                }
-                if (level >= 1 && level <= 6 && level < trimmed.length()
-                        && Character.isWhitespace(trimmed.charAt(level))) {
-                    String heading = trimmed.substring(level).trim();
-                    if (!heading.isEmpty()) {
-                        return heading;
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
     private static String planTitle(String markdown) {
         String title = UIUtils.msg("LBL_Plan");
-        String heading = markdownHeading(markdown);
+        String heading = PlanState.markdownHeading(markdown);
         return heading != null ? title + ": " + heading : title;
-    }
-
-    private static String pathBasename(String path) {
-        if (path == null || path.isBlank()) {
-            return null;
-        }
-        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        String base = slash >= 0 ? path.substring(slash + 1) : path;
-        return base.isBlank() ? null : base;
-    }
-
-    private static final class PlanState {
-        final String key;
-        final boolean markdown;
-        final boolean cancelled;
-        final List<PlanEntry> entries;
-        final String markdownContent;
-        final String path;
-        final String signature;
-        final long order;
-
-        private PlanState(String key, boolean markdown, boolean cancelled, List<PlanEntry> entries,
-                String markdownContent, String path, String signature, long order) {
-            this.key = key;
-            this.markdown = markdown;
-            this.cancelled = cancelled;
-            this.entries = entries;
-            this.markdownContent = markdownContent;
-            this.path = path;
-            this.signature = signature;
-            this.order = order;
-        }
-
-        static PlanState items(String key, List<PlanEntry> entries, long order) {
-            String steps = planSignature(entries);
-            String signature = key.equals(LEGACY_PLAN_KEY) ? steps : key + "\u0003" + steps;
-            return new PlanState(key, false, false, List.copyOf(entries), null, null, signature, order);
-        }
-
-        static PlanState markdown(String key, String content, String path, long order) {
-            String signature = key + "\u0003md:" + content + "\u0001" + (path == null ? "" : path);
-            return new PlanState(key, true, false, List.of(), content, path, signature, order);
-        }
-
-        PlanState markCancelled(long newOrder) {
-            return new PlanState(key, markdown, true, entries, markdownContent, path, signature, newOrder);
-        }
-
-        boolean isCancelled() {
-            return cancelled || (!markdown && !entries.isEmpty()
-                    && entries.stream().allMatch(PlanPanel::isCancelledEntry));
-        }
-
-        boolean isCompleted() {
-            if (isCancelled() || markdown || entries.isEmpty()) {
-                return false;
-            }
-            for (PlanEntry entry : entries) {
-                if (!PlanPanel.isCompleted(entry) && !isCancelledEntry(entry)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        boolean isInProgress() {
-            return !isCancelled() && !isCompleted();
-        }
-
-        int completedCount() {
-            int done = 0;
-            for (PlanEntry entry : entries) {
-                if (PlanPanel.isCompleted(entry)) {
-                    done++;
-                }
-            }
-            return done;
-        }
-
-        String displayLabel(int fallbackIndex) {
-            if (markdown) {
-                String heading = markdownHeading(markdownContent);
-                if (heading != null) {
-                    return heading;
-                }
-                String base = pathBasename(path);
-                if (base != null) {
-                    return base;
-                }
-            }
-            if (key != null && !key.isBlank() && !LEGACY_PLAN_KEY.equals(key)) {
-                return key;
-            }
-            return UIUtils.msg("LBL_Plan") + " " + fallbackIndex;
-        }
     }
 
     /**
@@ -903,22 +708,12 @@ public class PlanPanel extends JPanel {
     void hidePlan() {
         PlanState plan = visiblePlanKey == null ? null : plans.get(visiblePlanKey);
         if (sessionId != null && plan != null) {
-            dismissedPlans.put(sessionId, plan.signature);
+            dismissedPlans.put(sessionId, plan.signature());
         }
         setVisible(false);
         revalidate();
         repaint();
         LOG.fine("Plan slideout hidden by the user");
-    }
-
-    /** Step identity of a plan: contents and priorities, ignoring status changes. */
-    private static String planSignature(List<PlanEntry> entries) {
-        StringBuilder signature = new StringBuilder(entries.size() * 32);
-        for (PlanEntry entry : entries) {
-            signature.append(entry.priority()).append('\u0001')
-                    .append(entry.content()).append('\u0002');
-        }
-        return signature.toString();
     }
 
     /**
@@ -936,7 +731,7 @@ public class PlanPanel extends JPanel {
         if (active) {
             label.setFont(font.deriveFont(Font.BOLD));
             label.setForeground(theme.foreground());
-        } else if (isCompleted(entry) || isCancelledEntry(entry)) {
+        } else if (PlanState.isCompleted(entry) || PlanState.isCancelledEntry(entry)) {
             // strike-through + muted colour: instantly reads as done/cancelled without HTML
             label.setFont(font.deriveFont(Collections.<TextAttribute, Boolean>singletonMap(
                     TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON)));
@@ -978,16 +773,6 @@ public class PlanPanel extends JPanel {
             default -> "plan-open.svg";
         };
         return ThemeManager.getIcon(name, ICON_SIZE);
-    }
-
-    private static boolean isCompleted(PlanEntry entry) {
-        String status = entry.status() == null ? "" : entry.status().toLowerCase(Locale.ROOT);
-        return "completed".equals(status) || "done".equals(status);
-    }
-
-    private static boolean isCancelledEntry(PlanEntry entry) {
-        String status = entry.status() == null ? "" : entry.status().toLowerCase(Locale.ROOT);
-        return "cancelled".equals(status) || "canceled".equals(status);
     }
 
     /** Test hook: number of plans currently held for the active session. */

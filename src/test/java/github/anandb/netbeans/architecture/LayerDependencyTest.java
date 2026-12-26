@@ -60,6 +60,7 @@ class LayerDependencyTest {
                     "support/BinaryResolver.java",
                     "support/ConfigVariantResolver.java",
                     "support/HarnessSelection.java",
+                    "support/PlanState.java",
                     "support/PluginSettings.java",
                     "support/PromptUsageRows.java",
                     "support/TaskTxtCodec.java",
