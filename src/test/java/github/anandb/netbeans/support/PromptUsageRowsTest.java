@@ -69,11 +69,27 @@ class PromptUsageRowsTest {
     @Test
     void nonNumericFieldsStayNull() throws Exception {
         JsonNode usage = MAPPER.readTree(
-                "{\"thoughtTokens\":\"7\",\"cachedReadTokens\":\"3\"}");
+                "{\"thoughtTokens\":\"7\",\"cachedReadTokens\":\"3\",\"costUsdTicks\":\"100\"}");
 
         PromptUsageRow row = PromptUsageRows.from(ATTRIBUTION, usage);
 
         assertNull(row.thoughtTokens(), "a text value is not a token count");
         assertNull(row.cachedReadTokens());
+        assertNull(row.costAmount(), "a text value is not a tick count");
+    }
+
+    @Test
+    void costUsdTicksConvertsTenBillionthsOfADollar() throws Exception {
+        PromptUsageRow positive = PromptUsageRows.from(ATTRIBUTION,
+                MAPPER.readTree("{\"inputTokens\":15074,\"outputTokens\":171,\"costUsdTicks\":286780000}"));
+        assertEquals(0.028678, positive.costAmount(), 1e-9);
+
+        PromptUsageRow negative = PromptUsageRows.from(ATTRIBUTION,
+                MAPPER.readTree("{\"inputTokens\":1,\"outputTokens\":1,\"costUsdTicks\":-500}"));
+        assertEquals(0.0, negative.costAmount(), 1e-9);
+
+        PromptUsageRow absent = PromptUsageRows.from(ATTRIBUTION,
+                MAPPER.readTree("{\"inputTokens\":1,\"outputTokens\":1}"));
+        assertNull(absent.costAmount());
     }
 }

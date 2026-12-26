@@ -194,7 +194,7 @@ class H2UsageStatsStoreTest {
         assertEquals(1, totals.size());
         assertEquals(5, totals.get(0).calls(), "the legacy turn aggregate still sums with the new row");
         assertEquals(0, totals.get(0).failures(), "legacy rows are treated as successful");
-        assertEquals("10", upgradedScalarVersion(fileUrl));
+        assertEquals("11", upgradedScalarVersion(fileUrl));
 
         try (Connection c = DriverManager.getConnection(fileUrl);
                 Statement st = c.createStatement();
@@ -540,6 +540,59 @@ class H2UsageStatsStoreTest {
     }
 
     @Test
+    void promptUsageCostSumsIntoOverviewAndGroupedTotals() {
+        Attribution grok = att("s-grok", "grok", "grok-4.7", "/proj/a");
+        store.recordPromptUsage(new PromptUsageRow(grok, NOW, 15074, 171, 15245, 170L, 1664L, 0.028678));
+        store.recordPromptUsage(new PromptUsageRow(grok, NOW, 1000, 100, 1100, null, null, 0.011322));
+        // Combine with a standard usage_update harness in the same window.
+        store.recordUsageUpdate(new UsageUpdateRow(att("s-omp", "omp", "m1", "/proj/a"), NOW,
+                5000, 100000L, 0.10, "USD"));
+
+        UsageSummary summary = store.query(1, null, NOW);
+        assertEquals(0.14, summary.totalCost(), 1e-6);
+        assertEquals(0.14, summary.avgCostPerDay(), 1e-6);
+
+        List<GroupTotals> byModel = store.queryGrouped(1, null, NOW, UsageStatsStore.GroupBy.MODEL);
+        GroupTotals grokModel = byModel.stream().filter(g -> "grok-4.7".equals(g.groupKey())).findFirst().orElseThrow();
+        assertEquals(0.04, grokModel.cost(), 1e-6);
+
+        List<GroupTotals> byAgent = store.queryGrouped(1, null, NOW, UsageStatsStore.GroupBy.HARNESS);
+        GroupTotals grokAgent = byAgent.stream().filter(g -> "grok".equals(g.groupKey())).findFirst().orElseThrow();
+        assertEquals(0.04, grokAgent.cost(), 1e-6);
+    }
+
+    @Test
+    void versionTenPromptRowsGainCostAmountOnUpgrade(@TempDir Path tempDir) throws SQLException {
+        String fileUrl = "jdbc:h2:" + tempDir.resolve("usage-v10").toAbsolutePath().toString().replace('\\', '/');
+        try (Connection c = DriverManager.getConnection(fileUrl);
+                Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE usage_meta (meta_key VARCHAR(64) PRIMARY KEY,"
+                    + " meta_value VARCHAR(64))");
+            st.execute("INSERT INTO usage_meta VALUES ('schema_version','10')");
+            st.execute("CREATE TABLE prompt_usage (id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                    + " session_id VARCHAR(512), harness_id VARCHAR(128), model_id VARCHAR(512),"
+                    + " project VARCHAR(2048), captured_at BIGINT NOT NULL, input_tokens BIGINT NOT NULL,"
+                    + " output_tokens BIGINT NOT NULL, total_tokens BIGINT NOT NULL,"
+                    + " thought_tokens BIGINT, cached_read_tokens BIGINT)");
+            st.execute("INSERT INTO prompt_usage (session_id, harness_id, model_id, project,"
+                    + " captured_at, input_tokens, output_tokens, total_tokens)"
+                    + " VALUES ('s1', 'grok', 'grok-4.7', '/p', " + NOW + ", 100, 10, 110)");
+        }
+
+        H2UsageStatsStore upgraded = new H2UsageStatsStore(fileUrl);
+        try {
+            upgraded.recordPromptUsage(new PromptUsageRow(att("s1", "grok", "grok-4.7", "/p"),
+                    NOW, 200, 20, 220, null, null, 0.025));
+            UsageSummary summary = upgraded.query(1, null, NOW);
+            assertEquals(300, summary.inputTokens());
+            assertEquals(0.025, summary.totalCost(), 1e-6);
+            assertEquals("11", upgradedScalarVersion(fileUrl));
+        } finally {
+            upgraded.shutdown();
+        }
+    }
+
+    @Test
     void daysCountsDistinctTwentyFourHourIntervals() {
         store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW, MessageKind.USER));
         store.recordMessage(new MessageEvent(att("s1", "opencode", "m1", "/proj/a"), NOW - DAY, MessageKind.USER));
@@ -662,8 +715,8 @@ class H2UsageStatsStoreTest {
         upgraded.recordUsageUpdate(new UsageUpdateRow(att("s1", "pi", "m1", "/proj/a"), NOW, 20, null, 0.6, "USD"));
         assertEquals(0.6, upgraded.query(1, null, NOW).totalCost(), 1e-9);
 
-        assertEquals("10", upgradedScalarVersion(fileUrl),
-                "version 10 adds the harness_state table on top of version 9");
+        assertEquals("11", upgradedScalarVersion(fileUrl),
+                "version 11 adds prompt_usage.cost_amount on top of version 10");
         upgraded.shutdown();
     }
 
@@ -685,7 +738,7 @@ class H2UsageStatsStoreTest {
         H2UsageStatsStore upgraded = new H2UsageStatsStore(fileUrl);
         upgraded.load();
         assertEquals(List.of(new AvailableModel("a", "A", null)), upgraded.getModels("omp"));
-        assertEquals("10", upgradedScalarVersion(fileUrl));
+        assertEquals("11", upgradedScalarVersion(fileUrl));
         try (Connection c = DriverManager.getConnection(fileUrl);
                 Statement st = c.createStatement();
                 ResultSet rs = st.executeQuery(

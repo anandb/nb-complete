@@ -50,13 +50,22 @@ public final class UsageRecords {
     }
 
     /**
-     * One {@code session/prompt} result {@code usage} object. {@code thoughtTokens}
-     * and {@code cachedReadTokens} are optional and stay null when the harness
-     * omitted them; the report renders that absence as zero.
+     * One {@code session/prompt} result {@code usage} object (or Grok {@code turn_completed}
+     * usage). {@code thoughtTokens}, {@code cachedReadTokens} and {@code costAmount} are
+     * optional and stay null when the harness omitted them; the report renders that absence
+     * as zero. {@code costAmount} is per-turn USD spend (for harnesses such as Grok that
+     * report cost per turn instead of cumulative {@code usage_update} frames).
      */
     public record PromptUsageRow(Attribution attribution, long capturedAt, long inputTokens,
                                  long outputTokens, long totalTokens, Long thoughtTokens,
-                                 Long cachedReadTokens) {
+                                 Long cachedReadTokens, Double costAmount) {
+
+        public PromptUsageRow(Attribution attribution, long capturedAt, long inputTokens,
+                              long outputTokens, long totalTokens, Long thoughtTokens,
+                              Long cachedReadTokens) {
+            this(attribution, capturedAt, inputTokens, outputTokens, totalTokens,
+                    thoughtTokens, cachedReadTokens, null);
+        }
     }
 
     /** One counted user, assistant, tool or thought update (CAP-6). */

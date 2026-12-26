@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS prompt_usage (
     output_tokens BIGINT NOT NULL,
     total_tokens BIGINT NOT NULL,
     thought_tokens BIGINT,
-    cached_read_tokens BIGINT
+    cached_read_tokens BIGINT,
+    cost_amount NUMERIC(20,6)
 );
 
 -- One row per goose `message_usage` custom notification: per-message tokens,

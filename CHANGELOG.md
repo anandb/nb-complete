@@ -44,6 +44,10 @@
   harness.
 
 ### Fixes
+- **Token stats day intervals and Grok cost capture**: active days in the token usage dialog
+  are now counted in 24-hour (`86400s`) timestamp intervals anchored at query time instead
+  of UTC calendar dates, and Grok's per-turn `costUsdTicks` is captured into `prompt_usage`
+  (schema v11, skipping replayed frames) and summed into overview and grouped totals.
 - **ACP v2 handler registration**: client request handlers are now registered with the
   configured protocol version, so v2 connections no longer receive the removed v1
   filesystem handlers (`fs/readTextFile`, `fs/writeTextFile`).
