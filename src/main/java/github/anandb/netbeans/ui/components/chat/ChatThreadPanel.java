@@ -28,6 +28,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
@@ -159,6 +160,7 @@ public class ChatThreadPanel extends JPanel {
                 () -> scrollController.scrollToBottom(true));
         // Following a stream must stop the moment the user scrolls away.
         scrollController.setUserScrollListener(this::resetFollowStreamBottom);
+        scrollController.setPinNavigator(this::navigatePinnedMessage);
         messageTrimmer = new MessageTrimmer(messagesContainer, scrollController);
         viewportBubbleFinalizer = new ViewportBubbleFinalizer(
                 scrollPane.getViewport(), messagesContainer, scrollController, () -> allBlocksExpanded);
@@ -529,6 +531,67 @@ public class ChatThreadPanel extends JPanel {
 
     public void scrollToBottom(boolean force) {
         scrollController.scrollToBottom(force);
+    }
+
+    private static final int PIN_NAV_TOLERANCE_PX = 4;
+
+    /**
+     * Jumps to the next ({@code next == true}) or previous pinned message bubble in the thread,
+     * treating the first and last visible bubbles as implicit jump stops without wrap-around.
+     * Returns {@code true} if a target bubble was found and scrolled to.
+     */
+    public boolean navigatePinnedMessage(boolean next) {
+        List<MessageBubble> stops = collectPinNavigationStops();
+        if (stops.isEmpty()) {
+            return false;
+        }
+        JScrollBar vertical = scrollPane.getVerticalScrollBar();
+        int viewTop = vertical.getValue();
+        int maxValue = Math.max(0, vertical.getMaximum() - vertical.getVisibleAmount());
+        int targetY = -1;
+        if (next) {
+            for (MessageBubble bubble : stops) {
+                int stopY = Math.max(0, Math.min(bubble.getY(), maxValue));
+                if (stopY > viewTop + PIN_NAV_TOLERANCE_PX) {
+                    targetY = stopY;
+                    break;
+                }
+            }
+        } else {
+            for (int i = stops.size() - 1; i >= 0; i--) {
+                int stopY = Math.max(0, Math.min(stops.get(i).getY(), maxValue));
+                if (stopY < viewTop - PIN_NAV_TOLERANCE_PX) {
+                    targetY = stopY;
+                    break;
+                }
+            }
+        }
+        if (targetY < 0) {
+            return false;
+        }
+        scrollController.scrollToY(targetY);
+        return true;
+    }
+
+    private List<MessageBubble> collectPinNavigationStops() {
+        List<MessageBubble> stops = new ArrayList<>();
+        MessageBubble first = null;
+        MessageBubble last = null;
+        for (Component c : messagesContainer.getComponents()) {
+            if (c instanceof MessageBubble bubble && bubble.isVisible()) {
+                if (first == null) {
+                    first = bubble;
+                    stops.add(bubble);
+                } else if (bubble.isPinned()) {
+                    stops.add(bubble);
+                }
+                last = bubble;
+            }
+        }
+        if (last != null && last != first && !last.isPinned()) {
+            stops.add(last);
+        }
+        return stops;
     }
 
     public JPanel getMessagesContainer() {

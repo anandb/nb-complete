@@ -2,10 +2,14 @@ package github.anandb.netbeans.ui.components.chat;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JLayeredPane;
@@ -78,5 +82,52 @@ class ScrollControllerUserScrollTest {
         SwingUtilities.invokeAndWait(() -> controller[0].scrollToBottom(true));
         SwingUtilities.invokeAndWait(() -> { });
         assertEquals(0, fired.get(), "the auto-scroll pin must not cancel itself");
+    }
+
+    @Test
+    void pinNavigationKeyDispatchesInsideParentAndIgnoresOtherModifiers() throws Exception {
+        List<Boolean> directions = new ArrayList<>();
+        JScrollPane[] pane = new JScrollPane[1];
+        ScrollController[] controller = new ScrollController[1];
+        JPanel outside = new JPanel();
+        SwingUtilities.invokeAndWait(() -> {
+            pane[0] = new JScrollPane(new JPanel());
+            controller[0] = new ScrollController(pane[0], pane[0], new JLayeredPane());
+            controller[0].setPinNavigator(directions::add);
+        });
+
+        KeyEvent ctrlPeriod = new KeyEvent(pane[0], KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_PERIOD, '.');
+        KeyEvent ctrlComma = new KeyEvent(pane[0], KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_COMMA, ',');
+        KeyEvent ctrlShiftPeriod = new KeyEvent(pane[0], KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK, KeyEvent.VK_PERIOD, '>');
+        KeyEvent outsidePeriod = new KeyEvent(outside, KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_PERIOD, '.');
+
+        assertTrue(ScrollController.isPinNavigationKey(ctrlPeriod));
+        assertTrue(ScrollController.isPinNavigationKey(ctrlComma));
+        assertFalse(ScrollController.isPinNavigationKey(ctrlShiftPeriod));
+
+        assertTrue(controller[0].dispatchKeyEvent(ctrlPeriod));
+        assertTrue(controller[0].dispatchKeyEvent(ctrlComma));
+        assertFalse(controller[0].dispatchKeyEvent(ctrlShiftPeriod));
+        assertFalse(controller[0].dispatchKeyEvent(outsidePeriod));
+        assertEquals(List.of(Boolean.TRUE, Boolean.FALSE), directions);
+    }
+
+    @Test
+    void scrollToYNotifiesUserScrollListener() throws Exception {
+        AtomicInteger fired = new AtomicInteger();
+        JScrollPane[] pane = new JScrollPane[1];
+        ScrollController[] controller = new ScrollController[1];
+        SwingUtilities.invokeAndWait(() -> {
+            pane[0] = new JScrollPane(new JPanel());
+            controller[0] = new ScrollController(pane[0], pane[0], new JLayeredPane());
+            controller[0].setUserScrollListener(fired::incrementAndGet);
+        });
+
+        SwingUtilities.invokeAndWait(() -> controller[0].scrollToY(50));
+        assertTrue(fired.get() > 0, "jumping to a pinned message must cancel auto-follow");
     }
 }
