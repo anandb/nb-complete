@@ -26,13 +26,15 @@ Read this when: changing a package dependency, adding a class, or touching the a
 `contract/`/`model/`; `model/` is a leaf (may import only dependency-free leaves like `json/`).
 `manager/` and `mcp/` are peers. `json/` is a dependency-free leaf wrapping Jackson (`MapperSupplier`
 and fluent JSON builders); it imports no other project packages (`model/`, `support/` and adapters
-may import `json/`). `stereotype/` is a
+may import `json/`). `pattern/` is a dependency-free leaf holding precompiled regexes and their
+matcher helpers; it imports no other project packages, and `support/`, `manager/`, `tasks/` and
+`ui/` may import it. `stereotype/` is a
 dependency-free leaf of marker annotations (`@HexagonalPort`, `@Boundary`, `@McpToolInput`,
 `@McpToolProvider`) carried by `contract/`, `manager/` and `mcp/` classes; it imports nothing.
 
 ### Forbidden Patterns (do NOT introduce these)
 - No upward dependencies: `manager/` must not import `ui/`; `ui/` uses `contract/`, not
-  `manager/`/`mcp/`; `model/`, `contract/`, `support/`, `json/` must not import adapter packages.
+  `manager/`/`mcp/`; `model/`, `contract/`, `support/`, `json/`, `pattern/` must not import adapter packages.
 - `project/` uses TopComponents by string ID. Only `ui/` consumes `ui/platform/`, except the two
   accepted `tasks/` violations listed under debt.
 
@@ -52,7 +54,7 @@ dependencies.
 shared widgets; `ui/platform/` holds UI seams. `manager/` owns session/process
 orchestration; `mcp/` IDE tools and path guards; `db/` persistence; `tasks/` task repository;
 `project/` project lifecycle. `contract/` defines ports, `model/` records, `support/` utilities,
-`json/` fluent JSON builders.
+`json/` fluent JSON builders, `pattern/` precompiled regexes.
 
 ### Architectural Debt (Known Violations)
 
