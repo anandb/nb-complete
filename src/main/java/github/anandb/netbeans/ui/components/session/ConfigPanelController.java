@@ -14,13 +14,10 @@ import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -42,6 +39,7 @@ import github.anandb.netbeans.model.AvailableModel;
 import github.anandb.netbeans.model.AvailableMode;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ModeAgentMapping;
+import github.anandb.netbeans.support.ConfigVariantResolver;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.contract.ModelListControl;
 import github.anandb.netbeans.contract.ProcessControl;
@@ -49,7 +47,6 @@ import org.openide.util.RequestProcessor;
 
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
-import java.util.Locale;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JPopupMenu;
@@ -366,7 +363,7 @@ public class ConfigPanelController {
      *  ("effort" on OpenCode, "thinking_effort" on goose), and sending an id the server does
      *  not know is rejected with {@code Invalid params}. */
     private String thinkingConfigId() {
-        return nonBlank(thinkingConfigId);
+        return StringUtils.isNotBlank(thinkingConfigId) ? thinkingConfigId : null;
     }
 
     /**
@@ -384,11 +381,6 @@ public class ConfigPanelController {
             return modeConfigId != null ? modeConfigId : "mode";
         }
         return thinkingConfigId();
-    }
-
-    /** Null for null/blank text, so an id-less option can never be sent as {@code configId: ""}. */
-    private static String nonBlank(String id) {
-        return id == null || id.isBlank() ? null : id;
     }
 
     /**
@@ -460,12 +452,12 @@ public class ConfigPanelController {
         // Resolve the mode and thinking controls from the list, not from cached ids: this runs
         // before the queued updateConfigControls pass reports a session's options, so the fields
         // are still null (or the previous session's) at this point.
-        SessionConfigOption primaryMode = primaryModeOption(configOptions);
-        SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
+        SessionConfigOption primaryMode = ConfigVariantResolver.primaryModeOption(configOptions);
+        SessionConfigOption primaryThinking = ConfigVariantResolver.primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
             if (opt.isBoolean()
-                    || isSecondaryModeOption(opt, primaryMode)
-                    || isSecondaryThinkingOption(opt, primaryThinking)) {
+                    || ConfigVariantResolver.isSecondaryModeOption(opt, primaryMode)
+                    || ConfigVariantResolver.isSecondaryThinkingOption(opt, primaryThinking)) {
                 continue;
             }
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
@@ -488,8 +480,8 @@ public class ConfigPanelController {
      * the initial defaults are sent even when the user didn't interact with a combo.
      */
     public void sendCurrentSelections(String sessionId, List<SessionConfigOption> configOptions) {
-        SessionConfigOption primaryMode = primaryModeOption(configOptions);
-        SessionConfigOption primaryThinking = primaryThinkingOption(configOptions);
+        SessionConfigOption primaryMode = ConfigVariantResolver.primaryModeOption(configOptions);
+        SessionConfigOption primaryThinking = ConfigVariantResolver.primaryThinkingOption(configOptions);
         for (SessionConfigOption opt : configOptions) {
             if (opt.isBoolean()) {
                 JCheckBox toggle = booleanToggles.get(opt.id());
@@ -498,8 +490,8 @@ public class ConfigPanelController {
                 }
                 continue;
             }
-            if (isSecondaryModeOption(opt, primaryMode)
-                    || isSecondaryThinkingOption(opt, primaryThinking)) {
+            if (ConfigVariantResolver.isSecondaryModeOption(opt, primaryMode)
+                    || ConfigVariantResolver.isSecondaryThinkingOption(opt, primaryThinking)) {
                 continue;
             }
             JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
@@ -527,7 +519,7 @@ public class ConfigPanelController {
 
     /** Sends a boolean option through the typed ACP {@code type:"boolean"} value payload. */
     private void applyConfigValue(String sessionId, SessionConfigOption opt, boolean value) {
-        if (nonBlank(opt.id()) == null) {
+        if (!StringUtils.isNotBlank(opt.id())) {
             return;
         }
         sessionService.get().setSessionConfigOption(sessionId, opt.id(), value);
@@ -569,21 +561,21 @@ public class ConfigPanelController {
                 // model id's trailing segment only counts as a thinking variant when
                 // the server accepts it as an effort level.
                 SessionConfigOption modelOption = null;
-                SessionConfigOption modeOpt = primaryModeOption(options);
-                SessionConfigOption thinkingOpt = primaryThinkingOption(options);
+                SessionConfigOption modeOpt = ConfigVariantResolver.primaryModeOption(options);
+                SessionConfigOption thinkingOpt = ConfigVariantResolver.primaryThinkingOption(options);
                 boolean thinkingDeclared = thinkingOpt != null;
                 for (SessionConfigOption opt : options) {
                     if (!opt.isBoolean() && "model".equals(opt.category())) {
                         modelOption = opt;
-                        modelConfigId = nonBlank(opt.id());
+                        modelConfigId = StringUtils.isNotBlank(opt.id()) ? opt.id() : null;
                     }
                 }
                 if (thinkingOpt != null) {
                     thinkingConfigOption = thinkingOpt;
-                    thinkingConfigId = nonBlank(thinkingOpt.id());
+                    thinkingConfigId = StringUtils.isNotBlank(thinkingOpt.id()) ? thinkingOpt.id() : null;
                 }
                 if (modeOpt != null) {
-                    modeConfigId = nonBlank(modeOpt.id());
+                    modeConfigId = StringUtils.isNotBlank(modeOpt.id()) ? modeOpt.id() : null;
                 }
                 // Label follows the source the mode values came from (modes field
                 // vs configOptions), so it can't drift from the combos. Called
@@ -591,7 +583,7 @@ public class ConfigPanelController {
                 modeConfigOption = modeOpt;
                 syncModeLabel();
                 if (modelOption != null) {
-                    modelResolver.parseModelVariants(modelOption, thinkingOptionValues());
+                    modelResolver.parseModelVariants(modelOption, ConfigVariantResolver.thinkingOptionValues(thinkingConfigOption));
                     final SessionConfigOption mirrorSource = modelOption;
                     // updateModels touches the usage store (cache merge plus a
                     // queued database write) — keep that off the EDT.
@@ -601,8 +593,8 @@ public class ConfigPanelController {
                 // Second pass: populate all combos with variants already resolved.
                 for (SessionConfigOption opt : options) {
                     if (opt.isBoolean()
-                            || isSecondaryModeOption(opt, modeOpt)
-                            || isSecondaryThinkingOption(opt, thinkingOpt)) {
+                            || ConfigVariantResolver.isSecondaryModeOption(opt, modeOpt)
+                            || ConfigVariantResolver.isSecondaryThinkingOption(opt, thinkingOpt)) {
                         continue;
                     }
                     JComboBox<ConfigItem> combo = resolveComboTarget(opt.category());
@@ -625,7 +617,7 @@ public class ConfigPanelController {
                     }
 
                     String valueToSelect = modelResolver.resolveStartupValue(
-                            opt, isThinkingCategory(opt.category()),
+                            opt, ConfigVariantResolver.isThinkingCategory(opt.category()),
                             opt.currentValue(), forceStartupDefaults);
                     ConfigItem selected = populateComboBox(combo, opt.category(), opt.options(), valueToSelect);
 
@@ -704,11 +696,12 @@ public class ConfigPanelController {
      * refreshed selection back to the server.
      */
     private void refreshThinkingComboForOptions(List<SessionConfigOption> options) {
-        SessionConfigOption thinkingOpt = primaryThinkingOption(options);
+        SessionConfigOption thinkingOpt = ConfigVariantResolver.primaryThinkingOption(options);
         thinkingConfigOption = thinkingOpt;
         // Clear the id with the option: a harness whose model declares no effort level must
         // not leave the previous harness's id behind for the next send.
-        thinkingConfigId = thinkingOpt != null ? nonBlank(thinkingOpt.id()) : null;
+        thinkingConfigId = thinkingOpt != null && StringUtils.isNotBlank(thinkingOpt.id())
+                ? thinkingOpt.id() : null;
         isUpdatingConfigControls = true;
         try {
             ConfigItem prev = (ConfigItem) thinkingCombo.getSelectedItem();
@@ -801,93 +794,6 @@ public class ConfigPanelController {
         return null;
     }
 
-    private static boolean isThinkingCategory(String category) {
-        return category != null && (category.contains("thinking") || category.contains("thought"));
-    }
-
-    /**
-     * The option that owns the mode control when a harness reports several options in the
-     * {@code mode} category. Dirac before 0.6.4 placed its boolean Auto-approve and YOLO
-     * controls there too, next to the Plan/Act selector; taking the last entry bound the
-     * combo to YOLO and sent {@code true}/{@code false} as a mode. Prefer the option
-     * identified as {@code mode}, and keep the first entry otherwise.
-     */
-    private static SessionConfigOption primaryModeOption(List<SessionConfigOption> options) {
-        if (options == null) {
-            return null;
-        }
-        SessionConfigOption first = null;
-        for (SessionConfigOption opt : options) {
-            if (opt.isBoolean() || !"mode".equals(opt.category())) {
-                continue;
-            }
-            if ("mode".equals(nonBlank(opt.id()))) {
-                return opt;
-            }
-            if (first == null) {
-                first = opt;
-            }
-        }
-        return first;
-    }
-
-    /**
-     * True for a {@code mode}-category option that is not the selected mode control.
-     * Dirac before 0.6.4 reported Auto-approve and YOLO in the same category as
-     * Plan/Act; treating them as mode controls sent their option id with the mode
-     * value (or vice versa). Matches by id, falling back to identity when the
-     * primary option has no usable id.
-     */
-    private static boolean isSecondaryModeOption(SessionConfigOption opt, SessionConfigOption primaryMode) {
-        if (!"mode".equals(opt.category()) || primaryMode == null) {
-            return false;
-        }
-        String primaryId = nonBlank(primaryMode.id());
-        return primaryId != null ? !primaryId.equals(nonBlank(opt.id())) : opt != primaryMode;
-    }
-
-    /**
-     * The option that owns the thinking/effort control when a harness reports several options in
-     * a thinking category. Dirac reports both {@code reasoning_effort} and {@code thinking_budget}
-     * under {@code thought_level}; keeping the first option binds the combo consistently across
-     * full populates and confirm-time refreshes and avoids sending a numeric budget to
-     * {@code reasoning_effort}.
-     */
-    private static SessionConfigOption primaryThinkingOption(List<SessionConfigOption> options) {
-        if (options == null) {
-            return null;
-        }
-        for (SessionConfigOption opt : options) {
-            if (!opt.isBoolean() && isThinkingCategory(opt.category())) {
-                return opt;
-            }
-        }
-        return null;
-    }
-
-    /** True for a thinking-category option that is not the primary thinking control. */
-    private static boolean isSecondaryThinkingOption(SessionConfigOption opt, SessionConfigOption primaryThinking) {
-        if (!isThinkingCategory(opt.category()) || primaryThinking == null) {
-            return false;
-        }
-        String primaryId = nonBlank(primaryThinking.id());
-        return primaryId != null ? !primaryId.equals(nonBlank(opt.id())) : opt != primaryThinking;
-    }
-
-    /** Lowercase values the server accepts for the thinking/effort option, or an empty set when it declares none. */
-    private Set<String> thinkingOptionValues() {
-        if (thinkingConfigOption == null || thinkingConfigOption.options() == null) {
-            return Set.of();
-        }
-        Set<String> values = new HashSet<>();
-        for (SessionConfigSelectOption o : thinkingConfigOption.options()) {
-            if (o.value() != null && !o.value().isBlank()) {
-                values.add(o.value().toLowerCase(Locale.ROOT));
-            }
-        }
-        return values;
-    }
-
     private ConfigItem populateComboBox(JComboBox<ConfigItem> combo, String category, List<SessionConfigSelectOption> options, String valueToSelect) {
         ConfigItem selected = null;
         if ("mode".equals(category)) {
@@ -920,20 +826,10 @@ public class ConfigPanelController {
             // The dropdown lists models lower-cased and alphabetically sorted, so the
             // order is stable and case-insensitive regardless of the server's ordering.
             // Only the display name changes — the value stays the server's model id.
-            List<ConfigItem> rows = new ArrayList<>(modelResolver.getModelVariants().size());
-            for (Map.Entry<String, List<ConfigItem>> entry : modelResolver.getModelVariants().entrySet()) {
-                List<ConfigItem> variants = entry.getValue();
-                ConfigItem item = new ConfigItem(variants.get(0).baseName().toLowerCase(Locale.ROOT), entry.getKey());
-                rows.add(item);
-                for (ConfigItem v : variants) {
-                    if (v.value().equalsIgnoreCase(valueToSelect)) {
-                        selected = item;
-                        break;
-                    }
-                }
-            }
-            rows.sort(Comparator.comparing(ConfigItem::name));
-            for (ConfigItem row : rows) {
+            ConfigVariantResolver.ComboRows rows = ConfigVariantResolver.modelRows(
+                    modelResolver.getModelVariants(), valueToSelect);
+            selected = rows.selected();
+            for (ConfigItem row : rows.items()) {
                 combo.addItem(row);
             }
         } else {
@@ -942,7 +838,7 @@ public class ConfigPanelController {
             for (SessionConfigSelectOption o : options) {
                 // When model has variants that encode thinking level, skip
                 // "default"/"None"/empty options — GPT models need a real level.
-                if (isThinking && hasModelVariants && isDefaultOrEmptyOption(o)) continue;
+                if (isThinking && hasModelVariants && ConfigVariantResolver.isDefaultOrEmptyOption(o)) continue;
                 ConfigItem item = new ConfigItem(o.name(), o.value());
                 combo.addItem(item);
                 if (o.description() != null && !o.description().isEmpty()) {
@@ -971,32 +867,17 @@ public class ConfigPanelController {
      */
     static ConfigItem mergeModelItems(JComboBox<ConfigItem> combo, List<ConfigItem> previous,
             ConfigItem incomingPick, String valueToSelect) {
-        List<ConfigItem> all = new ArrayList<>(combo.getItemCount() + previous.size());
+        List<ConfigItem> current = new ArrayList<>(combo.getItemCount());
         for (int i = 0; i < combo.getItemCount(); i++) {
-            all.add(combo.getItemAt(i));
+            current.add(combo.getItemAt(i));
         }
-        for (ConfigItem old : previous) {
-            boolean known = old.value() != null && all.stream()
-                    .anyMatch(c -> old.value().equals(c.value()));
-            if (!known) {
-                all.add(old);
-            }
-        }
-        all.sort(Comparator.comparing(ConfigItem::name));
-        ConfigItem pick = incomingPick;
-        if (pick == null && valueToSelect != null) {
-            for (ConfigItem c : all) {
-                if (valueToSelect.equals(c.value())) {
-                    pick = c;
-                    break;
-                }
-            }
-        }
+        ConfigVariantResolver.ComboRows merged = ConfigVariantResolver.mergeModelItems(
+                current, previous, incomingPick, valueToSelect);
         combo.removeAllItems();
-        for (ConfigItem c : all) {
+        for (ConfigItem c : merged.items()) {
             combo.addItem(c);
         }
-        return pick;
+        return merged.selected();
     }
 
     private void postProcessModel(JComboBox<ConfigItem> combo, ConfigItem selected) {
@@ -1007,7 +888,7 @@ public class ConfigPanelController {
     /** Returns the static fallback hint for the given combo category. */
     private String comboFallbackHint(String category) {
         if ("mode".equals(category)) return modeFallbackHint();
-        if (isThinkingCategory(category)) return UIUtils.msg("HINT_Thinking");
+        if (ConfigVariantResolver.isThinkingCategory(category)) return UIUtils.msg("HINT_Thinking");
         return null;
     }
 
@@ -1030,81 +911,18 @@ public class ConfigPanelController {
 
     /** Repopulate thinking combo with only the variants supported by the selected model. */
     private void repopulateThinkingForModel(String modelValue) {
-        if (thinkingConfigOption == null) return;
-        Map<String, List<ConfigItem>> variants = modelResolver.getModelVariants();
-        if (variants.isEmpty()) return;
-
-        // Find the base model ID and its variants
-        String baseId = null;
-        for (Map.Entry<String, List<ConfigItem>> entry : variants.entrySet()) {
-            for (ConfigItem v : entry.getValue()) {
-                if (v.value().equalsIgnoreCase(modelValue)) {
-                    baseId = entry.getKey();
-                    break;
-                }
-            }
-            if (baseId != null) break;
-        }
-        if (baseId == null) return;
-
-        List<ConfigItem> modelVariants = variants.get(baseId);
-        if (modelVariants == null || modelVariants.isEmpty()) return;
-
-        // Only offer effort levels the server's effort option actually accepts,
-        // so we never send a value the server rejects ("effort not found: X").
-        Set<String> validEffort = new HashSet<>();
-        if (thinkingConfigOption.options() != null) {
-            for (SessionConfigSelectOption o : thinkingConfigOption.options()) {
-                if (o.value() != null && !o.value().isEmpty()) {
-                    validEffort.add(o.value().toLowerCase(Locale.ROOT));
-                }
-            }
-        }
-
-        // Remember current selection
         ConfigItem prevSelection = (ConfigItem) thinkingCombo.getSelectedItem();
         String prevValue = prevSelection != null ? prevSelection.value() : null;
+        ConfigVariantResolver.ComboRows rows = ConfigVariantResolver.thinkingRows(
+                modelResolver.getModelVariants(), modelValue, thinkingConfigOption, prevValue);
+        if (rows == null) return;
 
         thinkingCombo.removeAllItems();
-
-        // Add variant names as effort levels (skip "default"); the value sent to
-        // the server must be a valid effort option value, not the full provider/model id.
-        // Only offer a variant name when the server's effort option is known and lists
-        // it as a valid value. If the effort option is unknown (empty validEffort), do
-        // NOT offer variant names — sending one would make the server reject it with
-        // "effort not found: X", which surfaces as an exception in the notifications.
-        ConfigItem selected = null;
-        for (ConfigItem v : modelVariants) {
-            if ("default".equalsIgnoreCase(v.name()) || v.name().isEmpty()) continue;
-            String level = v.name();
-            if (validEffort.isEmpty() || !validEffort.contains(level.toLowerCase(Locale.ROOT))) {
-                continue;
-            }
-            ConfigItem item = new ConfigItem(level, level);
+        for (ConfigItem item : rows.items()) {
             thinkingCombo.addItem(item);
-            if (prevValue != null && level.equalsIgnoreCase(prevValue)) {
-                selected = item;
-            }
         }
-
-        // If no variant suffix maps to a valid effort level, fall back to the
-        // server-declared effort options so the combo is never empty and only
-        // valid values are sent.
-        if (thinkingCombo.getItemCount() == 0
-                && thinkingConfigOption != null && thinkingConfigOption.options() != null) {
-            for (SessionConfigSelectOption o : thinkingConfigOption.options()) {
-                String val = o.value();
-                if (val == null || val.isEmpty() || "default".equalsIgnoreCase(val)) continue;
-                ConfigItem item = new ConfigItem(o.name(), val);
-                thinkingCombo.addItem(item);
-                if (prevValue != null && val.equalsIgnoreCase(prevValue)) {
-                    selected = item;
-                }
-            }
-        }
-
-        if (selected != null) {
-            thinkingCombo.setSelectedItem(selected);
+        if (rows.selected() != null) {
+            thinkingCombo.setSelectedItem(rows.selected());
         } else if (thinkingCombo.getItemCount() > 0) {
             thinkingCombo.setSelectedIndex(0);
         }
@@ -1263,51 +1081,15 @@ public class ConfigPanelController {
      * The agent name is rendered in bold blue using HTML.
      */
     private String buildTabLabel() {
-        String model = null;
-        String agent = null;
-
+        String modelName = null;
+        String modelValue = null;
         if (modelCombo.getSelectedItem() instanceof ConfigItem m) {
-            // Skip the placeholder item (empty value) used when model selection is
-            // unavailable; it must not surface as the tab's model name.
-            model = (m.value() == null || m.value().isEmpty()) ? null : m.name();
-            // Remove provider prefix if present (e.g., "Google: gemini-pro" -> "gemini-pro")
-            if (model != null) {
-                int colonIdx = model.indexOf(':');
-                if (colonIdx != -1 && colonIdx < model.length() - 1) {
-                    model = model.substring(colonIdx + 1).trim();
-                } else {
-                    int slashIdx = model.indexOf('/');
-                    if (slashIdx != -1 && slashIdx < model.length() - 1) {
-                        model = model.substring(slashIdx + 1).trim();
-                    }
-                }
-            }
+            modelName = m.name();
+            modelValue = m.value();
         }
-        if (modeCombo.getSelectedItem() instanceof ConfigItem a) {
-            agent = a.name();
-        }
-
-        if (model == null) return null;
-        String agentDisplay = agent != null ? capitalize(agent) : null;
-        if (agentDisplay != null) {
-            return "<html>" + model + " - <font color='#3A7FBF'><b>" + agentDisplay + "</b></font>";
-        }
-        return model;
+        String agent = modeCombo.getSelectedItem() instanceof ConfigItem a ? a.name() : null;
+        return ConfigVariantResolver.tabLabel(modelName, modelValue, agent);
     }
-
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1).toLowerCase(Locale.ROOT);
-    }
-
-    /** Returns true if the option value is meaningless for models that need a real thinking level. */
-    private static boolean isDefaultOrEmptyOption(SessionConfigSelectOption o) {
-        if (o.value() == null || o.value().isBlank()) return true;
-        String v = o.value().toLowerCase(Locale.ROOT);
-        return "default".equals(v) || "none".equals(v);
-    }
-
-
 
     public void setOnModelSelectedCallback(Runnable r) {
         this.onModelSelectedCallback = r;
@@ -1344,7 +1126,7 @@ public class ConfigPanelController {
         booleanOptionsPanel.removeAll();
         if (options != null) {
             for (SessionConfigOption opt : options) {
-                if (!opt.isBoolean() || nonBlank(opt.id()) == null) {
+                if (!opt.isBoolean() || !StringUtils.isNotBlank(opt.id())) {
                     continue;
                 }
                 String id = opt.id();
