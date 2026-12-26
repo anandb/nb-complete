@@ -31,7 +31,7 @@ import github.anandb.netbeans.model.SessionUpdate;
  * Standard ACP compaction reporting: one tool-style entry per compaction id, updated
  * in place, never captured as transcript content.
  */
-class StrategyRegistryCompactionTest {
+class MessageTypeRegistryCompactionTest {
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 

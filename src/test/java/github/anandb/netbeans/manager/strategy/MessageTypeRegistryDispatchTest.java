@@ -37,9 +37,9 @@ import github.anandb.netbeans.support.SteerEchoes;
 /**
  * {@link MessageTypeRegistry} dispatch, exercised through its injectable {@link UIHandler}.
  * An empty Lookup is enough: every capture path (usage/message stats) is null-guarded.
- * Static guards (plan detection, capture window) live in {@link StrategyRegistryTest}.
+ * Static guards (plan detection, capture window) live in {@link MessageTypeRegistryCaptureTest}.
  */
-class StrategyRegistryDispatchTest {
+class MessageTypeRegistryDispatchTest {
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 

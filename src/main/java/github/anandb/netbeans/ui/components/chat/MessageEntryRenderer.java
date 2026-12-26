@@ -362,7 +362,7 @@ final class MessageEntryRenderer {
         // <metadata> echo or a replayed preamble); never draw it. User text
         // renders immediately, so decide here rather than waiting for a finalize
         // that may never come. Standalone <system-reminder>/<system-notice> echoes
-        // arrive as tool messages already (StrategyRegistry reclassifies them).
+        // arrive as tool messages already (MessageTypeRegistry reclassifies them).
         if (type.isUser() && bubble.getRawText().isBlank()) {
             return;
         }

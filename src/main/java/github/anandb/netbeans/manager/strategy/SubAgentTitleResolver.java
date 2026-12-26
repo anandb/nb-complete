@@ -5,7 +5,7 @@ import org.openide.util.Lookup;
 
 /**
  * Resolves sub-agent title prefixes for descendant sessions.
- * Extracted from StrategyRegistry to eliminate duplicated logic.
+ * Extracted from MessageTypeRegistry to eliminate duplicated logic.
  */
 final class SubAgentTitleResolver {
 

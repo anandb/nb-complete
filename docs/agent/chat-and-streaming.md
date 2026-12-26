@@ -60,7 +60,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   blocks only when the matching capability is advertised; otherwise the attachment falls
   through to an embedded `resource` (when `embeddedContext` is advertised) or a
   `resource_link` (the ACP baseline). Never send an image/audio block without its capability.
-- `StrategyRegistry.extractMarkdown` turns an `agent_message_chunk` image block into
+- `MessageTypeRegistry.extractMarkdown` turns an `agent_message_chunk` image block into
   `![image](data:<mime>;base64,<data>)`; `Message.ContentPart.toMarkdown` does the same for
   `message` updates. The MIME type and payload are pattern-validated, and a malformed block
   degrades to `[Image: <mime>]`.
@@ -146,7 +146,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   fires `sessionRenamed` (do not re-fetch the list for it).
 - `_meta["opencode/retry"]` (`attempt`, `nextRetryAt`, `error{type,message}`) is a scheduled
   provider retry; `_meta["opencode/retry"]: null` means it cleared and the turn is live again.
-  `StrategyRegistry` forwards both to `UIHandler.showRetryStatus`; a retry object without a
+  `MessageTypeRegistry` forwards both to `UIHandler.showRetryStatus`; a retry object without a
   positive `attempt` is malformed and ignored, never treated as cleared.
 - `_meta["opencode/compaction"]` (`status` = started/completed/failed) feeds the in-thread
   compaction entry through the same renderer as the standard updates; see Compaction
@@ -202,14 +202,14 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   steer returned (docs: "with `_meta.goose.steer`"). The local bubble already holds
   the text, so that echo would render it twice.
   `support/SteerEchoes` registers the id from the steer response (only when the local
-  echo was drawn) and `StrategyRegistry` consumes it after `captureMessage`, before
+  echo was drawn) and `MessageTypeRegistry` consumes it after `captureMessage`, before
   `displayMessage`. Do NOT use `seenMessageIdsBySession` for this: it is the
   stale-pin-cleanup set, it is removed by `retainActivePins()` after every flush, and it
   never receives live user inserts. Do NOT skip the echo when `localEchoEnabled` is
   false — then the harness chunk is the only renderer.
 - An accepted steer is not instantly part of the turn: goose announces it on
   `session_info_update` as `_meta.goose.queuedSteer {messageId, runId}`.
-  `StrategyRegistry.notifyQueuedSteer` forwards that to `UIHandler.onSteerQueued(...)` →
+  `MessageTypeRegistry.notifyQueuedSteer` forwards that to `UIHandler.onSteerQueued(...)` →
   `ChatThreadPanel.setMessageQueued(id, true)` (amber accent + hourglass via
   `BubbleActionBar.setQueued`), and the matching `user_message_chunk` echo clears it before
   `SteerEchoes.consume` returns. Do NOT treat a steer as landed on acceptance: the run may
@@ -260,7 +260,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   so the text, attachments and echo bubble are restored/removed (`STATUS_SteerTurnEnded`).
 - The reply carries no message id, but claude-agent-acp streams the injected message back as a
   `user_message_chunk`, so the local echo is registered by text (`SteerEchoes.expectText`) and
-  `StrategyRegistry` drops the matching echo. Do NOT key this on `seenMessageIdsBySession`, and
+  `MessageTypeRegistry` drops the matching echo. Do NOT key this on `seenMessageIdsBySession`, and
   do NOT skip the local echo — adapters without the echo (the pi forks) would then render nothing.
 - An agent can withdraw one of its own pending client requests with the `$/cancel_request`
   notification (`params.requestId`). `AcpProtocolClient` completes that inbound request's future
@@ -317,7 +317,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   compaction messages before the streaming path and replaces the bubble's title/body in place
   (`MessageBubble.replaceCompaction`), because this entry is state, not a delta stream.
 - `ToolThoughtCombiner` must skip compaction bubbles (message id prefix `compaction:`), and
-  `StrategyRegistry.invalidateSession` clears the per-session summary and opencode id caches.
+  `MessageTypeRegistry.invalidateSession` clears the per-session summary and opencode id caches.
   Usage stats skip these updates (`captureMessage` is not called) and nothing is persisted —
   a reload rebuilds the entry from replay updates. Transcript export replays the same updates
   through the dispatcher, so the entry, including the retained summary, appears in exports.
@@ -337,7 +337,7 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   use the dropdown value when a provider alias or sub-agent may differ.
 
 ## Plan Slideout (do not reintroduce the chat bubble)
-Plan updates (`plan`, `plan_update`, `plan_removed` in `StrategyRegistry`) do NOT render as a
+Plan updates (`plan`, `plan_update`, `plan_removed` in `MessageTypeRegistry`) do NOT render as a
 markdown chat bubble. Legacy `plan` calls `UIHandler.updatePlan(entries)`; keyed
 `plan_update` calls `updatePlanItems(planId, entries)` or `updatePlanMarkdown(planId, content,
 path)`, and `plan_removed` calls `removePlan(planId)`. The client advertises
@@ -369,7 +369,7 @@ between the split divider and the input area (it must borrow space from the thre
 ## Standard ACP Notices
 - `clientCapabilities.sessionCapabilities` advertises both `compaction` and `notices`.
   A compliant agent sends `notice` (`severity`, `title`, `description`) as a live
-  `session/update`; `StrategyRegistry.renderNotice` renders it as a collapsible
+  `session/update`; `MessageTypeRegistry.renderNotice` renders it as a collapsible
   `MessageType.notice` card (`CollapsibleNoticePane`) — the notice tint from `colors.json`,
   no avatar, full width, left accent capsule by severity (info = `accent`, warning = `yellow`,
   error = `noticeErrorAccent`). Unknown severities render as info; a notice with no
@@ -390,7 +390,7 @@ between the split divider and the input area (it must borrow space from the thre
 - `MessageBubble.finalizeStreaming` strips harness noise via
   `ToolDataExtractor.stripMessageNoise` then refreshes the `JTextArea`.
 - `<metadata>`/HTML-comment blocks and harness `<system-reminder>` blocks are always
-  stripped from user text — no harness flag. `StrategyRegistry` splits the echoed
+  stripped from user text — no harness flag. `MessageTypeRegistry` splits the echoed
   `user_message_chunk` first, so display and export agree and the blocks never reach the
   bubble. Inline `<system-notice>` blocks folded into user or assistant messages
   (`user_message_chunk`, `agent_message_chunk`, `message`, including across streaming

@@ -109,7 +109,7 @@ public class MessageTypeRegistry implements UpdateDispatcher {
             return reg;
         }
         throw new IllegalStateException(
-                "StrategyRegistry not found in Lookup — @ServiceProvider registration is broken");
+                "MessageTypeRegistry not found in Lookup — @ServiceProvider registration is broken");
     }
 
     /** Invalidates the per-session de-duplication and compaction caches. */
