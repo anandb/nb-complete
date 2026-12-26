@@ -437,6 +437,8 @@ public final class KeyboardShortcutsDialog extends JDialog {
                 {mod + " + End", "Scroll to Bottom"},
                 {"PgUp", "Scroll Up One Page"},
                 {"PgDn", "Scroll Down One Page"},
+                {"Ctrl + .", "Next Pinned Message"},
+                {"Ctrl + ,", "Previous Pinned Message"},
             }),
             new ShortcutSection("Session Management", new String[][]{
                 {ShortcutUtils.resolveShortcut("github.anandb.netbeans.ui.NewSessionAction"), "New Session"},

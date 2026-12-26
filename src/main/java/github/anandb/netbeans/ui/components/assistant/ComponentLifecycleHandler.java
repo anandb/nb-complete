@@ -648,6 +648,15 @@ public class ComponentLifecycleHandler {
 
     private KeyEventDispatcher createPageKeyDispatcher() {
         return e -> {
+            if (ScrollController.isPinNavigationKey(e)) {
+                Component src = e.getComponent();
+                if (src != null && SwingUtilities.isDescendingFrom(src, topComponent)
+                        && !SwingUtilities.isDescendingFrom(src, chatPanel)) {
+                    chatPanel.navigatePinnedMessage(e.getKeyCode() == KeyEvent.VK_PERIOD);
+                    return true;
+                }
+                return false;
+            }
             if (!ScrollController.isPageNavigationKey(e)) {
                 return false;
             }

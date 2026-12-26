@@ -12,6 +12,7 @@ import java.awt.event.MouseWheelListener;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -43,6 +44,9 @@ public class ScrollController implements KeyEventDispatcher {
 
     /** Notified when the user moves the view, so streaming auto-scroll can stop following. */
     private Runnable userScrollListener;
+
+    /** Notified on Ctrl+. (true = next) and Ctrl+, (false = previous) pin navigation. */
+    private Consumer<Boolean> pinNavigator;
 
     public ScrollController(JScrollPane scrollPane, Component parentComponent, JLayeredPane layeredPane) {
         this.scrollPane = scrollPane;
@@ -102,11 +106,30 @@ public class ScrollController implements KeyEventDispatcher {
         this.userScrollListener = listener;
     }
 
+    /** Registers a callback for Ctrl+. (next) and Ctrl+, (previous) pinned-message jumps. */
+    public void setPinNavigator(Consumer<Boolean> pinNavigator) {
+        this.pinNavigator = pinNavigator;
+    }
+
     private void fireUserScroll() {
         Runnable listener = userScrollListener;
         if (listener != null) {
             listener.run();
         }
+    }
+
+    /** True for Ctrl+. and Ctrl+, presses — the keys that jump between pinned messages. */
+    public static boolean isPinNavigationKey(KeyEvent e) {
+        if (e.getID() != KeyEvent.KEY_PRESSED) {
+            return false;
+        }
+        int keyCode = e.getKeyCode();
+        if (keyCode != KeyEvent.VK_PERIOD && keyCode != KeyEvent.VK_COMMA) {
+            return false;
+        }
+        int mods = e.getModifiersEx() & (KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK
+                | KeyEvent.ALT_DOWN_MASK | KeyEvent.META_DOWN_MASK | KeyEvent.ALT_GRAPH_DOWN_MASK);
+        return mods == KeyEvent.CTRL_DOWN_MASK;
     }
 
     /** True for Page Up/Down and Ctrl+Home/End presses — the keys that scroll the thread. */
@@ -122,6 +145,17 @@ public class ScrollController implements KeyEventDispatcher {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (isPinNavigationKey(e)) {
+            Component src = e.getComponent();
+            if (src != null && SwingUtilities.isDescendingFrom(src, parentComponent)) {
+                Consumer<Boolean> nav = pinNavigator;
+                if (nav != null) {
+                    nav.accept(e.getKeyCode() == KeyEvent.VK_PERIOD);
+                }
+                return true;
+            }
+            return false;
+        }
         if (!isPageNavigationKey(e)) {
             return false;
         }
@@ -242,6 +276,16 @@ public class ScrollController implements KeyEventDispatcher {
                 vertical.setValue(0);
             });
         });
+    }
+
+    /** Scrolls the vertical scrollbar so {@code y} is at the top of the viewport (clamped). */
+    public void scrollToY(int y) {
+        fireUserScroll();
+        scrollPane.validate();
+        JScrollBar vertical = scrollPane.getVerticalScrollBar();
+        int maxValue = Math.max(0, vertical.getMaximum() - vertical.getVisibleAmount());
+        int clamped = Math.max(0, Math.min(y, maxValue));
+        vertical.setValue(clamped);
     }
 
     public void scrollToBottom() {

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Features
+- **Pinned-message keyboard navigation**: press `Ctrl+.` and `Ctrl+,` from anywhere in the
+  assistant panel to jump to the next or previous pinned message, with the top and bottom
+  visible messages acting as implicit jump stops without wrap-around.
 - **Session preamble as system prompt**: when the agent advertises standard ACP
   `systemPrompt` (v1 and v2) or Antigravity's vendor append block, the whole constructed
   preamble is attached in append mode during session setup and the prompt-turn preamble
