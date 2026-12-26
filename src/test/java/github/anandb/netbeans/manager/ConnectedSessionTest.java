@@ -28,6 +28,7 @@ class ConnectedSessionTest {
         assertFalse(session.isMcpSseSupported());
         assertFalse(session.isSystemPromptSupported());
         assertFalse(session.isAntigravitySystemPromptSupported());
+        assertFalse(session.isMetaSystemPromptSupported());
         assertFalse(session.isAnySystemPromptSupported());
         assertFalse(session.isSessionSteeringSupported());
         assertFalse(session.isWhisperSteeringSupported());
@@ -46,11 +47,16 @@ class ConnectedSessionTest {
     }
 
     @Test
-    void anySystemPromptCombinesBothTransports() {
+    void anySystemPromptCombinesEveryTransport() {
         ConnectedSession session = new ConnectedSession();
         session.setAntigravitySystemPromptSupported(true);
         assertFalse(session.isSystemPromptSupported());
         assertTrue(session.isAnySystemPromptSupported());
+
+        ConnectedSession metaOnly = new ConnectedSession();
+        metaOnly.setMetaSystemPromptSupported(true);
+        assertFalse(metaOnly.isSystemPromptSupported());
+        assertTrue(metaOnly.isAnySystemPromptSupported());
 
         session.setSystemPromptSupported(true);
         assertTrue(session.isSystemPromptSupported());
@@ -72,6 +78,7 @@ class ConnectedSessionTest {
         session.setMcpSseSupported(true);
         session.setSystemPromptSupported(true);
         session.setAntigravitySystemPromptSupported(true);
+        session.setMetaSystemPromptSupported(true);
         session.setSessionSteeringSupported(true);
         session.setWhisperSteeringSupported(true);
         session.setKiroSteerSupported(true);
@@ -91,6 +98,7 @@ class ConnectedSessionTest {
         assertFalse(session.isMcpSseSupported());
         assertFalse(session.isSystemPromptSupported());
         assertFalse(session.isAntigravitySystemPromptSupported());
+        assertFalse(session.isMetaSystemPromptSupported());
         assertFalse(session.isAnySystemPromptSupported());
         assertFalse(session.isSessionSteeringSupported());
         assertFalse(session.isWhisperSteeringSupported());

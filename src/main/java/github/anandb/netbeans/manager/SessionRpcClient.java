@@ -201,24 +201,41 @@ final class SessionRpcClient {
     }
 
     /**
-     * Attaches {@code systemPrompt} (standard or Antigravity vendor {@code _meta}) when advertised.
+     * Builds the bare {@code _meta.systemPrompt} block in append mode, or null when empty.
+     * {@code @automatalabs/pi-acp} (and claude-agent-acp) reads this shape on session requests;
+     * it accepts {@code append}/{@code replace} strings and rejects other keys.
+     */
+    static Map<String, Object> metaSystemPromptMeta(String preambleText) {
+        if (preambleText == null || preambleText.isBlank()) {
+            return null;
+        }
+        return Map.of("systemPrompt", Map.of("append", preambleText));
+    }
+
+    /**
+     * Attaches {@code systemPrompt} when advertised: the standard parameter, Antigravity's
+     * vendor {@code _meta} block, or the bare {@code _meta.systemPrompt} block Pi and
+     * claude-agent-acp read.
      *
      * @return true when a parameter was actually attached (capability advertised and text non-blank)
      */
     private boolean attachSystemPrompt(Map<String, Object> params) {
         boolean standard = processManager.supportsStandardSystemPrompt();
         boolean antigravity = processManager.supportsAntigravitySystemPrompt();
-        if (!standard && !antigravity && !processManager.supportsSystemPrompt()) {
+        boolean meta = processManager.supportsMetaSystemPrompt();
+        if (!standard && !antigravity && !meta && !processManager.supportsSystemPrompt()) {
             return false;
         }
         String preamble = systemPromptSupplier.get();
         if (preamble == null || preamble.isBlank()) {
             return false;
         }
-        if (standard || !antigravity) {
+        if (standard || (!antigravity && !meta)) {
             params.put("systemPrompt", systemPromptParam(preamble));
-        } else {
+        } else if (antigravity) {
             params.put("_meta", antigravitySystemPromptMeta(preamble));
+        } else {
+            params.put("_meta", metaSystemPromptMeta(preamble));
         }
         return true;
     }

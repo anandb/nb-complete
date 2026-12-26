@@ -582,6 +582,10 @@ public class ProcessManager implements ProcessControl {
         return serverLifecycle.isAntigravitySystemPromptSupported();
     }
 
+    boolean supportsMetaSystemPrompt() {
+        return serverLifecycle.isMetaSystemPromptSupported();
+    }
+
     @Override
     public boolean supportsWhisperSteering() {
         return serverLifecycle.isWhisperSteeringSupported();

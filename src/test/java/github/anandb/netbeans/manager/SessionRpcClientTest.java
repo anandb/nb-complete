@@ -539,6 +539,54 @@ class SessionRpcClientTest {
     }
 
     @Test
+    void createSessionUsesBareMetaSystemPromptWhenOnlyPiShapeIsAdvertised() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.supportsStandardSystemPrompt()).thenReturn(false);
+        when(processManager.supportsAntigravitySystemPrompt()).thenReturn(false);
+        when(processManager.supportsMetaSystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager, () -> "rules");
+
+        withPreamble.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertNull(sent.get("systemPrompt"));
+        assertEquals(Map.of("systemPrompt", Map.of("append", "rules")), sent.get("_meta"));
+        assertTrue(withPreamble.lastCreateAttachedSystemPrompt());
+
+        assertNull(SessionRpcClient.metaSystemPromptMeta(null));
+        assertNull(SessionRpcClient.metaSystemPromptMeta("   "));
+    }
+
+    @Test
+    void createSessionPrefersAntigravityVendorMetaOverBareMetaWhenBothAreAdvertised() {
+        when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
+        when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());
+        when(processManager.supportsSystemPrompt()).thenReturn(true);
+        when(processManager.supportsStandardSystemPrompt()).thenReturn(false);
+        when(processManager.supportsAntigravitySystemPrompt()).thenReturn(true);
+        when(processManager.supportsMetaSystemPrompt()).thenReturn(true);
+        when(processManager.sendRequest(eq("session/new"), any(), eq(60L), eq(TimeUnit.SECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(toJsonNode(obj())));
+        SessionRpcClient withPreamble = new SessionRpcClient(processManager, () -> "rules");
+
+        withPreamble.createSession("/project");
+
+        ArgumentCaptor<Object> params = ArgumentCaptor.forClass(Object.class);
+        verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
+                eq(TimeUnit.SECONDS));
+        Map<?, ?> sent = (Map<?, ?>) params.getValue();
+        assertEquals(Map.of("antigravity", Map.of("systemPrompt", Map.of("append", "rules"))),
+                sent.get("_meta"));
+    }
+
+    @Test
     void createSessionPrefersStandardSystemPromptOverAntigravityVendorMeta() {
         when(processManager.getCapabilities()).thenReturn(HarnessCatalog.UNKNOWN);
         when(processManager.getToolExecutor()).thenReturn(createMockToolExecutor());

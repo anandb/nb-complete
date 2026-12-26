@@ -7,9 +7,10 @@
   assistant panel to jump to the next or previous pinned message, with the top and bottom
   visible messages acting as implicit jump stops without wrap-around.
 - **Session preamble as system prompt**: when the agent advertises standard ACP
-  `systemPrompt` (v1 and v2) or Antigravity's vendor append block, the whole constructed
-  preamble is attached in append mode during session setup and the prompt-turn preamble
-  is skipped; the config-confirmation gate and startup card are unchanged.
+  `systemPrompt` (v1 and v2), Antigravity's vendor append block, or the bare
+  `_meta.systemPrompt` block Pi and claude-agent-acp read, the whole constructed preamble is
+  attached in append mode during session setup and the prompt-turn preamble is skipped; the
+  config-confirmation gate and startup card are unchanged.
 - **ACP v2 notices and compaction patches**: the v2 `notices` session capability is
   advertised, and `compaction_update` notifications are applied as patches (partial
   fields merge, explicit null clears the summary) in the v2 projector.
