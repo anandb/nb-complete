@@ -19,6 +19,15 @@ public final class XmlUtils {
         return escape(text);
     }
 
+    /**
+     * Escape a value placed inside a quoted HTML attribute. Element-content
+     * escaping alone leaves both quote kinds intact, so either could terminate
+     * the attribute early; escape them too.
+     */
+    public static String escapeHtmlAttribute(String text) {
+        return escape(text).replace("'", "&#39;").replace("\"", "&quot;");
+    }
+
     private static String escape(String text) {
         if (text == null) {
             return "";

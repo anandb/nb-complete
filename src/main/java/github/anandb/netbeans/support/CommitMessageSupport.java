@@ -129,42 +129,27 @@ public final class CommitMessageSupport {
 
     private static CommitDiffContext collectGitDiff(
             File rootDir, List<String> relativePaths, DiffScope scope) throws Exception {
-        String stat;
-        String diff;
-        boolean rawTruncated = false;
-
+        StatDiff pair;
         if (relativePaths != null) {
             if (scope == DiffScope.STAGED_ONLY) {
-                StatDiff pair = statAndDiff(
+                pair = statAndDiff(
                         runGit(rootDir, relativePaths, "diff", "--cached", "--stat"),
                         runGit(rootDir, relativePaths, "diff", "--cached"), true);
-                if (pair.error() != null) {
-                    return CommitDiffContext.error(pair.error());
-                }
-                stat = pair.stat();
-                diff = pair.diff();
-                rawTruncated = pair.rawTruncated();
             } else {
                 boolean hasHead = hasGitHead(rootDir);
                 String[] statArgs = hasHead ? new String[] {"diff", "HEAD", "--stat"}
                         : new String[] {"diff", "--cached", "--stat"};
                 String[] diffArgs = hasHead ? new String[] {"diff", "HEAD"}
                         : new String[] {"diff", "--cached"};
-                StatDiff pair = statAndDiff(
+                pair = statAndDiff(
                         runGit(rootDir, relativePaths, statArgs),
                         runGit(rootDir, relativePaths, diffArgs), true);
                 if (pair.error() != null) {
                     return CommitDiffContext.error(pair.error());
                 }
-                stat = pair.stat();
-                diff = pair.diff();
-                rawTruncated = pair.rawTruncated();
-
-                UntrackedAppend extra = appendUntracked(rootDir, stat, diff, rawTruncated,
+                UntrackedAppend extra = appendUntracked(rootDir, pair.stat(), pair.diff(), pair.rawTruncated(),
                         listGitUntracked(rootDir, relativePaths));
-                stat = extra.stat();
-                diff = extra.diff();
-                rawTruncated = extra.truncated();
+                pair = new StatDiff(extra.stat(), extra.diff(), extra.truncated(), null);
             }
         } else {
             // Reflection fallback: git diff --staged, else git diff HEAD (unless STAGED_ONLY).
@@ -175,25 +160,21 @@ public final class CommitMessageSupport {
                 return CommitDiffContext.error(stagedErr);
             }
             if (!stagedDiff.output().isBlank() || scope == DiffScope.STAGED_ONLY) {
-                StatDiff pair = statAndDiff(stagedStat, stagedDiff, true);
-                stat = pair.stat();
-                diff = pair.diff();
-                rawTruncated = pair.rawTruncated();
+                pair = statAndDiff(stagedStat, stagedDiff, true);
             } else if (hasGitHead(rootDir)) {
-                StatDiff pair = statAndDiff(
+                pair = statAndDiff(
                         runGit(rootDir, null, "diff", "HEAD", "--stat"),
                         runGit(rootDir, null, "diff", "HEAD"), true);
-                if (pair.error() != null) {
-                    return CommitDiffContext.error(pair.error());
-                }
-                stat = pair.stat();
-                diff = pair.diff();
-                rawTruncated = pair.rawTruncated();
             } else {
-                stat = "";
-                diff = "";
+                pair = new StatDiff("", "", false, null);
             }
         }
+        if (pair.error() != null) {
+            return CommitDiffContext.error(pair.error());
+        }
+        String stat = pair.stat();
+        String diff = pair.diff();
+        boolean rawTruncated = pair.rawTruncated();
 
         if (diff.isBlank()) {
             return CommitDiffContext.empty();

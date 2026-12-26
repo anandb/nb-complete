@@ -1,11 +1,16 @@
 package github.anandb.netbeans.ui.components.session;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.swing.SwingUtilities;
@@ -194,16 +199,12 @@ final class TurnSteering {
      * outcome restores the draft and clears that session's stale turn state.
      */
     private boolean tryProtocolSteer(String text, ProcessControl proc) {
-        String sessionId = currentSession.get().getCurrentSessionId();
-        if (sessionId == null) {
-            return false;
-        }
-        SteerDraft draft = prepareSteerDraft(text, proc);
-        if (draft == null) {
-            return false;
-        }
-        proc.steerSession(sessionId, draft.echoText(), draft.fileBlocks())
-                .thenAccept(result -> {
+        return steerViaDraft(text, proc,
+                prepared -> proc.steerSession(prepared.sessionId(), prepared.draft().echoText(),
+                        prepared.draft().fileBlocks()),
+                (prepared, result) -> {
+                    String sessionId = prepared.sessionId();
+                    SteerDraft draft = prepared.draft();
                     if (SteeringRequest.isInjected(result)) {
                         // Adapters that stream the injected message back would draw it twice;
                         // the reply carries no message id, so the echo is matched by text.
@@ -235,12 +236,7 @@ final class TurnSteering {
                             keepTurnAliveAfterFailedSteer();
                         }
                     });
-                })
-                .exceptionally(ex -> {
-                    onSteerFailure(ex, draft);
-                    return null;
                 });
-        return true;
     }
 
     /**
@@ -250,6 +246,24 @@ final class TurnSteering {
      * renderer and no {@code SteerEchoes} expectation is registered.
      */
     private boolean tryInterject(String text, ProcessControl proc) {
+        return steerViaDraft(text, proc,
+                prepared -> proc.interjectMessage(prepared.sessionId(), prepared.draft().echoText(),
+                        prepared.draft().fileBlocks()),
+                (prepared, result) -> LOG.info("Interjected running turn for session {0}",
+                        prepared.sessionId()));
+    }
+
+    /** A prepared steer: the session plus the draft built for it. */
+    private record PreparedSteer(String sessionId, SteerDraft draft) {}
+
+    /**
+     * Shared draft-send route (protocol steer, interject): resolves the session,
+     * prepares the draft, sends it, and routes acceptance/failure. Returns false
+     * only when the route does not apply (no session, or nothing to steer).
+     */
+    private boolean steerViaDraft(String text, ProcessControl proc,
+                                  Function<PreparedSteer, CompletableFuture<JsonNode>> send,
+                                  BiConsumer<PreparedSteer, JsonNode> onAccepted) {
         String sessionId = currentSession.get().getCurrentSessionId();
         if (sessionId == null) {
             return false;
@@ -258,8 +272,9 @@ final class TurnSteering {
         if (draft == null) {
             return false;
         }
-        proc.interjectMessage(sessionId, draft.echoText(), draft.fileBlocks())
-                .thenAccept(result -> LOG.info("Interjected running turn for session {0}", sessionId))
+        PreparedSteer prepared = new PreparedSteer(sessionId, draft);
+        send.apply(prepared)
+                .thenAccept(result -> onAccepted.accept(prepared, result))
                 .exceptionally(ex -> {
                     onSteerFailure(ex, draft);
                     return null;

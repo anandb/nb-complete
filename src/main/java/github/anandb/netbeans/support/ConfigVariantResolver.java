@@ -272,7 +272,10 @@ public final class ConfigVariantResolver {
             boolean openRouter = (modelValue != null && modelValue.toLowerCase(Locale.ROOT).startsWith("openrouter:")) ||
                                   model.toLowerCase(Locale.ROOT).startsWith("openrouter:");
             int colonIdx = model.indexOf(':');
-            if (openRouter) {
+            // A formatted "Provider: name" display name keeps the colon-strip path
+            // even for an OpenRouter value; the slash path is only for a raw id
+            // (bare or namespaced), whose variant colon suffix must survive.
+            if (openRouter && !model.contains(": ")) {
                 // OpenRouter ids carry the variant after a colon
                 // ("openrouter:~z-ai/glm-latest:free"); stripping at that colon would
                 // leave just "free". Strip the namespace at the slash instead.
@@ -292,7 +295,10 @@ public final class ConfigVariantResolver {
         if (model == null) return null;
         String agentDisplay = agentName != null ? capitalize(agentName) : null;
         if (agentDisplay != null) {
-            return "<html>" + model + " - <font color='#3A7FBF'><b>" + agentDisplay + "</b></font>";
+            // Model and agent names are server-supplied; escape them before they
+            // enter the Swing HTML label (the plain-text branch below stays raw).
+            return "<html>" + XmlUtils.escapeHtml(model) + " - <font color='#3A7FBF'><b>"
+                    + XmlUtils.escapeHtml(agentDisplay) + "</b></font>";
         }
         return model;
     }

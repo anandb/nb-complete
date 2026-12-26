@@ -9,6 +9,12 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import github.anandb.netbeans.contract.UsageStatsStore;
 
 class PromptUsageRowsTest {
 
@@ -45,6 +51,19 @@ class PromptUsageRowsTest {
 
         assertEquals(8L, row.thoughtTokens());
         assertNull(row.cachedReadTokens());
+    }
+
+    @Test
+    void missingStoreDoesNotConsumeTheDedupeClaim() throws Exception {
+        JsonNode usage = MAPPER.readTree("{\"inputTokens\":10,\"outputTokens\":5}");
+        UsageStatsStore store = mock(UsageStatsStore.class);
+
+        // A capture attempted while the store is absent must not claim the turn:
+        // the same (session, turn) retry with a real store still records.
+        PromptUsageRows.recordFirst(null, null, "sess-dedupe-order", usage, "turn-1");
+        PromptUsageRows.recordFirst(store, null, "sess-dedupe-order", usage, "turn-1");
+
+        verify(store, times(1)).recordPromptUsage(any());
     }
 
     @Test

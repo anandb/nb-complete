@@ -75,12 +75,13 @@ final class SessionMutationCoordinator {
         if (isBlank(newTitle)) {
             return;
         }
-        setCustomTitle.accept(sessionId, newTitle.trim());
-        renameOnServer(sessionId, newTitle.trim());
+        String trimmedTitle = newTitle.trim();
+        setCustomTitle.accept(sessionId, trimmedTitle);
+        renameOnServer(sessionId, trimmedTitle);
         // Update the cached session title so in-memory state is consistent
         Session s = cacheManager.getCachedSession(sessionId);
         if (s != null) {
-            Session updated = s.toBuilder().title(newTitle).build();
+            Session updated = s.toBuilder().title(trimmedTitle).build();
             cacheManager.cacheSession(updated);
             // Refresh the cached list to include the updated session
             List<Session> cached = cacheManager.getCachedSessions();

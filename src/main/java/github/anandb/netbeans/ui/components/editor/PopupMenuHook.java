@@ -1,6 +1,8 @@
 package github.anandb.netbeans.ui.components.editor;
 
 import java.awt.Component;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -19,7 +21,16 @@ import github.anandb.netbeans.support.PluginSettings;
  */
 abstract class PopupMenuHook implements Runnable {
 
-    /** Popup-trigger hook; the field keeps it strongly reachable (the toolkit holds listeners weakly). */
+    /**
+     * Strong holders for every started hook. The toolkit holds AWT listeners weakly
+     * and {@code @OnStart} does not retain the instance after {@link #run()}, so
+     * without this set the hook and its probe become GC-eligible and popup
+     * injection silently stops. Module-lifetime singleton, same as the per-hook
+     * static instance fields this replaces; entries are never removed.
+     */
+    static final Set<PopupMenuHook> LIVE = ConcurrentHashMap.newKeySet();
+
+    /** Popup-trigger probe; reachable through {@link #LIVE} via this hook. */
     private PopupProbe probe;
 
     /** This hook class's registration flag (one static per subclass). */
@@ -49,6 +60,7 @@ abstract class PopupMenuHook implements Runnable {
         if (!startedFlag().compareAndSet(false, true)) {
             return;
         }
+        LIVE.add(this);
         // @OnStart runs off the EDT; the AWT listener and the timer must be created on the EDT
         SwingUtilities.invokeLater(this::register);
     }

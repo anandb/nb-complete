@@ -76,6 +76,14 @@ public final class TaskIssueController implements IssueController {
     public void closed() {
     }
 
+    /** A record carrying the form's current field values with the given timestamps. */
+    private TaskRecord buildRecord(String id, String statusVal, String createdAt, String completedAt, String now) {
+        return new TaskRecord(
+            id, statusVal, form.priority(), form.summary(),
+            List.copyOf(form.tags()), List.copyOf(form.projects()), dueDate(),
+            form.estimate(), form.consumed(), createdAt, completedAt, now);
+    }
+
     @Override
     public boolean saveChanges() {
         TaskRecord cur = issue.getRecord();
@@ -93,10 +101,7 @@ public final class TaskIssueController implements IssueController {
         String statusVal = form.status();
         if (provider != null && provider.isNew(issue)) {
             String completedAt = TaskRecord.nextCompletedAt(false, "", statusVal, now);
-            TaskRecord saved = new TaskRecord(
-                cur.id(), statusVal, form.priority(), form.summary(),
-                List.copyOf(form.tags()), List.copyOf(form.projects()), dueDate(),
-                form.estimate(), form.consumed(), now, completedAt, now);
+            TaskRecord saved = buildRecord(cur.id(), statusVal, now, completedAt, now);
             if (store != null) {
                 saved = store.addRecord(issue.getRepositoryId(), saved);
             }
@@ -104,10 +109,7 @@ public final class TaskIssueController implements IssueController {
         } else {
             String completedAt = TaskRecord.nextCompletedAt(
                     cur.isFinished(), cur.completedAt(), statusVal, now);
-            TaskRecord updated = new TaskRecord(
-                cur.id(), statusVal, form.priority(), form.summary(),
-                List.copyOf(form.tags()), List.copyOf(form.projects()), dueDate(),
-                form.estimate(), form.consumed(), cur.createdAt(), completedAt, now);
+            TaskRecord updated = buildRecord(cur.id(), statusVal, cur.createdAt(), completedAt, now);
             issue.setRecord(updated);
             if (store != null) {
                 store.update(issue.getRepositoryId(), updated);

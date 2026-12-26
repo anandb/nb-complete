@@ -3,8 +3,10 @@ package github.anandb.netbeans.support;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -186,5 +188,24 @@ class PlanStateTest {
         plans.put("cur", items("cur", 1, e("p", "pending", "y")).markCancelled(2));
         assertEquals("upd", PlanState.visibleKeyAfterUpdate(plans, "cur", false, "upd", updDone),
                 "a non-cancelled update supersedes a cancelled visible plan");
+    }
+
+    @Test
+    void canonicalConstructorRejectsNullKeyAndEntries() {
+        assertThrows(NullPointerException.class,
+                () -> new PlanState(null, false, false, List.of(), null, null, "sig", 1));
+        assertThrows(NullPointerException.class,
+                () -> new PlanState("k", false, false, null, null, null, "sig", 1));
+    }
+
+    @Test
+    void canonicalConstructorCopiesEntries() {
+        List<PlanEntry> mutable = new ArrayList<>(List.of(e("p", "pending", "step")));
+        PlanState state = new PlanState("k", false, false, mutable, null, null, "sig", 1);
+        mutable.clear();
+
+        assertEquals(1, state.entries().size(), "later mutation of the source list must not leak in");
+        assertThrows(UnsupportedOperationException.class,
+                () -> state.entries().add(e("p", "pending", "other")));
     }
 }

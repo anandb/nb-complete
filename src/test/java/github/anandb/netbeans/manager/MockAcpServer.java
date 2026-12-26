@@ -40,6 +40,12 @@ final class MockAcpServer implements AutoCloseable {
     /** Parsed outbound messages (JsonNode) or the IOException that ended the stream. */
     private final BlockingQueue<Object> received = new LinkedBlockingQueue<>();
 
+    /**
+     * The stream-ending error, kept after its queue entry is consumed so every
+     * later read rethrows it immediately instead of blocking for the full timeout.
+     */
+    private volatile IOException terminalError;
+
     private final AcpProtocolClient client;
     private final Thread readerThread;
 
@@ -63,21 +69,27 @@ final class MockAcpServer implements AutoCloseable {
                         // skip separators/whitespace between messages
                     }
                 } catch (JsonProcessingException e) {
-                    received.offer(new IOException("MockAcpServer failed to parse client message", e));
+                    fail(new IOException("MockAcpServer failed to parse client message", e));
                     return;
                 }
                 if (token == null) {
-                    received.offer(new EOFException(
+                    fail(new EOFException(
                             "MockAcpServer: client stream closed before a JSON object arrived"));
                     return;
                 }
                 received.offer(mapper.readTree(parser));
             }
         } catch (IOException e) {
-            received.offer(e);
+            fail(e);
         } catch (RuntimeException e) {
-            received.offer(new IOException("MockAcpServer: client read failed", e));
+            fail(new IOException("MockAcpServer: client read failed", e));
         }
+    }
+
+    /** Records the stream-ending error persistently, then wakes the next reader with it. */
+    private void fail(IOException error) {
+        terminalError = error;
+        received.offer(error);
     }
 
     AcpProtocolClient client() {
@@ -107,6 +119,11 @@ final class MockAcpServer implements AutoCloseable {
     }
 
     JsonNode readFromClient(long timeout, TimeUnit unit) throws IOException {
+        // Messages queued before the terminal error are delivered first; once the
+        // queue is drained every later read rethrows the error at once.
+        if (terminalError != null && received.isEmpty()) {
+            throw terminalError;
+        }
         Object message;
         try {
             message = received.poll(timeout, unit);
@@ -115,6 +132,9 @@ final class MockAcpServer implements AutoCloseable {
             throw new IOException("MockAcpServer: interrupted waiting for client", e);
         }
         if (message == null) {
+            if (terminalError != null) {
+                throw terminalError;
+            }
             throw new IOException("MockAcpServer: timed out after " + timeout + " " + unit + " waiting for client");
         }
         if (message instanceof IOException io) {

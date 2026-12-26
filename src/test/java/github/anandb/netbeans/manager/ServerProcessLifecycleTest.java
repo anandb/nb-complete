@@ -310,14 +310,21 @@ class ServerProcessLifecycleTest {
                 "goose only sends _goose/unstable/session/update when this flag is set");
 
         // Auto-detected Goose: an explicit unknown harness id leaves the snapshot
-        // UNKNOWN, so the resolved executable's binary name must still opt in.
+        // UNKNOWN, so the spawn-time binary name must still opt in. The resolver is
+        // deliberately not mocked for a path here: clientCapabilities must read only
+        // the snapshots, never re-resolve the executable at handshake time.
         lifecycle.setLaunchedHarnessForTest(HarnessCatalog.UNKNOWN);
-        binaryMock.when(BinaryResolver::findExecutablePathOrNull).thenReturn("/opt/goose/bin/goose");
-        binaryMock.when(() -> BinaryResolver.binaryNameFromPath("/opt/goose/bin/goose"))
-                .thenReturn("goose");
+        lifecycle.setLaunchedBinaryNameForTest("goose");
         Map<String, Object> autoDetected = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
         assertTrue(autoDetected.containsKey("_meta"),
                 "a goose binary must receive the opt-in even when the snapshot is UNKNOWN");
+
+        // A non-goose spawn-time binary must not opt in, whatever the live
+        // preference or executable path says by handshake time.
+        lifecycle.setLaunchedBinaryNameForTest("opencode");
+        Map<String, Object> notGoose = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        assertFalse(notGoose.containsKey("_meta"),
+                "a non-goose binary name must not receive the goose opt-in");
     }
 
     @Test

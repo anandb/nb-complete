@@ -84,7 +84,7 @@ public final class UsageHtmlRenderer {
     public static void appendToolRow(StringBuilder sb, int rowIndex, String toolName, int percent,
                                      String formattedLabel, String tooltip, String barColor,
                                      String altBg) {
-        String title = tooltip == null ? "" : " title='" + XmlUtils.escapeHtml(tooltip) + "'";
+        String title = tooltip == null ? "" : " title='" + XmlUtils.escapeHtmlAttribute(tooltip) + "'";
         sb.append("<tr").append(rowStyle(rowIndex, altBg)).append(">")
           .append("<td").append(title).append(" style='white-space:nowrap;'>")
           .append(XmlUtils.escapeHtml(toolName)).append("</td>")
