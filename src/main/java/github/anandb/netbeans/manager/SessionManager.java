@@ -9,17 +9,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.ConfigOptionConverter;
-import github.anandb.netbeans.contract.ToolExecutor;
 import github.anandb.netbeans.contract.SessionStore;
 import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
-import github.anandb.netbeans.model.SessionMetadata;
-import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
 
-import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 
 import javax.swing.SwingUtilities;
@@ -28,7 +24,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,7 +42,6 @@ import org.openide.util.Lookup;
 import org.openide.util.lookup.ServiceProvider;
 import org.openide.util.lookup.ServiceProviders;
 
-import java.util.logging.Level;
 
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.SessionListener;
@@ -154,6 +148,8 @@ public class SessionManager implements SessionQuery, SessionControl,
     private final TurnLifecycleController turnLifecycle;
     private final TranscriptExportCoordinator transcriptExports;
     private final SessionOptionsCoordinator sessionOptions;
+    private final SessionCreator sessionCreator;
+    private final SessionMutationCoordinator sessionMutations;
 
     /** Returns the harness id configured for the current agent, or null. */
     @Override
@@ -329,6 +325,16 @@ public class SessionManager implements SessionQuery, SessionControl,
         this.sessionOptions = new SessionOptionsCoordinator(
                 processManager, rpcClient, loadedSessions, cacheManager, metadata, events,
                 () -> currentSessionId);
+        this.sessionCreator = new SessionCreator(
+                processManager, rpcClient, retryCoordinator, cacheManager, loadedSessions, metadata,
+                events, stateMachine, turnLifecycle, sessionOptions, preambleSender,
+                explicitSessionOps, this::prepareServerBind,
+                sid -> { this.currentSessionId = sid; },
+                this::tracksSessionsLocally, SessionManager::agentName);
+        this.sessionMutations = new SessionMutationCoordinator(
+                processManager, rpcClient, loadedSessions, cacheManager, metadata, events,
+                this::refreshSessions, this::closeSession, this::setCustomTitle,
+                () -> currentSessionId, this::tracksSessionsLocally, SessionManager::agentName);
 
         // Reset state machine and notify UI when server crashes
         processManager.setCrashHandler(() -> {
@@ -518,90 +524,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public CompletableFuture<Session> createSession(String cwd) {
-        // Do NOT fall back to System.getProperty("user.dir") which points at the
-        // IDE launcher directory and would cause the server to sandbox the session
-        // in the wrong project. Fail fast instead.
-        if (cwd == null) {
-            return CompletableFuture.failedFuture(
-                    new IllegalArgumentException("cwd must not be null — provide a valid project directory"));
-        }
-        LOG.log(Level.FINE, "Creating new session with CWD: {0}", cwd);
-        final String finalCwd = ProjectPaths.nativeForm(cwd);
-        final long start = System.nanoTime();
-        explicitSessionOps.incrementAndGet();
-        return retryCoordinator.withMcpFallback("session/new",
-                () -> sendCreateSessionRequest(finalCwd, start), start, true)
-                .whenComplete((res, ex) -> explicitSessionOps.decrementAndGet());
-    }
-
-    private CompletableFuture<Session> sendCreateSessionRequest(String finalCwd, long start) {
-        // Experimental cwd binding: bind the server to this session's working
-        // directory first; a rebind restarts the process (terminating its tree),
-        // so it runs off the caller and the readiness gate below waits for the
-        // restarted server to finish initializing. When the setting is off, use
-        // the v1.27.0 behaviour exactly: never start or rebind from a session
-        // request, only wait for the server the startup/restart paths own.
-        CompletableFuture<Void> prepared = prepareServerBind(finalCwd);
-        return prepared
-                // Gate on the ACP server's readiness: MCP's waitForReady() returns
-                // immediately when the embedded MCP server is disabled, which let
-                // session/new race ahead of process startup ("Server not started").
-                .thenCompose(v -> processManager.whenReady())
-                .thenCompose(v -> processManager.getToolExecutor().waitForReady())
-                .orTimeout(60, TimeUnit.SECONDS)
-                .thenCompose(v -> {
-                    return rpcClient.createSession(finalCwd);
-                })
-                .thenApply(res -> {
-                    long durationMs = (System.nanoTime() - start) / 1_000_000;
-                    LOG.info("session/new completed in {0}ms", durationMs);
-                    // A session opened successfully: the harness finished starting.
-                    retryCoordinator.markHarnessWarm();
-                    try {
-                        Session s = MAPPER.treeToValue(res, Session.class);
-                        LOG.info("session/new extracted sessionId: {0}, title: {1}", s.id(), s.title());
-
-                        // Use session ID as title if server didn't provide one.
-                        // Preserve models/modes — Hermes reports them in session/new
-                        // and sends no title, so this branch always ran for it.
-                        if (StringUtils.isBlank(s.title())) {
-                            s = s.toBuilder().title(s.id()).build();
-                            LOG.info("session/new: using sessionId as title");
-                        }
-
-                        String responseDir = s.effectiveDirectory();
-                        if (responseDir == null || !finalCwd.equals(ProjectPaths.nativeForm(responseDir))) {
-                            LOG.fine("session/new: using requested cwd {0} instead of server cwd {1}",
-                                    finalCwd, responseDir);
-                            s = s.toBuilder().cwd(finalCwd).build();
-                        }
-
-                        if (StringUtils.isBlank(s.updatedAt())) {
-                            s = s.withUpdatedAt(Instant.now().toString());
-                        }
-
-                        // Log models and modes if present
-                        if (s.models() != null) {
-                            LOG.info("session/new: models available={0}, current={1}",
-                                    s.models().availableModels() != null ? s.models().availableModels().size() : 0,
-                                    s.models().currentModelId());
-                        }
-                        if (s.modes() != null) {
-                            LOG.info("session/new: modes available={0}, current={1}",
-                                    s.modes().availableModes() != null ? s.modes().availableModes().size() : 0,
-                                    s.modes().currentModeId());
-                        }
-                        cacheManager.cacheSession(s);
-                        loadedSessions.markLoaded(s.id());
-                        metadata.update(s.id(), m -> new SessionMetadata(m.title(), m.usage(), m.hidden(), finalCwd));
-                        if (tracksSessionsLocally()) {
-                            cacheManager.addLocallyCreated(s, agentName());
-                        }
-                        return s;
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+        return sessionCreator.createSession(cwd);
     }
 
     /**
@@ -926,81 +849,7 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public void createNewSession(String explicitCwd) {
-        if (!stateMachine.transitionTo(SessionState.LOADING)) {
-            LOG.warn("Cannot create session in state {0}", stateMachine.getState());
-            return;
-        }
-        turnLifecycle.clearTurnState();
-
-        if (explicitCwd == null) {
-            stateMachine.transitionTo(SessionState.IDLE);
-            return;
-        }
-        final String projectDir = ProjectPaths.nativeForm(explicitCwd);
-
-        retryCoordinator.resetMcpRejection();
-        events.sessionStarted(null);
-        events.sessionProgress(10);
-
-        events.sessionProgress(30);
-        try {
-            createSession(projectDir)
-                    .thenAccept(session -> {
-                        // Guard: if closeSession() ran during the async window, the
-                        // state machine is no longer LOADING. Discard the orphaned
-                        // session to avoid setting currentSessionId while IDLE.
-                        if (stateMachine.getState() != SessionState.LOADING) {
-                            LOG.fine("createNewSession: discarding session {0}, state is {1}",
-                                    session.id(), stateMachine.getState());
-                            return;
-                        }
-                        LOG.info("createNewSession: setting currentSessionId to {0}", session.id());
-                        this.currentSessionId = session.id();
-                        Logger.setSession(session.id(), session.title());
-                        TempImageDir.setContext(agentName(), session.id());
-
-                        events.sessionProgress(60);
-
-                        // Run on the CompletableFuture thread for consistency with loadSession
-                        // The state machine is thread-safe and listeners marshall their own
-                        // UI work onto the EDT, so an explicit invokeLater hop here is unnecessary.
-                        if (!stateMachine.transitionTo(SessionState.STREAMING)) {
-                            LOG.fine("createNewSession: transitionTo(STREAMING) failed, state is {0}",
-                                    stateMachine.getState());
-                            return;
-                        }
-                        // Derive config options from models/modes when the server
-                        // reports them as structured fields (Hermes) instead of a
-                        // configOptions array (Claude). Without this, agents that
-                        // use models/modes get empty model/agent dropdowns.
-                        List<SessionConfigOption> resolvedOptions = session.configOptions();
-                        if (resolvedOptions == null) {
-                            resolvedOptions = ConfigOptionConverter.fromModelsAndModes(
-                                    session.models(), session.modes());
-                        }
-                        sessionOptions.notifySessionLoaded(session.id(), resolvedOptions, true,
-                                session.configOptions() != null);
-                        // The MCP receipt goes out after the session is in the UI and before the
-                        // preamble, so it is the first thing the thread shows for this session.
-                        publishMcpStatus(session.id());
-                        // Do NOT call refreshSessions() here — the server may not have
-                        // added the new session to its list yet, causing onSessionListUpdated
-                        // to fall back to loading an old session instead of the new one.
-                        // Before preamble, the UI handler (if set) shows a config dialog
-                        // so the user can pick agent/model/level.
-                        preambleSender.sendForNewSession(session.id(), resolvedOptions);
-                    })
-                    .exceptionally(ex -> {
-                        LOG.severe("Failed to create session", ex);
-                        stateMachine.transitionTo(SessionState.IDLE);
-                        events.sessionError(SessionErrors.rootMessage(ex));
-                        return null;
-                    });
-        } catch (Exception ex) {
-            LOG.severe("Failed to create session", ex);
-            stateMachine.transitionTo(SessionState.IDLE);
-            events.sessionError(SessionErrors.rootMessage(ex));
-        }
+        sessionCreator.createNewSession(explicitCwd);
     }
 
     @Override
@@ -1374,125 +1223,22 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public void renameSession(String sessionId, String newTitle) {
-        if (isBlank(newTitle)) {
-            return;
-        }
-        setCustomTitle(sessionId, newTitle.trim());
-        renameOnServer(sessionId, newTitle.trim());
-        // Update the cached session title so in-memory state is consistent
-        Session s = cacheManager.getCachedSession(sessionId);
-        if (s != null) {
-            Session updated = s.toBuilder().title(newTitle).build();
-            cacheManager.cacheSession(updated);
-            // Refresh the cached list to include the updated session
-            List<Session> cached = cacheManager.getCachedSessions();
-            List<Session> updatedList = new ArrayList<>(cached);
-            for (int i = 0; i < updatedList.size(); i++) {
-                if (sessionId.equals(updatedList.get(i).id())) {
-                    updatedList.set(i, updated);
-                    break;
-                }
-            }
-            cacheManager.setCachedSessions(updatedList, agentName(), tracksSessionsLocally());
-        }
-        events.sessionRenamed(sessionId);
-    }
-
-    /**
-     * ACP has no rename, so a harness that can retitle keeps the old name until the IDE
-     * restarts and the {@code /title} prompt's refresh is the only other path. Send the
-     * harness its name when it implements goose's extension; the local title is already
-     * applied, so a failure only leaves the two out of step until the next list.
-     */
-    private void renameOnServer(String sessionId, String title) {
-        if (!processManager.getCapabilities().supportsSessionRename()) {
-            return;
-        }
-        rpcClient.renameSession(sessionId, title).whenComplete((res, ex) -> {
-            if (ex != null) {
-                LOG.warn("Failed to rename session {0} on the server: {1}",
-                        sessionId, ExceptionUtils.getMessage(ex));
-            }
-        });
+        sessionMutations.renameSession(sessionId, newTitle);
     }
 
     @Override
     public boolean canDeleteSession() {
-        return processManager.isSessionDeleteSupported();
+        return sessionMutations.canDeleteSession();
     }
 
     @Override
     public boolean canForkSession() {
-        return processManager.isSessionForkSupported();
+        return sessionMutations.canForkSession();
     }
 
     @Override
     public CompletableFuture<String> forkSession(String sessionId) {
-        if (isBlank(sessionId)) {
-            return CompletableFuture.completedFuture(null);
-        }
-        if (!processManager.isSessionForkSupported()) {
-            LOG.info("Harness does not advertise session/fork; not forking {0}", sessionId);
-            return CompletableFuture.completedFuture(null);
-        }
-        String cwd = cachedSessionCwd(sessionId);
-        return rpcClient.forkSession(sessionId, cwd).handle((res, ex) -> {
-            if (ex != null) {
-                LOG.warn("Failed to fork session {0}: {1}",
-                        sessionId, ExceptionUtils.getMessage(ex));
-                return null;
-            }
-            String forkedId = res != null && res.hasNonNull("sessionId")
-                    ? res.get("sessionId").asText() : null;
-            if (forkedId == null) {
-                LOG.warn("session/fork for {0} returned no sessionId", sessionId);
-                return null;
-            }
-            registerForkedSession(sessionId, forkedId, res, cwd);
-            // The dropdown must know the new row before it is selected.
-            refreshSessions();
-            return forkedId;
-        });
-    }
-
-    /**
-     * Puts a fork into the local session list. A harness without {@code session/list}
-     * cannot report the fork later, so the next list refresh would drop it and switch
-     * the user away; the metadata row also gives the load path its cwd.
-     */
-    private void registerForkedSession(String parentId, String forkedId, JsonNode response, String cwd) {
-        if (!tracksSessionsLocally()) {
-            return;
-        }
-        Session parent = cacheManager.getCachedSession(parentId);
-        String parentTitle = parent != null && !isBlank(parent.title()) ? parent.title() : parentId;
-        String title = getMessage(SessionManager.class, "LBL_ForkTitle", parentTitle);
-        String directory = cwd != null ? cwd : parent != null ? parent.effectiveDirectory() : null;
-        Session reported = null;
-        try {
-            reported = MAPPER.treeToValue(response, Session.class);
-        } catch (Exception e) {
-            LOG.fine("Fork response is not a session: {0}", ExceptionUtils.getMessage(e));
-        }
-        Session forked = Session.builder()
-                .id(forkedId)
-                .title(title)
-                .cwd(directory)
-                .parentID(parentId)
-                .updatedAt(reported != null ? reported.updatedAt() : null)
-                .mcpServers(reported != null ? reported.mcpServers() : null)
-                .configOptions(reported != null ? reported.configOptions() : null)
-                .models(reported != null ? reported.models() : null)
-                .modes(reported != null ? reported.modes() : null)
-                .build();
-        cacheManager.addLocallyCreated(forked, agentName());
-        metadata.update(forkedId, m -> new SessionMetadata(title, m.usage(), m.hidden(), directory));
-    }
-
-    /** Cached working directory for a session, or null when the cache has no entry. */
-    private String cachedSessionCwd(String sessionId) {
-        Session cached = cacheManager.getCachedSession(sessionId);
-        return cached != null ? cached.cwd() : null;
+        return sessionMutations.forkSession(sessionId);
     }
 
     @Override
@@ -1540,78 +1286,17 @@ public class SessionManager implements SessionQuery, SessionControl,
 
     @Override
     public boolean canChangeWorkingDirectory() {
-        return processManager.getCapabilities().supportsWorkingDirUpdate();
+        return sessionMutations.canChangeWorkingDirectory();
     }
 
     @Override
     public CompletableFuture<Boolean> changeWorkingDirectory(String sessionId, String directory) {
-        if (isBlank(sessionId) || isBlank(directory) || !canChangeWorkingDirectory()) {
-            return CompletableFuture.completedFuture(false);
-        }
-        return rpcClient.updateWorkingDirectory(sessionId, directory).handle((res, ex) -> {
-            if (ex != null) {
-                LOG.warn("Failed to change working directory of {0} to {1}: {2}",
-                        sessionId, directory, ExceptionUtils.getMessage(ex));
-                return false;
-            }
-            Session cached = cacheManager.getCachedSession(sessionId);
-            if (cached != null) {
-                Session moved = cached.toBuilder().cwd(directory).build();
-                cacheManager.cacheSession(moved);
-                List<Session> updatedList = new ArrayList<>(cacheManager.getCachedSessions());
-                for (int i = 0; i < updatedList.size(); i++) {
-                    if (sessionId.equals(updatedList.get(i).id())) {
-                        updatedList.set(i, moved);
-                        break;
-                    }
-                }
-                cacheManager.setCachedSessions(updatedList, agentName(), tracksSessionsLocally());
-            }
-            metadata.update(sessionId, m -> new SessionMetadata(m.title(), m.usage(), m.hidden(), directory));
-            return true;
-        });
+        return sessionMutations.changeWorkingDirectory(sessionId, directory);
     }
 
     @Override
     public CompletableFuture<Boolean> deleteSession(String sessionId) {
-        if (isBlank(sessionId)) {
-            return CompletableFuture.completedFuture(false);
-        }
-        if (!processManager.isSessionDeleteSupported()) {
-            LOG.info("Harness does not advertise session/delete; not deleting {0}", sessionId);
-            return CompletableFuture.completedFuture(false);
-        }
-        return rpcClient.deleteSession(sessionId).handle((res, ex) -> {
-            if (ex != null) {
-                LOG.warn("Failed to delete session {0}: {1}",
-                        sessionId, ExceptionUtils.getMessage(ex));
-                return false;
-            }
-            dropSessionLocally(sessionId);
-            return true;
-        });
-    }
-
-    /**
-     * Removes a session the server no longer has: close it when it is the active one, and
-     * rebuild the dropdown from the cache minus the row. A stale row would otherwise stay
-     * until the next {@code session/list}.
-     */
-    private void dropSessionLocally(String sessionId) {
-        loadedSessions.forget(sessionId);
-        metadata.clearLastViewedSessionIdIfMatches(sessionId);
-        boolean wasCurrent = sessionId.equals(currentSessionId);
-        if (wasCurrent) {
-            closeSession();
-        } else {
-            events.sessionEvicted(sessionId);
-        }
-        MessageTypeRegistry.invalidateSession(sessionId);
-        List<Session> remaining = cacheManager.getCachedSessions().stream()
-                .filter(s -> !sessionId.equals(s.id()))
-                .toList();
-        cacheManager.setCachedSessions(remaining, agentName(), tracksSessionsLocally());
-        events.sessionListUpdated(remaining);
+        return sessionMutations.deleteSession(sessionId);
     }
 
     @SuppressWarnings("unused") // parameter required by the Consumer<String> listener
@@ -1756,31 +1441,6 @@ public class SessionManager implements SessionQuery, SessionControl,
      * Publishes the MCP receipt for a just-created session: the accepted request's servers plus
      * the facts that explain an empty list. Runs off the EDT; listeners marshal their own UI work.
      */
-    private void publishMcpStatus(String sessionId) {
-        try {
-            ToolExecutor tools = processManager.getToolExecutor();
-            if (tools == null) {
-                LOG.warn("MCP status receipt skipped for {0}: no tool executor", sessionId);
-                return;
-            }
-            Harness caps = processManager.getCapabilities();
-            List<Map<String, Object>> accepted = SessionRpcClient.filterMcpServersByTransport(
-                    tools.getServerConfig(), processManager.supportsMcpHttp(),
-                    processManager.supportsMcpSse());
-            events.mcpServersStatus(McpSessionStatusBuilder.build(
-                    sessionId,
-                    accepted,
-                    tools.embeddedServerStatus(),
-                    ExtraMcpServers.parseStored(PluginSettings.getExtraMcpServers()),
-                    caps != null && caps.sendsMcpServerConfig(),
-                    retryCoordinator.wasMcpRejected(),
-                    tools.isDisabled(),
-                    PluginSettings.isMcpServerEnabled()));
-        } catch (Exception e) {
-            LOG.warn("MCP status receipt failed for {0}: {1}", sessionId, ExceptionUtils.getMessage(e));
-        }
-    }
-
     /** Test hook: shrinks the model-restore retry budget so tests need not stall. */
     void setModelRestoreRetryBudgetForTest(long budgetMs) {
         retryCoordinator.setModelRestoreRetryBudgetForTest(budgetMs);
