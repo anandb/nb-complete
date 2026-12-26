@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.rendering;
 
+import java.util.function.Supplier;
+
 import javax.swing.text.Element;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
@@ -84,6 +86,11 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
         return false;
     }
 
+    /** Caps a view's minimum span; the super span is only computed when the cap applies. */
+    private static float cappedSpan(Supplier<Float> superSpan, float maxMinSpan) {
+        return maxMinSpan <= 0f ? 0f : Math.min(superSpan.get(), maxMinSpan);
+    }
+
     private static final class CappedMinimumInlineView extends InlineView {
         private final float maxMinSpan;
 
@@ -97,7 +104,7 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
             if (axis != X_AXIS) {
                 return super.getMinimumSpan(axis);
             }
-            return maxMinSpan <= 0f ? 0f : Math.min(super.getMinimumSpan(axis), maxMinSpan);
+            return cappedSpan(() -> super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 
@@ -114,7 +121,7 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
             if (axis != X_AXIS) {
                 return super.getMinimumSpan(axis);
             }
-            return maxMinSpan <= 0f ? 0f : Math.min(super.getMinimumSpan(axis), maxMinSpan);
+            return cappedSpan(() -> super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 }

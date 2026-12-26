@@ -52,6 +52,12 @@ public final class ConversationExporter {
 
     private ConversationExporter() { }
 
+    /** The combined-activity segments stored on {@code bubble}, or null when it has none. */
+    @SuppressWarnings("unchecked")
+    static List<CollapsibleToolPane.ToolSegment> segmentsOf(MessageBubble bubble) {
+        return (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
+    }
+
     @SuppressWarnings("unchecked")
     public static String generateMarkdown(JPanel messagesContainer, String sessionTitle) {
         StringBuilder sb = new StringBuilder();
@@ -62,8 +68,7 @@ public final class ConversationExporter {
             if (c instanceof MessageBubble bubble) {
                 // Combined activity bubbles store content in ToolSegment records,
                 // not in the text StringBuilder (which is empty for these bubbles).
-                List<CollapsibleToolPane.ToolSegment> segments =
-                        (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
+                List<CollapsibleToolPane.ToolSegment> segments = segmentsOf(bubble);
                 if (segments != null && !segments.isEmpty()) {
                     for (CollapsibleToolPane.ToolSegment seg : segments) {
                         if (isBlank(seg.text())) continue;

@@ -46,6 +46,16 @@ public final class CssGenerator {
     private static volatile String cachedCssUserBg;
     private static volatile String cachedCssUserFontSize;
 
+    /** The cached CSS for this role when bg/size still match, else null. */
+    private static String cachedCss(boolean isAssistant, String bg, String fontSizeStr) {
+        if (isAssistant) {
+            return bg.equals(cachedCssAssistantBg) && fontSizeStr.equals(cachedCssAssistantFontSize)
+                    ? cachedCssAssistant : null;
+        }
+        return bg.equals(cachedCssUserBg) && fontSizeStr.equals(cachedCssUserFontSize)
+                ? cachedCssUser : null;
+    }
+
     /** Invalidates the generated CSS caches (called on theme switch). */
     static void clearGeneratedCss() {
         cachedCssAssistant = null;
@@ -71,34 +81,16 @@ public final class CssGenerator {
         String monoFontSizeStr = Math.max(9, fontSize - 1) + "pt";
 
         // Fast path: check cached CSS outside lock
-        if (isAssistant) {
-            if (bg.equals(cachedCssAssistantBg)
-                    && fontSizeStr.equals(cachedCssAssistantFontSize)
-                    && cachedCssAssistant != null) {
-                return cachedCssAssistant;
-            }
-        } else {
-            if (bg.equals(cachedCssUserBg)
-                    && fontSizeStr.equals(cachedCssUserFontSize)
-                    && cachedCssUser != null) {
-                return cachedCssUser;
-            }
+        String cached = cachedCss(isAssistant, bg, fontSizeStr);
+        if (cached != null) {
+            return cached;
         }
 
         synchronized (CssGenerator.class) {
             // Recheck under lock
-            if (isAssistant) {
-                if (bg.equals(cachedCssAssistantBg)
-                        && fontSizeStr.equals(cachedCssAssistantFontSize)
-                        && cachedCssAssistant != null) {
-                    return cachedCssAssistant;
-                }
-            } else {
-                if (bg.equals(cachedCssUserBg)
-                        && fontSizeStr.equals(cachedCssUserFontSize)
-                        && cachedCssUser != null) {
-                    return cachedCssUser;
-                }
+            cached = cachedCss(isAssistant, bg, fontSizeStr);
+            if (cached != null) {
+                return cached;
             }
 
             String fg = registry.toHex(ColorKey.assistant_foreground);

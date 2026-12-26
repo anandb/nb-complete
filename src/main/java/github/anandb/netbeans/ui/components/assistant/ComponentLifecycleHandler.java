@@ -1,5 +1,7 @@
 package github.anandb.netbeans.ui.components.assistant;
 
+import github.anandb.netbeans.ui.components.chat.ScrollController;
+
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import java.awt.Component;
 import java.awt.KeyEventDispatcher;
@@ -646,40 +648,35 @@ public class ComponentLifecycleHandler {
 
     private KeyEventDispatcher createPageKeyDispatcher() {
         return e -> {
-            if (e.getID() == KeyEvent.KEY_PRESSED) {
-                int keyCode = e.getKeyCode();
+            if (!ScrollController.isPageNavigationKey(e)) {
+                return false;
+            }
+            int keyCode = e.getKeyCode();
+            Component src = e.getComponent();
+            if (src != null && SwingUtilities.isDescendingFrom(src, topComponent)
+                    && !SwingUtilities.isDescendingFrom(src, chatPanel)) {
                 if (keyCode == KeyEvent.VK_PAGE_UP
-                        || keyCode == KeyEvent.VK_PAGE_DOWN
-                        || ((e.getModifiersEx() & KeyEvent.CTRL_DOWN_MASK) != 0
-                            && (keyCode == KeyEvent.VK_HOME
-                                || keyCode == KeyEvent.VK_END))) {
-                    Component src = e.getComponent();
-                    if (src != null && SwingUtilities.isDescendingFrom(src, topComponent)
-                            && !SwingUtilities.isDescendingFrom(src, chatPanel)) {
-                        if (keyCode == KeyEvent.VK_PAGE_UP
-                                || keyCode == KeyEvent.VK_PAGE_DOWN) {
-                            if (pageKeyBlocker.getAsBoolean()) {
-                                return false;
-                            }
-                            Component c = src;
-                            while (c != null) {
-                                if (c instanceof JComboBox) {
-                                    return false;
-                                }
-                                c = c.getParent();
-                            }
+                        || keyCode == KeyEvent.VK_PAGE_DOWN) {
+                    if (pageKeyBlocker.getAsBoolean()) {
+                        return false;
+                    }
+                    Component c = src;
+                    while (c != null) {
+                        if (c instanceof JComboBox) {
+                            return false;
                         }
-                        switch (keyCode) {
-                            case KeyEvent.VK_PAGE_UP -> chatPanel.scrollByBlock(true);
-                            case KeyEvent.VK_PAGE_DOWN -> chatPanel.scrollByBlock(false);
-                            case KeyEvent.VK_HOME -> chatPanel.scrollToTop();
-                            case KeyEvent.VK_END -> chatPanel.scrollToBottom(true);
-                            default -> {
-                            }
-                        }
-                        return true;
+                        c = c.getParent();
                     }
                 }
+                switch (keyCode) {
+                    case KeyEvent.VK_PAGE_UP -> chatPanel.scrollByBlock(true);
+                    case KeyEvent.VK_PAGE_DOWN -> chatPanel.scrollByBlock(false);
+                    case KeyEvent.VK_HOME -> chatPanel.scrollToTop();
+                    case KeyEvent.VK_END -> chatPanel.scrollToBottom(true);
+                    default -> {
+                    }
+                }
+                return true;
             }
             return false;
         };

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.openide.util.Lookup;
 import org.netbeans.api.project.Project;
@@ -160,11 +161,8 @@ public class TaskToolProvider {
             schema,
             new ToolExecutor<CloseTaskInput, Map<String, Object>>(CloseTaskInput.class) {
                 @Override
-                public Map<String, Object> execute(CloseTaskInput args) throws Exception {
-                    LoadedTask loaded = loadTask(args.repoId(), args.taskId());
-                    if (!loaded.ok()) {
-                        return loaded.error();
-                    }
+                public Map<String, Object> execute(CloseTaskInput args) {
+                    return withLoadedTask(args.repoId(), args.taskId(), loaded -> {
                     TaskRepositoryControl control = loaded.control();
                     String repoId = loaded.repoId();
                     TaskRecord task = loaded.task();
@@ -181,6 +179,7 @@ public class TaskToolProvider {
                     LOG.info("close_task tool called: repo={0} id={1}", repoId, task.id());
                     return Map.of("status", "ok", "id", task.id(),
                         "message", "Task '" + task.summary() + "' closed in '" + control.displayNameOf(repoId) + "'.");
+                    });
                 }
             });
     }
@@ -207,11 +206,8 @@ public class TaskToolProvider {
             schema,
             new ToolExecutor<UpdateTaskInput, Map<String, Object>>(UpdateTaskInput.class) {
                 @Override
-                public Map<String, Object> execute(UpdateTaskInput args) throws Exception {
-                    LoadedTask loaded = loadTask(args.repoId(), args.taskId());
-                    if (!loaded.ok()) {
-                        return loaded.error();
-                    }
+                public Map<String, Object> execute(UpdateTaskInput args) {
+                    return withLoadedTask(args.repoId(), args.taskId(), loaded -> {
                     TaskRepositoryControl control = loaded.control();
                     String repoId = loaded.repoId();
                     TaskRecord task = loaded.task();
@@ -242,6 +238,7 @@ public class TaskToolProvider {
                     LOG.info("update_task tool called: repo={0} id={1}", repoId, task.id());
                     return Map.of("status", "ok", "id", task.id(),
                         "message", "Task '" + task.id() + "' updated in '" + control.displayNameOf(repoId) + "'.");
+                    });
                 }
             });
     }
@@ -316,6 +313,16 @@ public class TaskToolProvider {
         boolean ok() {
             return error == null;
         }
+    }
+
+    /** Runs {@code body} with the loaded task, or returns the load error. */
+    private static Map<String, Object> withLoadedTask(String repoId, String taskId,
+            Function<LoadedTask, Map<String, Object>> body) {
+        LoadedTask loaded = loadTask(repoId, taskId);
+        if (!loaded.ok()) {
+            return loaded.error();
+        }
+        return body.apply(loaded);
     }
 
     private static LoadedTask loadTask(String repoIdArg, String taskIdArg) {

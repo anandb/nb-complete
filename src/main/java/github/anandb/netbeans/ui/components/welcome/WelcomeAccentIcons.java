@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -150,35 +149,32 @@ final class WelcomeAccentIcons {
                 BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     }
 
-    /** Shared plumbing: size, colour, anti-aliasing. */
+    /**
+     * Shared plumbing: size, colour, anti-aliasing, via {@link UIUtils#paintedIcon}.
+     * The delegate is built in the constructor but only paints later, once the
+     * subclass paint override is fully initialized.
+     */
     private abstract static class Accent implements Icon {
 
-        private final Color color;
-        private final int size;
+        private final Icon delegate;
 
         Accent(Color color, int size) {
-            this.color = color;
-            this.size = size;
+            this.delegate = UIUtils.paintedIcon(size, color, this::paint);
         }
 
         @Override
         public int getIconWidth() {
-            return size;
+            return delegate.getIconWidth();
         }
 
         @Override
         public int getIconHeight() {
-            return size;
+            return delegate.getIconHeight();
         }
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            UIUtils.paintAntialiased(g, g2 -> {
-                g2.translate(x, y);
-                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                g2.setColor(color);
-                paint(g2, size);
-            });
+            delegate.paintIcon(c, g, x, y);
         }
 
         /** Draws the accent inside a {@code size × size} box at the origin. */

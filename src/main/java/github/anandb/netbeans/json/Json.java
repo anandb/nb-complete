@@ -109,7 +109,10 @@ public interface Json {
         return new TypedArrayBuilder<>();
     }
 
-    /** Numeric-or-numeric-string field reader; {@code fallback} when absent or not numeric. */
+    /**
+     * Numeric-or-numeric-string field reader; {@code fallback} when absent or not numeric.
+     * Some harnesses encode numeric fields as strings ({@code "429"}).
+     */
     static long metaLong(JsonNode node, String field, long fallback) {
         if (node == null || field == null) {
             return fallback;

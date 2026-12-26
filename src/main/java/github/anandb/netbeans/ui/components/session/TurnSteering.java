@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.components.session;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -274,23 +275,8 @@ final class TurnSteering {
      * {@code SteerEchoes} expectation is registered.
      */
     private boolean tryWhisperSteer(String text, ProcessControl proc) {
-        if (text == null || text.isBlank() || !attachmentManager.getAttachments().isEmpty()) {
-            return false;
-        }
-        String sessionId = currentSession.get().getCurrentSessionId();
-        if (sessionId == null) {
-            return false;
-        }
-        SteerDraft draft = prepareSteerDraft(text, proc);
-        if (draft == null) {
-            return false;
-        }
-        if (!proc.whisperMessage(sessionId, draft.echoText())) {
-            onSteerFailure(new IllegalStateException("No ACP connection"), draft);
-            return true;
-        }
-        LOG.info("Whispered guidance into running turn for session {0}", sessionId);
-        return true;
+        return tryTextOnlySteer(text, proc, proc::whisperMessage,
+                "Whispered guidance into running turn for session {0}");
     }
 
     /**
@@ -303,6 +289,18 @@ final class TurnSteering {
      * the guidance back, so no {@code SteerEchoes} expectation is registered.
      */
     private boolean tryKiroSteer(String text, ProcessControl proc) {
+        return tryTextOnlySteer(text, proc, proc::kiroSteerMessage,
+                "Steered running Kiro turn for session {0}");
+    }
+
+    /**
+     * Shared text-only steer route (whisper, Kiro): plain text only, no attachments, no reply.
+     * A {@code false} send restores the draft as a delivery failure; returns false only when
+     * the route does not apply (blank text, attachments present, no session, nothing to steer).
+     */
+    private boolean tryTextOnlySteer(String text, ProcessControl proc,
+                                     BiFunction<String, String, Boolean> send,
+                                     String successLog) {
         if (text == null || text.isBlank() || !attachmentManager.getAttachments().isEmpty()) {
             return false;
         }
@@ -314,11 +312,11 @@ final class TurnSteering {
         if (draft == null) {
             return false;
         }
-        if (!proc.kiroSteerMessage(sessionId, draft.echoText())) {
+        if (!send.apply(sessionId, draft.echoText())) {
             onSteerFailure(new IllegalStateException("No ACP connection"), draft);
             return true;
         }
-        LOG.info("Steered running Kiro turn for session {0}", sessionId);
+        LOG.info(successLog, sessionId);
         return true;
     }
 

@@ -1,7 +1,6 @@
 package github.anandb.netbeans.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,16 +50,9 @@ public final class SteeringRequest {
      */
     public static Map<String, Object> params(String sessionId, String text,
                                              List<Map<String, Object>> additionalBlocks) {
-        List<Map<String, Object>> prompt = new ArrayList<>();
-        if (text != null && !text.isEmpty()) {
-            prompt.add(Map.of("type", "text", "text", text));
-        }
-        if (additionalBlocks != null) {
-            prompt.addAll(additionalBlocks);
-        }
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("sessionId", sessionId);
-        params.put("prompt", prompt);
+        params.put("prompt", SteerRequest.promptBlocks(text, additionalBlocks));
         params.put("_meta", Map.of("steering", Map.of("idleBehavior", IDLE_BEHAVIOR_PROMPT_REQUIRED)));
         return params;
     }

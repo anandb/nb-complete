@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -250,24 +251,44 @@ final class AcpV2UpdateProjector {
     }
 
     private static void applyToolPatch(ObjectNode target, JsonNode patch) {
+        applyPatch(target, patch, "toolCallId", (name, value) -> {
+            if (!"content".equals(name)) {
+                return null;
+            }
+            if (value == null || value.isNull() || (value.isArray() && value.isEmpty())) {
+                target.putArray("content");
+            } else if (value.isArray()) {
+                target.set("content", value.deepCopy());
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Shared patch skeleton: skips {@code sessionUpdate} and {@code skipKey}, routes
+     * {@code _meta} to {@link #applyMetaPatch}, delegates one special key to
+     * {@code special} (null result = not special), and set/removes everything else.
+     *
+     * @return whether any special handling reported a flag
+     */
+    private static boolean applyPatch(ObjectNode target, JsonNode patch, String skipKey,
+                                      BiFunction<String, JsonNode, Boolean> special) {
+        boolean flag = false;
         Iterator<Map.Entry<String, JsonNode>> fields = patch.fields();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
             String name = field.getKey();
             JsonNode value = field.getValue();
-            if ("sessionUpdate".equals(name) || "toolCallId".equals(name)) {
+            if ("sessionUpdate".equals(name) || skipKey.equals(name)) {
                 continue;
             }
             if ("_meta".equals(name)) {
                 applyMetaPatch(target, value);
                 continue;
             }
-            if ("content".equals(name)) {
-                if (value == null || value.isNull() || (value.isArray() && value.isEmpty())) {
-                    target.putArray("content");
-                } else if (value.isArray()) {
-                    target.set("content", value.deepCopy());
-                }
+            Boolean handled = special.apply(name, value);
+            if (handled != null) {
+                flag |= handled;
                 continue;
             }
             if (value == null || value.isNull()) {
@@ -276,6 +297,7 @@ final class AcpV2UpdateProjector {
                 target.set(name, value.deepCopy());
             }
         }
+        return flag;
     }
 
     /** Top-level {@code _meta} patches replace or remove keys, never merge nested objects. */
@@ -539,36 +561,20 @@ final class AcpV2UpdateProjector {
     }
 
     private static boolean applyCompactionPatch(ObjectNode target, JsonNode patch) {
-        boolean clearSummary = false;
-        Iterator<Map.Entry<String, JsonNode>> fields = patch.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> field = fields.next();
-            String name = field.getKey();
-            JsonNode value = field.getValue();
-            if ("sessionUpdate".equals(name) || "compactionId".equals(name)) {
-                continue;
-            }
-            if ("_meta".equals(name)) {
-                applyMetaPatch(target, value);
-                continue;
-            }
-            if ("summary".equals(name)) {
-                if (value == null || value.isNull()) {
-                    target.remove("summary");
-                    clearSummary = true;
-                } else if (value.isArray()) {
-                    target.set("summary", value.deepCopy());
-                    trimCompactionSummary(target);
-                }
-                continue;
+        return applyPatch(target, patch, "compactionId", (name, value) -> {
+            if (!"summary".equals(name)) {
+                return null;
             }
             if (value == null || value.isNull()) {
-                target.remove(name);
-            } else {
-                target.set(name, value.deepCopy());
+                target.remove("summary");
+                return true;
             }
-        }
-        return clearSummary;
+            if (value.isArray()) {
+                target.set("summary", value.deepCopy());
+                trimCompactionSummary(target);
+            }
+            return false;
+        });
     }
 
     private static boolean isTerminalCompactionStatus(String status) {

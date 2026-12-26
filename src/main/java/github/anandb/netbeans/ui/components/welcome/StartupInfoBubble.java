@@ -8,10 +8,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.LayoutManager;
-import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.geom.Ellipse2D;
@@ -450,12 +447,12 @@ public class StartupInfoBubble extends JPanel {
     // --- vector markers (painted so missing font glyphs never show as tofu) ---
 
     private static Icon filledDot(Color color) {
-        return paintedIcon(color, MARKER_SIZE, (g2, s) ->
+        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) ->
                 g2.fill(new Ellipse2D.Double(1.0, 1.0, s - 2.0, s - 2.0)));
     }
 
     private static Icon hollowDot(Color color) {
-        return paintedIcon(color, MARKER_SIZE, (g2, s) -> {
+        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) -> {
             float stroke = 1.4f;
             double inset = 1.0 + stroke / 2.0;
             g2.setStroke(new BasicStroke(stroke));
@@ -464,7 +461,7 @@ public class StartupInfoBubble extends JPanel {
     }
 
     private static Icon attentionMarker(Color color) {
-        return paintedIcon(color, MARKER_SIZE, (g2, s) -> {
+        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) -> {
             double cx = s / 2.0;
             g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.draw(new Line2D.Double(cx, 1.2, cx, s * 0.56));
@@ -473,7 +470,7 @@ public class StartupInfoBubble extends JPanel {
     }
 
     private static Icon contextIcon(Color color) {
-        return paintedIcon(color, SECTION_ICON_SIZE, (g2, s) -> {
+        return UIUtils.paintedIcon(SECTION_ICON_SIZE, color, (g2, s) -> {
             g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             Path2D page = new Path2D.Double();
             page.moveTo(s * 0.18, s * 0.10);
@@ -494,7 +491,7 @@ public class StartupInfoBubble extends JPanel {
     }
 
     private static Icon extensionsIcon(Color color) {
-        return paintedIcon(color, SECTION_ICON_SIZE, (g2, s) -> {
+        return UIUtils.paintedIcon(SECTION_ICON_SIZE, color, (g2, s) -> {
             g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             Path2D top = new Path2D.Double();
             top.moveTo(s * 0.50, s * 0.10);
@@ -512,36 +509,6 @@ public class StartupInfoBubble extends JPanel {
             g2.draw(sides);
             g2.draw(new Line2D.Double(s * 0.50, s * 0.50, s * 0.50, s * 0.90));
         });
-    }
-
-    @FunctionalInterface
-    private interface IconPainter {
-        void paint(Graphics2D g2, int size);
-    }
-
-    private static Icon paintedIcon(Color color, int size, IconPainter painter) {
-        Color ink = orElse(color, Color.GRAY);
-        return new Icon() {
-            @Override
-            public int getIconWidth() {
-                return size;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return size;
-            }
-
-            @Override
-            public void paintIcon(Component c, Graphics g, int x, int y) {
-                UIUtils.paintAntialiased(g, g2 -> {
-                    g2.translate(x, y);
-                    g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g2.setColor(ink);
-                    painter.paint(g2, size);
-                });
-            }
-        };
     }
 
     private void gap(int height) {

@@ -150,15 +150,19 @@ class ChipEditor extends JPanel {
 
     // ── Internals ─────────────────────────────────────────────────────────
 
+    /** Strips the configured prefix (and surrounding space) from an already-trimmed value. */
+    private String stripPrefix(String trimmed) {
+        return !prefix.isEmpty() && trimmed.startsWith(prefix)
+                ? trimmed.substring(prefix.length()).trim() : trimmed;
+    }
+
     private void addValue(String raw) {
         String v = raw == null ? "" : raw.trim();
         if (v.isEmpty()) {
             return;
         }
         // Accept values typed with or without the prefix.
-        if (!prefix.isEmpty() && v.startsWith(prefix)) {
-            v = v.substring(prefix.length()).trim();
-        }
+        v = stripPrefix(v);
         if (v.isEmpty()) {
             return;
         }
@@ -176,9 +180,7 @@ class ChipEditor extends JPanel {
         if (v.isEmpty()) {
             return;
         }
-        if (!prefix.isEmpty() && v.startsWith(prefix)) {
-            v = v.substring(prefix.length()).trim();
-        }
+        v = stripPrefix(v);
         final String cand = v;
         String match = selected.stream()
                 .filter(x -> x.equalsIgnoreCase(cand)).findFirst().orElse(null);

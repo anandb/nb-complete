@@ -108,7 +108,7 @@ public final class SendToAssistantFileAction extends AbstractAction
             }
             if (!target.isFolder()) {
                 if (localTarget.isFile()) {
-                    addUnique(localTarget, seen, expanded);
+                    UIUtils.addUniqueFile(localTarget, seen, expanded);
                 }
                 continue;
             }
@@ -128,19 +128,11 @@ public final class SendToAssistantFileAction extends AbstractAction
                 File localChild = FileUtil.toFile(child);
                 if (localChild != null && localChild.isFile()
                         && !localChild.isHidden() && !SecretPaths.isSecret(localChild.getPath())) {
-                    addUnique(localChild, seen, expanded);
+                    UIUtils.addUniqueFile(localChild, seen, expanded);
                 }
             }
         }
         return expanded;
-    }
-
-    private static void addUnique(File file, Set<Path> seen, List<File> out) {
-        File normalized = FileUtil.normalizeFile(file);
-        Path key = normalized.toPath().toAbsolutePath().normalize();
-        if (seen.add(key)) {
-            out.add(normalized);
-        }
     }
 
     static void dispatchFiles(List<File> files) {

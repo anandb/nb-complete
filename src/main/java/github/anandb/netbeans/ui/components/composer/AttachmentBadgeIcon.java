@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import javax.swing.Icon;
+import github.anandb.netbeans.ui.common.DelegatingIcon;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -17,9 +18,8 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
  * "this message has attachments"; a numeric badge is far more salient and also
  * distinguishes 1 file from several.
  */
-final class AttachmentBadgeIcon implements Icon {
+final class AttachmentBadgeIcon extends DelegatingIcon {
 
-    private final Icon base;
     private final int count;
     private final Color badgeColor;
 
@@ -29,19 +29,9 @@ final class AttachmentBadgeIcon implements Icon {
 
     /** @param badgeColor override color for the badge fill; {@code null} = theme accent. */
     AttachmentBadgeIcon(Icon base, int count, Color badgeColor) {
-        this.base = base;
+        super(base);
         this.count = count;
         this.badgeColor = badgeColor;
-    }
-
-    @Override
-    public int getIconWidth() {
-        return base.getIconWidth();
-    }
-
-    @Override
-    public int getIconHeight() {
-        return base.getIconHeight();
     }
 
     @Override

@@ -5,17 +5,18 @@ import org.openide.modules.OnStart;
 import org.openide.windows.TopComponent;
 
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.PluginSettings;
 
 import java.awt.Component;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.JList;
 import javax.swing.JPopupMenu;
-import javax.swing.SwingUtilities;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -35,37 +36,38 @@ import github.anandb.netbeans.ui.common.UIUtils;
  * Gated at startup on the plugin's "Enable View File History" option.</p>
  */
 @OnStart
-public final class ShowHistoryCopyMessageHook implements Runnable {
+public final class ShowHistoryCopyMessageHook extends PopupMenuHook {
 
     private static final Logger LOG = Logger.from(ShowHistoryCopyMessageHook.class);
 
     /** Popup client property marking a popup as already injected (idempotency). */
     private static final String CLIENT_PROP_INJECTED = "beanbot.copyMessageInjected"; // NOI18N
 
-    /** The toolkit keeps AWT listeners via weak references; hold a strong one. */
-    private static ShowHistoryCopyMessageHook instance;
-
-    /** Popup-trigger hook; the field keeps it strongly reachable. */
-    private PopupProbe probe;
+    private static final AtomicBoolean STARTED = new AtomicBoolean();
 
     @Override
-    public void run() {
-        if (instance != null) {
-            return; // @OnStart can fire again on module reload; register exactly once
-        }
-        // Gated on the plugin's "Enable View File History" option; takes effect at startup.
-        if (!PluginSettings.isViewFileHistoryEnabled()) {
-            return; // no AWT listener, no polling while disabled
-        }
-        instance = this;
-        // @OnStart runs off the EDT; the AWT listener and the timer must be created on the EDT
-        SwingUtilities.invokeLater(this::register);
+    protected AtomicBoolean startedFlag() {
+        return STARTED;
     }
 
-    private void register() {
-        probe = new PopupProbe("Show History", ShowHistoryCopyMessageHook::insideHistoryWindow,
-                ShowHistoryCopyMessageHook::accepts, ShowHistoryCopyMessageHook::injectFromPopup);
-        probe.start();
+    @Override
+    protected String probeName() {
+        return "Show History";
+    }
+
+    @Override
+    protected Predicate<Component> scope() {
+        return ShowHistoryCopyMessageHook::insideHistoryWindow;
+    }
+
+    @Override
+    protected Predicate<JPopupMenu> accepts() {
+        return ShowHistoryCopyMessageHook::accepts;
+    }
+
+    @Override
+    protected Consumer<JPopupMenu> injectItem() {
+        return ShowHistoryCopyMessageHook::injectFromPopup;
     }
 
     /** Adds Copy Message to the history popup (runs with the popup on screen). */
@@ -78,15 +80,11 @@ public final class ShowHistoryCopyMessageHook implements Runnable {
      * commit (a file/event row has no message). Package-private for tests.
      */
     static void inject(JPopupMenu popup, List<String> messages) {
-        if (messages.isEmpty() || popup.getClientProperty(CLIENT_PROP_INJECTED) != null) {
+        if (messages.isEmpty() || !markInjected(popup, CLIENT_PROP_INJECTED)) {
             return;
         }
-        popup.putClientProperty(CLIENT_PROP_INJECTED, Boolean.TRUE);
-        popup.addSeparator();
         popup.add(UIUtils.createMenuItem("CTL_CopyMessage", e -> copyToClipboard(String.join("\n\n", messages))));
-        // the menu may already be on screen; it must be repacked or the added item is cut off
-        popup.pack();
-        popup.repaint();
+        finishInject(popup);
     }
 
     /**

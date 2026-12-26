@@ -101,7 +101,7 @@ final class PermissionResultView {
         JLabel later = null;
         for (int i = comps.length - 1; i >= 0; i--) {
             Component c = comps[i];
-            if (c instanceof Box.Filler || !c.isVisible()) {
+            if (isSkippable(c)) {
                 continue;
             }
             JLabel lbl = permissionLabel(c);
@@ -127,6 +127,11 @@ final class PermissionResultView {
             }
             messagesContainer.revalidate();
         }
+    }
+
+    /** Fillers and invisible components (filtered/blank-swept bubbles, struts) never join a merge scan. */
+    private static boolean isSkippable(Component c) {
+        return c instanceof Box.Filler || !c.isVisible();
     }
 
     private static boolean sameResult(JLabel a, JLabel b) {
@@ -197,7 +202,7 @@ final class PermissionResultView {
         Component[] comps = messagesContainer.getComponents();
         for (int i = comps.length - 1; i >= 0; i--) {
             Component c = comps[i];
-            if (c instanceof Box.Filler || !c.isVisible()) {
+            if (isSkippable(c)) {
                 continue;
             }
             JLabel lbl = permissionLabel(c);

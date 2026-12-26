@@ -40,9 +40,6 @@ final class FindPhpTypeToolProvider {
 
     private static final Logger LOG = Logger.from(FindPhpTypeToolProvider.class);
 
-    private static final int DEFAULT_LIMIT = 50;
-    private static final int MAX_LIMIT = 200;
-
     /** Regexp input cap: a nested-quantifier pattern must not freeze the request thread. */
     private static final int MAX_REGEXP_QUERY = 200;
 
@@ -75,7 +72,7 @@ final class FindPhpTypeToolProvider {
                 .str("kind", "camel (default), prefix, exact (simple or fully qualified name) or regexp on the FQN")
                 .str("type", "all (default), class, interface, trait, enum or function")
                 .str("projectPath", "Absolute root of one open project to search; defaults to all open projects")
-                .integer("limit", "Maximum matches returned (1-200)", DEFAULT_LIMIT)
+                .integer("limit", "Maximum matches returned (1-200)", TypeSearchSupport.DEFAULT_LIMIT)
                 .require("query")
                 .build();
 
@@ -126,22 +123,18 @@ final class FindPhpTypeToolProvider {
         if (cache == null) {
             return ToolResults.unavailable("FileCacheQuery");
         }
-        Project[] projects = projectQuery.getAllOpenProjects();
-        if (projects == null || projects.length == 0) {
-            return ToolResults.error("No open projects");
+        TypeSearchSupport.ProjectResolution resolved =
+                TypeSearchSupport.resolveOpenProjects(projectQuery, args.projectPath(), "No open projects");
+        if (resolved.error() != null) {
+            return resolved.error();
         }
-        if (!isBlank(args.projectPath())) {
-            projects = ProjectPathGuard.restrictToOpenProject(projects, args.projectPath());
-            if (projects == null) {
-                return ToolResults.error("Not an open project: " + args.projectPath());
-            }
-        }
+        Project[] projects = resolved.projects();
 
         if (!cache.isReady()) {
             return ToolResults.error("File index is still building; try again shortly");
         }
 
-        int limit = clampLimit(args.limit());
+        int limit = TypeSearchSupport.clampLimit(args.limit());
         List<PhpSourceIndex.Type> matches = new ArrayList<>();
         List<String> unindexed = new ArrayList<>();
         int unresolvable = 0;
@@ -178,18 +171,7 @@ final class FindPhpTypeToolProvider {
         for (PhpSourceIndex.Type type : truncated ? matches.subList(0, limit) : matches) {
             list.add(toEntry(type));
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("status", "ok");
-        result.put("query", query);
-        result.put("count", list.size());
-        result.put("matches", list);
-        if (!unindexed.isEmpty()) {
-            result.put("unindexedProjects", unindexed);
-        }
-        if (truncated) {
-            result.put("truncated", true);
-        }
-        return result;
+        return TypeSearchSupport.envelope(query, list, unindexed, truncated);
     }
 
     /** The project's index, rebuilt when the file cache version moved; only changed files are re-read. */
@@ -270,13 +252,6 @@ final class FindPhpTypeToolProvider {
         } catch (IllegalArgumentException e) {
             return null;
         }
-    }
-
-    private static int clampLimit(Integer value) {
-        if (value == null) {
-            return DEFAULT_LIMIT;
-        }
-        return Math.max(1, Math.min(MAX_LIMIT, value));
     }
 
     private static Map<String, Object> toEntry(PhpSourceIndex.Type type) {

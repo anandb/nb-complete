@@ -22,6 +22,7 @@ import javax.swing.Timer;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
+import github.anandb.netbeans.ui.common.DelegatingIcon;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
@@ -255,7 +256,7 @@ public final class MessageQueueManager {
                 double progress = (double) elapsed / WOBBLE_DURATION_MS;
                 double angle = WOBBLE_ANGLE * Math.sin(progress * Math.PI * 4);
                 Icon currentIcon = queueBtn.getIcon();
-                Icon badgedBase = (currentIcon instanceof WobbleIcon wi) ? wi.base : currentIcon;
+                Icon badgedBase = (currentIcon instanceof WobbleIcon wi) ? wi.baseIcon() : currentIcon;
                 queueBtn.setIcon(new WobbleIcon(badgedBase, angle));
                 queueBtn.repaint();
             }
@@ -300,8 +301,8 @@ public final class MessageQueueManager {
                     }
                     float alpha = 1f - (float) elapsed / FLASH_DURATION_MS;
                     Icon cur = queueBtn.getIcon();
-                    Icon raw = (cur instanceof WobbleIcon wi) ? wi.base
-                            : (cur instanceof FlashIcon fi) ? fi.base : cur;
+                    Icon raw = (cur instanceof WobbleIcon wi) ? wi.baseIcon()
+                            : (cur instanceof FlashIcon fi) ? fi.baseIcon() : cur;
                     queueBtn.setIcon(new FlashIcon(raw, alpha));
                     queueBtn.repaint();
                 }
@@ -320,18 +321,13 @@ public final class MessageQueueManager {
     }
 
     /** Icon wrapper that overlays an amber tint with fading alpha. */
-    private static final class FlashIcon implements Icon {
-        private final Icon base;
+    private static final class FlashIcon extends DelegatingIcon {
         private final float alpha;
 
         FlashIcon(Icon base, float alpha) {
-            this.base = base;
+            super(base);
             this.alpha = alpha;
         }
-
-        @Override public int getIconWidth()  { return base.getIconWidth(); }
-
-        @Override public int getIconHeight() { return base.getIconHeight(); }
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -345,23 +341,12 @@ public final class MessageQueueManager {
     }
 
     /** Icon wrapper that applies a rotation transform for the wobble animation. */
-    private static final class WobbleIcon implements Icon {
-        private final Icon base;
+    private static final class WobbleIcon extends DelegatingIcon {
         private final double angle;
 
         WobbleIcon(Icon base, double angle) {
-            this.base = base;
+            super(base);
             this.angle = angle;
-        }
-
-        @Override
-        public int getIconWidth() {
-            return base.getIconWidth();
-        }
-
-        @Override
-        public int getIconHeight() {
-            return base.getIconHeight();
         }
 
         @Override

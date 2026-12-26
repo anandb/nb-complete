@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -134,38 +135,36 @@ public final class CommitMessageSupport {
 
         if (relativePaths != null) {
             if (scope == DiffScope.STAGED_ONLY) {
-                VcsUtils.CapturedCommand statCmd = runGit(rootDir, relativePaths, "diff", "--cached", "--stat");
-                VcsUtils.CapturedCommand diffCmd = runGit(rootDir, relativePaths, "diff", "--cached");
-                String err = firstError(diffCmd);
-                if (err != null) {
-                    return CommitDiffContext.error(err);
+                StatDiff pair = statAndDiff(
+                        runGit(rootDir, relativePaths, "diff", "--cached", "--stat"),
+                        runGit(rootDir, relativePaths, "diff", "--cached"), true);
+                if (pair.error() != null) {
+                    return CommitDiffContext.error(pair.error());
                 }
-                stat = (statCmd.exitCode() == 0 || statCmd.truncated()) ? statCmd.output().strip() : "";
-                diff = diffCmd.output();
-                rawTruncated = diffCmd.truncated();
+                stat = pair.stat();
+                diff = pair.diff();
+                rawTruncated = pair.rawTruncated();
             } else {
                 boolean hasHead = hasGitHead(rootDir);
                 String[] statArgs = hasHead ? new String[] {"diff", "HEAD", "--stat"}
                         : new String[] {"diff", "--cached", "--stat"};
                 String[] diffArgs = hasHead ? new String[] {"diff", "HEAD"}
                         : new String[] {"diff", "--cached"};
-                VcsUtils.CapturedCommand statCmd = runGit(rootDir, relativePaths, statArgs);
-                VcsUtils.CapturedCommand diffCmd = runGit(rootDir, relativePaths, diffArgs);
-                String err = firstError(diffCmd);
-                if (err != null) {
-                    return CommitDiffContext.error(err);
+                StatDiff pair = statAndDiff(
+                        runGit(rootDir, relativePaths, statArgs),
+                        runGit(rootDir, relativePaths, diffArgs), true);
+                if (pair.error() != null) {
+                    return CommitDiffContext.error(pair.error());
                 }
-                stat = (statCmd.exitCode() == 0 || statCmd.truncated()) ? statCmd.output().strip() : "";
-                diff = diffCmd.output();
-                rawTruncated = diffCmd.truncated();
+                stat = pair.stat();
+                diff = pair.diff();
+                rawTruncated = pair.rawTruncated();
 
-                List<String> untracked = listGitUntracked(rootDir, relativePaths);
-                if (!untracked.isEmpty()) {
-                    UntrackedAppend extra = appendUntrackedFiles(rootDir, stat, diff, untracked);
-                    stat = extra.stat();
-                    diff = extra.diff();
-                    rawTruncated = rawTruncated || extra.truncated();
-                }
+                UntrackedAppend extra = appendUntracked(rootDir, stat, diff, rawTruncated,
+                        listGitUntracked(rootDir, relativePaths));
+                stat = extra.stat();
+                diff = extra.diff();
+                rawTruncated = extra.truncated();
             }
         } else {
             // Reflection fallback: git diff --staged, else git diff HEAD (unless STAGED_ONLY).
@@ -176,19 +175,20 @@ public final class CommitMessageSupport {
                 return CommitDiffContext.error(stagedErr);
             }
             if (!stagedDiff.output().isBlank() || scope == DiffScope.STAGED_ONLY) {
-                stat = (stagedStat.exitCode() == 0 || stagedStat.truncated()) ? stagedStat.output().strip() : "";
-                diff = stagedDiff.output();
-                rawTruncated = stagedDiff.truncated();
+                StatDiff pair = statAndDiff(stagedStat, stagedDiff, true);
+                stat = pair.stat();
+                diff = pair.diff();
+                rawTruncated = pair.rawTruncated();
             } else if (hasGitHead(rootDir)) {
-                VcsUtils.CapturedCommand headStat = runGit(rootDir, null, "diff", "HEAD", "--stat");
-                VcsUtils.CapturedCommand headDiff = runGit(rootDir, null, "diff", "HEAD");
-                String headErr = firstError(headDiff);
-                if (headErr != null) {
-                    return CommitDiffContext.error(headErr);
+                StatDiff pair = statAndDiff(
+                        runGit(rootDir, null, "diff", "HEAD", "--stat"),
+                        runGit(rootDir, null, "diff", "HEAD"), true);
+                if (pair.error() != null) {
+                    return CommitDiffContext.error(pair.error());
                 }
-                stat = (headStat.exitCode() == 0 || headStat.truncated()) ? headStat.output().strip() : "";
-                diff = headDiff.output();
-                rawTruncated = headDiff.truncated();
+                stat = pair.stat();
+                diff = pair.diff();
+                rawTruncated = pair.rawTruncated();
             } else {
                 stat = "";
                 diff = "";
@@ -204,24 +204,22 @@ public final class CommitMessageSupport {
     }
 
     private static CommitDiffContext collectHgDiff(File rootDir, List<String> relativePaths) throws Exception {
-        VcsUtils.CapturedCommand statCmd = runHg(rootDir, relativePaths, "diff", "--stat");
-        VcsUtils.CapturedCommand diffCmd = runHg(rootDir, relativePaths, "diff");
-        String err = firstError(diffCmd);
-        if (err != null) {
-            return CommitDiffContext.error(err);
+        StatDiff pair = statAndDiff(
+                runHg(rootDir, relativePaths, "diff", "--stat"),
+                runHg(rootDir, relativePaths, "diff"), false);
+        if (pair.error() != null) {
+            return CommitDiffContext.error(pair.error());
         }
-        String stat = statCmd.exitCode() == 0 ? statCmd.output().strip() : "";
-        String diff = diffCmd.output();
-        boolean rawTruncated = diffCmd.truncated();
+        String stat = pair.stat();
+        String diff = pair.diff();
+        boolean rawTruncated = pair.rawTruncated();
 
         if (relativePaths != null) {
-            List<String> untracked = listHgUntracked(rootDir, relativePaths);
-            if (!untracked.isEmpty()) {
-                UntrackedAppend extra = appendUntrackedFiles(rootDir, stat, diff, untracked);
-                stat = extra.stat();
-                diff = extra.diff();
-                rawTruncated = rawTruncated || extra.truncated();
-            }
+            UntrackedAppend extra = appendUntracked(rootDir, stat, diff, rawTruncated,
+                    listHgUntracked(rootDir, relativePaths));
+            stat = extra.stat();
+            diff = extra.diff();
+            rawTruncated = extra.truncated();
         }
 
         if (diff.isBlank()) {
@@ -242,86 +240,98 @@ public final class CommitMessageSupport {
         }
     }
 
-    private static List<String> listGitUntracked(File rootDir, List<String> relativePaths) {
-        try {
-            VcsUtils.CapturedCommand cmd = runGit(
-                    rootDir, relativePaths, "ls-files", "--others", "--exclude-standard");
-            if (cmd.timedOut() || cmd.exitCode() != 0 || cmd.output().isBlank()) {
-                return List.of();
-            }
-            return parseNonBlankLines(cmd.output());
-        } catch (Exception ex) {
-            LOG.log(Level.FINE, "Could not list untracked git files: {0}", ex.getMessage());
-            return List.of();
+    /** Stat/diff pair from one diff invocation; {@code error} non-null when the diff command failed. */
+    private record StatDiff(String stat, String diff, boolean rawTruncated, String error) {}
+
+    /**
+     * Combines a {@code diff --stat} and a {@code diff} capture. {@code truncatedStatUsable}
+     * keeps the stat text when the stat command was truncated (git), which hg does not do.
+     */
+    private static StatDiff statAndDiff(VcsUtils.CapturedCommand statCmd, VcsUtils.CapturedCommand diffCmd,
+                                        boolean truncatedStatUsable) {
+        String err = firstError(diffCmd);
+        if (err != null) {
+            return new StatDiff(null, null, false, err);
         }
+        String stat = (statCmd.exitCode() == 0 || (truncatedStatUsable && statCmd.truncated()))
+                ? statCmd.output().strip() : "";
+        return new StatDiff(stat, diffCmd.output(), diffCmd.truncated(), null);
+    }
+
+    /** Appends untracked files to stat/diff, or returns the inputs unchanged when there are none. */
+    private static UntrackedAppend appendUntracked(File rootDir, String stat, String diff, boolean rawTruncated,
+                                                   List<String> untracked) {
+        if (untracked.isEmpty()) {
+            return new UntrackedAppend(stat, diff, rawTruncated);
+        }
+        UntrackedAppend extra = appendUntrackedFiles(rootDir, stat, diff, untracked);
+        return new UntrackedAppend(extra.stat(), extra.diff(), rawTruncated || extra.truncated());
+    }
+
+    private static List<String> listGitUntracked(File rootDir, List<String> relativePaths) {
+        return listUntracked(rootDir, relativePaths, true);
     }
 
     private static List<String> listHgUntracked(File rootDir, List<String> relativePaths) {
+        return listUntracked(rootDir, relativePaths, false);
+    }
+
+    private static List<String> listUntracked(File rootDir, List<String> relativePaths, boolean git) {
         try {
-            VcsUtils.CapturedCommand cmd = runHg(rootDir, relativePaths, "status", "-un");
+            VcsUtils.CapturedCommand cmd = git
+                    ? runGit(rootDir, relativePaths, "ls-files", "--others", "--exclude-standard")
+                    : runHg(rootDir, relativePaths, "status", "-un");
             if (cmd.timedOut() || cmd.exitCode() != 0 || cmd.output().isBlank()) {
                 return List.of();
             }
             return parseNonBlankLines(cmd.output());
         } catch (Exception ex) {
-            LOG.log(Level.FINE, "Could not list untracked hg files: {0}", ex.getMessage());
+            LOG.log(Level.FINE, "Could not list untracked {0} files: {1}", git ? "git" : "hg", ex.getMessage());
             return List.of();
         }
     }
 
     private static List<String> readGitRecentSubjects(File rootDir) {
-        try {
-            VcsUtils.CapturedCommand cmd = VcsUtils.runCaptured(
-                    rootDir, VCS_TIMEOUT_SECONDS, "git", "log", "-n",
-                    String.valueOf(RECENT_COMMIT_COUNT), "--format=%s");
-            if (cmd.timedOut() || cmd.exitCode() != 0 || cmd.output().isBlank()) {
-                return List.of();
-            }
-            return parseNonBlankLines(cmd.output(), RECENT_COMMIT_COUNT);
-        } catch (Exception ex) {
-            LOG.log(Level.FINE, "Could not read recent git subjects: {0}", ex.getMessage());
-            return List.of();
-        }
+        return readRecentSubjects(rootDir, true);
     }
 
     private static List<String> readHgRecentSubjects(File rootDir) {
+        return readRecentSubjects(rootDir, false);
+    }
+
+    private static List<String> readRecentSubjects(File rootDir, boolean git) {
         try {
-            VcsUtils.CapturedCommand cmd = VcsUtils.runCaptured(
-                    rootDir, VCS_TIMEOUT_SECONDS, "hg", "log", "-l",
-                    String.valueOf(RECENT_COMMIT_COUNT), "--template", "{desc|firstline}\n");
+            VcsUtils.CapturedCommand cmd = git
+                    ? VcsUtils.runCaptured(rootDir, VCS_TIMEOUT_SECONDS, "git", "log", "-n",
+                            String.valueOf(RECENT_COMMIT_COUNT), "--format=%s")
+                    : VcsUtils.runCaptured(rootDir, VCS_TIMEOUT_SECONDS, "hg", "log", "-l",
+                            String.valueOf(RECENT_COMMIT_COUNT), "--template", "{desc|firstline}\n");
             if (cmd.timedOut() || cmd.exitCode() != 0 || cmd.output().isBlank()) {
                 return List.of();
             }
             return parseNonBlankLines(cmd.output(), RECENT_COMMIT_COUNT);
         } catch (Exception ex) {
-            LOG.log(Level.FINE, "Could not read recent hg subjects: {0}", ex.getMessage());
+            LOG.log(Level.FINE, "Could not read recent {0} subjects: {1}", git ? "git" : "hg", ex.getMessage());
             return List.of();
         }
     }
 
     private static VcsUtils.CapturedCommand runGit(
             File rootDir, List<String> relativePaths, String... args) throws Exception {
-        List<String> cmd = new ArrayList<>(args.length + 4 + (relativePaths == null ? 0 : relativePaths.size()));
-        cmd.add("git");
-        cmd.add("-c");
-        cmd.add("core.quotepath=false");
-        for (String arg : args) {
-            cmd.add(arg);
-        }
-        if (relativePaths != null && !relativePaths.isEmpty()) {
-            cmd.add("--");
-            cmd.addAll(relativePaths);
-        }
-        return VcsUtils.runCaptured(rootDir, VCS_TIMEOUT_SECONDS, cmd.toArray(String[]::new));
+        return runVcs(rootDir, List.of("git", "-c", "core.quotepath=false"), relativePaths, args);
     }
 
     private static VcsUtils.CapturedCommand runHg(
             File rootDir, List<String> relativePaths, String... args) throws Exception {
-        List<String> cmd = new ArrayList<>(args.length + 2 + (relativePaths == null ? 0 : relativePaths.size()));
-        cmd.add("hg");
-        for (String arg : args) {
-            cmd.add(arg);
-        }
+        return runVcs(rootDir, List.of("hg"), relativePaths, args);
+    }
+
+    private static VcsUtils.CapturedCommand runVcs(File rootDir, List<String> prefix,
+            List<String> relativePaths, String... args) throws Exception {
+        List<String> cmd = new ArrayList<>(prefix.size() + args.length
+                + (relativePaths == null ? 0 : relativePaths.size()));
+        cmd.addAll(prefix);
+        Collections.addAll(cmd, args);
         if (relativePaths != null && !relativePaths.isEmpty()) {
             cmd.add("--");
             cmd.addAll(relativePaths);

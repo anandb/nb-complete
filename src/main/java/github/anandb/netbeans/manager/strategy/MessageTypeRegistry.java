@@ -26,6 +26,7 @@ import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.UpdateDispatcher;
 import github.anandb.netbeans.contract.UsageStatsStore;
 import github.anandb.netbeans.pattern.SystemReminderPattern;
+import github.anandb.netbeans.support.PromptUsageRows;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.model.Message;
 import github.anandb.netbeans.model.MessageType;
@@ -472,19 +473,7 @@ public class MessageTypeRegistry implements UpdateDispatcher {
     /** Extracts plain text from a JsonNode content structure. */
     private static String extractText(JsonNode content) {
         if (content == null) return "";
-        if (content.isTextual()) return content.asText();
-        if (content.has("text")) return content.get("text").asText();
-
-        StringBuilder sb = new StringBuilder();
-        if (content.isArray()) {
-            for (JsonNode part : content) {
-                if (part.has("type") && "text".equals(part.get("type").asText()) && part.has("text")) {
-                    sb.append(part.get("text").asText());
-                }
-            }
-        }
-
-        String result = sb.toString();
+        String result = ToolDataExtractor.contentText(content);
         if (result.isEmpty()) {
             LOG.fine("Could not extract non-empty text from content: {0}", content);
         }
@@ -744,18 +733,24 @@ public class MessageTypeRegistry implements UpdateDispatcher {
      * object may be absent; such a row is still recorded with 0 USD, because a
      * free or cost-less update is never skipped.
      */
-    private static void captureUsageUpdate(SessionUpdate update) {
+    /** The usage store when capture is allowed and the update carries a session id, else null. */
+    private static UsageStatsStore captureStore(SessionUpdate update) {
         if (!captureAllowed()) {
-            return;
+            return null;
         }
         UsageStatsStore store = Lookup.getDefault().lookup(UsageStatsStore.class);
+        if (store == null || isBlank(update.sessionId())) {
+            return null;
+        }
+        return store;
+    }
+
+    private static void captureUsageUpdate(SessionUpdate update) {
+        UsageStatsStore store = captureStore(update);
         if (store == null) {
             return;
         }
         String sessionId = update.sessionId();
-        if (isBlank(sessionId)) {
-            return;
-        }
         SessionUpdate.UpdateData data = update.update();
         JsonNode cost = data.cost();
         double amount = cost != null && cost.hasNonNull("amount") ? cost.get("amount").asDouble(0) : 0;
@@ -772,28 +767,23 @@ public class MessageTypeRegistry implements UpdateDispatcher {
      * message id and is stored, since it is real spend.
      */
     private static void captureMessageUsage(SessionUpdate update) {
-        if (!captureAllowed()) {
-            return;
-        }
         JsonNode usage = update.usage();
-        String sessionId = update.sessionId();
-        if (usage == null || !usage.isObject() || isBlank(sessionId)) {
+        if (usage == null || !usage.isObject()) {
             return;
         }
-        UsageStatsStore store = Lookup.getDefault().lookup(UsageStatsStore.class);
+        UsageStatsStore store = captureStore(update);
         if (store == null) {
             return;
         }
+        String sessionId = update.sessionId();
         String messageId = update.messageId();
         if (isNotBlank(messageId)
                 && CAPTURED_USAGE.asMap().putIfAbsent(sessionId + '|' + messageId, Boolean.TRUE) != null) {
             return;
         }
-        long input = usage.path("inputTokens").asLong(0);
-        long output = usage.path("outputTokens").asLong(0);
-        long total = usage.hasNonNull("totalTokens") ? usage.get("totalTokens").asLong() : input + output;
+        PromptUsageRows.TokenCounts counts = PromptUsageRows.tokenCounts(usage);
         store.recordMessageUsage(new MessageUsageRow(attribution(sessionId, update), System.currentTimeMillis(),
-                messageId, input, output, total,
+                messageId, counts.input(), counts.output(), counts.total(),
                 optLong(usage, "cacheReadTokens"), optLong(usage, "cacheWriteTokens"),
                 usage.hasNonNull("cost") ? usage.get("cost").asDouble() : null,
                 optLong(usage, "elapsedMs"), optLong(usage, "timeToFirstTokenMs"),
@@ -802,8 +792,7 @@ public class MessageTypeRegistry implements UpdateDispatcher {
 
     /** Reads an optional numeric field as a {@code Long}; absent or non-numeric is null. */
     private static Long optLong(JsonNode node, String field) {
-        JsonNode value = node.get(field);
-        return value != null && value.isNumber() ? value.asLong() : null;
+        return PromptUsageRows.number(node, field);
     }
 
     /**
@@ -812,15 +801,12 @@ public class MessageTypeRegistry implements UpdateDispatcher {
      * streaming harness does not inflate the count.
      */
     private static void captureMessage(SessionUpdate update, MessageKind kind) {
-        if (!captureAllowed()) {
-            return;
-        }
-        UsageStatsStore store = Lookup.getDefault().lookup(UsageStatsStore.class);
+        UsageStatsStore store = captureStore(update);
         if (store == null) {
             return;
         }
         String sessionId = update.sessionId();
-        if (isBlank(sessionId) || !firstCount(sessionId, kind, update.messageId())) {
+        if (!firstCount(sessionId, kind, update.messageId())) {
             return;
         }
         store.recordMessage(new MessageEvent(attribution(sessionId, update), System.currentTimeMillis(), kind));

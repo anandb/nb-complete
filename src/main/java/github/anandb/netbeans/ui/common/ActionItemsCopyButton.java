@@ -95,7 +95,7 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
     }
 
     private void patch(TopComponent tc) {
-        JToolBar toolbar = findChild(tc, JToolBar.class);
+        JToolBar toolbar = UIUtils.findChild(tc, JToolBar.class);
         if (toolbar == null) {
             return;
         }
@@ -143,7 +143,7 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
         if (!enabled || findInjectedButton(toolbar) != null) {
             return;
         }
-        JTable table = findChild(tc, JTable.class);
+        JTable table = UIUtils.findChild(tc, JTable.class);
         if (table == null || !(toolbar.getComponentCount() > 0
                 && toolbar.getComponent(toolbar.getComponentCount() - 1) instanceof JToggleButton)) {
             return;
@@ -161,7 +161,7 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
 
     private static void copyAll(TopComponent tc) {
         try {
-            JTable table = findChild(tc, JTable.class);
+            JTable table = UIUtils.findChild(tc, JTable.class);
             if (table == null) {
                 return;
             }
@@ -293,21 +293,6 @@ public class ActionItemsCopyButton implements Runnable, PropertyChangeListener, 
         toolbar.revalidate();
         toolbar.repaint();
         return button;
-    }
-
-    private static <T extends Component> T findChild(Container root, Class<T> type) {
-        for (Component child : root.getComponents()) {
-            if (type.isInstance(child)) {
-                return type.cast(child);
-            }
-            if (child instanceof Container container) {
-                T found = findChild(container, type);
-                if (found != null) {
-                    return found;
-                }
-            }
-        }
-        return null;
     }
 
     private static <T extends Component> List<T> findChildren(Container root, Class<T> type) {

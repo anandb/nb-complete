@@ -57,17 +57,24 @@ final class FileAccessEscalationCache {
         this.maxEntries = Math.max(1, maxEntries);
     }
 
-    /** Records a 30-second pending handshake entry for an escalatable denial. */
-    void recordPending(String sessionId, String path, boolean write) {
+    /** The cache key for a session/path/direction tuple, or null when the path cannot be canonicalized. */
+    private Key keyFor(String sessionId, String path, boolean write) {
         String canonical = canonicalize(path);
         if (canonical == null) {
+            return null;
+        }
+        return new Key(normalizeSessionId(sessionId), canonical, write);
+    }
+
+    /** Records a 30-second pending handshake entry for an escalatable denial. */
+    void recordPending(String sessionId, String path, boolean write) {
+        Key key = keyFor(sessionId, path, write);
+        if (key == null) {
             return;
         }
-        String normSession = normalizeSessionId(sessionId);
         synchronized (lock) {
             long now = nanoClock.getAsLong();
             evictExpired(pending, now);
-            Key key = new Key(normSession, canonical, write);
             pending.remove(key);
             enforceCapacity(pending);
             pending.put(key, now + TTL_NANOS);
@@ -76,15 +83,14 @@ final class FileAccessEscalationCache {
 
     /** Returns {@code true} when an unexpired pending entry exists for the tuple. */
     boolean hasPending(String sessionId, String path, boolean write) {
-        String canonical = canonicalize(path);
-        if (canonical == null) {
+        Key key = keyFor(sessionId, path, write);
+        if (key == null) {
             return false;
         }
-        String normSession = normalizeSessionId(sessionId);
         synchronized (lock) {
             long now = nanoClock.getAsLong();
             evictExpired(pending, now);
-            return pending.containsKey(new Key(normSession, canonical, write));
+            return pending.containsKey(key);
         }
     }
 
@@ -190,15 +196,14 @@ final class FileAccessEscalationCache {
      * approval exists or it has expired.
      */
     boolean consumeApproval(String sessionId, String path, boolean write) {
-        String canonical = canonicalize(path);
-        if (canonical == null) {
+        Key key = keyFor(sessionId, path, write);
+        if (key == null) {
             return false;
         }
-        String normSession = normalizeSessionId(sessionId);
         synchronized (lock) {
             long now = nanoClock.getAsLong();
             evictExpired(approved, now);
-            return approved.remove(new Key(normSession, canonical, write)) != null;
+            return approved.remove(key) != null;
         }
     }
 

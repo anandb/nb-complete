@@ -671,7 +671,12 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
     protected abstract void updateAppearance();
 
     protected Color getHeaderForeground(ColorTheme theme) {
-        return expanded ? theme.foreground() : theme.collapsedHeaderForeground();
+        return expanded ? theme.foreground() : collapsedHeaderForeground(theme);
+    }
+
+    /** Foreground for the collapsed header; subclasses may narrow it. */
+    protected Color collapsedHeaderForeground(ColorTheme theme) {
+        return theme.collapsedHeaderForeground();
     }
 
     protected Icon getHeaderIcon(String title) {

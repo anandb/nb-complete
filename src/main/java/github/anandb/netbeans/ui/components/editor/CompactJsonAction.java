@@ -6,16 +6,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.awt.event.ActionEvent;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 import org.netbeans.api.editor.EditorRegistry;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.awt.ActionRegistration;
-import org.openide.util.actions.Presenter;
 import javax.swing.JMenuItem;
-import javax.swing.AbstractAction;
 
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
@@ -25,17 +22,17 @@ import github.anandb.netbeans.ui.common.UIUtils;
 @ActionID(category = "Edit", id = "github.anandb.netbeans.ui.CompactJsonAction")
 @ActionRegistration(displayName = "#CTL_CompactJsonAction", lazy = false)
 @ActionReference(path = "Editors/Popup", position = 400)
-public class CompactJsonAction extends AbstractAction implements Presenter.Popup {
+public class CompactJsonAction extends BaseEditorTextAction {
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
 
     @Override
-    public JMenuItem getPopupPresenter() {
-        if (!PluginSettings.isCompactJsonEnabled()) {
-            JMenuItem item = new JMenuItem();
-            item.setVisible(false);
-            return item;
-        }
+    protected boolean isActionEnabled() {
+        return PluginSettings.isCompactJsonEnabled();
+    }
+
+    @Override
+    protected JMenuItem createMenuItem() {
         return UIUtils.createMenuItem("CTL_CompactJsonAction", this);
     }
 
@@ -49,28 +46,14 @@ public class CompactJsonAction extends AbstractAction implements Presenter.Popup
         Object mimeType = doc.getProperty("mimeType");
         if (mimeType == null || !mimeType.toString().toLowerCase(Locale.ROOT).contains("json")) return;
 
-        String selection = editor.getSelectedText();
-        int start;
-        int end;
-        if (selection == null || selection.isEmpty()) {
-            start = 0;
-            end = doc.getLength();
-            try {
-                selection = doc.getText(start, end);
-            } catch (BadLocationException ex) {
-                return;
-            }
-        } else {
-            start = editor.getSelectionStart();
-            end = editor.getSelectionEnd();
-        }
+        Selection selection = selectedTextOrDocument(editor);
+        if (selection == null) return;
 
         try {
-            JsonNode node = MAPPER.readTree(selection);
+            JsonNode node = MAPPER.readTree(selection.text());
             String compacted = MAPPER.writeValueAsString(node);
-            if (compacted.equals(selection)) return;
-            doc.remove(start, end - start);
-            doc.insertString(start, compacted, null);
+            if (compacted.equals(selection.text())) return;
+            replaceSelection(editor, selection, compacted);
         } catch (Exception ex) {
             StatusDisplayer.getDefault().setStatusText(UIUtils.msg("ERR_InvalidJson", ExceptionUtils.getMessage(ex)));
         }

@@ -32,6 +32,15 @@ public final class SteerRequest {
      */
     public static Map<String, Object> params(String sessionId, String text,
                                              List<Map<String, Object>> additionalBlocks, String expectedRunId) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("sessionId", sessionId);
+        params.put("prompt", promptBlocks(text, additionalBlocks));
+        params.put("expectedRunId", expectedRunId);
+        return params;
+    }
+
+    /** The shared prompt list: the text block first, then any attachment blocks. */
+    static List<Map<String, Object>> promptBlocks(String text, List<Map<String, Object>> additionalBlocks) {
         List<Map<String, Object>> prompt = new ArrayList<>();
         if (text != null && !text.isEmpty()) {
             prompt.add(Map.of("type", "text", "text", text));
@@ -39,10 +48,6 @@ public final class SteerRequest {
         if (additionalBlocks != null) {
             prompt.addAll(additionalBlocks);
         }
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("sessionId", sessionId);
-        params.put("prompt", prompt);
-        params.put("expectedRunId", expectedRunId);
-        return params;
+        return prompt;
     }
 }

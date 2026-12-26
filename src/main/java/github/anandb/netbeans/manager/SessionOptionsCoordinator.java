@@ -139,17 +139,8 @@ final class SessionOptionsCoordinator {
             LOG.fine("Harness does not support session/set_config_option, skipping config {0}", configId);
             return CompletableFuture.completedFuture(null);
         }
-        return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, value, res))
-                .whenComplete((res, ex) -> {
-                    if (ex != null) {
-                        // A rejected config value is an expected, recoverable outcome
-                        // (e.g. the server does not accept the selected effort level).
-                        // Log the message WITHOUT the Throwable — passing it routes the
-                        // record to NetBeans' Exceptions/Notifications panel.
-                        LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
-                    }
-                });
+        return dispatchConfigOption(sessionId, configId, value,
+                () -> rpcClient.setSessionConfigOption(sessionId, configId, value));
     }
 
     /**
@@ -162,10 +153,21 @@ final class SessionOptionsCoordinator {
             LOG.fine("Harness does not support session/set_config_option, skipping config {0}", configId);
             return CompletableFuture.completedFuture(null);
         }
-        return rpcClient.setSessionConfigOption(sessionId, configId, value)
-                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, Boolean.toString(value), res))
+        return dispatchConfigOption(sessionId, configId, Boolean.toString(value),
+                () -> rpcClient.setSessionConfigOption(sessionId, configId, value));
+    }
+
+    /** Sends one config option and applies/reports its response. */
+    private CompletableFuture<Void> dispatchConfigOption(String sessionId, String configId, String value,
+            Supplier<CompletableFuture<JsonNode>> send) {
+        return send.get()
+                .thenApply(res -> applyConfigOptionResponse(sessionId, configId, value, res))
                 .whenComplete((res, ex) -> {
                     if (ex != null) {
+                        // A rejected config value is an expected, recoverable outcome
+                        // (e.g. the server does not accept the selected effort level).
+                        // Log the message WITHOUT the Throwable — passing it routes the
+                        // record to NetBeans' Exceptions/Notifications panel.
                         LOG.warn("Failed to set config {0}: {1}", configId, SessionErrors.rootMessage(ex));
                     }
                 });
