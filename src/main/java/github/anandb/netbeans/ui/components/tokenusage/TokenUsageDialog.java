@@ -67,11 +67,13 @@ import github.anandb.netbeans.model.UsageRecords.UsageSummary;
 import java.util.ArrayList;
 import java.util.List;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.UsageHtmlRenderer;
 import github.anandb.netbeans.support.UsageStatsFormat;
 import github.anandb.netbeans.support.XmlUtils;
 import static github.anandb.netbeans.ui.common.UIUtils.MONO_STACK;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.CssTemplates;
+import github.anandb.netbeans.ui.rendering.HtmlContentPreparer;
 import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -612,16 +614,14 @@ public class TokenUsageDialog extends JDialog {
         String altBg = theme.toHtmlHex(theme.tableRowAlternate());
         String teal = ThemeManager.isDark() ? TEAL_DARK : TEAL_LIGHT;
 
+        String css = loadCssTemplate()
+                .replace("$bg", bg)
+                .replace("$fg", fg)
+                .replace("$monoFamily", MONO_STACK)
+                .replace("$tableBg", tableBg)
+                .replace("$tableHeaderBg", headerBg)
+                .replace("$borderColor", borderColor);
         StringBuilder sb = new StringBuilder(2048);
-        sb.append("<html><head><style>")
-          .append(loadCssTemplate()
-                  .replace("$bg", bg)
-                  .replace("$fg", fg)
-                  .replace("$monoFamily", MONO_STACK)
-                  .replace("$tableBg", tableBg)
-                  .replace("$tableHeaderBg", headerBg)
-                  .replace("$borderColor", borderColor))
-          .append("</style></head><body>");
 
         appendLocalizedTable(sb, "LBL_Overview", headerBg, altBg, new String[][]{
             {"LBL_Sessions", UsageStatsFormat.thousands(summary.sessions())},
@@ -639,18 +639,18 @@ public class TokenUsageDialog extends JDialog {
         });
 
         if (!byModel.isEmpty()) {
-            appendSectionSeparator(sb, teal);
+            UsageHtmlRenderer.appendSectionSeparator(sb, teal);
             appendGroupTables(sb, "LBL_ByModel", byModel, headerBg, altBg);
         }
         if (!byAgent.isEmpty()) {
             if (!byModel.isEmpty()) {
-                appendSectionSeparator(sb, teal);
+                UsageHtmlRenderer.appendSectionSeparator(sb, teal);
             }
             appendGroupTables(sb, "LBL_ByAgent", byAgent, headerBg, altBg);
         }
         if (!byTool.isEmpty()) {
             if (!byModel.isEmpty() || !byAgent.isEmpty()) {
-                appendSectionSeparator(sb, teal);
+                UsageHtmlRenderer.appendSectionSeparator(sb, teal);
             }
             appendToolHistogram(sb, byTool, teal, altBg);
         }
@@ -659,8 +659,7 @@ public class TokenUsageDialog extends JDialog {
             appendContextSection(sb, context, headerBg, altBg, teal);
         }
 
-        sb.append("</body></html>");
-        return sb.toString();
+        return HtmlContentPreparer.wrapHtml(sb.toString(), css, theme);
     }
 
     /**
@@ -671,88 +670,53 @@ public class TokenUsageDialog extends JDialog {
      */
     static void appendContextSection(StringBuilder sb, ContextReport report, String headerBg,
                                      String altBg, String teal) {
-        appendSectionSeparator(sb, teal);
+        UsageHtmlRenderer.appendSectionSeparator(sb, teal);
         String model = report.provider() == null || report.provider().isBlank()
                 ? report.modelName()
                 : report.provider() + "/" + report.modelName();
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{"LBL_ContextModel", model});
-        rows.add(new String[]{"LBL_ContextUsed", report.providerManagesContext()
+        rows.add(new String[]{UIUtils.msg("LBL_ContextModel"), model});
+        rows.add(new String[]{UIUtils.msg("LBL_ContextUsed"), report.providerManagesContext()
                 ? UIUtils.msg("LBL_ContextManaged")
                 : UsageStatsFormat.thousands(report.totalTokens()) + " / "
                         + UsageStatsFormat.thousands(report.contextLimit())
                         + " (" + report.usedPercent() + "%)"});
-        appendLocalizedTable(sb, "LBL_ContextWindow", headerBg, altBg, rows.toArray(String[][]::new));
+        UsageHtmlRenderer.appendTable(sb, UIUtils.msg("LBL_ContextWindow"), headerBg, altBg,
+                rows.toArray(String[][]::new));
 
         if (!report.providerManagesContext() && report.usedPercent() > 0) {
-            sb.append("<table><tr><td style='border:0;padding:2px 1px;width:")
-              .append(report.usedPercent()).append("%;'>")
-              .append("<div style='height:10px;background:").append(teal).append(";'></div>")
-              .append("</td><td style='border:0;padding:2px 1px;'></td></tr></table>");
+            UsageHtmlRenderer.appendPercentBar(sb, report.usedPercent(), teal);
         }
         if (report.autoCompactionPending()) {
-            appendNote(sb, "LBL_ContextCompactionPending");
+            UsageHtmlRenderer.appendNote(sb, UIUtils.msg("LBL_ContextCompactionPending"));
         }
         if (!report.segments().isEmpty()) {
-            appendSegmentsTable(sb, report, headerBg, altBg);
+            appendSegmentsTable(sb, report, altBg);
         }
     }
 
     /** One row per segment: label (source in parentheses) and its tokens with the share. */
-    private static void appendSegmentsTable(StringBuilder sb, ContextReport report,
-                                            String headerBg, String altBg) {
+    private static void appendSegmentsTable(StringBuilder sb, ContextReport report, String altBg) {
         sb.append("<table><tr><th colspan='2'>")
           .append(XmlUtils.escapeHtml(UIUtils.msg("LBL_ContextSegments")))
           .append("</th></tr>");
-        boolean alt = false;
+        int rowIndex = 0;
         for (ContextReport.Segment segment : report.segments()) {
             String label = segment.source() == null || segment.source().isBlank()
                     ? segment.label()
                     : segment.label() + " (" + segment.source() + ")";
             long total = report.totalTokens();
             int percent = total <= 0 ? 0 : (int) Math.round(100.0 * segment.tokenCount() / total);
-            String style = alt ? " style='background-color: " + altBg + ";'" : "";
-            sb.append("<tr").append(style).append(">")
-              .append("<td style='white-space:nowrap;'>").append(XmlUtils.escapeHtml(label)).append("</td>")
-              .append("<td style='text-align:right;white-space:nowrap;'>")
-              .append(UsageStatsFormat.thousands(segment.tokenCount()))
-              .append(" (").append(percent).append("%)")
-              .append("</td></tr>");
-            alt = !alt;
+            UsageHtmlRenderer.appendSegmentRow(sb, rowIndex++, label,
+                    UsageStatsFormat.thousands(segment.tokenCount()) + " (" + percent + "%)", altBg);
         }
         sb.append("</table>");
-    }
-
-    /** A single explanatory line under the context block. */
-    private static void appendNote(StringBuilder sb, String key) {
-        sb.append("<div style='margin:4px 0;'>")
-          .append(XmlUtils.escapeHtml(UIUtils.msg(key)))
-          .append("</div>");
-    }
-
-    /**
-     * Bold rule separating the summary blocks from the breakdown sections and
-     * the breakdown sections from each other. A div's CSS {@code height} is
-     * ignored by Swing's HTML kit (it would paint a full text line), so the
-     * rule is a line box sized by its font: 5px renders as a 7px band in the
-     * chat monospace stack, roughly double the earlier 3px rule.
-     */
-    private static void appendSectionSeparator(StringBuilder sb, String color) {
-        sb.append("<div style='font-size:5px;line-height:5px;background:").append(color)
-          .append(";margin:6px 0;'>&nbsp;</div>");
     }
 
     /**
      * Renders the per-tool MCP call list as one three-column table: tool name,
      * a themed bar sized by the tool's share of the window's calls, and the
-     * count with that share on the right. Most-called first; a 1% floor keeps
-     * a rare tool's bar from rendering as empty. Every row repeats the full
-     * figure as a tooltip, with the failure count when any execution failed.
-     *
-     * <p>The bar is a percentage-width {@code div}, not a run of {@code █}
-     * characters: the monospace stack has no block-glyph coverage in Swing's
-     * HTML kit, so character bars print as tofu boxes. This is the rendering
-     * the dialog used before the stats moved from CLI output to ACP capture.</p>
+     * count with that share on the right.
      */
     private static void appendToolHistogram(StringBuilder sb, List<ToolTotals> byTool, String barColor,
                                             String altBg) {
@@ -760,29 +724,13 @@ public class TokenUsageDialog extends JDialog {
         sb.append("<table><tr><th colspan='3'>")
           .append(XmlUtils.escapeHtml(UIUtils.msg("LBL_McpToolCalls")))
           .append("</th></tr>");
-        boolean alt = false;
+        int rowIndex = 0;
         for (ToolTotals tool : byTool) {
-            int pct = toolPercent(tool.calls(), total);
+            int pct = UsageHtmlRenderer.toolPercent(tool.calls(), total);
             String label = UsageStatsFormat.thousands(tool.calls()) + " (" + pct + "%)";
-            String style = alt ? " style='background-color: " + altBg + ";'" : "";
-            // The tooltip repeats the full figure under the pointer; the compact label
-            // stays count + share.
-            String title = " title='" + XmlUtils.escapeHtml(tool.toolName() + " — "
-                    + fullToolFigure(tool, label)) + "'";
-            sb.append("<tr").append(style).append(">")
-              .append("<td").append(title).append(" style='white-space:nowrap;'>")
-              .append(XmlUtils.escapeHtml(tool.toolName())).append("</td>")
-              .append("<td").append(title).append(" style='width:100%;'>")
-              .append("<table style='margin:0;border:0;width:100%;'><tr>")
-              .append("<td style='border:0;padding:1px;width:").append(pct).append("%;'>")
-              .append("<div style='height:10px;background:").append(barColor).append(";'></div>")
-              .append("</td><td style='border:0;padding:1px;'></td>")
-              .append("</tr></table>")
-              .append("</td>")
-              .append("<td style='text-align:right;white-space:nowrap;'>")
-              .append(XmlUtils.escapeHtml(label))
-              .append("</td></tr>");
-            alt = !alt;
+            String tooltip = tool.toolName() + " — " + fullToolFigure(tool, label);
+            UsageHtmlRenderer.appendToolRow(sb, rowIndex++, tool.toolName(), pct, label,
+                    tooltip, barColor, altBg);
         }
         sb.append("</table>");
     }
@@ -796,25 +744,11 @@ public class TokenUsageDialog extends JDialog {
                 UsageStatsFormat.thousands(tool.failures()));
     }
 
-    /**
-     * Share of the window's calls this tool accounts for, rounded to whole
-     * percent and floored at 1 so a lone or rarely-called tool still renders a
-     * visible bar instead of an empty cell.
-     */
     static int toolPercent(long calls, long total) {
-        if (calls <= 0 || total <= 0) {
-            return 1;
-        }
-        return Math.max(1, (int) Math.round(100.0 * calls / total));
+        return UsageHtmlRenderer.toolPercent(calls, total);
     }
 
-    /**
-     * Renders one narrow table per group instead of a single wide table with a
-     * column per metric: the metrics become rows, so the dialog's width no longer
-     * grows with the number of groups or the size of the metric set. Each table is
-     * titled with its breakdown and group key. Costs carry four decimals to keep
-     * the small per-group amounts readable.
-     */
+    /** Renders one narrow table per group instead of a single wide table. */
     private static void appendGroupTables(StringBuilder sb, String titleKey, List<GroupTotals> rows,
                                           String headerBg, String altBg) {
         String kind = UIUtils.msg(titleKey);
@@ -823,55 +757,32 @@ public class TokenUsageDialog extends JDialog {
                     ? UIUtils.msg("LBL_NotAttributed")
                     : row.groupKey();
             appendTable(sb, kind + " · " + label, headerBg, altBg, new String[][]{
-                {"LBL_Sessions", UsageStatsFormat.thousands(row.sessions())},
-                {"LBL_Messages", UsageStatsFormat.thousands(row.messages())},
-                {"LBL_ToolCalls", UsageStatsFormat.thousands(row.toolCalls())},
-                {"LBL_Input", UsageStatsFormat.abbreviated(row.inputTokens())},
-                {"LBL_Output", UsageStatsFormat.abbreviated(row.outputTokens())},
-                {"LBL_CacheRead", UsageStatsFormat.abbreviated(row.cachedReadTokens())},
-                {"LBL_TotalCost", UsageStatsFormat.cost(row.cost())},
+                {UIUtils.msg("LBL_Sessions"), UsageStatsFormat.thousands(row.sessions())},
+                {UIUtils.msg("LBL_Messages"), UsageStatsFormat.thousands(row.messages())},
+                {UIUtils.msg("LBL_ToolCalls"), UsageStatsFormat.thousands(row.toolCalls())},
+                {UIUtils.msg("LBL_Input"), UsageStatsFormat.abbreviated(row.inputTokens())},
+                {UIUtils.msg("LBL_Output"), UsageStatsFormat.abbreviated(row.outputTokens())},
+                {UIUtils.msg("LBL_CacheRead"), UsageStatsFormat.abbreviated(row.cachedReadTokens())},
+                {UIUtils.msg("LBL_TotalCost"), UsageStatsFormat.cost(row.cost()), "total"}
             });
         }
     }
 
-    /** Renders a two-column metric table titled by a bundle key. */
     private static void appendLocalizedTable(StringBuilder sb, String titleKey, String headerBg,
                                              String altBg, String[][] rows) {
-        appendTable(sb, UIUtils.msg(titleKey), headerBg, altBg, rows);
+        String[][] resolved = new String[rows.length][];
+        for (int i = 0; i < rows.length; i++) {
+            boolean total = "LBL_TotalCost".equals(rows[i][0]);
+            resolved[i] = total
+                    ? new String[]{UIUtils.msg(rows[i][0]), rows[i][1], "total"}
+                    : new String[]{UIUtils.msg(rows[i][0]), rows[i][1]};
+        }
+        appendTable(sb, UIUtils.msg(titleKey), headerBg, altBg, resolved);
     }
 
-    /**
-     * Renders a two-column metric table whose title is used verbatim, already
-     * resolved — the group tables pass a localized breakdown name and their group
-     * key, which has no bundle entry of its own. Row labels remain bundle keys.
-     */
     private static void appendTable(StringBuilder sb, String title, String headerBg,
                                     String altBg, String[][] rows) {
-        sb.append("<table><tr><th colspan='2'>")
-          .append(XmlUtils.escapeHtml(title))
-          .append("</th></tr>");
-        boolean alt = false;
-        for (String[] row : rows) {
-            boolean isTotal = "LBL_TotalCost".equals(row[0]);
-            String style;
-            if (isTotal && alt) {
-                style = "font-weight:bold;background-color: " + altBg + ";";
-            } else if (isTotal) {
-                style = "font-weight:bold;";
-            } else if (alt) {
-                style = "background-color: " + altBg + ";";
-            } else {
-                style = "";
-            }
-            String trAttr = style.isEmpty() ? "" : " style='" + style + "'";
-            sb.append("<tr").append(trAttr).append(">")
-              .append("<td style='white-space:nowrap;'>")
-              .append(XmlUtils.escapeHtml(UIUtils.msg(row[0]))).append("</td>")
-              .append("<td style='text-align:right;'>").append(XmlUtils.escapeHtml(row[1])).append("</td>")
-              .append("</tr>");
-            alt = !alt;
-        }
-        sb.append("</table>");
+        UsageHtmlRenderer.appendTable(sb, title, headerBg, altBg, rows);
     }
 
     /** Builds a simple placeholder HTML message for the stats pane. */
@@ -881,9 +792,9 @@ public class TokenUsageDialog extends JDialog {
 
     private static String buildPlaceholderHtml(ColorTheme theme, String message) {
         String fg = theme.toHtmlHex(theme.foreground());
-        return "<html><body style='margin:0;padding:8px;color:" + fg
-            + ";font-family:" + UIUtils.fontStackWithActual() + ";font-size:13px;'>"
-            + XmlUtils.escapeHtml(message) + "</body></html>";
+        String css = "body{margin:0;padding:8px;color:" + fg
+            + ";font-family:" + UIUtils.fontStackWithActual() + ";font-size:13px;}";
+        return HtmlContentPreparer.wrapHtml(XmlUtils.escapeHtml(message), css, theme);
     }
 
     public static void show(Frame parent) {

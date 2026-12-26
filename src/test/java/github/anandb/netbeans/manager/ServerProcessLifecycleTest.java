@@ -294,37 +294,35 @@ class ServerProcessLifecycleTest {
 
     @Test
     void initializeAdvertisesGooseCustomNotificationsOnlyForGoose() {
-        var prefs = org.openide.util.NbPreferences.forModule(
-                github.anandb.netbeans.support.PreferenceKeys.MODULE_ANCHOR);
-        String original = prefs.get(
-                github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, null);
-        try {
-            Map<String, Object> otherCaps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
-            assertTrue(otherCaps.containsKey("fs"), "fs capabilities stay advertised");
-            assertEquals(Boolean.FALSE, otherCaps.get("terminal"));
-            assertFalse(otherCaps.containsKey("_meta"),
-                    "vendor _meta.goose.customNotifications must not be advertised to other harnesses");
+        Map<String, Object> otherCaps = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        assertTrue(otherCaps.containsKey("fs"), "fs capabilities stay advertised");
+        assertEquals(Boolean.FALSE, otherCaps.get("terminal"));
+        assertFalse(otherCaps.containsKey("_meta"),
+                "vendor _meta.goose.customNotifications must not be advertised to other harnesses");
 
-            prefs.put(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, HarnessCatalog.GOOSE.id());
-            Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
-            Object meta = caps.get("_meta");
-            assertTrue(meta instanceof Map, "client capabilities carry a _meta block for goose");
-            Object goose = ((Map<?, ?>) meta).get("goose");
-            assertTrue(goose instanceof Map, "_meta carries the goose section");
-            assertEquals(Boolean.TRUE, ((Map<?, ?>) goose).get("customNotifications"),
-                    "goose only sends _goose/unstable/session/update when this flag is set");
-        } finally {
-            if (original == null) {
-                prefs.remove(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID);
-            } else {
-                prefs.put(github.anandb.netbeans.support.PreferenceKeys.ACP_HARNESS_ID, original);
-            }
-        }
+        lifecycle.setLaunchedHarnessForTest(HarnessCatalog.GOOSE);
+        Map<String, Object> caps = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        Object meta = caps.get("_meta");
+        assertTrue(meta instanceof Map, "client capabilities carry a _meta block for goose");
+        Object goose = ((Map<?, ?>) meta).get("goose");
+        assertTrue(goose instanceof Map, "_meta carries the goose section");
+        assertEquals(Boolean.TRUE, ((Map<?, ?>) goose).get("customNotifications"),
+                "goose only sends _goose/unstable/session/update when this flag is set");
+
+        // Auto-detected Goose: an explicit unknown harness id leaves the snapshot
+        // UNKNOWN, so the resolved executable's binary name must still opt in.
+        lifecycle.setLaunchedHarnessForTest(HarnessCatalog.UNKNOWN);
+        binaryMock.when(BinaryResolver::findExecutablePathOrNull).thenReturn("/opt/goose/bin/goose");
+        binaryMock.when(() -> BinaryResolver.binaryNameFromPath("/opt/goose/bin/goose"))
+                .thenReturn("goose");
+        Map<String, Object> autoDetected = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        assertTrue(autoDetected.containsKey("_meta"),
+                "a goose binary must receive the opt-in even when the snapshot is UNKNOWN");
     }
 
     @Test
     void initializeAdvertisesCompactionReporting() {
-        Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        Map<String, Object> caps = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 
         Object sessionCaps = caps.get("sessionCapabilities");
         assertTrue(sessionCaps instanceof Map, "client capabilities carry a sessionCapabilities block");
@@ -342,7 +340,7 @@ class ServerProcessLifecycleTest {
 
     @Test
     void initializeAdvertisesBothElicitationModes() {
-        Map<String, Object> caps = ServerProcessLifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
+        Map<String, Object> caps = lifecycle.clientCapabilities(AcpFsPolicy.READ_ONLY);
 
         Object elicitation = caps.get("elicitation");
         assertTrue(elicitation instanceof Map, "client capabilities carry an elicitation block");

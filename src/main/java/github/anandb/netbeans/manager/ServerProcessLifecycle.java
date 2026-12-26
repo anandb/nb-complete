@@ -88,6 +88,13 @@ class ServerProcessLifecycle {
     private volatile AcpProtocolVersion protocolVersion = AcpProtocolVersion.V1;
 
     /**
+     * Harness resolved at spawn time for the current server generation. The delayed
+     * {@code initialize} handshake gates vendor {@code _meta} opt-ins on this snapshot,
+     * not on the live preference, which may flip during the spawn grace.
+     */
+    private volatile Harness launchedHarness = HarnessCatalog.UNKNOWN;
+
+    /**
      * Whether this agent advertised {@code sessionCapabilities.close} in the
      * {@code initialize} response. Per connection, not part of the static
      * catalog: ACP forbids calling {@code session/close} on an agent that did
@@ -502,7 +509,8 @@ class ServerProcessLifecycle {
             // Register handlers below with this connection's version, not the
             // previous connection's: initializeProtocol sets the same value
             // again, but only after registration has already happened.
-            protocolVersion = configuredHarness().protocolVersion();
+            launchedHarness = configuredHarness();
+            protocolVersion = launchedHarness.protocolVersion();
 
             AcpProtocolClient client = new AcpProtocolClient(serverProcess);
             this.rpcClient.set(client);
@@ -702,7 +710,7 @@ class ServerProcessLifecycle {
         return params;
     }
 
-    static Map<String, Object> clientCapabilities(AcpFsPolicy policy) {
+    Map<String, Object> clientCapabilities(AcpFsPolicy policy) {
         Map<String, Object> caps = new HashMap<>();
         caps.put("fs", fsCapabilities(policy));
         caps.put("terminal", false);
@@ -719,11 +727,24 @@ class ServerProcessLifecycle {
                 "configOptions", Map.of("boolean", Map.of())));
         caps.put("plan", Map.of());
         // Goose-only vendor opt-in for _goose/unstable/session/update; never
-        // advertise another harness's vendor _meta namespace.
-        if (configuredHarness() == HarnessCatalog.GOOSE) {
+        // advertise another harness's vendor _meta namespace. Gated on the
+        // spawn-time snapshot, with the resolved executable's binary name as a
+        // fallback for auto-detected Goose under an explicit unknown harness id.
+        if (isGooseLaunch(launchedHarness,
+                BinaryResolver.binaryNameFromPath(BinaryResolver.findExecutablePathOrNull()))) {
             caps.put("_meta", Map.of("goose", Map.of("customNotifications", true)));
         }
         return caps;
+    }
+
+    /**
+     * True when this connection launched Goose, by its spawn-time harness snapshot
+     * or by the resolved executable's normalized binary name. The binary fallback
+     * covers an explicit {@code unknown} stored id, which short-circuits the
+     * snapshot to {@link HarnessCatalog#UNKNOWN} before the binary check.
+     */
+    static boolean isGooseLaunch(Harness launched, String binaryName) {
+        return launched == HarnessCatalog.GOOSE || HarnessCatalog.GOOSE.matchesBinary(binaryName);
     }
 
     /** Captures the prompt-content, MCP transport, and system-prompt capabilities from initialize. */
@@ -817,6 +838,11 @@ class ServerProcessLifecycle {
     /** Test hook: shrinks the post-spawn wait so a test need not wait five seconds. */
     void setStartupGraceMsForTest(long graceMs) {
         startupGraceMs = graceMs;
+    }
+
+    /** Test hook: sets the spawn-time harness snapshot without mutating the global preference. */
+    void setLaunchedHarnessForTest(Harness harness) {
+        launchedHarness = harness;
     }
 
     private void initializeProtocol(AcpProtocolClient client, CompletableFuture<Void> generation) {

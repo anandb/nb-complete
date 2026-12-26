@@ -6,20 +6,15 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Desktop;
 import java.awt.Dimension;
-import java.awt.Graphics2D;
 import java.awt.Insets;
-import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.Objects;
 
 import javax.imageio.ImageIO;
@@ -39,6 +34,7 @@ import net.openhft.hashing.LongHashFunction;
 
 import org.openide.util.RequestProcessor;
 
+import github.anandb.netbeans.support.EmbeddedImageSizing;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TempImageDir;
 
@@ -67,7 +63,7 @@ final class EmbeddedImagePane extends JPanel {
     private static final long MAX_PIXELS = 40_000_000L;
 
     /** An SVG smaller than this on both sides is enlarged until its shorter side reaches it. */
-    static final int MIN_SVG_SIDE = 256;
+    static final int MIN_SVG_SIDE = EmbeddedImageSizing.MIN_SVG_SIDE;
 
     private String mimeType;
     private final String data;
@@ -251,40 +247,12 @@ final class EmbeddedImagePane extends JPanel {
     }
 
     private Path filePath() {
-        if (fileUri == null) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(fileUri);
-            return "file".equalsIgnoreCase(uri.getScheme()) ? Path.of(uri) : null;
-        } catch (RuntimeException e) {
-            LOG.fine("Invalid image file URI: {0}", e.getMessage());
-            return null;
-        }
+        return EmbeddedImageSizing.filePath(fileUri, LOG);
     }
 
     /** MIME type for a supported image suffix, or null. */
     static String mimeForPath(Path path) {
-        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (name.endsWith(".png")) {
-            return "image/png";
-        }
-        if (name.endsWith(".jpg") || name.endsWith(".jpeg")) {
-            return "image/jpeg";
-        }
-        if (name.endsWith(".gif")) {
-            return "image/gif";
-        }
-        if (name.endsWith(".webp")) {
-            return "image/webp";
-        }
-        if (name.endsWith(".svg")) {
-            return "image/svg+xml";
-        }
-        if (name.endsWith(".bmp")) {
-            return "image/bmp";
-        }
-        return null;
+        return EmbeddedImageSizing.mimeForPath(path);
     }
 
     /**
@@ -406,12 +374,7 @@ final class EmbeddedImagePane extends JPanel {
      * non-positive width (before the first layout) keeps the decoded size.
      */
     static Dimension fittedSize(int imageWidth, int imageHeight, int availableWidth) {
-        if (imageWidth <= 0 || imageHeight <= 0) {
-            return new Dimension(1, 1);
-        }
-        int width = availableWidth > 0 ? Math.min(imageWidth, availableWidth) : imageWidth;
-        int height = Math.max(1, (int) Math.round(imageHeight * (width / (double) imageWidth)));
-        return new Dimension(width, height);
+        return EmbeddedImageSizing.fittedSize(imageWidth, imageHeight, availableWidth);
     }
 
     /**
@@ -420,26 +383,13 @@ final class EmbeddedImagePane extends JPanel {
      * non-positive width keeps the decoded size.
      */
     static Dimension fitWidthSize(int imageWidth, int imageHeight, int availableWidth) {
-        if (imageWidth <= 0 || imageHeight <= 0) {
-            return new Dimension(1, 1);
-        }
-        if (availableWidth <= 0) {
-            return new Dimension(imageWidth, imageHeight);
-        }
-        double scale = availableWidth / (double) Math.max(imageWidth, imageHeight);
-        return new Dimension(Math.max(1, (int) Math.round(imageWidth * scale)),
-                Math.max(1, (int) Math.round(imageHeight * scale)));
+        return EmbeddedImageSizing.fitWidthSize(imageWidth, imageHeight, availableWidth);
     }
 
     /** Raster size for a vector payload in the requested fit mode; null when it declares none. */
     private static Dimension svgRasterSize(Dimension intrinsic, int bubbleWidth,
             boolean fitToWidth) {
-        if (intrinsic == null) {
-            return null;
-        }
-        return fitToWidth
-                ? fitWidthSize(intrinsic.width, intrinsic.height, bubbleWidth)
-                : svgTargetSize(intrinsic, bubbleWidth);
+        return EmbeddedImageSizing.svgRasterSize(intrinsic, bubbleWidth, fitToWidth);
     }
 
     /**
@@ -451,22 +401,7 @@ final class EmbeddedImagePane extends JPanel {
      * the caller renders at the bubble width.
      */
     static Dimension svgTargetSize(Dimension intrinsic, int bubbleWidth) {
-        if (intrinsic == null || intrinsic.width <= 0 || intrinsic.height <= 0) {
-            return null;
-        }
-        double scale = 1;
-        if (intrinsic.width < MIN_SVG_SIDE && intrinsic.height < MIN_SVG_SIDE) {
-            scale = MIN_SVG_SIDE / (double) Math.min(intrinsic.width, intrinsic.height);
-        }
-        double width = intrinsic.width * scale;
-        double height = intrinsic.height * scale;
-        if (bubbleWidth > 0 && Math.max(width, height) > bubbleWidth) {
-            double fit = bubbleWidth / Math.max(width, height);
-            width *= fit;
-            height *= fit;
-        }
-        return new Dimension(Math.max(1, (int) Math.round(width)),
-                Math.max(1, (int) Math.round(height)));
+        return EmbeddedImageSizing.svgTargetSize(intrinsic, bubbleWidth);
     }
 
     /** Content width this segment gets from the bubble; decoded width before the first layout. */
@@ -576,11 +511,7 @@ final class EmbeddedImagePane extends JPanel {
     }
 
     private static byte[] pngBytes(BufferedImage image) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (!ImageIO.write(image, "png", out)) {
-            throw new IOException("No PNG ImageIO writer is available.");
-        }
-        return out.toByteArray();
+        return EmbeddedImageSizing.pngBytes(image);
     }
 
     private static void browse(Path file, long clickNanos) {
@@ -607,27 +538,11 @@ final class EmbeddedImagePane extends JPanel {
 
     /** Formats a browser renders from their original bytes; others are rasterized first. */
     static boolean isBrowserImage(String mimeType) {
-        if (mimeType == null) {
-            return false;
-        }
-        return switch (mimeType.toLowerCase(Locale.ROOT)) {
-            case "image/png", "image/jpeg", "image/jpg", "image/gif",
-                 "image/webp", "image/svg+xml" -> true;
-            default -> false;
-        };
+        return EmbeddedImageSizing.isBrowserImage(mimeType);
     }
 
     static String extensionFor(String mimeType) {
-        if (mimeType == null) {
-            return ".png";
-        }
-        return switch (mimeType.toLowerCase(Locale.ROOT)) {
-            case "image/jpeg", "image/jpg" -> ".jpg";
-            case "image/gif" -> ".gif";
-            case "image/webp" -> ".webp";
-            case "image/svg+xml" -> ".svg";
-            default -> ".png";
-        };
+        return EmbeddedImageSizing.extensionFor(mimeType);
     }
 
     private static Color placeholderColor() {
@@ -637,19 +552,7 @@ final class EmbeddedImagePane extends JPanel {
 
     /** Bilinear copy at the requested size; the source is never mutated. */
     private static BufferedImage resize(BufferedImage source, int targetWidth, int targetHeight) {
-        int type = source.getType() == BufferedImage.TYPE_CUSTOM
-                ? BufferedImage.TYPE_INT_ARGB : source.getType();
-        BufferedImage scaled = new BufferedImage(targetWidth, targetHeight, type);
-        Graphics2D g = scaled.createGraphics();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            g.drawImage(source, 0, 0, targetWidth, targetHeight, null);
-        } finally {
-            g.dispose();
-        }
-        return scaled;
+        return EmbeddedImageSizing.resize(source, targetWidth, targetHeight);
     }
 
     @Override
