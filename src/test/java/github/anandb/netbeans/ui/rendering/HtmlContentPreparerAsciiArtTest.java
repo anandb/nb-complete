@@ -43,6 +43,39 @@ class HtmlContentPreparerAsciiArtTest {
     }
 
     @Test
+    void wrapHtmlUsesCallerCssAndPreservesBody() {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        String css = "body{color:#123456;font-size:13px;}";
+        String body = "<table><tr><td>Tokens</td></tr></table>";
+
+        String html = HtmlContentPreparer.wrapHtml(body, css, theme);
+
+        assertTrue(html.startsWith("<html><head><style>" + css + "</style></head><body>"), html);
+        assertTrue(html.endsWith(body + "</body></html>"), html);
+        assertEquals(1, html.split("<html>", -1).length - 1, "wrapper must appear once");
+    }
+
+    @Test
+    void wrapHtmlServesEachCallersCss() {
+        ColorTheme theme = ThemeManager.getCurrentTheme();
+        String first = HtmlContentPreparer.wrapHtml("one", "body{color:#111111;}", theme);
+        String second = HtmlContentPreparer.wrapHtml("two", "body{color:#222222;}", theme);
+
+        assertTrue(first.contains("<style>body{color:#111111;}</style>"), first);
+        assertFalse(first.contains("#222222"), first);
+        assertTrue(second.contains("<style>body{color:#222222;}</style>"), second);
+        assertFalse(second.contains("#111111"), second);
+    }
+
+    @Test
+    void rowStyleAlternatesOnlyOddRows() {
+        assertEquals("", HtmlContentPreparer.rowStyle(0, "#eeeeee"));
+        assertEquals(" style='background-color: #eeeeee;'", HtmlContentPreparer.rowStyle(1, "#eeeeee"));
+        assertEquals("", HtmlContentPreparer.rowStyle(2, "#eeeeee"));
+        assertEquals(" style='background-color: #eeeeee;'", HtmlContentPreparer.rowStyle(3, "#eeeeee"));
+    }
+
+    @Test
     void newlinesToBrOutsidePre_convertsPlainNewlines() {
         assertEquals("a<br/>b<br/>c", HtmlContentPreparer.newlinesToBrOutsidePre("a\nb\nc"));
     }

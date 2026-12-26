@@ -185,6 +185,12 @@ class FitEditorPaneLinkTest {
         assertEquals(10, win.line());
         assertEquals(new File("C:/Users/me/my file.java"), win.file());
 
+        // Windows drive-letter leading slash stripping on the description-only form.
+        LocalFileLink winDesc = FitEditorPane.localFileForLink("/C:/Users/me/App.java:413", null);
+        assertNotNull(winDesc);
+        assertEquals(new File("C:/Users/me/App.java"), winDesc.file());
+        assertEquals(413, winDesc.line());
+
         // Empty-path file URLs must return null rather than CWD.
         assertNull(FitEditorPane.localFileForLink("file:#L10", new URL("file:#L10")));
         assertNull(FitEditorPane.localFileForLink("file://host#L10", new URL("file://host#L10")));

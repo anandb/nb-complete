@@ -174,7 +174,8 @@ public final class LocalFileLinkParser {
         if (linkPath.path() == null || linkPath.path().isEmpty()) {
             return null;
         }
-        return new LocalFileLink(Path.of(linkPath.path()).toFile(), linkPath.line(), linkPath.column());
+        String normalized = stripLeadingSlashBeforeWindowsDrive(linkPath.path());
+        return new LocalFileLink(Path.of(normalized).toFile(), linkPath.line(), linkPath.column());
     }
 
     private static LinkPath stripLineSuffix(String path, String fragment) {

@@ -142,6 +142,31 @@ public final class HtmlContentPreparer {
         });
     }
 
+    /**
+     * Wraps a pre-built HTML body in a themed document with caller-supplied CSS.
+     * CSS selection stays with callers that render tables/data rather than markdown
+     * (e.g. the token usage dialog keeps its dedicated table stylesheet). The head is
+     * built directly, not cached: callers build a fresh CSS string per render, and an
+     * identity-hash key would not retain that string, so a recycled hash after GC could
+     * serve a head built from a different CSS string. {@code theme} is kept for call-site
+     * symmetry with {@link #prepareHtml} and does not affect the output.
+     */
+    public static String wrapHtml(String htmlBody, String css, ColorTheme theme) {
+        return "<html><head><style>" + css + "</style></head><body>" + htmlBody + "</body></html>";
+    }
+
+    /**
+     * Returns the inline {@code style} attribute for an alternating table row:
+     * Swing's HTMLEditorKit does not support CSS {@code nth-child}, so callers
+     * building table rows directly use this instead of hand-assembling styles.
+     *
+     * @param rowIndex zero-based row index (even rows get no background)
+     * @param altBg    alternating-row hex color
+     */
+    public static String rowStyle(int rowIndex, String altBg) {
+        return rowIndex % 2 == 1 ? " style='background-color: " + altBg + ";'" : "";
+    }
+
     /** Evict all cached HTML (called on theme switch to force reparse). */
     public static void clearCache() {
         MARKDOWN_HTML_CACHE.invalidateAll();
