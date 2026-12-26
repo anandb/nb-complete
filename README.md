@@ -1,6 +1,6 @@
 # BeanBot
 
-[![Version](https://img.shields.io/badge/version-1.37.0-blue.svg)](pom.xml)
+[![Version](https://img.shields.io/badge/version-1.38.1-blue.svg)](pom.xml)
 ![Build Status](https://github.com/anandb/nb-complete/actions/workflows/ci.yml/badge.svg)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.anandb/beanbot)](https://central.sonatype.com/artifact/io.github.anandb/beanbot/versions)
 [![NetBeans](https://img.shields.io/badge/NetBeans-RELEASE220-blue.svg)](https://netbeans.apache.org/download/index.html)
@@ -55,6 +55,8 @@ between applications.
 - Attach project files as references the agent reads itself, or embed external files from the paperclip, multi-file/folder drag-and-drop from the OS or NetBeans trees, a paste, **Tools → Send to Assistant** (persistent multi-select picker) or right-click actions.
 - Save any response, thought or tool pane to a folder as Markdown.
 - Manage sessions, rename, archive, reload and export conversations.
+- Jump between pinned messages with `Ctrl+.` and `Ctrl+,`.
+- Track concurrent ACP v2 plans in a tab strip and follow v2 notices and compaction updates.
 - Rich rendering for Markdown, tables, code blocks, inline LaTeX math, images, Graphviz diagrams and gnuplot plots.
 
 ### IDE integration
@@ -80,6 +82,8 @@ reports a monetary value.
   full grammar is in the bundled user guide (*Todo.txt Format*).
 - Markdown project support.
 - File search and editor actions.
+- Release notes between versions from the help menu, and a status-bar indicator for the
+  active harness and turn state.
 - Light and dark themes with configurable chat colours and fonts.
 
 ## Supported coding harnesses

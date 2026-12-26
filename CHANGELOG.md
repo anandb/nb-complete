@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## v1.38.1 (Changes since v1.37.0)
 
 ### Features
 - **Pinned-message keyboard navigation**: press `Ctrl+.` and `Ctrl+,` from anywhere in the
@@ -88,6 +88,8 @@
 - **EDT bridges and casing**: editor-tool `invokeAndWait` bridges are EDT-guarded,
   pre-preamble config sends run on a dedicated request processor instead of the common
   pool, and no-arg case conversions pass `Locale.ROOT`.
+- **Goose custom notifications**: the `goose` custom notification capability is advertised
+  only for Goose connections, gated on the harness name snapshotted at process spawn.
 
 ### Housekeeping
 - **EDT test guard**: the test-suite EDT guard now scopes its runner-thread exemption to
@@ -105,8 +107,16 @@
 - **SpotBugs gate**: the check is bound to `verify` with `failOnError` and a curated
   high-signal filter for production bytecode.
 - **Refactors**: `StrategyRegistry` renamed to `MessageTypeRegistry` (cache factory moved
-  to `AgentUtils`, `metaLong` to `Json`, compaction titles externalized to the bundle).
+  to `AgentUtils`, `metaLong` to `Json`, compaction titles externalized to the bundle);
+  `ConnectedSession`, session creation/mutations, turn steering/completion, plan state and
+  config variant resolution extracted into collaborators; PMD CPD threshold lowered to 50
+  and the reported duplicate blocks collapsed into shared helpers.
+- **Review fixes**: popup hooks kept strongly reachable against GC, `MockAcpServer` reader
+  hardened, and small lifecycle, store, text and config fixes applied.
+- **Architecture decisions**: ADR 0053 (preamble system-prompt transports) and 0054
+  (minimal crow ACP v2 client path) added; 0012, 0013 and 0028 amended.
 - **Docs**: README gained an SVG-icons Credits section; docs use short names.
+- Version bumped to 1.38.1.
 
 ## v1.37.0 (Changes since v1.36.1)
 
