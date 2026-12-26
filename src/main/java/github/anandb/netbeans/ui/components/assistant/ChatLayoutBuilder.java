@@ -55,6 +55,7 @@ import org.openide.util.RequestProcessor;
 
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.AgentUtils;
+import github.anandb.netbeans.support.BreakModeMessages;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PermissionAutoAllow;
@@ -945,19 +946,9 @@ public final class ChatLayoutBuilder {
     }
 
     static String breakModeConfirmationMessage(AcpFsPolicy policy) {
-        AcpFsPolicy effective = policy != null ? policy : AcpFsPolicy.DEFAULT;
-        String labelKey = switch (effective) {
-            case ALLOW -> "LBL_FsAllowShort";
-            case READ_ANY_WRITE_PROJECT -> "LBL_FsReadExternalShort";
-            case READ_ONLY -> "LBL_FsReadOnlyShort";
-        };
-        String effectKey = switch (effective) {
-            case ALLOW -> "MSG_ConfirmBreakModeFsAllow";
-            case READ_ANY_WRITE_PROJECT -> "MSG_ConfirmBreakModeFsReadExternal";
-            case READ_ONLY -> "MSG_ConfirmBreakModeFsReadOnly";
-        };
-        String policyLabel = UIUtils.msg(labelKey);
-        String policyEffect = UIUtils.msg(effectKey);
+        BreakModeMessages.Keys keys = BreakModeMessages.keysFor(policy);
+        String policyLabel = UIUtils.msg(keys.labelKey());
+        String policyEffect = UIUtils.msg(keys.effectKey());
         return UIUtils.msg("MSG_ConfirmBreakMode", policyLabel, policyEffect);
     }
 

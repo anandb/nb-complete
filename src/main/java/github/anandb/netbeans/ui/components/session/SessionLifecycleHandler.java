@@ -5,6 +5,7 @@ import github.anandb.netbeans.ui.common.UIUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -21,6 +22,7 @@ import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.PinnedMessageControl;
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.SessionFallbackSelection;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.UpdateDispatcher;
@@ -816,49 +818,30 @@ public class SessionLifecycleHandler implements SessionListener {
                         // would show a session that never opens and, with the
                         // refresh after each refusal, walk the whole list — so fall
                         // through to the WelcomeScreen instead.
-                        boolean canLoad = sessionService.get().canLoadSessions();
-                        SessionItem lastViewedMatch = null;
-                        if (canLoad && currentId == null) {
-                            String lastViewedId = sessionService.get().getLastViewedSessionId();
-                            if (lastViewedId != null && !lastViewedId.equals(lastAutoLoadSessionId)) {
-                                for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
-                                    SessionItem item = sessionDropdown.getItemAt(i);
-                                    if (item != null && lastViewedId.equals(item.session().id())
-                                            && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
-                                        lastViewedMatch = item;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        String prevDir = sessionService.get().getCurrentSessionDirectory();
-                        SessionItem sameProjectMatch = null;
-                        for (int i = 0; canLoad && lastViewedMatch == null && i < sessionDropdown.getItemCount(); i++) {
+                        List<SessionFallbackSelection.Descriptor> descriptors =
+                                new ArrayList<>(sessionDropdown.getItemCount());
+                        for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
                             SessionItem item = sessionDropdown.getItemAt(i);
-                            if (item != null && prevDir != null
-                                    && prevDir.equals(item.session().effectiveDirectory())
-                                    && !item.session().id().equals(lastAutoLoadSessionId)
-                                    && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
-                                sameProjectMatch = item;
-                                break;
+                            if (item == null) {
+                                descriptors.add(new SessionFallbackSelection.Descriptor(null, null, false));
+                            } else {
+                                descriptors.add(new SessionFallbackSelection.Descriptor(
+                                        item.session().id(), item.session().effectiveDirectory(),
+                                        hiddenById.getOrDefault(item.session().id(), false)));
                             }
                         }
-                        // Exclude archived sessions from the fallback unless the
-                        // show-archived toggle is active.
-                        SessionItem fallback = lastViewedMatch != null ? lastViewedMatch : sameProjectMatch;
-                        if (fallback == null && canLoad) {
-                            for (int i = 0; i < sessionDropdown.getItemCount(); i++) {
-                                SessionItem item = sessionDropdown.getItemAt(i);
-                                if (item != null && !item.session().id().equals(lastAutoLoadSessionId)
-                                        && (showHidden || !hiddenById.getOrDefault(item.session().id(), false))) {
-                                    fallback = item;
-                                    break;
-                                }
-                            }
-                        }
+                        int fallbackIndex = SessionFallbackSelection.selectFallbackIndex(
+                                descriptors,
+                                sessionService.get().canLoadSessions(),
+                                currentId == null,
+                                currentId == null ? sessionService.get().getLastViewedSessionId() : null,
+                                sessionService.get().getCurrentSessionDirectory(),
+                                lastAutoLoadSessionId,
+                                showHidden);
+                        SessionItem fallback = fallbackIndex >= 0
+                                ? sessionDropdown.getItemAt(fallbackIndex) : null;
                         if (fallback != null) {
-                            LOG.fine("Auto-selecting fallback session: {0} (lastViewed={1}, sameProject={2})",
-                                    fallback.session().id(), lastViewedMatch != null, sameProjectMatch != null);
+                            LOG.fine("Auto-selecting fallback session: {0}", fallback.session().id());
                             statusController.setInputEnabled(false);
                             lastAutoLoadSessionId = fallback.session().id();
                             sessionDropdown.setSelectedItem(fallback);
