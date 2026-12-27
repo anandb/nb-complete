@@ -158,6 +158,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
     }
 
     static void openGitRepositories(WindowManager windowManager) {
+        // CHECKSTYLE:SUPPRESS: NoFindTopComponent — explicit user action opening Git Repositories window
         TopComponent tc = windowManager.findTopComponent(GIT_REPOSITORIES_TC_ID);
         if (tc == null) {
             LOG.warn("Git Repositories window ({0}) not found", GIT_REPOSITORIES_TC_ID);

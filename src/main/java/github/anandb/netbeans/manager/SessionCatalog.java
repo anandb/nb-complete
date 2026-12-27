@@ -59,6 +59,7 @@ final class SessionCatalog {
         LOG.log(Level.FINE, "getSessions: called with directory={0}", directory);
         return processManager.whenReady()
                 .thenCompose(v -> processManager.getToolExecutor().waitForReady())
+                // CHECKSTYLE:SUPPRESS: NoCompletableFutureOrTimeout — startup readiness cap
                 .orTimeout(60, TimeUnit.SECONDS)
                 .thenCompose(v -> rpcClient.getSessions(directory, null))
                 .thenApply(res -> parseSessionPage(res, directory))
@@ -185,6 +186,7 @@ final class SessionCatalog {
         return getSessionsBatched(directories, 2, 0)
                 .thenApply(SessionCatalog::distinctById)
                 .thenApply(SessionCatalog::sortByUpdatedAtDesc)
+                // CHECKSTYLE:SUPPRESS: NoCompletableFutureOrTimeout — multi-directory listing cap
                 .orTimeout(3, TimeUnit.MINUTES);
     }
 

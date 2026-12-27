@@ -806,8 +806,7 @@ class ServerProcessLifecycle {
                         "clientCapabilities", clientCapabilities(PluginSettings.getAcpFsPolicy()),
                         "clientInfo", clientInfo());
         client.sendRequest("initialize", params)
-                // Exception to the no-orTimeout rule: initialize must complete fast
-                // and does not stream long-running data.
+                // CHECKSTYLE:SUPPRESS: NoCompletableFutureOrTimeout — initialize must complete fast and never streams
                 .orTimeout(30, TimeUnit.SECONDS)
                 .thenAccept(res -> {
                     if (!isCurrentGeneration(client, generation)) {

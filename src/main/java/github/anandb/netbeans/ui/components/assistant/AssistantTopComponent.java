@@ -973,6 +973,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
     }
 
     public static synchronized AssistantTopComponent findInstance() {
+        // CHECKSTYLE:SUPPRESS: NoFindTopComponent — lookup of BeanBot's own singleton TopComponent
         TopComponent tc = WindowManager.getDefault().findTopComponent("AssistantTopComponent");
         if (tc instanceof AssistantTopComponent assistantTopComponent) {
             return assistantTopComponent;

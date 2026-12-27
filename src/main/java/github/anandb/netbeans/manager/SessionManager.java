@@ -688,6 +688,7 @@ public class SessionManager implements SessionQuery, SessionControl,
         AtomicReference<CompletableFuture<JsonNode>> rpc = new AtomicReference<>();
         CompletableFuture<LoadedSessionRegistry.LoadedOptions> future = processManager.whenReady()
                 .thenCompose(v -> processManager.getToolExecutor().waitForReady())
+                // CHECKSTYLE:SUPPRESS: NoCompletableFutureOrTimeout — startup readiness cap
                 .orTimeout(2, TimeUnit.MINUTES)
                 // Only close a session this server generation already loaded:
                 // cancelling or closing an unknown session can cancel the load

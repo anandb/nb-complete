@@ -124,6 +124,7 @@ final class SessionCreator {
                 // session/new race ahead of process startup ("Server not started").
                 .thenCompose(v -> processManager.whenReady())
                 .thenCompose(v -> processManager.getToolExecutor().waitForReady())
+                // CHECKSTYLE:SUPPRESS: NoCompletableFutureOrTimeout — startup readiness cap
                 .orTimeout(60, TimeUnit.SECONDS)
                 .thenCompose(v -> {
                     return rpcClient.createSession(finalCwd);

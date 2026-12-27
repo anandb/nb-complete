@@ -142,6 +142,7 @@ public class ACPStartup implements Runnable {
 
         // Always open the sidebar on startup
         WindowManager.getDefault().invokeWhenUIReady(() -> {
+            // CHECKSTYLE:SUPPRESS: NoFindTopComponent — startup opens BeanBot's own sidebar on EDT
             TopComponent sidebar = WindowManager.getDefault().findTopComponent("AssistantTopComponent");
             if (sidebar != null && !sidebar.isOpened()) {
                 Mode explorer = WindowManager.getDefault().findMode("explorer");

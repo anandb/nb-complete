@@ -139,6 +139,16 @@
         <module name="github.anandb.netbeans.checkstyle.IndirectBannedCallCheck"/>
 
         <module name="SuppressWarningsHolder"/>
+        <module name="SuppressWithNearbyCommentFilter">
+            <property name="commentFormat" value="CHECKSTYLE:SUPPRESS:\s*(\w+).*"/>
+            <property name="checkFormat" value="$1"/>
+            <property name="influenceFormat" value="1"/>
+        </module>
+        <module name="SuppressWithNearbyCommentFilter">
+            <property name="commentFormat" value="CHECKSTYLE:SUPPRESS:\s*(\w+).*"/>
+            <property name="idFormat" value="$1"/>
+            <property name="influenceFormat" value="1"/>
+        </module>
     </module>
 
     <module name="SuppressWarningsFilter"/>

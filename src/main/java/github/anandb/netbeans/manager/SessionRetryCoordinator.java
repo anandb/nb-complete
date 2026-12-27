@@ -246,6 +246,7 @@ final class SessionRetryCoordinator {
                         result.complete(value);
                     }
                 });
+            // CHECKSTYLE:SUPPRESS: IllegalCatch — must complete returned future even on Error/LinkageError
             } catch (Throwable ex) {
                 result.completeExceptionally(ex);
             }
