@@ -1,24 +1,26 @@
 package github.anandb.netbeans.ui.components.welcome;
 
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.FontMetrics;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -26,7 +28,11 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.JTextArea;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.View;
 
 import github.anandb.netbeans.pattern.BannerPattern;
 import github.anandb.netbeans.pattern.ContextBlockPattern;
@@ -38,39 +44,36 @@ import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 /**
- * The startup card of a session: one card that marks a session starting and fills in as startup
- * proceeds. It carries what the agent reports about itself (version, context files, extensions)
- * and what the IDE knows (MCP servers, the agent, model and level the user confirmed, the startup
- * prompt).
+ * The startup dashboard card of a session: marks a session starting and fills in structured
+ * status sections as startup proceeds. It displays three hierarchy levels: session readiness,
+ * confirmed configuration (agent, model, level), and infrastructure status (collapsible MCP
+ * servers section, context/extensions, and startup prompt lifecycle).
  *
- * <pre>
- * ┌──────────────────────────────────────────┐
- * │ Starting session                  ▬▬▬▬   │
- * │ pi v0.84.4                               │
- * │                                          │
- * │ Agent   Build                            │
- * │ Model   gpt-5                            │
- * │                                          │
- * │ MCP servers · 6 accepted                 │
- * │ ● Beanbot tools (nb) · ready · http://…  │
- * │ ○ [dukeoff] [svgrepo] [context7] …       │
- * │                                          │
- * │ ● Startup prompt sent                    │
- * └──────────────────────────────────────────┘
- * </pre>
- *
- * <p>A filled dot is something the IDE verified; a hollow dot is something it only sent, because
- * ACP does not report whether an MCP server connected. Every mutator runs on the EDT.</p>
+ * <p>Every mutator runs on the EDT.</p>
  */
 public class StartupInfoBubble extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private static final int CARD_RADIUS = 22;
-    private static final int MARKER_SIZE = 9;
+    private static final int CARD_RADIUS = 16;
+    private static final int MCP_BOX_RADIUS = 12;
+    private static final int CHIP_RADIUS = 10;
+    private static final int PILL_RADIUS = 11;
+    private static final int SECTION_GAP = 10;
+    private static final int HEADER_ICON_SIZE = 16;
+    private static final int SERVER_ICON_SIZE = 15;
+    private static final int STATUS_ICON_SIZE = 14;
+    private static final int CHEVRON_SIZE = 12;
     private static final int SECTION_ICON_SIZE = 12;
+    private static final String MIDDLE_DOT_SEP = " \u00b7 ";
 
-    /** Where the session is in its startup; drives the title and the spinner. */
+    private static final Color DARK_SUCCESS_FG = new Color(0x3F, 0xB9, 0x50);
+    private static final Color LIGHT_SUCCESS_FG = new Color(0x15, 0x7A, 0x34);
+    private static final Color DARK_ERROR_FALLBACK = new Color(0xF8, 0x71, 0x71);
+    private static final Color LIGHT_ERROR_FALLBACK = new Color(0xB9, 0x1C, 0x1C);
+    private static final Color AMBER_FALLBACK = new Color(0xD9, 0x77, 0x06);
+
+    /** Where the session is in its startup; drives the title, status pill, and spinner. */
     public enum Phase {
         /** Only the agent's own banner is known (a reloaded session): no session title. */
         NONE,
@@ -80,11 +83,29 @@ public class StartupInfoBubble extends JPanel {
         READY
     }
 
+    /** Lifecycle state of the startup prompt for the session. */
+    public enum PromptState {
+        NOT_SENT,
+        SENDING,
+        SENT,
+        FAILED
+    }
+
+    private enum Tone {
+        SUCCESS,
+        NEUTRAL,
+        AMBER,
+        ERROR
+    }
+
     /** What the user confirmed for the session; blank fields are not shown. */
     public record Selection(String agent, String model, String level) {
         boolean isEmpty() {
             return isBlank(agent) && isBlank(model) && isBlank(level);
         }
+    }
+
+    private record SelectionField(String label, String value, double weight) {
     }
 
     /** Serializable snapshot of a startup card's state, used by the compressed session thread cache. */
@@ -93,7 +114,25 @@ public class StartupInfoBubble extends JPanel {
             String bannerText,
             McpCardView mcp,
             Selection selection,
-            boolean promptSent) {
+            boolean promptSent,
+            PromptState promptState,
+            Boolean mcpExpanded) {
+
+        public Snapshot(Phase phase, String bannerText, McpCardView mcp, Selection selection, boolean promptSent) {
+            this(phase, bannerText, mcp, selection, promptSent,
+                    promptSent ? PromptState.SENT : PromptState.NOT_SENT, Boolean.TRUE);
+        }
+
+        PromptState resolvedPromptState() {
+            if (promptState != null) {
+                return promptState;
+            }
+            return promptSent ? PromptState.SENT : PromptState.NOT_SENT;
+        }
+
+        boolean resolvedMcpExpanded() {
+            return mcpExpanded == null || mcpExpanded;
+        }
     }
 
     private final RoundedPanel cardFrame;
@@ -104,9 +143,10 @@ public class StartupInfoBubble extends JPanel {
     private String bannerLabel;
     private List<String> contextFiles = List.of();
     private List<String[]> extensions = List.of();
-    private McpCardView mcp;
-    private Selection selection;
-    private boolean promptSent;
+    private transient McpCardView mcp;
+    private transient Selection selection;
+    private PromptState promptState = PromptState.NOT_SENT;
+    private boolean mcpExpanded = true;
     private int lastWidth;
 
     /** A card for a session that is starting now. */
@@ -138,17 +178,18 @@ public class StartupInfoBubble extends JPanel {
         card = new JPanel();
         card.setOpaque(false);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(new EmptyBorder(10, 14, 10, 14));
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
         cardFrame.add(card, BorderLayout.CENTER);
         add(cardFrame, BorderLayout.CENTER);
 
-        // Wrapping chips only know their height once the width is known: re-lay on width change.
+        // Wrapping chips and text areas only know their wrapped height once width is known.
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent event) {
                 if (getWidth() != lastWidth) {
                     lastWidth = getWidth();
-                    card.revalidate();
+                    invalidateTree(StartupInfoBubble.this);
+                    revalidate();
                 }
             }
         });
@@ -195,9 +236,39 @@ public class StartupInfoBubble extends JPanel {
         rebuild();
     }
 
+    public void markPromptSending() {
+        setPromptState(PromptState.SENDING);
+    }
+
     public void markPromptSent() {
-        this.promptSent = true;
-        rebuild();
+        setPromptState(PromptState.SENT);
+    }
+
+    public void markPromptFailed() {
+        setPromptState(PromptState.FAILED);
+    }
+
+    public void setPromptState(PromptState state) {
+        PromptState resolved = state != null ? state : PromptState.NOT_SENT;
+        if (this.promptState != resolved) {
+            this.promptState = resolved;
+            rebuild();
+        }
+    }
+
+    public PromptState promptState() {
+        return promptState;
+    }
+
+    public boolean isMcpExpanded() {
+        return mcpExpanded;
+    }
+
+    public void setMcpExpanded(boolean expanded) {
+        if (this.mcpExpanded != expanded) {
+            this.mcpExpanded = expanded;
+            rebuild();
+        }
     }
 
     /** Settles the card: the spinner stops and the title says the session is ready. */
@@ -214,11 +285,15 @@ public class StartupInfoBubble extends JPanel {
 
     /** Captures a plain-data snapshot of this card for compressed caching. */
     public Snapshot toSnapshot() {
-        return new Snapshot(phase, rawBannerText, mcp, selection, promptSent);
+        return new Snapshot(phase, rawBannerText, mcp, selection,
+                promptState == PromptState.SENT, promptState, mcpExpanded);
     }
 
     /** Rebuilds a startup card from a cached {@link Snapshot} in a single layout pass. */
     public static StartupInfoBubble fromSnapshot(Snapshot snapshot) {
+        if (snapshot == null) {
+            return new StartupInfoBubble(Phase.NONE);
+        }
         Phase resolved = snapshot.phase() != null ? snapshot.phase() : Phase.NONE;
         if (resolved == Phase.STARTING) {
             // A restored cached session will never receive another settleStartupCard() call.
@@ -230,9 +305,18 @@ public class StartupInfoBubble extends JPanel {
         }
         card.mcp = snapshot.mcp();
         card.selection = snapshot.selection();
-        card.promptSent = snapshot.promptSent();
+        card.promptState = snapshot.resolvedPromptState();
+        card.mcpExpanded = snapshot.resolvedMcpExpanded();
         card.rebuild();
         return card;
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (cardFrame != null && card != null) {
+            rebuild();
+        }
     }
 
     @Override
@@ -268,24 +352,35 @@ public class StartupInfoBubble extends JPanel {
     private void rebuild() {
         stopSpinner();
         ColorTheme theme = ThemeManager.getCurrentTheme();
-        cardFrame.setBaseColor(orElse(theme.noticeBackground(), theme.sunkenBackground()));
+        Color cardBg = cardBackground(theme);
+        cardFrame.setBaseColor(cardBg);
+        cardFrame.setBorderColor(subtleBorder(cardBg, theme, 0.16));
         card.removeAll();
-        addHeader(theme);
-        addSelection(theme);
-        addMcp(theme);
-        addContext(theme);
-        addExtensions(theme);
-        if (promptSent) {
-            gap(8);
-            card.add(statusRow(filledDot(grant(theme)),
-                    UIUtils.msg("StartupInfoBubble.PromptSent"), theme));
+
+        addHeader(theme, cardBg);
+        if (shouldShowSelectionGrid()) {
+            addSelectionGrid(theme, cardBg);
         }
+        addMcp(theme, cardBg);
+        addContextAndExtensions(theme, cardBg);
+        addPromptStatus(theme, cardBg);
+
         card.revalidate();
         card.repaint();
         revalidate();
+        repaint();
+        repaintEnclosingViewport();
     }
 
-    private void addHeader(ColorTheme theme) {
+    private boolean isCollapsibleMcp() {
+        return mcp != null && !isSingleNoteMcp(mcp);
+    }
+
+    private boolean shouldShowSelectionGrid() {
+        return selection != null && !selection.isEmpty() && (!isCollapsibleMcp() || mcpExpanded);
+    }
+
+    private void addHeader(ColorTheme theme, Color cardBg) {
         String title = switch (phase) {
             case STARTING -> UIUtils.msg("StartupInfoBubble.Starting");
             case READY -> UIUtils.msg("StartupInfoBubble.Ready");
@@ -295,226 +390,591 @@ public class StartupInfoBubble extends JPanel {
             return;
         }
         JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(font().deriveFont(Font.BOLD, font().getSize() + 1f));
-        titleLabel.setForeground(theme.foreground());
+        titleLabel.setFont(font().deriveFont(Font.BOLD, font().getSize() + 1.5f));
+        titleLabel.setForeground(primaryText(theme));
         card.getAccessibleContext().setAccessibleName(title);
 
         JPanel header = new RowPanel(new BorderLayout(8, 0));
         if (phase == Phase.READY) {
-            titleLabel.setIcon(filledDot(grant(theme)));
-            titleLabel.setIconTextGap(6);
+            Color green = grant(theme);
+            titleLabel.setIcon(StartupCardIcons.readyCheckCircle(
+                    green, UIUtils.contrastingForeground(green), HEADER_ICON_SIZE));
+            titleLabel.setIconTextGap(8);
+        } else if (phase == Phase.STARTING) {
+            titleLabel.setIcon(StartupCardIcons.filledDot(amber(theme), 10));
+            titleLabel.setIconTextGap(8);
         }
-        header.add(titleLabel, BorderLayout.WEST);
-        if (phase == Phase.STARTING) {
+        header.add(titleLabel, BorderLayout.CENTER);
+
+        if (phase == Phase.READY) {
+            header.add(centeredRow(pillBadge(
+                    UIUtils.msg("StartupInfoBubble.Badge.Ready"), Tone.SUCCESS, theme, cardBg)),
+                    BorderLayout.EAST);
+        } else if (phase == Phase.STARTING) {
             JProgressBar bar = new JProgressBar();
             bar.setIndeterminate(true);
             bar.setBorderPainted(false);
             bar.setPreferredSize(new Dimension(56, 6));
             spinner = bar;
-            JPanel spinnerSlot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-            spinnerSlot.setOpaque(false);
-            spinnerSlot.add(Box.createVerticalStrut(titleLabel.getPreferredSize().height));
-            spinnerSlot.add(bar);
-            header.add(spinnerSlot, BorderLayout.EAST);
+            header.add(centeredRow(bar), BorderLayout.EAST);
         }
         card.add(header);
+
+        Color secondary = secondaryText(theme);
         if (phase != Phase.NONE && bannerLabel != null) {
-            card.add(label(bannerLabel, small(), theme.secondary2()));
+            card.add(Box.createVerticalStrut(3));
+            card.add(label(bannerLabel, small(), secondary));
+        }
+        if (isCollapsibleMcp() && !mcpExpanded && selection != null && !selection.isEmpty()) {
+            card.add(Box.createVerticalStrut(4));
+            JLabel summary = label(compactSelectionText(selection), small(), secondary);
+            summary.setToolTipText(summary.getText());
+            card.add(summary);
         }
     }
 
-    private void addSelection(ColorTheme theme) {
-        if (selection == null || selection.isEmpty()) {
+    private void addSelectionGrid(ColorTheme theme, Color cardBg) {
+        List<SelectionField> fields = new ArrayList<>(3);
+        addFieldIfPresent(fields, "StartupInfoBubble.Agent", selection.agent(), 0.27);
+        addFieldIfPresent(fields, "StartupInfoBubble.Model", selection.model(), 0.49);
+        addFieldIfPresent(fields, "StartupInfoBubble.Level", selection.level(), 0.24);
+        if (fields.isEmpty()) {
             return;
         }
-        List<String[]> rows = new ArrayList<>();
-        addIfPresent(rows, "StartupInfoBubble.Agent", selection.agent());
-        addIfPresent(rows, "StartupInfoBubble.Model", selection.model());
-        addIfPresent(rows, "StartupInfoBubble.Level", selection.level());
-        FontMetrics metrics = card.getFontMetrics(font());
-        int labelWidth = rows.stream().mapToInt(row -> metrics.stringWidth(row[0])).max().orElse(0);
-        gap(8);
-        for (String[] row : rows) {
-            JLabel name = label(row[0], font(), theme.secondary2());
-            name.setPreferredSize(new Dimension(labelWidth, name.getPreferredSize().height));
-            JLabel value = label(row[1], font(), theme.foreground());
-            value.setToolTipText(row[1]);
-            JPanel line = new RowPanel(new BorderLayout(12, 0));
-            line.add(name, BorderLayout.WEST);
-            line.add(value, BorderLayout.CENTER);
-            card.add(line);
+        addSectionDivider(theme, cardBg);
+
+        Color primary = primaryText(theme);
+        Color secondary = secondaryText(theme);
+        JPanel grid = new RowPanel(new GridBagLayout());
+        for (int i = 0; i < fields.size(); i++) {
+            SelectionField field = fields.get(i);
+            JPanel cell = new JPanel(new BorderLayout(0, 2));
+            cell.setOpaque(false);
+            JLabel name = label(field.label().toUpperCase(Locale.ROOT), micro(), secondary);
+            JLabel value = label(field.value(), boldFont(), primary);
+            value.setToolTipText(field.value());
+            cell.add(name, BorderLayout.NORTH);
+            cell.add(value, BorderLayout.CENTER);
+
+            int cellHeight = cell.getPreferredSize().height;
+            cell.setMinimumSize(new Dimension(0, cellHeight));
+            cell.setPreferredSize(new Dimension(0, cellHeight));
+
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.gridx = i;
+            gbc.gridy = 0;
+            gbc.weightx = field.weight();
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.anchor = GridBagConstraints.NORTHWEST;
+            gbc.insets = new Insets(0, i == 0 ? 0 : 14, 0, 0);
+            grid.add(cell, gbc);
         }
+        card.add(grid);
     }
 
-    private static void addIfPresent(List<String[]> rows, String labelKey, String value) {
+    private static void addFieldIfPresent(
+            List<SelectionField> fields, String labelKey, String value, double weight) {
         if (!isBlank(value)) {
-            rows.add(new String[] {UIUtils.msg(labelKey), value});
+            fields.add(new SelectionField(UIUtils.msg(labelKey), value, weight));
         }
     }
 
-    private void addMcp(ColorTheme theme) {
+    private static String compactSelectionText(Selection selection) {
+        List<String> parts = new ArrayList<>(3);
+        if (!isBlank(selection.agent())) {
+            parts.add(selection.agent());
+        }
+        if (!isBlank(selection.model())) {
+            parts.add(selection.model());
+        }
+        if (!isBlank(selection.level())) {
+            parts.add(selection.level());
+        }
+        return String.join(MIDDLE_DOT_SEP, parts);
+    }
+
+    private void addMcp(ColorTheme theme, Color cardBg) {
         if (mcp == null) {
             return;
         }
-        gap(8);
-        if (mcp.title() != null) {
-            card.add(label(mcp.title(), font().deriveFont(Font.BOLD, font().getSize() - 1f), theme.secondary2()));
-        }
-        for (McpCardView.Row row : mcp.rows()) {
-            card.add(switch (row.kind()) {
-                case READY -> statusRow(filledDot(grant(theme)), row.text(), theme);
-                case ATTENTION -> statusRow(attentionMarker(deny(theme)), row.text(), theme);
-                case ACCEPTED -> chipRow(row.chips(), theme);
-                case NOTE -> label(row.text(), font(), theme.foreground());
-            });
-        }
-        if (mcp.footer() != null) {
-            card.add(Box.createVerticalStrut(4));
-            card.add(label(mcp.footer(), small(), theme.mutedForeground()));
-        }
-    }
+        addSectionDivider(theme, cardBg);
 
-    private void addContext(ColorTheme theme) {
-        if (contextFiles.isEmpty()) {
+        if (isSingleNoteMcp(mcp)) {
+            card.add(mcpNoteRow(mcp.rows().get(0).text(), theme));
             return;
         }
-        gap(8);
-        JLabel heading = label(UIUtils.msg("StartupInfoBubble.Context"),
-                small(), theme.secondary2());
-        heading.setIcon(contextIcon(orElse(theme.secondary2(), muted(theme))));
-        heading.setIconTextGap(5);
-        card.add(heading);
-        for (String file : contextFiles) {
-            card.add(label("  \u2022 " + shortenPath(file), small(), theme.foreground()));
-        }
-    }
 
-    private void addExtensions(ColorTheme theme) {
-        if (extensions.isEmpty()) {
-            return;
-        }
-        gap(8);
-        JLabel heading = label(UIUtils.msg("StartupInfoBubble.Extensions"),
-                small(), theme.secondary2());
-        heading.setIcon(extensionsIcon(orElse(theme.secondary2(), muted(theme))));
-        heading.setIconTextGap(5);
-        card.add(heading);
-        for (String[] ext : extensions) {
-            String text = "  \u2022 " + ext[0];
-            if (ext.length > 1 && ext[1] != null && !ext[1].isEmpty()) {
-                text += " (" + ext[1] + ")";
+        String[] titleParts = splitMcpTitle(mcp.title());
+        String headingText = titleParts[0];
+        String badgeText = titleParts[1];
+        Tone headerTone = resolveMcpHeaderTone(mcp, badgeText);
+        Color headerIconColor = iconColorForTone(headerTone, theme);
+        String toggleHint = UIUtils.msg("StartupInfoBubble.McpToggleHint");
+
+        JPanel headerRow = new RowPanel(new BorderLayout(8, 0));
+        headerRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        headerRow.setToolTipText(toggleHint);
+        UIUtils.setAccessible(headerRow, headingText, toggleHint);
+        headerRow.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event)) {
+                    setMcpExpanded(!mcpExpanded);
+                }
             }
-            card.add(label(text, small(), theme.foreground()));
+        });
+
+        JLabel heading = label(headingText, boldFont(), primaryText(theme));
+        heading.setIcon(StartupCardIcons.serverStack(headerIconColor, SERVER_ICON_SIZE));
+        heading.setIconTextGap(8);
+        headerRow.add(heading, BorderLayout.CENTER);
+
+        Color chevronColor = secondaryText(theme);
+        Icon chevron = mcpExpanded
+                ? StartupCardIcons.chevronDown(chevronColor, CHEVRON_SIZE)
+                : StartupCardIcons.chevronRight(chevronColor, CHEVRON_SIZE);
+        JLabel chevronLabel = new JLabel(chevron);
+        JPanel rightSlot = badgeText != null
+                ? centeredRow(pillBadge(badgeText, headerTone, theme, cardBg), chevronLabel)
+                : centeredRow(chevronLabel);
+        headerRow.add(rightSlot, BorderLayout.EAST);
+
+        card.add(headerRow);
+
+        if (mcpExpanded) {
+            card.add(Box.createVerticalStrut(8));
+            card.add(buildMcpDetailsPanel(theme, cardBg));
         }
     }
 
-    // --- pieces ---
+    private JPanel buildMcpDetailsPanel(ColorTheme theme, Color cardBg) {
+        Color panelBg = nestedPanelBackground(theme, cardBg);
+        RoundedPanel outer = new RoundedPanel(MCP_BOX_RADIUS);
+        outer.setBaseColor(panelBg);
+        outer.setBorderColor(subtleBorder(panelBg, theme, 0.14));
+        outer.setLayout(new BorderLayout());
 
-    private JComponent statusRow(Icon marker, String text, ColorTheme theme) {
-        JPanel row = new RowPanel(new BorderLayout(6, 0));
-        row.add(new JLabel(marker), BorderLayout.WEST);
-        JLabel content = label(text, font(), theme.foreground());
-        content.setToolTipText(text);
-        row.add(content, BorderLayout.CENTER);
-        return row;
+        JPanel body = new JPanel();
+        body.setOpaque(false);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setBorder(new EmptyBorder(10, 12, 10, 12));
+
+        boolean hasContentAbove = false;
+        for (McpCardView.Row row : mcp.rows()) {
+            if (hasContentAbove) {
+                addDivider(body, panelBg, theme, 8);
+            }
+            switch (row.kind()) {
+                case READY -> body.add(mcpServerRow(row.text(), true, theme, panelBg));
+                case ATTENTION -> body.add(mcpServerRow(row.text(), false, theme, panelBg));
+                case ACCEPTED -> addAcceptedChipsBlock(body, row.chips(), theme, panelBg, cardBg);
+                case NOTE -> body.add(wrappingText(row.text(), small(), primaryText(theme)));
+            }
+            hasContentAbove = true;
+        }
+        if (mcp.footer() != null && !mcp.footer().isBlank()) {
+            if (hasContentAbove) {
+                body.add(Box.createVerticalStrut(8));
+            }
+            body.add(wrappingText(mcp.footer(), small(), footnoteText(theme, panelBg)));
+        }
+        outer.add(body, BorderLayout.CENTER);
+        return outer;
     }
 
-    /** A hollow dot and the accepted servers as chips that wrap instead of clipping. */
-    private JComponent chipRow(List<String> names, ColorTheme theme) {
-        JPanel chips = new RowPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
+    private JComponent mcpServerRow(
+            String rawText, boolean verifiedReady, ColorTheme theme, Color panelBg) {
+        String[] parts = parseServerRow(rawText);
+        String name = parts[0];
+        String stateWord = parts[1];
+        String detail = parts[2];
+
+        Tone tone = verifiedReady ? Tone.SUCCESS : resolveAttentionTone(stateWord);
+        Icon icon = switch (tone) {
+            case SUCCESS -> StartupCardIcons.serverStack(grant(theme), SERVER_ICON_SIZE);
+            case AMBER -> StartupCardIcons.filledDot(amber(theme), 10);
+            case NEUTRAL -> StartupCardIcons.hollowDot(secondaryText(theme), 10);
+            case ERROR -> StartupCardIcons.attentionMarker(deny(theme), STATUS_ICON_SIZE);
+        };
+
+        JPanel container = new RowPanel(new BorderLayout(0, 3));
+        JPanel top = new RowPanel(new BorderLayout(8, 0));
+        JLabel nameLabel = label(name, boldFont(), primaryText(theme));
+        nameLabel.setIcon(icon);
+        nameLabel.setIconTextGap(8);
+        nameLabel.setToolTipText(rawText);
+        top.add(nameLabel, BorderLayout.CENTER);
+        if (!stateWord.isEmpty()) {
+            top.add(centeredRow(pillBadge(capitalize(stateWord), tone, theme, panelBg)),
+                    BorderLayout.EAST);
+        }
+        container.add(top, BorderLayout.NORTH);
+
+        if (!detail.isEmpty()) {
+            Color detailColor = tone == Tone.ERROR ? deny(theme) : secondaryText(theme);
+            JTextArea detailArea = wrappingText(detail, small(), detailColor);
+            detailArea.setToolTipText(detail);
+            container.add(detailArea, BorderLayout.CENTER);
+        }
+        return container;
+    }
+
+    private void addAcceptedChipsBlock(
+            JPanel panel, List<String> names, ColorTheme theme, Color panelBg, Color cardBg) {
+        JLabel heading = label(UIUtils.msg("StartupInfoBubble.AcceptedServers"),
+                micro(), secondaryText(theme));
+        panel.add(heading);
+        panel.add(Box.createVerticalStrut(6));
+
+        JPanel chips = new RowPanel(new WrapLayout(FlowLayout.LEFT, 6, 5));
+        Color chipBg = theme.isDark()
+                ? UIUtils.blend(panelBg, primaryText(theme), 0.06)
+                : cardBg;
+        Color chipBorder = subtleBorder(chipBg, theme, 0.18);
+        Color dotColor = secondaryText(theme);
+        Color textColor = primaryText(theme);
+        String chipTooltip = UIUtils.msg("INFO_McpFooterPosted");
+
         for (String name : names) {
-            JLabel chip = label(name, small(), theme.foreground());
-            chip.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(muted(theme), 1, true),
-                    new EmptyBorder(1, 6, 1, 6)));
+            RoundedPanel chip = new RoundedPanel(CHIP_RADIUS);
+            chip.setBaseColor(chipBg);
+            chip.setBorderColor(chipBorder);
+            chip.setLayout(new BorderLayout());
+
+            JLabel chipLabel = label(name, small(), textColor);
+            chipLabel.setIcon(StartupCardIcons.hollowDot(dotColor, 8));
+            chipLabel.setIconTextGap(5);
+            chipLabel.setBorder(new EmptyBorder(3, 8, 3, 8));
+            chipLabel.setToolTipText(chipTooltip);
+            chip.add(chipLabel, BorderLayout.CENTER);
             chips.add(chip);
         }
-        JPanel row = new RowPanel(new BorderLayout(6, 0));
-        JLabel dot = new JLabel(hollowDot(muted(theme)));
-        int firstRowHeight = chips.getComponentCount() > 0
-                ? chips.getComponent(0).getPreferredSize().height
-                : card.getFontMetrics(small()).getHeight();
-        dot.setBorder(new EmptyBorder(2, 0, 0, 0));
-        dot.setPreferredSize(new Dimension(MARKER_SIZE, firstRowHeight + 2));
-        JPanel dotSlot = new JPanel(new BorderLayout());
-        dotSlot.setOpaque(false);
-        dotSlot.add(dot, BorderLayout.NORTH);
-        row.add(dotSlot, BorderLayout.WEST);
-        row.add(chips, BorderLayout.CENTER);
+        panel.add(chips);
+    }
+
+    private JComponent mcpNoteRow(String text, ColorTheme theme) {
+        JPanel row = new RowPanel(new BorderLayout(8, 0));
+        Color secondary = secondaryText(theme);
+        JLabel iconLabel = new JLabel(StartupCardIcons.serverStack(secondary, SERVER_ICON_SIZE));
+        iconLabel.setBorder(new EmptyBorder(2, 0, 0, 0));
+        JPanel iconSlot = new JPanel(new BorderLayout());
+        iconSlot.setOpaque(false);
+        iconSlot.add(iconLabel, BorderLayout.NORTH);
+        row.add(iconSlot, BorderLayout.WEST);
+        row.add(wrappingText(text, small(), secondary), BorderLayout.CENTER);
         return row;
     }
 
-    // --- vector markers (painted so missing font glyphs never show as tofu) ---
-
-    private static Icon filledDot(Color color) {
-        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) ->
-                g2.fill(new Ellipse2D.Double(1.0, 1.0, s - 2.0, s - 2.0)));
-    }
-
-    private static Icon hollowDot(Color color) {
-        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) -> {
-            float stroke = 1.4f;
-            double inset = 1.0 + stroke / 2.0;
-            g2.setStroke(new BasicStroke(stroke));
-            g2.draw(new Ellipse2D.Double(inset, inset, s - 2.0 * inset, s - 2.0 * inset));
-        });
-    }
-
-    private static Icon attentionMarker(Color color) {
-        return UIUtils.paintedIcon(MARKER_SIZE, color, (g2, s) -> {
-            double cx = s / 2.0;
-            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.draw(new Line2D.Double(cx, 1.2, cx, s * 0.56));
-            g2.fill(new Ellipse2D.Double(cx - 0.95, s - 2.4, 1.9, 1.9));
-        });
-    }
-
-    private static Icon contextIcon(Color color) {
-        return UIUtils.paintedIcon(SECTION_ICON_SIZE, color, (g2, s) -> {
-            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            Path2D page = new Path2D.Double();
-            page.moveTo(s * 0.18, s * 0.10);
-            page.lineTo(s * 0.60, s * 0.10);
-            page.lineTo(s * 0.82, s * 0.32);
-            page.lineTo(s * 0.82, s * 0.90);
-            page.lineTo(s * 0.18, s * 0.90);
-            page.closePath();
-            g2.draw(page);
-            Path2D fold = new Path2D.Double();
-            fold.moveTo(s * 0.60, s * 0.10);
-            fold.lineTo(s * 0.60, s * 0.32);
-            fold.lineTo(s * 0.82, s * 0.32);
-            g2.draw(fold);
-            g2.draw(new Line2D.Double(s * 0.33, s * 0.53, s * 0.67, s * 0.53));
-            g2.draw(new Line2D.Double(s * 0.33, s * 0.72, s * 0.60, s * 0.72));
-        });
-    }
-
-    private static Icon extensionsIcon(Color color) {
-        return UIUtils.paintedIcon(SECTION_ICON_SIZE, color, (g2, s) -> {
-            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            Path2D top = new Path2D.Double();
-            top.moveTo(s * 0.50, s * 0.10);
-            top.lineTo(s * 0.88, s * 0.30);
-            top.lineTo(s * 0.50, s * 0.50);
-            top.lineTo(s * 0.12, s * 0.30);
-            top.closePath();
-            g2.draw(top);
-            Path2D sides = new Path2D.Double();
-            sides.moveTo(s * 0.12, s * 0.30);
-            sides.lineTo(s * 0.12, s * 0.70);
-            sides.lineTo(s * 0.50, s * 0.90);
-            sides.lineTo(s * 0.88, s * 0.70);
-            sides.lineTo(s * 0.88, s * 0.30);
-            g2.draw(sides);
-            g2.draw(new Line2D.Double(s * 0.50, s * 0.50, s * 0.50, s * 0.90));
-        });
-    }
-
-    private void gap(int height) {
-        if (card.getComponentCount() > 0) {
-            card.add(Box.createVerticalStrut(height));
+    private void addContextAndExtensions(ColorTheme theme, Color cardBg) {
+        if (contextFiles.isEmpty() && extensions.isEmpty()) {
+            return;
         }
+        addSectionDivider(theme, cardBg);
+        Color primary = primaryText(theme);
+        Color secondary = secondaryText(theme);
+
+        if (!contextFiles.isEmpty()) {
+            JLabel heading = label(UIUtils.msg("StartupInfoBubble.Context").toUpperCase(Locale.ROOT),
+                    micro(), secondary);
+            heading.setIcon(StartupCardIcons.contextDocument(secondary, SECTION_ICON_SIZE));
+            heading.setIconTextGap(6);
+            card.add(heading);
+            card.add(Box.createVerticalStrut(4));
+            for (String file : contextFiles) {
+                JLabel item = label(shortenPath(file), small(), primary);
+                item.setToolTipText(file);
+                item.setIcon(StartupCardIcons.hollowDot(secondary, 7));
+                item.setIconTextGap(6);
+                item.setBorder(new EmptyBorder(1, 2, 1, 0));
+                card.add(item);
+            }
+        }
+        if (!extensions.isEmpty()) {
+            if (!contextFiles.isEmpty()) {
+                card.add(Box.createVerticalStrut(8));
+            }
+            JLabel heading = label(UIUtils.msg("StartupInfoBubble.Extensions").toUpperCase(Locale.ROOT),
+                    micro(), secondary);
+            heading.setIcon(StartupCardIcons.extensionsCube(secondary, SECTION_ICON_SIZE));
+            heading.setIconTextGap(6);
+            card.add(heading);
+            card.add(Box.createVerticalStrut(4));
+            for (String[] ext : extensions) {
+                String text = ext[0];
+                if (ext.length > 1 && ext[1] != null && !ext[1].isEmpty()) {
+                    text += " (" + ext[1] + ")";
+                }
+                JLabel item = label(text, small(), primary);
+                item.setIcon(StartupCardIcons.hollowDot(secondary, 7));
+                item.setIconTextGap(6);
+                item.setBorder(new EmptyBorder(1, 2, 1, 0));
+                card.add(item);
+            }
+        }
+    }
+
+    private void addPromptStatus(ColorTheme theme, Color cardBg) {
+        if (promptState == PromptState.NOT_SENT && phase != Phase.READY) {
+            return;
+        }
+        addSectionDivider(theme, cardBg);
+
+        String labelText;
+        String badgeText;
+        Tone tone;
+        Icon icon;
+        Color fg = primaryText(theme);
+        switch (promptState) {
+            case SENT -> {
+                labelText = UIUtils.msg("StartupInfoBubble.PromptSent");
+                badgeText = UIUtils.msg("StartupInfoBubble.Badge.Sent");
+                tone = Tone.SUCCESS;
+                icon = StartupCardIcons.sendPlane(grant(theme), STATUS_ICON_SIZE);
+            }
+            case SENDING -> {
+                labelText = UIUtils.msg("StartupInfoBubble.PromptSending");
+                badgeText = UIUtils.msg("StartupInfoBubble.Badge.Sending");
+                tone = Tone.AMBER;
+                icon = StartupCardIcons.sendPlane(amber(theme), STATUS_ICON_SIZE);
+            }
+            case FAILED -> {
+                labelText = UIUtils.msg("StartupInfoBubble.PromptFailed");
+                badgeText = UIUtils.msg("StartupInfoBubble.Badge.Failed");
+                tone = Tone.ERROR;
+                icon = StartupCardIcons.attentionMarker(deny(theme), STATUS_ICON_SIZE);
+            }
+            case NOT_SENT -> {
+                labelText = UIUtils.msg("StartupInfoBubble.PromptNotSent");
+                badgeText = UIUtils.msg("StartupInfoBubble.Badge.NotSent");
+                tone = Tone.NEUTRAL;
+                fg = secondaryText(theme);
+                icon = StartupCardIcons.hollowDot(fg, 10);
+            }
+            default -> {
+                return;
+            }
+        }
+
+        JPanel row = new RowPanel(new BorderLayout(8, 0));
+        JLabel textLabel = label(labelText, font(), fg);
+        textLabel.setIcon(icon);
+        textLabel.setIconTextGap(8);
+        textLabel.setToolTipText(labelText);
+        row.add(textLabel, BorderLayout.CENTER);
+        row.add(centeredRow(pillBadge(badgeText, tone, theme, cardBg)), BorderLayout.EAST);
+        card.add(row);
+    }
+
+    // --- pieces & helpers ---
+
+    private void addSectionDivider(ColorTheme theme, Color cardBg) {
+        if (card.getComponentCount() > 0) {
+            addDivider(card, cardBg, theme, SECTION_GAP);
+        }
+    }
+
+    private static void addDivider(JPanel target, Color surfaceBg, ColorTheme theme, int verticalGap) {
+        target.add(Box.createVerticalStrut(verticalGap));
+        JPanel line = new JPanel();
+        line.setOpaque(true);
+        line.setBackground(subtleBorder(surfaceBg, theme, 0.11));
+        line.setPreferredSize(new Dimension(0, 1));
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        line.setAlignmentX(Component.LEFT_ALIGNMENT);
+        target.add(line);
+        target.add(Box.createVerticalStrut(verticalGap));
+    }
+
+    private static JComponent pillBadge(String text, Tone tone, ColorTheme theme, Color surfaceBg) {
+        Color fg = badgeForeground(tone, theme);
+        Color bg = badgeBackground(tone, theme, surfaceBg);
+        RoundedPanel pill = new RoundedPanel(PILL_RADIUS);
+        pill.setBaseColor(bg);
+        pill.setShowBorder(false);
+        pill.setLayout(new BorderLayout());
+        JLabel lbl = label(text, micro(), fg);
+        lbl.setBorder(new EmptyBorder(2, 8, 2, 8));
+        pill.add(lbl, BorderLayout.CENTER);
+        return pill;
+    }
+
+    /** Vertically centers one or more right-hand controls inside a BorderLayout slot. */
+    private static JPanel centeredRow(Component... items) {
+        JPanel slot = new JPanel(new GridBagLayout());
+        slot.setOpaque(false);
+        for (int i = 0; i < items.length; i++) {
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.gridx = i;
+            gbc.gridy = 0;
+            gbc.anchor = GridBagConstraints.CENTER;
+            gbc.insets = new Insets(0, i == 0 ? 0 : 8, 0, 0);
+            slot.add(items[i], gbc);
+        }
+        return slot;
+    }
+
+    private static JTextArea wrappingText(String text, Font font, Color color) {
+        return new WrappingTextArea(text, font, color);
+    }
+
+    private static boolean isSingleNoteMcp(McpCardView view) {
+        return view.title() == null
+                && view.rows().size() == 1
+                && view.rows().get(0).kind() == McpCardView.Kind.NOTE;
+    }
+
+    private static String[] splitMcpTitle(String title) {
+        if (title == null || title.isBlank()) {
+            return new String[] {UIUtils.msg("StartupInfoBubble.McpServers"), null};
+        }
+        int sep = title.indexOf(MIDDLE_DOT_SEP);
+        if (sep < 0) {
+            return new String[] {title, null};
+        }
+        String left = title.substring(0, sep).trim();
+        String right = title.substring(sep + MIDDLE_DOT_SEP.length()).trim();
+        return new String[] {left, right.isEmpty() ? null : right};
+    }
+
+    private static String[] parseServerRow(String text) {
+        if (text == null) {
+            return new String[] {"", "", ""};
+        }
+        int first = text.indexOf(MIDDLE_DOT_SEP);
+        if (first < 0) {
+            return new String[] {text.trim(), "", ""};
+        }
+        String name = text.substring(0, first).trim();
+        int restStart = first + MIDDLE_DOT_SEP.length();
+        int second = text.indexOf(MIDDLE_DOT_SEP, restStart);
+        if (second < 0) {
+            return new String[] {name, text.substring(restStart).trim(), ""};
+        }
+        String state = text.substring(restStart, second).trim();
+        String detail = text.substring(second + MIDDLE_DOT_SEP.length()).trim();
+        return new String[] {name, state, detail};
+    }
+
+    private static Tone resolveMcpHeaderTone(McpCardView view, String badgeText) {
+        if (UIUtils.msg("INFO_McpFooterRejected").equals(view.footer())) {
+            return Tone.ERROR;
+        }
+        boolean hasErrorRow = false;
+        boolean hasAmberRow = false;
+        boolean hasAcceptedOrReady = false;
+        for (McpCardView.Row row : view.rows()) {
+            if (row.kind() == McpCardView.Kind.READY || row.kind() == McpCardView.Kind.ACCEPTED) {
+                hasAcceptedOrReady = true;
+            } else if (row.kind() == McpCardView.Kind.ATTENTION) {
+                Tone rowTone = resolveAttentionTone(parseServerRow(row.text())[1]);
+                if (rowTone == Tone.ERROR) {
+                    hasErrorRow = true;
+                } else if (rowTone == Tone.AMBER) {
+                    hasAmberRow = true;
+                }
+            }
+        }
+        if (hasErrorRow) {
+            boolean zeroAccepted = (badgeText != null && badgeText.startsWith("0 ")) || !hasAcceptedOrReady;
+            return zeroAccepted ? Tone.ERROR : Tone.AMBER;
+        }
+        if (hasAmberRow) {
+            return Tone.AMBER;
+        }
+        // Connection status for accepted servers is not reported, so keep neutral (never green).
+        return Tone.NEUTRAL;
+    }
+
+    private static Tone resolveAttentionTone(String stateWord) {
+        if (stateWord.equalsIgnoreCase(UIUtils.msg("INFO_McpStateStarting"))) {
+            return Tone.AMBER;
+        }
+        if (stateWord.equalsIgnoreCase(UIUtils.msg("INFO_McpStateOff"))) {
+            return Tone.NEUTRAL;
+        }
+        return Tone.ERROR;
+    }
+
+    private static Color iconColorForTone(Tone tone, ColorTheme theme) {
+        return switch (tone) {
+            case SUCCESS -> grant(theme);
+            case NEUTRAL -> secondaryText(theme);
+            case AMBER -> amber(theme);
+            case ERROR -> deny(theme);
+        };
+    }
+
+    private static Color badgeForeground(Tone tone, ColorTheme theme) {
+        return switch (tone) {
+            case SUCCESS -> grant(theme);
+            case NEUTRAL -> secondaryText(theme);
+            case AMBER -> amber(theme);
+            case ERROR -> deny(theme);
+        };
+    }
+
+    private static Color badgeBackground(Tone tone, ColorTheme theme, Color surfaceBg) {
+        return switch (tone) {
+            case SUCCESS -> UIUtils.blend(surfaceBg, grant(theme), theme.isDark() ? 0.18 : 0.12);
+            case NEUTRAL -> UIUtils.blend(surfaceBg, secondaryText(theme), theme.isDark() ? 0.18 : 0.12);
+            case AMBER -> UIUtils.blend(surfaceBg, amber(theme), theme.isDark() ? 0.20 : 0.13);
+            case ERROR -> UIUtils.blend(surfaceBg, deny(theme), theme.isDark() ? 0.20 : 0.13);
+        };
+    }
+
+    private void repaintEnclosingViewport() {
+        Component parent = getParent();
+        Component top = this;
+        while (parent != null) {
+            if (parent instanceof Container container && container.getLayout() != null) {
+                parent.invalidate();
+            }
+            top = parent;
+            if (parent instanceof JViewport) {
+                break;
+            }
+            parent = parent.getParent();
+        }
+        top.revalidate();
+        top.repaint();
+        Container viewport = SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        if (viewport != null) {
+            SwingUtilities.invokeLater(viewport::repaint);
+        }
+    }
+
+    private static void invalidateTree(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof Container child) {
+                invalidateTree(child);
+            }
+            c.invalidate();
+        }
+        root.invalidate();
+    }
+
+    private static int availableInnerWidth(Component leaf) {
+        int subtract = 0;
+        Container p = leaf.getParent();
+        while (p != null) {
+            Insets ins = p.getInsets();
+            subtract += ins.left + ins.right;
+            if (p.getLayout() instanceof BorderLayout bl) {
+                Component west = bl.getLayoutComponent(BorderLayout.WEST);
+                if (west != null && west != leaf && west.isVisible()) {
+                    subtract += west.getPreferredSize().width + bl.getHgap();
+                }
+                Component east = bl.getLayoutComponent(BorderLayout.EAST);
+                if (east != null && east != leaf && east.isVisible()) {
+                    subtract += east.getPreferredSize().width + bl.getHgap();
+                }
+            }
+            if (p.getWidth() > 0) {
+                return Math.max(0, p.getWidth() - subtract);
+            }
+            p = p.getParent();
+        }
+        return 0;
     }
 
     private static JLabel label(String text, Font font, Color color) {
@@ -529,8 +989,41 @@ public class StartupInfoBubble extends JPanel {
         return ThemeManager.getFont();
     }
 
+    private static Font boldFont() {
+        return font().deriveFont(Font.BOLD);
+    }
+
     private static Font small() {
-        return font().deriveFont(Font.PLAIN, font().getSize() - 1f);
+        return font().deriveFont(Font.PLAIN, Math.max(10f, font().getSize() - 1f));
+    }
+
+    private static Font micro() {
+        return font().deriveFont(Font.BOLD, Math.max(9f, font().getSize() - 2f));
+    }
+
+    private static Color cardBackground(ColorTheme theme) {
+        return orElse(theme.permissionBg(), orElse(theme.noticeBackground(), theme.sunkenBackground()));
+    }
+
+    private static Color nestedPanelBackground(ColorTheme theme, Color cardBg) {
+        return orElse(theme.noticeBackground(),
+                UIUtils.blend(cardBg, primaryText(theme), theme.isDark() ? 0.05 : 0.04));
+    }
+
+    private static Color primaryText(ColorTheme theme) {
+        return orElse(theme.foreground(), theme.isDark() ? Color.WHITE : Color.BLACK);
+    }
+
+    private static Color secondaryText(ColorTheme theme) {
+        return orElse(theme.permissionPath(), orElse(theme.secondary2(), muted(theme)));
+    }
+
+    private static Color footnoteText(ColorTheme theme, Color surfaceBg) {
+        return UIUtils.blend(secondaryText(theme), surfaceBg, 0.20);
+    }
+
+    private static Color subtleBorder(Color surfaceBg, ColorTheme theme, double opacity) {
+        return UIUtils.blend(surfaceBg, primaryText(theme), opacity);
     }
 
     private static Color muted(ColorTheme theme) {
@@ -538,11 +1031,17 @@ public class StartupInfoBubble extends JPanel {
     }
 
     private static Color grant(ColorTheme theme) {
-        return orElse(theme.permissionGrantFg(), new Color(0x2E, 0x8B, 0x57));
+        return theme.isDark() ? DARK_SUCCESS_FG : LIGHT_SUCCESS_FG;
+    }
+
+    private static Color amber(ColorTheme theme) {
+        Color raw = orElse(theme.permissionAccent(), orElse(theme.yellow(), AMBER_FALLBACK));
+        return theme.isDark() ? raw : UIUtils.blend(raw, Color.BLACK, 0.20);
     }
 
     private static Color deny(ColorTheme theme) {
-        return orElse(theme.permissionDenyFg(), new Color(0xC0, 0x39, 0x2B));
+        return orElse(theme.noticeErrorAccent(),
+                theme.isDark() ? DARK_ERROR_FALLBACK : LIGHT_ERROR_FALLBACK);
     }
 
     private static Color orElse(Color color, Color fallback) {
@@ -553,6 +1052,13 @@ public class StartupInfoBubble extends JPanel {
         return value == null || value.isBlank();
     }
 
+    private static String capitalize(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
     /** A transparent, left-aligned row whose height follows its content, whatever the width. */
     private static final class RowPanel extends JPanel {
         private static final long serialVersionUID = 1L;
@@ -561,6 +1067,45 @@ public class StartupInfoBubble extends JPanel {
             super(layout);
             setOpaque(false);
             setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+    }
+
+    /** Read-only wrapping text area that measures multi-line height accurately before first bounds. */
+    private static final class WrappingTextArea extends JTextArea {
+        private static final long serialVersionUID = 1L;
+
+        WrappingTextArea(String text, Font font, Color color) {
+            super(text);
+            setEditable(false);
+            setFocusable(false);
+            setOpaque(false);
+            setBorder(new EmptyBorder(0, 0, 0, 0));
+            setFont(font);
+            setForeground(color);
+            setAlignmentX(Component.LEFT_ALIGNMENT);
+            UIUtils.configureWrap(this);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            if (getWidth() == 0) {
+                int avail = availableInnerWidth(this);
+                if (avail > 0) {
+                    Insets ins = getInsets();
+                    int contentW = Math.max(1, avail - ins.left - ins.right);
+                    View root = getUI().getRootView(this);
+                    root.setSize(contentW, Float.MAX_VALUE);
+                    int prefH = (int) Math.ceil(root.getPreferredSpan(View.Y_AXIS))
+                            + ins.top + ins.bottom;
+                    return new Dimension(avail, prefH);
+                }
+            }
+            return super.getPreferredSize();
         }
 
         @Override
@@ -630,17 +1175,17 @@ public class StartupInfoBubble extends JPanel {
         if (path == null || path.isEmpty()) {
             return path;
         }
-        // Just show the filename
-        int lastSlash = path.lastIndexOf('/');
-        if (lastSlash >= 0 && lastSlash < path.length() - 1) {
-            return path.substring(lastSlash + 1);
+        int lastSep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        if (lastSep >= 0 && lastSep < path.length() - 1) {
+            return path.substring(lastSep + 1);
         }
         return path;
     }
 
-    /** Returns true if the text is a harness startup banner: an
-     *  {@code <agent> v<version>} first line plus the Context/Extensions
-     *  markers. */
+    /**
+     * Returns true if the text is a harness startup banner: an
+     * {@code <agent> v<version>} first line plus the Context/Extensions markers.
+     */
     public static boolean isStartupMessage(String text) {
         if (text == null || text.isEmpty()) {
             return false;

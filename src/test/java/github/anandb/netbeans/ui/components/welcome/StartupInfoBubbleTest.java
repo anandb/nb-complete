@@ -1,33 +1,48 @@
 package github.anandb.netbeans.ui.components.welcome;
 
-import github.anandb.netbeans.ui.common.UIUtils;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
+import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
+import github.anandb.netbeans.ui.common.RoundedPanel;
+import github.anandb.netbeans.ui.common.ScrollablePanel;
+import github.anandb.netbeans.ui.common.UIUtils;
+import github.anandb.netbeans.ui.common.WrapLayout;
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Kind;
 import github.anandb.netbeans.ui.components.welcome.McpCardView.Row;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble.Phase;
+import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble.PromptState;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble.Selection;
-import github.anandb.netbeans.ui.common.WrapLayout;
+import github.anandb.netbeans.ui.rendering.ColorTheme;
+import github.anandb.netbeans.ui.rendering.ThemeManager;
 
 class StartupInfoBubbleTest {
 
@@ -44,6 +59,7 @@ class StartupInfoBubbleTest {
 
             assertEquals(Phase.READY, card.phase());
             assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Ready")));
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Badge.Ready")));
             assertFalse(labelTexts(card).contains(msg("StartupInfoBubble.Starting")));
             assertTrue(findOfType(card, JProgressBar.class).isEmpty(), "spinner must stop and disappear when ready");
         });
@@ -61,23 +77,150 @@ class StartupInfoBubbleTest {
                             Row.chips(List.of("dukeoff", "svgrepo", "context7", "graymatter", "springinitializr"))),
                     "Accepted at session/new; whether each server connected is not reported."));
             card.markPromptSent();
-            card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
+            card.setBanner("pi v0.84.4\n## Context\n- C:\\repo\\AGENTS.md\n## Extensions\n- mcp-adapter\n");
 
-            List<String> texts = labelTexts(card);
+            List<String> texts = allTexts(card);
             assertTrue(card.hasBanner());
+            assertTrue(card.isMcpExpanded());
             assertTrue(texts.contains("pi v0.84.4"));
-            assertTrue(texts.contains(msg("StartupInfoBubble.Agent")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Agent").toUpperCase(Locale.ROOT)));
             assertTrue(texts.contains("Build"));
-            assertTrue(texts.contains(msg("StartupInfoBubble.Model")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Model").toUpperCase(Locale.ROOT)));
             assertTrue(texts.contains("gpt-5"));
-            assertTrue(texts.contains(msg("StartupInfoBubble.Level")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Level").toUpperCase(Locale.ROOT)));
             assertTrue(texts.contains("High"));
-            assertTrue(texts.contains("MCP servers · 6 accepted"));
+            assertTrue(texts.contains("MCP servers"));
+            assertTrue(texts.contains("6 accepted"));
+            assertTrue(texts.contains("Beanbot tools (nb)"));
+            assertTrue(texts.contains("Ready"));
+            assertTrue(texts.contains("http://127.0.0.1:15090/mcp"));
+            assertTrue(texts.contains(msg("StartupInfoBubble.AcceptedServers")));
             assertTrue(texts.contains("dukeoff"));
             assertTrue(texts.contains("springinitializr"));
             assertTrue(texts.contains(msg("StartupInfoBubble.PromptSent")));
-            assertTrue(texts.stream().anyMatch(t -> t.contains("AGENTS.md")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Badge.Sent")));
+            assertTrue(texts.contains("AGENTS.md"), "Windows backslash paths in Context must shorten to basename");
             assertTrue(texts.stream().anyMatch(t -> t.contains("mcp-adapter")));
+        });
+    }
+
+    @Test
+    void clickingMcpHeaderCollapsesDetailsAndCompactsSelection() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
+            card.setMcp(new McpCardView(
+                    "MCP servers · 8 accepted",
+                    List.of(
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukehoff", "svgrepo"))),
+                    "Accepted at session/new; whether each server connected is not reported."));
+            card.markPromptSent();
+            card.markReady();
+
+            assertTrue(card.isMcpExpanded());
+            assertTrue(allTexts(card).contains("dukehoff"));
+
+            // Right-clicking must not toggle collapse state.
+            JPanel mcpHeader = findMcpHeader(card);
+            rightClick(mcpHeader);
+            assertTrue(card.isMcpExpanded());
+
+            click(mcpHeader);
+
+            assertFalse(card.isMcpExpanded());
+            List<String> collapsedTexts = allTexts(card);
+            assertTrue(collapsedTexts.contains("Default · gemini hydrogen · High"));
+            assertTrue(collapsedTexts.contains("MCP servers"));
+            assertTrue(collapsedTexts.contains("8 accepted"));
+            assertFalse(collapsedTexts.contains("dukehoff"));
+            assertFalse(collapsedTexts.contains(msg("StartupInfoBubble.Agent").toUpperCase(Locale.ROOT)));
+            assertTrue(collapsedTexts.contains(msg("StartupInfoBubble.PromptSent")));
+
+            click(findMcpHeader(card));
+            assertTrue(card.isMcpExpanded());
+            assertTrue(allTexts(card).contains("dukehoff"));
+        });
+    }
+
+    @Test
+    void promptLifecycleStatesRenderDistinctLabelsAndBadges() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+
+            card.markPromptSending();
+            assertEquals(PromptState.SENDING, card.promptState());
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.PromptSending")));
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Badge.Sending")));
+
+            card.markPromptFailed();
+            assertEquals(PromptState.FAILED, card.promptState());
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.PromptFailed")));
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Badge.Failed")));
+
+            card.setPromptState(PromptState.NOT_SENT);
+            card.markReady();
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.PromptNotSent")));
+            assertTrue(labelTexts(card).contains(msg("StartupInfoBubble.Badge.NotSent")));
+        });
+    }
+
+    @Test
+    void semanticBadgeColorsKeepUnverifiedMcpNeutralAndVerifiedStatesColored() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcp(new McpCardView(
+                    "MCP servers · 8 accepted",
+                    List.of(
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukehoff", "svgrepo"))),
+                    msg("INFO_McpFooterPosted")));
+            card.markPromptSent();
+            card.markReady();
+
+            // Verified states (Session Ready, embedded Ready, Prompt Sent) must be green.
+            Color readyFg = findLabel(card, msg("StartupInfoBubble.Badge.Ready")).getForeground();
+            assertTrue(isGreen(readyFg), "Session Ready badge must be green, got " + readyFg);
+            Color sentFg = findLabel(card, msg("StartupInfoBubble.Badge.Sent")).getForeground();
+            assertTrue(isGreen(sentFg), "Prompt Sent badge must be green, got " + sentFg);
+
+            // Unverified accepted MCP count badge must stay neutral (never green).
+            Color acceptedFg = findLabel(card, "8 accepted").getForeground();
+            assertFalse(isGreen(acceptedFg), "Accepted MCP count badge must not be green: " + acceptedFg);
+
+            // Starting embedded server with 0 accepted so far must be amber, not red.
+            card.setMcp(new McpCardView(
+                    "MCP servers · 0 of 1 accepted",
+                    List.of(Row.of(Kind.ATTENTION,
+                            "Beanbot tools (nb) · " + msg("INFO_McpStateStarting")
+                                    + " · " + msg("INFO_McpStartingDetail"))),
+                    null));
+            Color startingHeaderFg = findLabel(card, "0 of 1 accepted").getForeground();
+            assertTrue(isAmber(startingHeaderFg),
+                    "Starting MCP badge must be amber (not red), got " + startingHeaderFg);
+
+            // Partial failure (2 of 3 accepted) must be amber.
+            card.setMcp(new McpCardView(
+                    "MCP servers · 2 of 3 accepted",
+                    List.of(
+                            Row.of(Kind.ATTENTION, "playwright · " + msg("INFO_McpStateFailed") + " · ENOENT"),
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukehoff"))),
+                    msg("INFO_McpFooterPosted")));
+            Color partialFg = findLabel(card, "2 of 3 accepted").getForeground();
+            assertTrue(isAmber(partialFg), "Partial MCP badge must be amber, got " + partialFg);
+
+            // Rejected / 0 accepted with failed or not-attached rows must be red.
+            card.setMcp(new McpCardView(
+                    "MCP servers · 0 of 2 accepted",
+                    List.of(Row.of(Kind.ATTENTION,
+                            "Beanbot tools (nb) · " + msg("INFO_McpStateNotAttached"))),
+                    msg("INFO_McpFooterRejected")));
+            card.markPromptFailed();
+            Color rejectedFg = findLabel(card, "0 of 2 accepted").getForeground();
+            assertTrue(isRed(rejectedFg), "Rejected 0-accepted MCP badge must be red, got " + rejectedFg);
+            Color failedPromptFg = findLabel(card, msg("StartupInfoBubble.Badge.Failed")).getForeground();
+            assertTrue(isRed(failedPromptFg), "Failed prompt badge must be red, got " + failedPromptFg);
         });
     }
 
@@ -88,10 +231,10 @@ class StartupInfoBubbleTest {
             card.setSelection(new Selection(null, "claude-sonnet", " "));
 
             List<String> texts = labelTexts(card);
-            assertFalse(texts.contains(msg("StartupInfoBubble.Agent")));
-            assertTrue(texts.contains(msg("StartupInfoBubble.Model")));
+            assertFalse(texts.contains(msg("StartupInfoBubble.Agent").toUpperCase(Locale.ROOT)));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Model").toUpperCase(Locale.ROOT)));
             assertTrue(texts.contains("claude-sonnet"));
-            assertFalse(texts.contains(msg("StartupInfoBubble.Level")));
+            assertFalse(texts.contains(msg("StartupInfoBubble.Level").toUpperCase(Locale.ROOT)));
         });
     }
 
@@ -152,7 +295,7 @@ class StartupInfoBubbleTest {
             card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
             card.markReady();
 
-            for (String text : labelTexts(card)) {
+            for (String text : allTexts(card)) {
                 assertFalse(text.contains("\u25CF") || text.contains("\u25CB"),
                         "geometric circle glyphs render as tofu on fonts without them: " + text);
                 assertTrue(text.codePoints().noneMatch(Character::isSupplementaryCodePoint),
@@ -163,8 +306,9 @@ class StartupInfoBubbleTest {
                     .map(JLabel::getIcon)
                     .filter(icon -> icon != null)
                     .toList();
-            assertEquals(7, icons.size(),
-                    "ready header, 3 MCP rows, prompt sent, context and extensions must each carry a painted icon");
+            assertEquals(12, icons.size(),
+                    "ready header, MCP header+chevron, 2 server rows, 2 chips, "
+                            + "context+item, extensions+item, and prompt sent must each carry a painted icon");
             for (Icon icon : icons) {
                 assertTrue(ink(icon) > 4, "every marker icon must paint visible ink");
             }
@@ -172,7 +316,7 @@ class StartupInfoBubbleTest {
     }
 
     @Test
-    void fromSnapshotCoercesStartingToReadyAndStopsSpinnerOnRebuildAndRemoveNotify() throws Exception {
+    void fromSnapshotCoercesStartingToReadyPreservesCollapseAndStopsSpinner() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble starting = new StartupInfoBubble();
             List<JProgressBar> bars = findOfType(starting, JProgressBar.class);
@@ -188,9 +332,17 @@ class StartupInfoBubbleTest {
                     new Selection("Build", "gpt-5", "high"),
                     true));
             assertEquals(Phase.READY, restored.phase());
+            assertTrue(restored.isMcpExpanded());
             assertTrue(findOfType(restored, JProgressBar.class).isEmpty());
             assertTrue(labelTexts(restored).contains("pi v1.0"));
             assertTrue(labelTexts(restored).contains("gpt-5"));
+
+            // Collapsed state survives toSnapshot -> fromSnapshot round-trip, and single-note MCP
+            // keeps the selection grid visible because there is no collapsible MCP header.
+            restored.setMcpExpanded(false);
+            StartupInfoBubble roundTripped = StartupInfoBubble.fromSnapshot(restored.toSnapshot());
+            assertFalse(roundTripped.isMcpExpanded());
+            assertTrue(labelTexts(roundTripped).contains("gpt-5"));
 
             // Detaching a STARTING card must stop the indeterminate progress bar timer,
             // and re-attaching while still STARTING must restart it.
@@ -207,6 +359,158 @@ class StartupInfoBubbleTest {
             another.markReady();
             assertFalse(anotherBar.isIndeterminate(), "rebuild must stop previous indeterminate spinner");
         });
+    }
+
+    @Test
+    void narrowViewportWrapsChipsAndTextWithoutClippingAndShrinksWhenCollapsed() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScrollablePanel container = new ScrollablePanel();
+            container.setLayout(new BoxLayout(container, BoxLayout.Y_AXIS));
+            JScrollPane scroll = new JScrollPane(container);
+            scroll.setSize(320, 600);
+
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
+            container.add(card);
+            scroll.validate();
+            layoutTree(scroll);
+
+            // Dynamically attach MCP status after the card already has its width (mirrors live sessions).
+            String footerText = "Accepted at session/new; whether each server connected is not reported.";
+            card.setMcp(new McpCardView(
+                    "MCP servers · 8 accepted",
+                    List.of(
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukehoff", "svgrepo", "context7", "graymatter",
+                                    "springinitializr", "docker", "obsidian"))),
+                    footerText));
+            card.markPromptSent();
+            card.markReady();
+
+            scroll.validate();
+            layoutTree(scroll);
+            int expandedHeight = card.getHeight();
+            assertTrue(card.getWidth() <= 320, "card width must fit viewport");
+
+            // Every RoundedPanel (card, MCP box, chips, pills) must keep zero outer insets so rounded
+            // borders frame inner padding rather than clipping text against corner arcs.
+            for (RoundedPanel rp : findOfType(card, RoundedPanel.class)) {
+                assertEquals(new Insets(0, 0, 0, 0), rp.getInsets(),
+                        "RoundedPanel must use inner child borders for padding, not outer insets");
+            }
+
+            // Footer text in a 320px sidebar wraps onto 2+ lines and must not be clipped to 1 line.
+            JTextArea footerArea = findOfType(card, JTextArea.class).stream()
+                    .filter(a -> footerText.equals(a.getText()))
+                    .findFirst()
+                    .orElseThrow();
+            int singleLineHeight = footerArea.getFontMetrics(footerArea.getFont()).getHeight();
+            assertTrue(footerArea.getHeight() >= singleLineHeight * 2,
+                    "wrapped footer must allocate multi-line height (height="
+                            + footerArea.getHeight() + ", lineHeight=" + singleLineHeight + ")");
+
+            // Painting the laid-out card must succeed and produce visible pixels.
+            BufferedImage rendered = new BufferedImage(
+                    card.getWidth(), Math.max(1, expandedHeight), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = rendered.createGraphics();
+            card.paint(g2);
+            g2.dispose();
+
+            card.setMcpExpanded(false);
+            scroll.validate();
+            layoutTree(scroll);
+            int collapsedHeight = card.getHeight();
+            assertTrue(collapsedHeight < expandedHeight,
+                    "collapsing MCP details must shrink card height (expanded="
+                            + expandedHeight + ", collapsed=" + collapsedHeight + ")");
+        });
+    }
+
+    @Test
+    void updateUiRethemesCardBetweenLightAndDarkThemes() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ColorTheme.invalidate();
+            ColorTheme light = ColorTheme.getNativeTheme(false);
+            ColorTheme.invalidate();
+            ColorTheme dark = ColorTheme.getNativeTheme(true);
+            ColorTheme.invalidate();
+
+            try (MockedStatic<ThemeManager> mocked = Mockito.mockStatic(
+                    ThemeManager.class, Mockito.CALLS_REAL_METHODS)) {
+                mocked.when(ThemeManager::getCurrentTheme).thenReturn(light);
+                StartupInfoBubble card = new StartupInfoBubble();
+                card.markPromptSent();
+                card.markReady();
+                Color lightReadyFg = findLabel(card, msg("StartupInfoBubble.Badge.Ready")).getForeground();
+
+                mocked.when(ThemeManager::getCurrentTheme).thenReturn(dark);
+                card.updateUI();
+                Color darkReadyFg = findLabel(card, msg("StartupInfoBubble.Badge.Ready")).getForeground();
+
+                assertFalse(lightReadyFg.equals(darkReadyFg),
+                        "updateUI must rebuild with the dark palette (light="
+                                + lightReadyFg + ", dark=" + darkReadyFg + ")");
+                assertTrue(isGreen(lightReadyFg), "light Ready badge must be green");
+                assertTrue(isGreen(darkReadyFg), "dark Ready badge must be green");
+            }
+        });
+    }
+
+    private static boolean isGreen(Color c) {
+        return c.getGreen() > c.getRed() + 25 && c.getGreen() > c.getBlue() + 20;
+    }
+
+    private static boolean isRed(Color c) {
+        return c.getRed() > c.getGreen() + 35 && c.getRed() > c.getBlue() + 35;
+    }
+
+    private static boolean isAmber(Color c) {
+        return c.getRed() > c.getBlue() + 45
+                && c.getGreen() > c.getBlue() + 25
+                && c.getRed() >= c.getGreen();
+    }
+
+    private static JLabel findLabel(Container root, String text) {
+        return findOfType(root, JLabel.class).stream()
+                .filter(l -> text.equals(l.getText()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("JLabel not found: " + text));
+    }
+
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for (Component c : root.getComponents()) {
+            if (c instanceof Container child) {
+                layoutTree(child);
+            }
+        }
+    }
+
+    private static JPanel findMcpHeader(Container root) {
+        for (JPanel panel : findOfType(root, JPanel.class)) {
+            if (panel.getMouseListeners().length > 0 && labelTexts(panel).contains("MCP servers")) {
+                return panel;
+            }
+        }
+        throw new AssertionError("MCP header panel with mouse listener not found");
+    }
+
+    private static void click(Component target) {
+        MouseEvent event = new MouseEvent(
+                target, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                InputEvent.BUTTON1_DOWN_MASK, 5, 5, 1, false, MouseEvent.BUTTON1);
+        for (MouseListener listener : target.getMouseListeners()) {
+            listener.mousePressed(event);
+        }
+    }
+
+    private static void rightClick(Component target) {
+        MouseEvent event = new MouseEvent(
+                target, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                InputEvent.BUTTON3_DOWN_MASK, 5, 5, 1, true, MouseEvent.BUTTON3);
+        for (MouseListener listener : target.getMouseListeners()) {
+            listener.mousePressed(event);
+        }
     }
 
     private static int ink(Icon icon) {
@@ -230,6 +534,16 @@ class StartupInfoBubbleTest {
         for (JLabel label : findOfType(root, JLabel.class)) {
             if (label.getText() != null) {
                 texts.add(label.getText());
+            }
+        }
+        return texts;
+    }
+
+    private static List<String> allTexts(Container root) {
+        List<String> texts = labelTexts(root);
+        for (JTextArea area : findOfType(root, JTextArea.class)) {
+            if (area.getText() != null) {
+                texts.add(area.getText());
             }
         }
         return texts;

@@ -74,15 +74,18 @@ public class WrapLayout extends FlowLayout {
         if (target.getSize().width > 0) {
             return target.getSize().width;
         }
+        int nestedInsets = 0;
         Container container = target.getParent();
         while (container != null && container.getSize().width == 0) {
+            Insets ins = container.getInsets();
+            nestedInsets += ins.left + ins.right;
             container = container.getParent();
         }
         if (container == null) {
             return Integer.MAX_VALUE;
         }
         Insets insets = container.getInsets();
-        int inner = container.getSize().width - insets.left - insets.right;
+        int inner = container.getSize().width - insets.left - insets.right - nestedInsets;
         return inner > 0 ? inner : Integer.MAX_VALUE;
     }
 
