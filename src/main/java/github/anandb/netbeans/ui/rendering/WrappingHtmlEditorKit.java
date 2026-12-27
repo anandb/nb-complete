@@ -86,8 +86,11 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
         return false;
     }
 
-    /** Caps a view's minimum span; the super span is only computed when the cap applies. */
-    private static float cappedSpan(Supplier<Float> superSpan, float maxMinSpan) {
+    /** Caps a view's X-axis minimum span; the super span is only computed when needed. */
+    private static float cappedSpan(int axis, Supplier<Float> superSpan, float maxMinSpan) {
+        if (axis != View.X_AXIS) {
+            return superSpan.get();
+        }
         return maxMinSpan <= 0f ? 0f : Math.min(superSpan.get(), maxMinSpan);
     }
 
@@ -101,10 +104,7 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
 
         @Override
         public float getMinimumSpan(int axis) {
-            if (axis != X_AXIS) {
-                return super.getMinimumSpan(axis);
-            }
-            return cappedSpan(() -> super.getMinimumSpan(axis), maxMinSpan);
+            return cappedSpan(axis, () -> super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 
@@ -118,10 +118,7 @@ public final class WrappingHtmlEditorKit extends HTMLEditorKit {
 
         @Override
         public float getMinimumSpan(int axis) {
-            if (axis != X_AXIS) {
-                return super.getMinimumSpan(axis);
-            }
-            return cappedSpan(() -> super.getMinimumSpan(axis), maxMinSpan);
+            return cappedSpan(axis, () -> super.getMinimumSpan(axis), maxMinSpan);
         }
     }
 }

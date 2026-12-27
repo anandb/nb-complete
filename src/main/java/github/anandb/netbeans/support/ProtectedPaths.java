@@ -25,15 +25,23 @@ public final class ProtectedPaths {
         if (path == null || path.isBlank()) {
             return false;
         }
-        File file;
+        return hasDirectoryNamed(resolveFile(path), PROTECTED_DIRECTORIES);
+    }
+
+    /** Resolves {@code path} to its canonical file, falling back to the absolute file on I/O error. */
+    static File resolveFile(String path) {
         try {
-            file = new File(path).getCanonicalFile();
+            return new File(path).getCanonicalFile();
         } catch (IOException e) {
-            file = new File(path).getAbsoluteFile();
+            return new File(path).getAbsoluteFile();
         }
-        for (File part = file; part != null; part = part.getParentFile()) {
+    }
+
+    /** True when {@code start} or any ancestor directory matches a lowercase name in {@code names}. */
+    static boolean hasDirectoryNamed(File start, Set<String> names) {
+        for (File part = start; part != null; part = part.getParentFile()) {
             String name = part.getName();
-            if (name != null && PROTECTED_DIRECTORIES.contains(name.toLowerCase(Locale.ROOT))) {
+            if (name != null && names.contains(name.toLowerCase(Locale.ROOT))) {
                 return true;
             }
         }

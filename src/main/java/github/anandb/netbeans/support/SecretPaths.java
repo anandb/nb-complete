@@ -1,7 +1,6 @@
 package github.anandb.netbeans.support;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.Locale;
 import java.util.Set;
 
@@ -44,17 +43,9 @@ public final class SecretPaths {
         if (path == null || path.isBlank()) {
             return false;
         }
-        File file;
-        try {
-            file = new File(path).getCanonicalFile();
-        } catch (IOException e) {
-            file = new File(path).getAbsoluteFile();
-        }
-        for (File part = file.getParentFile(); part != null; part = part.getParentFile()) {
-            String name = part.getName();
-            if (name != null && SECRET_DIRECTORIES.contains(name.toLowerCase(Locale.ROOT))) {
-                return true;
-            }
+        File file = ProtectedPaths.resolveFile(path);
+        if (ProtectedPaths.hasDirectoryNamed(file.getParentFile(), SECRET_DIRECTORIES)) {
+            return true;
         }
         String name = file.getName() == null ? "" : file.getName().toLowerCase(Locale.ROOT);
         if (ALLOWED_ENV_TEMPLATES.contains(name)) {
