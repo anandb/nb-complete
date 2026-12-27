@@ -1,7 +1,6 @@
 package github.anandb.netbeans.manager;
 
 import java.io.File;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.logging.Level;
 import github.anandb.netbeans.support.Logger;
@@ -47,22 +46,7 @@ public class GitIgnoreStrategy implements VcsIgnoreStrategy {
             VcsUtils.CapturedCommand result = VcsUtils.runCaptured(workDir, CMD_TIMEOUT_SEC,
                     "git", "ls-files", "--cached", "--others", "--exclude-standard",
                     "--", projectRoot.getAbsolutePath());
-            if (result.truncated()) {
-                LOG.log(Level.WARNING, "git ls-files output exceeded the capture limit in {0}", projectRoot);
-                return Set.of();
-            }
-            if (result.timedOut()) {
-                LOG.log(Level.WARNING, "git ls-files timed out in {0}", projectRoot);
-                return Set.of();
-            }
-            if (result.exitCode() != 0) {
-                LOG.log(Level.WARNING, "git ls-files failed (exit {0}) in {1}",
-                        new Object[]{result.exitCode(), projectRoot});
-                return Set.of();
-            }
-            Set<String> files = new LinkedHashSet<>();
-            result.output().lines().filter(line -> !line.isEmpty()).forEach(files::add);
-            return files;
+            return VcsIgnoreStrategy.parseListedFiles(result, "git ls-files", projectRoot, LOG);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "git ls-files failed in " + projectRoot, e);
             return Set.of();

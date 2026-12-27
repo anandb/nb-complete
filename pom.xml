@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.anandb</groupId>
     <artifactId>beanbot</artifactId>
-    <version>1.38.1</version>
+    <version>1.38.2-SNAPSHOT</version>
     <packaging>nbm</packaging>
 
     <name>Coding Assistant</name>
@@ -506,9 +506,9 @@
                     <artifactId>maven-pmd-plugin</artifactId>
                     <version>3.26.0</version>
                     <configuration>
-                        <failOnViolation>false</failOnViolation>
+                        <failOnViolation>true</failOnViolation>
                         <includeTests>false</includeTests>
-                        <minimumTokens>50</minimumTokens>
+                        <minimumTokens>70</minimumTokens>
                         <printFailingErrors>true</printFailingErrors>
                         <rulesets>
                             <ruleset>scripts/pmd-ruleset.xml</ruleset>

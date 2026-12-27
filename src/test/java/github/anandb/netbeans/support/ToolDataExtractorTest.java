@@ -430,41 +430,32 @@ class ToolDataExtractorTest {
 
     private static SessionUpdate claudeToolCall(String title, String kind, String rawInput, String content)
             throws Exception {
-        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData(
-                MessageType.tool_call,
-                title,
-                rawInput == null ? null : MAPPER.readTree(rawInput),
-                "tc1",
-                content == null ? null : MAPPER.readTree(content),
-                null, null, null, null,
-                text("pending"), kind, "tc1", null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData ud = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.tool_call)
+                .title(title)
+                .rawInput(rawInput == null ? null : MAPPER.readTree(rawInput))
+                .messageId("tc1")
+                .content(content == null ? null : MAPPER.readTree(content))
+                .status(text("pending"))
+                .kind(kind)
+                .toolCallId("tc1")
+                .build();
         return new SessionUpdate("2.0", "session/update", new SessionUpdate.Params("s1", ud));
     }
 
     private SessionUpdate updateWithTitle(String title) {
         return new SessionUpdate(title, title, new SessionUpdate.Params(
                 title,
-                new SessionUpdate.UpdateData(
-                        MessageType.plan,
-                        title,
-                        null,
-                        "IDWithNoColon",
-                        null,
-                        null,
-                        null,
-                        null,
-                        Boolean.TRUE,
-                        text(title),
-                        title,
-                        title,
-                        null,
-                        null,
-                        null,
-                        Long.MIN_VALUE,
-                        Long.MIN_VALUE,
-                        null,
-                        null,
-                        null,
-                        null)));
+                new SessionUpdate.UpdateData.Builder()
+                        .type(MessageType.plan)
+                        .title(title)
+                        .messageId("IDWithNoColon")
+                        .isThinking(Boolean.TRUE)
+                        .status(text(title))
+                        .kind(title)
+                        .toolCallId(title)
+                        .used(Long.MIN_VALUE)
+                        .size(Long.MIN_VALUE)
+                        .build()));
     }
 }

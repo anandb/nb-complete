@@ -222,9 +222,9 @@ class SessionLifecycleHandlerTest {
         when(bridge.service(UpdateDispatcher.class)).thenReturn(dispatcher);
         platformBridgeMock.when(PlatformBridge::get).thenReturn(bridge);
         SessionLifecycleHandler handler = newHandler();
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(MessageType.end_turn,
-                null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.end_turn)
+                .build();
 
         handler.onSessionUpdate(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
                 SessionUpdate.METHOD, new SessionUpdate.Params("s1", data)));

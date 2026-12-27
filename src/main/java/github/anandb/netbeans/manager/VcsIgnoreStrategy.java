@@ -1,7 +1,11 @@
 package github.anandb.netbeans.manager;
 
 import java.io.File;
+import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.logging.Level;
+import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.VcsUtils;
 
 /**
  * Strategy interface for VCS-aware file ignore filtering.
@@ -11,6 +15,32 @@ import java.util.Set;
  * <p>Manager-internal strategy. Implementations are selected by file-cache orchestration.</p>
  */
 public interface VcsIgnoreStrategy {
+
+    /**
+     * Extracts non-empty output lines from a bulk VCS file-listing command, returning an
+     * empty set and logging a warning if the command was truncated, timed out, or failed.
+     */
+    static Set<String> parseListedFiles(VcsUtils.CapturedCommand result, String commandLabel,
+            File projectRoot, Logger log) {
+        if (result.truncated()) {
+            log.log(Level.WARNING, "{0} output exceeded the capture limit in {1}",
+                    new Object[]{commandLabel, projectRoot});
+            return Set.of();
+        }
+        if (result.timedOut()) {
+            log.log(Level.WARNING, "{0} timed out in {1}",
+                    new Object[]{commandLabel, projectRoot});
+            return Set.of();
+        }
+        if (result.exitCode() != 0) {
+            log.log(Level.WARNING, "{0} failed (exit {1}) in {2}",
+                    new Object[]{commandLabel, result.exitCode(), projectRoot});
+            return Set.of();
+        }
+        Set<String> files = new LinkedHashSet<>();
+        result.output().lines().filter(line -> !line.isEmpty()).forEach(files::add);
+        return files;
+    }
 
     /** Returns {@code true} if this strategy can handle the given project root. */
     boolean isAvailable(File projectRoot);

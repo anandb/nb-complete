@@ -114,53 +114,8 @@ public record SessionUpdate(
     ) {
 
         /**
-         * An update with no {@code _meta}: the common case. Kept so a caller that
-         * builds a synthetic update does not have to pass the trailing null.
-         */
-        public UpdateData(MessageType type, String title, JsonNode rawInput, String messageId,
-                          JsonNode content, Message message, List<Agent> agents, List<Session> sessions,
-                          Boolean isThinking, JsonNode status, String kind, String toolCallId,
-                          JsonNode rawOutput, List<AvailableCommand> availableCommands,
-                          List<SessionConfigOption> configOptions, Long used, Long size,
-                          JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage) {
-            this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
-                    status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, null);
-        }
-
-        /** An update with {@code _meta} but no tool name. */
-        public UpdateData(MessageType type, String title, JsonNode rawInput, String messageId,
-                          JsonNode content, Message message, List<Agent> agents, List<Session> sessions,
-                          Boolean isThinking, JsonNode status, String kind, String toolCallId,
-                          JsonNode rawOutput, List<AvailableCommand> availableCommands,
-                          List<SessionConfigOption> configOptions, Long used, Long size,
-                          JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage,
-                          JsonNode meta) {
-            this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
-                    status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, meta, null, null, null, null, null, null,
-                    null, null, null, null);
-        }
-
-        /** Full pre-plan shape kept so existing synthetic update tests do not spell the new tails. */
-        public UpdateData(MessageType type, String title, JsonNode rawInput, String messageId,
-                          JsonNode content, Message message, List<Agent> agents, List<Session> sessions,
-                          Boolean isThinking, JsonNode status, String kind, String toolCallId,
-                          JsonNode rawOutput, List<AvailableCommand> availableCommands,
-                          List<SessionConfigOption> configOptions, Long used, Long size,
-                          JsonNode entries, JsonNode locations, JsonNode cost, JsonNode usage,
-                          JsonNode meta, String name, String compactionId, JsonNode summary,
-                          JsonNode error, String severity, String description) {
-            this(type, title, rawInput, messageId, content, message, agents, sessions, isThinking,
-                    status, kind, toolCallId, rawOutput, availableCommands, configOptions, used, size,
-                    entries, locations, cost, usage, meta, name, compactionId, summary, error,
-                    severity, description, null, null, null, null);
-        }
-
-        /**
-         * Named construction for synthetic updates. The positional convenience
-         * constructors above stay for Jackson round-trips and existing tests; new
-         * synthetic shapes should read as named deviations, not a null run.
+         * Named construction for synthetic updates. Delegates to the generated
+         * canonical record constructor so callers spell only the fields they set.
          */
         public static class Builder {
             private MessageType type;

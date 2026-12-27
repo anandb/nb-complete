@@ -815,9 +815,10 @@ class SessionManagerTest {
 
         ArgumentCaptor<Consumer<SessionUpdate>> listener = ArgumentCaptor.forClass(Consumer.class);
         verify(processManager).addSseListener(listener.capture());
-        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData(
-                MessageType.session_info_update, "New", null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.session_info_update)
+                .title("New")
+                .build();
         listener.getValue().accept(new SessionUpdate(SessionUpdate.JSONRPC_VERSION,
                 SessionUpdate.METHOD, new SessionUpdate.Params("s1", data)));
 
@@ -1245,8 +1246,11 @@ class SessionManagerTest {
 
     private static SessionUpdate.UpdateData chunk(MessageType type, String text, String messageId) {
         JsonNode content = toJsonNode(obj("text", text));
-        return new SessionUpdate.UpdateData(type, null, null, messageId, content, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new SessionUpdate.UpdateData.Builder()
+                .type(type)
+                .messageId(messageId)
+                .content(content)
+                .build();
     }
 
     @Test
