@@ -623,7 +623,7 @@ class ChatThreadPanelSessionCacheTest {
         if (root instanceof JScrollPane sp) {
             return sp;
         }
-        if (root instanceof java.awt.Container c) {
+        if (root instanceof Container c) {
             for (Component child : c.getComponents()) {
                 JScrollPane found = findScrollPane(child);
                 if (found != null) {

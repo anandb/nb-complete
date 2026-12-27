@@ -22,19 +22,21 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.netbeans.modules.bugtracking.spi.IssueController;
 
 import github.anandb.netbeans.contract.TaskRepositoryControl;
 import github.anandb.netbeans.model.TaskRecord;
 import github.anandb.netbeans.model.TaskStatus;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 /**
  * Verifies the {@link TaskIssueController} dirty-state and save lifecycle in the
  * exact call order NetBeans' {@code IssueTopComponent.setIssue} uses:
  * {@code getComponent()} first, then {@code addPropertyChangeListener(...)}.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class TaskIssueControllerSaveTest {
 
     private static TaskRecord record(String id, String status, String summary) {

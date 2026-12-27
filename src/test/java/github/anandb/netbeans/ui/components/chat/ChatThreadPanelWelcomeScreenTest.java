@@ -6,6 +6,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import github.anandb.netbeans.ui.TestUiUtils;
 
@@ -43,7 +44,7 @@ class ChatThreadPanelWelcomeScreenTest {
         });
         SwingUtilities.invokeAndWait(() -> { });
 
-        org.junit.jupiter.api.Assertions.assertEquals(0, panel.getMessagesContainer().getComponentCount(),
+        assertEquals(0, panel.getMessagesContainer().getComponentCount(),
                 "clearMessages() after setSessionList() must not be overwritten by a deferred WelcomeScreen.show()");
     }
 }

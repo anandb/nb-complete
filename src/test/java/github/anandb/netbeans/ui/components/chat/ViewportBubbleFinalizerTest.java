@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
@@ -220,7 +221,7 @@ class ViewportBubbleFinalizerTest {
         return count;
     }
 
-    private static <T> T onEdt(java.util.function.Supplier<T> supplier) throws Exception {
+    private static <T> T onEdt(Supplier<T> supplier) throws Exception {
         AtomicReference<T> ref = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> ref.set(supplier.get()));
         return ref.get();

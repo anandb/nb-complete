@@ -137,6 +137,9 @@
         <module name="github.anandb.netbeans.checkstyle.ExplicitAsyncExecutorCheck"/>
         <module name="github.anandb.netbeans.checkstyle.PrecompiledPatternCheck"/>
         <module name="github.anandb.netbeans.checkstyle.IndirectBannedCallCheck"/>
+        <module name="github.anandb.netbeans.checkstyle.NoInlineFqcnCheck">
+            <property name="rootPackages" value="java, javax, jakarta, org, com, net, io, github"/>
+        </module>
 
         <module name="SuppressWarningsHolder"/>
         <module name="SuppressWithNearbyCommentFilter">

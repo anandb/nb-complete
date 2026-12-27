@@ -7,6 +7,7 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
+import java.awt.Point;
 import java.awt.Toolkit;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -190,7 +191,7 @@ public final class PermissionRequestPanel extends JPanel {
         buttonPanel.repaint();
         contentBody.revalidate();
         contentScroll.revalidate();
-        contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
+        contentScroll.getViewport().setViewPosition(new Point(0, 0));
 
         // Show the panel immediately so the user sees the prompt + buttons
         slideAnimator.open();
@@ -250,7 +251,7 @@ public final class PermissionRequestPanel extends JPanel {
         contentBody.revalidate();
         contentScroll.revalidate();
         contentScroll.repaint();
-        contentScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
+        contentScroll.getViewport().setViewPosition(new Point(0, 0));
 
         slideAnimator.open();
         wobbleAnimator.scheduleStart();

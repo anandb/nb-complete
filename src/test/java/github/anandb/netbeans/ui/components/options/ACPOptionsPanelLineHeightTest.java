@@ -20,16 +20,18 @@ import javax.swing.SpinnerNumberModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.editor.settings.SimpleValueNames;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.UiTestSupport;
 
 /**
  * Verifies that the Editor Line Height Correction preference persists across
  * store/load cycles. Requires a graphical display — skipped in headless CI.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ACPOptionsPanelLineHeightTest {
 
     private Preferences editorPrefs;

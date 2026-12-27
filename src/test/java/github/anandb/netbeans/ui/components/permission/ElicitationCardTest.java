@@ -13,6 +13,7 @@ import javax.swing.JTextField;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
@@ -21,6 +22,7 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationSchema;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.TestUiUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The card is the only place the elicitation UI is wired, so the sidebar panel
  * inherits whatever these assertions pin down.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ElicitationCardTest {
 
     @BeforeEach

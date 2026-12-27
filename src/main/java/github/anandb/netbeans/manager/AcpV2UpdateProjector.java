@@ -12,6 +12,7 @@ import github.anandb.netbeans.support.Logger;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Deque;
@@ -655,7 +656,7 @@ final class AcpV2UpdateProjector {
         final Map<String, ObjectNode> tools = new ConcurrentHashMap<>();
         final Map<String, TerminalState> terminals = new ConcurrentHashMap<>();
         final Map<String, ObjectNode> compactions = new ConcurrentHashMap<>();
-        final Deque<String> ackedIds = new java.util.ArrayDeque<>();
+        final Deque<String> ackedIds = new ArrayDeque<>();
         final Set<String> suppressedEarlyIds = new HashSet<>();
         int expectedLocalEchoes;
         long usageUsed;

@@ -10,6 +10,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -20,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and tooltip behavior. Lightweight component only — no JFrame/JDialog
  * (HeadlessException).
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ContextUsageMeterTest {
 
     private static double fraction(long used, long size) {

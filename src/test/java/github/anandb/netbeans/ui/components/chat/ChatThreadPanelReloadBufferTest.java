@@ -8,6 +8,7 @@ import github.anandb.netbeans.ui.components.collapsible.CollapsibleActivityPane;
 import github.anandb.netbeans.ui.components.collapsible.BaseCollapsiblePane;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import org.awaitility.Awaitility;
@@ -274,8 +276,8 @@ class ChatThreadPanelReloadBufferTest {
             assertEquals(0, countHtmlPanes(assistant), "no FitEditorPane before viewport dwell");
             // Lay out the headless scroll pane hierarchy so the viewport intersects the bubble.
             panel.doLayout();
-            javax.swing.JScrollPane sp = (javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
-                    javax.swing.JScrollPane.class, panel.getMessagesContainer());
+            JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(
+                    JScrollPane.class, panel.getMessagesContainer());
             sp.setBounds(0, 0, 600, 400);
             sp.doLayout();
             sp.getViewport().doLayout();
@@ -294,7 +296,7 @@ class ChatThreadPanelReloadBufferTest {
 
     private static int countHtmlPanes(Component c) {
         int count = "FitEditorPane".equals(c.getClass().getSimpleName()) ? 1 : 0;
-        if (c instanceof java.awt.Container container) {
+        if (c instanceof Container container) {
             for (Component child : container.getComponents()) {
                 count += countHtmlPanes(child);
             }

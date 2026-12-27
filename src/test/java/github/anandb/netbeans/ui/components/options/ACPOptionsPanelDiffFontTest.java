@@ -12,15 +12,17 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.UiTestSupport;
 
 /**
  * The diff-font switch replaced a system property, so the panel must show and persist it like any
  * other option rather than letting the checkbox drift from the stored value.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ACPOptionsPanelDiffFontTest {
 
     private boolean original;

@@ -20,11 +20,13 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.openide.awt.ColorComboBox;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.UiTestSupport;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
@@ -35,7 +37,7 @@ import github.anandb.netbeans.ui.rendering.ThemeManager;
  * values and write edits back. Colours use NetBeans' own {@link ColorComboBox}, whose first entry
  * is the theme colour (no override) and whose last entry opens the colour chooser.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ACPOptionsPanelAppearanceTest {
 
     private String userLight;

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
@@ -349,10 +350,10 @@ final class HarnessSettingsPanel {
         String argsToSave = argsField.getText();
         // Persist process settings only when they changed: an Appearance-only save must not
         // rewrite the binary path/args, which would fire the restart notification.
-        if (!java.util.Objects.equals(pathToSave, loadedExecutablePath)) {
+        if (!Objects.equals(pathToSave, loadedExecutablePath)) {
             PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_EXECUTABLE_PATH, pathToSave);
         }
-        if (!java.util.Objects.equals(argsToSave, loadedProcessArguments)) {
+        if (!Objects.equals(argsToSave, loadedProcessArguments)) {
             PlatformBridge.prefStoreSafe().put(PreferenceKeys.PROCESS_ARGUMENTS, argsToSave);
         }
         // Only an explicit choice overrides binary detection for later launches.
@@ -360,10 +361,10 @@ final class HarnessSettingsPanel {
         HarnessSelection.Selection choice = (HarnessSelection.Selection) harnessCombo.getSelectedItem();
         String harnessIdToSave = HarnessSelection.harnessId(choice, binName);
         String harnessNameToSave = HarnessSelection.displayName(choice, binName);
-        if (!java.util.Objects.equals(harnessIdToSave, loadedHarnessId)) {
+        if (!Objects.equals(harnessIdToSave, loadedHarnessId)) {
             PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_HARNESS_ID, harnessIdToSave);
         }
-        if (!java.util.Objects.equals(harnessNameToSave, loadedHarnessName)) {
+        if (!Objects.equals(harnessNameToSave, loadedHarnessName)) {
             PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, harnessNameToSave);
         }
         PluginSettings.setMessageSaveDirectory(saveDirectoryField.getText());

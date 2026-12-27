@@ -1,5 +1,6 @@
 package github.anandb.netbeans.model;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -22,7 +23,7 @@ class SessionTest {
 
     @Test
     void directoryAliasDeserializesIntoEffectiveDirectory() throws Exception {
-        Session session = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+        Session session = new ObjectMapper().readValue(
                 "{\"sessionId\":\"1\",\"title\":\"T\",\"directory\":\"/some/dir\"}",
                 Session.class);
         assertEquals("/some/dir", session.cwd());
@@ -31,7 +32,7 @@ class SessionTest {
 
     @Test
     void cwdWinsWhenPayloadHasBothCwdAndDirectory() throws Exception {
-        Session session = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+        Session session = new ObjectMapper().readValue(
                 "{\"sessionId\":\"1\",\"title\":\"T\",\"cwd\":\"/cwd\",\"directory\":\"/dir\"}",
                 Session.class);
         assertEquals("/cwd", session.cwd());
@@ -72,7 +73,7 @@ class SessionTest {
                     {"value":"v1:12:jetbrains-ai:junie-lite","name":"Lite","description":""},
                     {"value":"v1:12:jetbrains-ai:gpt-6-luna","name":"Luna","description":""}]}]}
                 """;
-        SessionConfigOption option = new com.fasterxml.jackson.databind.ObjectMapper()
+        SessionConfigOption option = new ObjectMapper()
                 .readValue(json, SessionConfigOption.class);
         assertEquals(List.of("v1:12:jetbrains-ai:junie-lite", "v1:12:jetbrains-ai:gpt-6-luna"),
                 option.options().stream().map(SessionConfigSelectOption::value).toList());
@@ -80,7 +81,7 @@ class SessionTest {
 
     @Test
     void booleanConfigOptionReadsBooleanCurrentValue() throws Exception {
-        SessionConfigOption option = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+        SessionConfigOption option = new ObjectMapper().readValue(
                 "{\"id\":\"fast\",\"name\":\"Fast mode\",\"description\":\"Use faster replies\","
                         + "\"category\":\"speed\",\"type\":\"boolean\",\"currentValue\":true}",
                 SessionConfigOption.class);

@@ -6,6 +6,7 @@ import github.anandb.netbeans.model.ElicitationRecords.ElicitationRequest;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationSchema;
 import github.anandb.netbeans.model.ElicitationRecords.EnumOption;
 import github.anandb.netbeans.model.ElicitationRecords.PropertyType;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.TestUiUtils;
 import java.awt.Component;
 import java.awt.Container;
@@ -23,6 +24,7 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ElicitationFormBuilderTest {
 
     @BeforeEach

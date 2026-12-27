@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.composer;
 
+import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.datatransfer.DataFlavor;
@@ -292,7 +293,7 @@ public class ImagePasteTransferHandler extends TransferHandler {
         }
     }
 
-    private static boolean isTargetWritable(java.awt.Component component) {
+    private static boolean isTargetWritable(Component component) {
         return component instanceof JTextComponent tc && tc.isEnabled() && tc.isEditable();
     }
 

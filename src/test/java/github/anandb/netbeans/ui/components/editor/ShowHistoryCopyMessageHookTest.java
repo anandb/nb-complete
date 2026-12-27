@@ -3,6 +3,9 @@ package github.anandb.netbeans.ui.components.editor;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import github.anandb.netbeans.ui.history.FakeLogEntries;
 
@@ -25,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * so stand-ins mirror their shape: a package-private {@code getUserData()}
  * returning either a log entry with a message or a file/event with none.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ShowHistoryCopyMessageHookTest {
 
     /** Mirror of AbstractSummaryView.Item: package-private user-data accessor. */

@@ -32,6 +32,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.HyperlinkEvent;
@@ -305,7 +306,7 @@ final class ExtraMcpEditor {
         listScroll.setPreferredSize(new Dimension(420, 220));
         body.add(listScroll, BorderLayout.CENTER);
         JScrollPane descriptionScroll = new JScrollPane(description);
-        descriptionScroll.setBorder(new javax.swing.border.EmptyBorder(6, 2, 0, 2));
+        descriptionScroll.setBorder(new EmptyBorder(6, 2, 0, 2));
         descriptionScroll.setPreferredSize(new Dimension(420, descriptionHeight));
         descriptionScroll.setOpaque(false);
         descriptionScroll.getViewport().setOpaque(false);

@@ -9,11 +9,13 @@ import javax.swing.DefaultListModel;
 import javax.swing.JList;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.model.SessionUpdate.AvailableCommand;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.ProcessService;
 
@@ -25,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Page Up/Down behaviour of the slash-command list. The popup itself cannot be shown headless, so the
  * paging logic is driven directly and the closed-popup contract through {@code handleKeyPressed}.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class AutocompleteManagerPagingTest {
 
     private static KeyEvent key(PlaceholderTextArea source, int keyCode) {

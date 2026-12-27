@@ -14,9 +14,11 @@ public class Logger {
     private static volatile String currentSessionId;
     private static volatile String currentSessionName;
 
+    // CHECKSTYLE:SUPPRESS: NoInlineFqcnCheck — wraps java.util.logging.Logger inside class Logger
     private final java.util.logging.Logger acpLogger;
 
     private Logger(Class<?> clazz) {
+        // CHECKSTYLE:SUPPRESS: NoInlineFqcnCheck — wraps java.util.logging.Logger inside class Logger
         this.acpLogger = java.util.logging.Logger.getLogger(clazz.getName());
     }
 

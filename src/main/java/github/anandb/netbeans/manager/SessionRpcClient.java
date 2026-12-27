@@ -1,5 +1,6 @@
 package github.anandb.netbeans.manager;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -137,7 +138,7 @@ final class SessionRpcClient {
             if (!(command instanceof String cmd) || cmd.isBlank()) {
                 return null;
             }
-            if (!new java.io.File(cmd).isAbsolute()) {
+            if (!new File(cmd).isAbsolute()) {
                 LOG.warn("Dropping v2 stdio MCP server with relative command: {0}", cmd);
                 return null;
             }

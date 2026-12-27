@@ -311,7 +311,7 @@ class ServerProcessLifecycleTest {
         versionField.setAccessible(true);
         versionField.set(lifecycle, AcpProtocolVersion.V2);
         JsonNode response = toJsonNode(obj("capabilities", obj("session",
-                obj("prompt", obj("image", obj()).put("embeddedContext", obj()).put("audio", java.util.Map.of()))
+                obj("prompt", obj("image", obj()).put("embeddedContext", obj()).put("audio", Map.of()))
                         .put("mcp", obj("http", obj()).put("stdio", obj()))
                         .put("systemPrompt", obj()))));
         lifecycle.capturePromptAndMcpCapabilities(response);

@@ -2,6 +2,9 @@ package github.anandb.netbeans.ui.components.collapsible;
 
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import javax.swing.UIManager;
 
@@ -10,7 +13,7 @@ import java.awt.Color;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class CollapsibleCodePaneTest {
 
     @Test

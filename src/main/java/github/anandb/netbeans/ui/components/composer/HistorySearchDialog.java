@@ -2,7 +2,6 @@ package github.anandb.netbeans.ui.components.composer;
 
 import java.awt.BorderLayout;
 import java.util.Locale;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -31,6 +30,7 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -293,12 +293,6 @@ final class HistorySearchDialog extends JDialog {
                 setFont(DIALOG_FONT);
             }
             return this;
-        }
-    }
-
-    private static class UIManager {
-        static Color getColor(String key) {
-            return javax.swing.UIManager.getColor(key);
         }
     }
 }

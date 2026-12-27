@@ -8,6 +8,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -22,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 30% away from that surface (darker on light themes, lighter on dark ones); code blocks keep
  * their own header-rule colour.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class CollapsiblePaneBorderTest {
 
     /** 30% toward black or white, with a pixel of slack for rounding and antialiasing. */

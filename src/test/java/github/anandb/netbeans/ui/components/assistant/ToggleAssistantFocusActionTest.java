@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.event.ActionEvent;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -52,7 +53,7 @@ class ToggleAssistantFocusActionTest {
             assistantStatic.when(AssistantTopComponent::findInstance).thenReturn(assistant);
             windowStatic.when(WindowManager::getDefault).thenReturn(windowManager);
             editorStatic.when(EditorRegistry::lastFocusedComponent).thenReturn(null);
-            editorStatic.when(EditorRegistry::componentList).thenReturn(java.util.List.of());
+            editorStatic.when(EditorRegistry::componentList).thenReturn(List.of());
 
             new ToggleAssistantFocusAction().actionPerformed(new ActionEvent(this, 0, "toggle"));
 

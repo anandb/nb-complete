@@ -17,6 +17,7 @@ import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
 import org.awaitility.core.ConditionTimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -481,7 +483,7 @@ class CrowLiveAcpSmokeTest {
         if (path == null || path.isBlank()) {
             return null;
         }
-        for (String dir : path.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+        for (String dir : path.split(Pattern.quote(File.pathSeparator))) {
             if (dir.isBlank()) {
                 continue;
             }

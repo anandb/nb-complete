@@ -9,6 +9,7 @@ import github.anandb.netbeans.ui.components.collapsible.BaseCollapsiblePane;
 import github.anandb.netbeans.model.MessageType;
 import java.awt.Component;
 import java.awt.Container;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.Icon;
@@ -97,7 +98,7 @@ class ToolThoughtCombinerTest {
 
         SwingUtilities.invokeAndWait(() -> ToolThoughtCombiner.combine(container, true, null));
 
-        java.util.List<MessageBubble> bubbles = new java.util.ArrayList<>();
+        List<MessageBubble> bubbles = new ArrayList<>();
         for (Component c : container.getComponents()) {
             if (c instanceof MessageBubble mb) {
                 bubbles.add(mb);

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.List;
 
 import org.netbeans.api.project.Project;
@@ -67,6 +69,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -2827,10 +2830,10 @@ class SessionManagerTest {
 
     @Test
     void getSessionsRetainsRowsOmittingCwdAndNormalizesTrailingSlashesAndSymlinks(
-            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
-        java.nio.file.Path realProj = java.nio.file.Files.createDirectories(tempDir.resolve("real-proj"));
-        java.nio.file.Path linkProj = tempDir.resolve("link-proj");
-        java.nio.file.Files.createSymbolicLink(linkProj, realProj);
+            @TempDir Path tempDir) throws Exception {
+        Path realProj = Files.createDirectories(tempDir.resolve("real-proj"));
+        Path linkProj = tempDir.resolve("link-proj");
+        Files.createSymbolicLink(linkProj, realProj);
 
         JsonNode page = toJsonNode(obj("sessions", arr(
                 obj("sessionId", "s-trailing").put("cwd", realProj + "/"),
@@ -2849,10 +2852,10 @@ class SessionManagerTest {
 
     @Test
     void getSessionsForDirectoriesDeduplicatesAcrossEquivalentRoots(
-            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
-        java.nio.file.Path realProj = java.nio.file.Files.createDirectories(tempDir.resolve("proj"));
-        java.nio.file.Path linkProj = tempDir.resolve("proj-link");
-        java.nio.file.Files.createSymbolicLink(linkProj, realProj);
+            @TempDir Path tempDir) throws Exception {
+        Path realProj = Files.createDirectories(tempDir.resolve("proj"));
+        Path linkProj = tempDir.resolve("proj-link");
+        Files.createSymbolicLink(linkProj, realProj);
 
         JsonNode page = mapper.readTree("{\"sessions\":[{\"sessionId\":\"shared\",\"cwd\":\""
                 + realProj.toString().replace("\\", "\\\\") + "\"}]}");
@@ -3171,7 +3174,7 @@ class SessionManagerTest {
         awaitLoaded("s2");
 
         // Next resume fails on the server; fallback session/load succeeds.
-        org.mockito.Mockito.clearInvocations(listener);
+        Mockito.clearInvocations(listener);
         lastLoadedSessionId = null;
         when(processManager.sendRequest(eq("session/resume"), any(), eq(2L), eq(TimeUnit.MINUTES)))
                 .thenReturn(CompletableFuture.failedFuture(new AcpRpcException(-32603, "session evicted")));
@@ -3295,7 +3298,7 @@ class SessionManagerTest {
 
         assertNotNull(lastLoadedOptions);
         Map<String, String> valuesById = lastLoadedOptions.stream()
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         SessionConfigOption::id, SessionConfigOption::currentValue));
         assertEquals("gpt-5", valuesById.get("model"));
         assertEquals("code", valuesById.get("mode"));
@@ -3373,7 +3376,7 @@ class SessionManagerTest {
         awaitLoaded("s1");
         assertNotNull(lastLoadedOptions);
         Map<String, String> s1Values = lastLoadedOptions.stream()
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         SessionConfigOption::id, SessionConfigOption::currentValue));
         assertEquals("gpt-5", s1Values.get("model"));
         assertEquals("low", s1Values.get("effort"));
@@ -3420,7 +3423,7 @@ class SessionManagerTest {
         assertTrue(sessionManager.activateCachedSession("s1"));
         awaitLoaded("s1");
         Map<String, String> s1Values = lastLoadedOptions.stream()
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         SessionConfigOption::id, SessionConfigOption::currentValue));
         assertEquals("gpt-5", s1Values.get("model"));
         assertEquals("0.2", s1Values.get("temperature"),
@@ -3495,7 +3498,7 @@ class SessionManagerTest {
         awaitLoaded("s2");
 
         // Cache-only switch to s1 marks it provisional.
-        org.mockito.Mockito.clearInvocations(listener);
+        Mockito.clearInvocations(listener);
         assertTrue(sessionManager.activateCachedSession("s1"));
         lastLoadedSessionId = null;
         assertTrue(sessionManager.recoverProvisionalSession("s1"),

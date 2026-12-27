@@ -8,6 +8,7 @@ import static github.anandb.netbeans.json.Json.toJsonNode;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import github.anandb.netbeans.contract.SessionControl;
+import github.anandb.netbeans.json.Json;
 import github.anandb.netbeans.model.ElicitationRecords.Action;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationOutcome;
 import github.anandb.netbeans.model.ElicitationRecords.ElicitationProperty;
@@ -620,7 +621,7 @@ class PermissionDialogManagerTest {
         assertEquals("read", PermissionDialogManager.resolveToolTitle(
                 toJsonNode(obj("title", "/tmp/App.java").put("kind", "read").put("name", "read_file"))));
         assertEquals("grep", PermissionDialogManager.resolveToolTitle(
-                toJsonNode(obj("title", github.anandb.netbeans.json.Json.nullValue()).put("name", "grep"))));
+                toJsonNode(obj("title", Json.nullValue()).put("name", "grep"))));
     }
 
 

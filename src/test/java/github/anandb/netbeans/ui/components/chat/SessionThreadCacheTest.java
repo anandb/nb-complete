@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -206,7 +207,7 @@ class SessionThreadCacheTest {
         assertNull(takenCompressed.pendingSnapshot());
         assertNotNull(takenCompressed.compressedPayload());
 
-        java.util.concurrent.CompletableFuture<SessionThreadCache.ThreadSnapshot> decodeFuture =
+        CompletableFuture<SessionThreadCache.ThreadSnapshot> decodeFuture =
                 cache.decodeAsync(takenCompressed.compressedPayload());
         assertFalse(decodeFuture.isDone(), "decode must run on the worker executor");
         while (!queued.isEmpty()) {

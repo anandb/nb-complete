@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -32,7 +33,9 @@ import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.Lookups;
 
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
+
+@ExtendWith(EdtTestMethodExtension.class)
 class MdProjectCustomizerTest {
 
     @Test

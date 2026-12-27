@@ -28,11 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
+import github.anandb.netbeans.ui.rendering.FitEditorPane;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 
-@ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class PlanPanelTest {
 
     @BeforeAll
@@ -460,7 +462,7 @@ class PlanPanelTest {
         JScrollPane scroll = (JScrollPane) panel.getComponent(1);
         Container rows = (Container) scroll.getViewport().getView();
         assertTrue(rows.getComponentCount() > 0, "markdown plan adds a rendered pane");
-        assertTrue(rows.getComponent(0) instanceof github.anandb.netbeans.ui.rendering.FitEditorPane,
+        assertTrue(rows.getComponent(0) instanceof FitEditorPane,
                 "markdown plan uses the FitEditorPane renderer");
     }
 

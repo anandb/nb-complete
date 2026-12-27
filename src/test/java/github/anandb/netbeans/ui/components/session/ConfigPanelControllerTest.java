@@ -7,11 +7,13 @@ import java.util.List;
 import javax.swing.JComboBox;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import github.anandb.netbeans.contract.ModelListControl;
 import github.anandb.netbeans.model.AvailableModel;
 import github.anandb.netbeans.model.ModelRecords.ConfigItem;
 import github.anandb.netbeans.model.SessionConfigSelectOption;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -27,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  * incoming list that introduces an unseen id must update even when it is no
  * larger — otherwise a same-size model swap would be silently dropped.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ConfigPanelControllerTest {
 
     private static final ConfigItem ALPHA = new ConfigItem("alpha", "alpha");

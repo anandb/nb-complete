@@ -17,18 +17,20 @@ import javax.swing.JComboBox;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.HarnessSelection;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 /**
  * Guards the harness selector's prepopulation and store rules: a stored id the path
  * cannot explain (custom binary, container launcher) survives, an explanation by the
  * binary name is reported as Auto-detect, and store() persists the visible choice.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ACPOptionsPanelHarnessTest {
 
     private Preferences prefs;

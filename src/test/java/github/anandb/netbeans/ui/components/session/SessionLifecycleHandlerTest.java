@@ -992,8 +992,8 @@ class SessionLifecycleHandlerTest {
     void cachedRestoreFailureHandlerFallsBackToFullLoadForActiveSession() {
         setUpMocks(false);
         @SuppressWarnings("unchecked")
-        org.mockito.ArgumentCaptor<Consumer<String>> handlerCaptor =
-                org.mockito.ArgumentCaptor.forClass(Consumer.class);
+        ArgumentCaptor<Consumer<String>> handlerCaptor =
+                ArgumentCaptor.forClass(Consumer.class);
 
         newHandler();
         verify(chatPanel).setCachedRestoreFailureHandler(handlerCaptor.capture());

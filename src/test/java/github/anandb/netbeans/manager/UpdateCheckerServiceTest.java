@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.openide.NotifyDescriptor;
 import org.openide.util.NbPreferences;
 
@@ -39,6 +41,7 @@ import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class UpdateCheckerServiceTest {
 
     private static final String UPDATE_VERSION = "9999.0.0";
@@ -397,7 +400,7 @@ class UpdateCheckerServiceTest {
     private static final class RecordingHttpClient extends HttpClient {
         private int statusCode;
         private String body;
-        private final java.util.Map<String, StubResponse> byUrl = new java.util.HashMap<>();
+        private final Map<String, StubResponse> byUrl = new HashMap<>();
         private final List<String> requestedUrls = new ArrayList<>();
 
         private record StubResponse(int statusCode, String body) {}

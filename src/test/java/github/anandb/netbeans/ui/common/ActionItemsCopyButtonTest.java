@@ -8,13 +8,15 @@ import javax.swing.JToolBar;
 import javax.swing.JToggleButton;
 import javax.swing.table.AbstractTableModel;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class ActionItemsCopyButtonTest {
 
     @Test

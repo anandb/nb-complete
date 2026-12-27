@@ -4,9 +4,11 @@ import java.awt.BorderLayout;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.TestUiUtils;
 
 /**
@@ -14,7 +16,7 @@ import github.anandb.netbeans.ui.TestUiUtils;
  * applied here, which clipped a table (its columns cannot shrink past their minimum) and
  * made resizing the sidebar do nothing.
  */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class FitEditorPaneSizingTest {
 
     private static final String TABLE_HTML = "<html><body>"

@@ -34,6 +34,7 @@ import javax.swing.text.JTextComponent;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentMatchers;
 import org.mockito.MockedStatic;
 import org.netbeans.api.project.Project;
 import org.openide.filesystems.FileObject;
@@ -450,7 +451,7 @@ class ImagePasteTransferHandlerTest {
 
         try (MockedStatic<PlatformBridge> pb = mockStatic(PlatformBridge.class)) {
             pb.when(() -> PlatformBridge.serviceSafe(ProjectQuery.class)).thenReturn(pq);
-            pb.when(() -> PlatformBridge.isInOpenProject(org.mockito.ArgumentMatchers.any())).thenCallRealMethod();
+            pb.when(() -> PlatformBridge.isInOpenProject(ArgumentMatchers.any())).thenCallRealMethod();
 
             assertTrue(PlatformBridge.isInOpenProject(inside));
             assertFalse(PlatformBridge.isInOpenProject(sibling));
@@ -473,7 +474,7 @@ class ImagePasteTransferHandlerTest {
         when(support.getSourceDropActions()).thenReturn(sourceActions);
         DataFlavor[] flavors = transferable.getTransferDataFlavors();
         when(support.getDataFlavors()).thenReturn(flavors);
-        when(support.isDataFlavorSupported(org.mockito.ArgumentMatchers.any(DataFlavor.class)))
+        when(support.isDataFlavorSupported(ArgumentMatchers.any(DataFlavor.class)))
                 .thenAnswer(inv -> transferable.isDataFlavorSupported(inv.getArgument(0)));
         return support;
     }

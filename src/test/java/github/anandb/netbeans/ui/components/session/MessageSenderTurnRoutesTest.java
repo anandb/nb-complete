@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -1057,8 +1058,8 @@ class MessageSenderTurnRoutesTest {
         session(true);
         CompletableFuture<JsonNode> pending = new CompletableFuture<>();
         when(proc.sendMessage(anyString(), anyString(), any(), any())).thenReturn(pending);
-        java.util.concurrent.atomic.AtomicReference<String> errorRef =
-                new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<String> errorRef =
+                new AtomicReference<>();
 
         assertTrue(sender.sendAuxiliaryPrompt("diff prompt", "Generate commit message", errorRef::set));
         pending.completeExceptionally(new RuntimeException("provider timeout"));

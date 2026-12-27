@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -64,7 +65,7 @@ final class SessionReplayCoordinator {
                 boolean wasAtBottom, boolean replayRender);
 
         void addSingleBubble(MessageType type, String text, String messageId, String toolTitle,
-                boolean streaming, boolean wasAtBottom, java.util.logging.Level severity);
+                boolean streaming, boolean wasAtBottom, Level severity);
 
         void trimMessages();
 

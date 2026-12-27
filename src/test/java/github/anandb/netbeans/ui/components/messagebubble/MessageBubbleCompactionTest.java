@@ -2,12 +2,14 @@ package github.anandb.netbeans.ui.components.messagebubble;
 
 
 import github.anandb.netbeans.model.MessageType;
+import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** In-place compaction replacement: the whole body re-renders, even when it shrinks. */
-@org.junit.jupiter.api.extension.ExtendWith(github.anandb.netbeans.ui.EdtTestMethodExtension.class)
+@ExtendWith(EdtTestMethodExtension.class)
 class MessageBubbleCompactionTest {
 
     @Test

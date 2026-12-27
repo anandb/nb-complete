@@ -30,6 +30,7 @@ import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 
+import github.anandb.netbeans.support.TempImageDir;
 import github.anandb.netbeans.ui.TestUiUtils;
 
 class EmbeddedImagePaneTest {
@@ -195,7 +196,7 @@ class EmbeddedImagePaneTest {
         Path second = EmbeddedImagePane.cachedImageFile(new byte[]{1, 2, 3, 4}, ".png");
 
         assertEquals(first, second);
-        assertEquals(github.anandb.netbeans.support.TempImageDir.path().toAbsolutePath().normalize(),
+        assertEquals(TempImageDir.path().toAbsolutePath().normalize(),
                 first.getParent().toAbsolutePath().normalize(),
                 "browser image files must be stored in the beanbot/images temp subdirectory");
         assertTrue(first.getFileName().toString().startsWith("beanbot-image-"));

@@ -1,5 +1,6 @@
 package github.anandb.netbeans.ui.components.permission;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -153,7 +154,7 @@ public final class ElicitationCard {
         JLabel caption = new JLabel(
                 UIUtils.msg("MSG_ElicitationUrlCaption"));
         caption.setForeground(theme.mutedForeground());
-        caption.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        caption.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(caption);
 
         JTextArea link = new JTextArea(url != null ? url : "");
@@ -166,7 +167,7 @@ public final class ElicitationCard {
         link.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
         Font base = link.getFont();
         link.setFont(new Font(Font.MONOSPACED, Font.PLAIN, base != null ? base.getSize() : 12));
-        link.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        link.setAlignmentX(Component.LEFT_ALIGNMENT);
         Dimension preferred = link.getPreferredSize();
         link.setMaximumSize(new Dimension(Integer.MAX_VALUE, preferred.height));
         body.add(link);
