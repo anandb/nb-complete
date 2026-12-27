@@ -28,8 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.function.Supplier;
-import java.util.regex.Matcher;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -58,22 +56,16 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.text.JTextComponent;
 import org.netbeans.api.diff.DiffController;
 import org.netbeans.api.diff.StreamSource;
-import org.openide.awt.ActionID;
 import org.openide.nodes.Node;
-import org.openide.util.ImageUtilities;
 import org.openide.util.Lookup;
 import org.openide.util.RequestProcessor;
-import org.openide.util.Utilities;
-import org.openide.util.actions.Presenter;
 import org.openide.windows.TopComponent;
-import org.openide.windows.WindowManager;
 import org.openide.util.lookup.ServiceProvider;
 import org.openide.NotifyDescriptor;
 import org.openide.DialogDisplayer;
 
 import github.anandb.netbeans.contract.StashDiffControl;
 import github.anandb.netbeans.pattern.FatalPrefixPattern;
-import github.anandb.netbeans.pattern.StashNamePattern;
 import github.anandb.netbeans.pattern.StashRefPattern;
 import github.anandb.netbeans.support.LanguageResolver;
 import github.anandb.netbeans.support.Logger;
@@ -81,130 +73,19 @@ import github.anandb.netbeans.support.VcsUtils;
 import github.anandb.netbeans.support.ToolCallDiffParser.FileChange;
 import javax.swing.JScrollPane;
 import github.anandb.netbeans.support.PluginSettings;
-import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
-import github.anandb.netbeans.ui.common.FeatureToolbarButton;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Shows a side-by-side diff of a selected stash.
- * Toolbar toggles between "Diff to HEAD" and "Diff to Working Tree".
+ * Toolbar toggles between "Diff to Base", "Diff to HEAD", and "Diff to Working Tree".
+ * Triggered from the Git Repository Browser toolbar ({@link GitRepositoryToolbarHook})
+ * and via {@link StashDiffControl} for MCP tools.
  */
-@ActionID(category = "Tools", id = "github.anandb.netbeans.ui.StashDiffAction")
 @ServiceProvider(service = StashDiffControl.class)
-public final class StashDiffAction extends AbstractAction implements Presenter.Toolbar, StashDiffControl {
-
-
+public final class StashDiffAction implements StashDiffControl {
 
     private static final Logger LOG = Logger.from(StashDiffAction.class);
-
-    /** {@code preferredID} of the Git module's repositories window. */
-    private static final String GIT_REPOSITORIES_TC_ID = "GitRepositories"; // NOI18N
-
-    private final Supplier<Node> selectedStashSupplier;
-    private final Runnable openGitRepositoriesOp;
-
-    public StashDiffAction() {
-        this(StashDiffAction::getSelectedStashNode, StashDiffAction::openGitRepositories);
-    }
-
-    StashDiffAction(Supplier<Node> selectedStashSupplier, Runnable openGitRepositoriesOp) {
-        this.selectedStashSupplier = selectedStashSupplier;
-        this.openGitRepositoriesOp = openGitRepositoriesOp;
-        setEnabled(PluginSettings.isStashDiffEnabled());
-    }
-
-    // --- Toolbar presenter ---
-
-    /** Toolbar button, hidden (not greyed) while stash diff is switched off. */
-    @Override
-    public Component getToolbarPresenter() {
-        return new ToolbarButton(this);
-    }
-
-    /** Main-toolbar button; package-visible so tests can drive preference refreshes headlessly. */
-    static final class ToolbarButton extends FeatureToolbarButton {
-        private static final long serialVersionUID = 1L;
-        private final StashDiffAction action;
-
-        ToolbarButton(StashDiffAction action) {
-            super(action, PreferenceKeys.ACTIONS_STASH_DIFF);
-            this.action = action;
-            Icon enabledIcon = ThemeManager.getIcon("stash.png", PluginSettings.getToolbarIconSize());
-            setIcon(enabledIcon);
-            if (enabledIcon != null) {
-                setDisabledIcon(ImageUtilities.createDisabledIcon(enabledIcon));
-            }
-            refreshState();
-        }
-
-        @Override
-        protected boolean isFeatureEnabled() {
-            return PluginSettings.isStashDiffEnabled();
-        }
-
-        @Override
-        protected void featureStateChanged(boolean wasEnabled, boolean enabled) {
-            action.setEnabled(enabled);
-            String tip = enabled ? UIUtils.msg("CTL_StashDiffAction_Tip")
-                    : UIUtils.msg("CTL_StashDiffAction_DisabledTip");
-            UIUtils.setToolTip(this, tip);
-        }
-    }
-
-    /** Opens and activates the NetBeans Git Repositories window. */
-    private static void openGitRepositories() {
-        openGitRepositories(WindowManager.getDefault());
-    }
-
-    static void openGitRepositories(WindowManager windowManager) {
-        // CHECKSTYLE:SUPPRESS: NoFindTopComponent — explicit user action opening Git Repositories window
-        TopComponent tc = windowManager.findTopComponent(GIT_REPOSITORIES_TC_ID);
-        if (tc == null) {
-            LOG.warn("Git Repositories window ({0}) not found", GIT_REPOSITORIES_TC_ID);
-            return;
-        }
-        if (!tc.isOpened()) {
-            tc.open();
-        }
-        tc.requestActive();
-    }
-
-    @Override
-    public void actionPerformed(ActionEvent e) {
-        if (!PluginSettings.isStashDiffEnabled()) {
-            return;
-        }
-        Node node = selectedStashSupplier.get();
-        if (node == null) {
-            LOG.info("No stash node selected in global context; opening Git Repositories window");
-            openGitRepositoriesOp.run();
-            return;
-        }
-
-        File repoDir = node.getLookup().lookup(File.class);
-        if (repoDir == null) {
-            LOG.warn("Selected stash node has no repository File in lookup");
-            return;
-        }
-
-        String displayName = node.getDisplayName();
-        LOG.info("Selected stash: displayName=\"{0}\", repo={1}", displayName, repoDir.getAbsolutePath());
-
-        Matcher m = StashNamePattern.matcher(displayName);
-        if (!m.find()) {
-            LOG.warn("Display name \"{0}\" does not match stash pattern", displayName);
-            return;
-        }
-        int stashIndex = Integer.parseInt(m.group(1));
-        LOG.info("Extracted stash index: {0}", stashIndex);
-
-        loadDiffs(repoDir, stashIndex, displayName);
-    }
-
-    private static Node getSelectedStashNode() {
-        return findSelectedStashNode(Utilities.actionsGlobalContext());
-    }
 
     static Node findSelectedStashNode(Lookup lookup) {
         Node node = lookup.lookup(Node.class);
@@ -344,7 +225,11 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
      */
     @Override
     public void openStashDiff(File repoDir, int stashIndex) {
-        String stashName = "stash@{" + stashIndex + "}";
+        openStashDiff(repoDir, stashIndex, "stash@{" + stashIndex + "}");
+    }
+
+    /** Opens the stash diff viewer for a stash node selected in the Git Repository Browser. */
+    static void openStashDiff(File repoDir, int stashIndex, String stashName) {
         loadDiffs(repoDir, stashIndex, stashName);
     }
 
@@ -363,7 +248,7 @@ public final class StashDiffAction extends AbstractAction implements Presenter.T
         }
     }
 
-    private void loadDiffs(File repoDir, int stashIndex, String stashName) {
+    private static void loadDiffs(File repoDir, int stashIndex, String stashName) {
         CompletableFuture.supplyAsync(() -> {
             try {
                 String stashRef = "stash@{" + stashIndex + "}";
