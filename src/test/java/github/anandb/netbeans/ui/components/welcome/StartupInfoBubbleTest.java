@@ -69,6 +69,7 @@ class StartupInfoBubbleTest {
     void rendersSelectionMcpChipsPromptAndBannerOnOneCard() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcpExpanded(true);
             card.setSelection(new Selection("Build", "gpt-5", "High"));
             card.setMcp(new McpCardView(
                     "MCP servers · 6 accepted",
@@ -105,9 +106,46 @@ class StartupInfoBubbleTest {
     }
 
     @Test
+    void startsCollapsedAndExpandsOnMcpHeaderClick() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
+            card.setMcp(new McpCardView(
+                    "MCP servers · 8 accepted",
+                    List.of(
+                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                            Row.chips(List.of("dukehoff", "svgrepo"))),
+                    "Accepted at session/new; whether each server connected is not reported."));
+            card.markPromptSent();
+            card.markReady();
+
+            assertFalse(card.isMcpExpanded());
+            List<String> collapsedTexts = allTexts(card);
+            assertTrue(collapsedTexts.contains("Default · gemini hydrogen · High"));
+            assertTrue(collapsedTexts.contains("MCP servers"));
+            assertTrue(collapsedTexts.contains("8 accepted"));
+            assertFalse(collapsedTexts.contains("dukehoff"));
+            assertFalse(collapsedTexts.contains(msg("StartupInfoBubble.Agent").toUpperCase(Locale.ROOT)));
+            assertTrue(collapsedTexts.contains(msg("StartupInfoBubble.PromptSent")));
+
+            // Right-clicking must not toggle collapse state.
+            JPanel mcpHeader = findMcpHeader(card);
+            rightClick(mcpHeader);
+            assertFalse(card.isMcpExpanded());
+
+            click(mcpHeader);
+            assertTrue(card.isMcpExpanded());
+            List<String> expandedTexts = allTexts(card);
+            assertTrue(expandedTexts.contains("dukehoff"));
+            assertTrue(expandedTexts.contains(msg("StartupInfoBubble.Agent").toUpperCase(Locale.ROOT)));
+        });
+    }
+
+    @Test
     void clickingMcpHeaderCollapsesDetailsAndCompactsSelection() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcpExpanded(true);
             card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
             card.setMcp(new McpCardView(
                     "MCP servers · 8 accepted",
@@ -284,6 +322,7 @@ class StartupInfoBubbleTest {
     void usesPaintedIconsInsteadOfUnicodeMarkerGlyphs() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcpExpanded(true);
             card.setMcp(new McpCardView(
                     "MCP servers · 2 of 3 accepted",
                     List.of(
@@ -332,17 +371,20 @@ class StartupInfoBubbleTest {
                     new Selection("Build", "gpt-5", "high"),
                     true));
             assertEquals(Phase.READY, restored.phase());
-            assertTrue(restored.isMcpExpanded());
+            assertFalse(restored.isMcpExpanded(), "legacy 5-arg snapshot must default to collapsed");
             assertTrue(findOfType(restored, JProgressBar.class).isEmpty());
             assertTrue(labelTexts(restored).contains("pi v1.0"));
             assertTrue(labelTexts(restored).contains("gpt-5"));
 
             // Collapsed state survives toSnapshot -> fromSnapshot round-trip, and single-note MCP
             // keeps the selection grid visible because there is no collapsible MCP header.
-            restored.setMcpExpanded(false);
             StartupInfoBubble roundTripped = StartupInfoBubble.fromSnapshot(restored.toSnapshot());
             assertFalse(roundTripped.isMcpExpanded());
             assertTrue(labelTexts(roundTripped).contains("gpt-5"));
+
+            // Explicit expansion also survives the round-trip.
+            roundTripped.setMcpExpanded(true);
+            assertTrue(StartupInfoBubble.fromSnapshot(roundTripped.toSnapshot()).isMcpExpanded());
 
             // Detaching a STARTING card must stop the indeterminate progress bar timer,
             // and re-attaching while still STARTING must restart it.
@@ -370,6 +412,7 @@ class StartupInfoBubbleTest {
             scroll.setSize(320, 600);
 
             StartupInfoBubble card = new StartupInfoBubble();
+            card.setMcpExpanded(true);
             card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
             container.add(card);
             scroll.validate();

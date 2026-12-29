@@ -120,7 +120,7 @@ public class StartupInfoBubble extends JPanel {
 
         public Snapshot(Phase phase, String bannerText, McpCardView mcp, Selection selection, boolean promptSent) {
             this(phase, bannerText, mcp, selection, promptSent,
-                    promptSent ? PromptState.SENT : PromptState.NOT_SENT, Boolean.TRUE);
+                    promptSent ? PromptState.SENT : PromptState.NOT_SENT, Boolean.FALSE);
         }
 
         PromptState resolvedPromptState() {
@@ -131,7 +131,7 @@ public class StartupInfoBubble extends JPanel {
         }
 
         boolean resolvedMcpExpanded() {
-            return mcpExpanded == null || mcpExpanded;
+            return mcpExpanded != null && mcpExpanded;
         }
     }
 
@@ -146,7 +146,7 @@ public class StartupInfoBubble extends JPanel {
     private transient McpCardView mcp;
     private transient Selection selection;
     private PromptState promptState = PromptState.NOT_SENT;
-    private boolean mcpExpanded = true;
+    private boolean mcpExpanded = false;
     private int lastWidth;
 
     /** A card for a session that is starting now. */
