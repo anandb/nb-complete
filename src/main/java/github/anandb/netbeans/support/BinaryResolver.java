@@ -164,6 +164,11 @@ public final class BinaryResolver {
 
         // 1. Configured absolute path (native binary that exists)
         if (isNotBlank(configuredPath)) {
+            if (!isConfiguredPathPermitted(configuredPath)) {
+                LOG.warn("Configured path {0} is not an allowed harness under the admin allowlist",
+                        configuredPath);
+                return null;
+            }
             File f = new File(configuredPath);
             if (f.isAbsolute() && f.exists()) {
                 LOG.fine("Using configured absolute path: {0}", configuredPath);
@@ -182,6 +187,32 @@ public final class BinaryResolver {
         // one through the onboarding selection UI, which persists the choice
         // as the configured path above.
         return null;
+    }
+
+    /**
+     * Enterprise allowlist check for a configured executable path: the
+     * binary's own harness must be allowed, not merely the clamped label.
+     * Container launchers carry no harness identity, so they are judged by
+     * the effective (clamped) configured harness instead.
+     */
+    private static boolean isConfiguredPathPermitted(String configuredPath) {
+        AdminPrefs admin = AdminPrefs.current();
+        if (admin.harnessAllowlist() == null) {
+            return true;
+        }
+        String binary = binaryNameFromPath(configuredPath);
+        if (binary == null) {
+            return false;
+        }
+        if (HarnessSelection.launcherKind(binary) == HarnessSelection.Launcher.CONTAINER) {
+            String effectiveId = PluginSettings.getConfiguredHarnessId();
+            return !effectiveId.isEmpty() && admin.harnessAllowlist().contains(effectiveId);
+        }
+        Harness detected = HarnessCatalog.byBinaryName(binary);
+        if (detected == HarnessCatalog.UNKNOWN) {
+            return admin.isGenericAcpAllowed();
+        }
+        return admin.harnessAllowlist().contains(detected.id());
     }
 
     /**

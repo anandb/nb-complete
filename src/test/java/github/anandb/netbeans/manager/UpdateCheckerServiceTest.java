@@ -38,6 +38,7 @@ import org.openide.util.NbPreferences;
 import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesResult;
 import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesStatus;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
@@ -570,6 +571,26 @@ class UpdateCheckerServiceTest {
                 prefs.put(PreferenceKeys.NEXT_UPDATE_CHECK_TIME, oldSchedule);
             }
             PluginSettings.setCheckForUpdates(oldEnabled);
+        }
+    }
+
+    @Test
+    void manualCheckBlockedWhenAdminLocksUpdatesOff() throws Exception {
+        AtomicInteger checkCount = new AtomicInteger();
+        UpdateCheckerService service = new UpdateCheckerService(() -> {
+            checkCount.incrementAndGet();
+            return UpdateCheckResult.NO_UPDATE;
+        });
+        AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.CHECK_FOR_UPDATES, "false")));
+        try {
+            assertEquals(UpdateCheckResult.CHECK_FAILED,
+                    service.checkNow().get(5, TimeUnit.SECONDS));
+            assertEquals(0, checkCount.get());
+            assertEquals(ReleaseNotesStatus.CHECK_FAILED,
+                    service.fetchMissingReleaseNotesSync().status());
+        } finally {
+            AdminPrefs.resetForTest();
         }
     }
 

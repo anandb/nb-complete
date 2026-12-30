@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -42,8 +46,7 @@ class AdminPrefsTest {
         AdminPrefs prefs = AdminPrefs.ofValues(Map.of(
                 PreferenceKeys.ACP_FS_POLICY, "read_only",
                 PreferenceKeys.UPDATE_URL_PROP, "https://example.test/meta.xml",
-                PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "claude, codex",
-                "some.unknown.key", "ignored"));
+                PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "claude, codex"));
 
         assertTrue(prefs.isManaged());
         assertFalse(prefs.isFailClosed());
@@ -110,6 +113,115 @@ class AdminPrefsTest {
         assertTrue(prefs.isLocked(PreferenceKeys.CHECK_FOR_UPDATES));
         assertEquals("false", prefs.lockedValue(PreferenceKeys.CHECK_FOR_UPDATES));
         assertEquals(Set.of("claude"), prefs.harnessAllowlist());
+    }
+
+    @Test
+    void unknownKeyFailsClosed() {
+        AdminPrefs prefs = AdminPrefs.ofValues(Map.of("some.unknown.key", "ignored"));
+
+        assertTrue(prefs.isFailClosed());
+    }
+
+    @Test
+    void bogusAllowlistIdFailsClosedAndCursorNormalizesToGrok() {
+        assertTrue(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "claud")).isFailClosed());
+
+        AdminPrefs prefs = AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "cursor,claude"));
+        assertEquals(List.of("grok", "claude"), new ArrayList<>(prefs.harnessAllowlist()));
+    }
+
+    @Test
+    void outOfRangePortAndNonHttpsLinkFailClosed() {
+        assertTrue(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.MCP_SERVER_PORT, "70000")).isFailClosed());
+        assertTrue(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.UPDATE_URL_PROP, "http://example.test/meta.xml")).isFailClosed());
+    }
+
+    @Test
+    void bomPrefixedUtf8FileLoads() throws Exception {
+        Path file = tempDir.resolve("beanbot.properties");
+        Files.write(file, new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
+        Files.writeString(file, "update.checkForUpdates=false\n",
+                StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+
+        AdminPrefs prefs = AdminPrefs.loadFrom(file);
+
+        assertTrue(prefs.isLocked(PreferenceKeys.CHECK_FOR_UPDATES));
+        assertFalse(prefs.isFailClosed());
+    }
+
+    @Test
+    void breakModeGetterIsGatedByAdminSnapshot() {
+        try {
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    PreferenceKeys.ADMIN_BREAK_MODE_ENABLED, "false")));
+            PermissionAutoAllow.setEnabled(true);
+            assertFalse(PermissionAutoAllow.isEnabled());
+
+            AdminPrefs.resetForTest();
+            PermissionAutoAllow.setEnabled(true);
+            assertTrue(PermissionAutoAllow.isEnabled());
+
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    PreferenceKeys.ADMIN_BREAK_MODE_ENABLED, "false")));
+            assertFalse(PermissionAutoAllow.isEnabled(),
+                    "an already-armed break mode must not survive a disallowing snapshot");
+        } finally {
+            PermissionAutoAllow.setEnabled(false);
+            AdminPrefs.resetForTest();
+        }
+    }
+
+    @Test
+    void discoveryFindsClusterEtcFile() throws Exception {
+        Path clusterEtc = Files.createDirectories(tempDir.resolve("cluster").resolve("etc"));
+        Files.writeString(clusterEtc.resolve("beanbot.properties"),
+                "update.checkForUpdates=false\n");
+        String oldDirs = System.getProperty("netbeans.dirs");
+        String oldHome = System.getProperty("netbeans.home");
+        try {
+            System.setProperty("netbeans.dirs", tempDir.resolve("cluster").toString());
+            System.clearProperty("netbeans.home");
+            AdminPrefs.resetForTest();
+
+            AdminPrefs prefs = AdminPrefs.current();
+
+            assertTrue(prefs.isLocked(PreferenceKeys.CHECK_FOR_UPDATES));
+            assertFalse(prefs.isFailClosed());
+        } finally {
+            restoreProperty("netbeans.dirs", oldDirs);
+            restoreProperty("netbeans.home", oldHome);
+            AdminPrefs.resetForTest();
+        }
+    }
+
+    @Test
+    void nonRegularCandidateFailsClosed() throws Exception {
+        Files.createDirectories(tempDir.resolve("cluster").resolve("etc").resolve("beanbot.properties"));
+        String oldDirs = System.getProperty("netbeans.dirs");
+        String oldHome = System.getProperty("netbeans.home");
+        try {
+            System.setProperty("netbeans.dirs", tempDir.resolve("cluster").toString());
+            System.clearProperty("netbeans.home");
+            AdminPrefs.resetForTest();
+
+            assertTrue(AdminPrefs.current().isFailClosed());
+        } finally {
+            restoreProperty("netbeans.dirs", oldDirs);
+            restoreProperty("netbeans.home", oldHome);
+            AdminPrefs.resetForTest();
+        }
+    }
+
+    private static void restoreProperty(String key, String value) {
+        if (value == null) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
+        }
     }
 
     @Test

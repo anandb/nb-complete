@@ -180,13 +180,21 @@ beanbot.nbm.base=https://artifacts.internal.example/beanbot
 beanbot.changelog.url=https://artifacts.internal.example/beanbot/CHANGELOG.md
 beanbot.changelog.raw.url=https://artifacts.internal.example/beanbot/raw/CHANGELOG.md
 beanbot.releases.base=https://artifacts.internal.example/beanbot/releases/tag
+beanbot.project.url=https://artifacts.internal.example/beanbot
+beanbot.issues.url=https://artifacts.internal.example/beanbot/issues
+beanbot.support.url=https://artifacts.internal.example/beanbot/support
+beanbot.user.guide.url=https://artifacts.internal.example/beanbot/guide
 
 # Harness restriction (Generic ACP is disallowed in managed mode unless
-# allowGenericAcp=true or "unknown" is listed)
+# allowGenericAcp=true or "unknown" is listed). Only keys present in this
+# file are locked against user preferences and -D properties; absent keys
+# keep the normal fallback. Lock acpExecutablePath/processArguments only
+# when deploying a single harness: one locked path cannot serve both
+# claude and codex below, so the path line is commented out here.
 beanbot.harness.allowlist=claude,codex
 beanbot.harness.allowGenericAcp=false
-acpExecutablePath=C\:/ProgramData/BeanBot/bin/claude.exe
-processArguments=acp
+#acpExecutablePath=C\:/ProgramData/BeanBot/bin/claude.exe
+#processArguments=acp
 
 # Permissions and outbound conveniences
 beanbot.permissions.breakMode.enabled=false

@@ -9,6 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.prefs.Preferences;
+
+import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 
@@ -288,6 +292,30 @@ class BinaryResolverTest {
                     BinaryResolver.findHarnessBinary(HarnessCatalog.KILO));
         } finally {
             System.setProperty("user.home", previousHome);
+        }
+    }
+
+    @Test
+    void allowlistRejectsConfiguredPathOfDisallowedHarness(@TempDir Path dir) throws IOException {
+        Path goose = Files.writeString(dir.resolve("goose"), "#!/bin/sh\n");
+        Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
+        String previous = prefs.get(PreferenceKeys.ACP_EXECUTABLE_PATH, null);
+        try {
+            prefs.put(PreferenceKeys.ACP_EXECUTABLE_PATH, goose.toAbsolutePath().toString());
+            assertEquals(goose.toAbsolutePath().toString(),
+                    BinaryResolver.findExecutablePathOrNull());
+
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "claude")));
+            assertNull(BinaryResolver.findExecutablePathOrNull(),
+                    "a disallowed harness binary must not be launched under an allowlist");
+        } finally {
+            AdminPrefs.resetForTest();
+            if (previous == null) {
+                prefs.remove(PreferenceKeys.ACP_EXECUTABLE_PATH);
+            } else {
+                prefs.put(PreferenceKeys.ACP_EXECUTABLE_PATH, previous);
+            }
         }
     }
 }

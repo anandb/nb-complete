@@ -381,6 +381,15 @@ class ServerProcessLifecycle {
             readyFuture = new CompletableFuture<>();
         }
 
+        // Enterprise gate: a fail-closed admin file, an empty allowlist, or a
+        // resolved harness outside the allowlist (including Generic ACP when
+        // disallowed) must not spawn a process on either launch path.
+        if (!isSpawnPermitted()) {
+            readyFuture.completeExceptionally(
+                    new IllegalStateException("Harness launch blocked by enterprise admin prefs"));
+            return;
+        }
+
         // The embedded MCP server advertises and enforces the auth mode the
         // configured harness can carry (none, URL query, or Bearer). Must be set
         // BEFORE the MCP server starts so there is no wrong-mode window.
@@ -996,6 +1005,33 @@ class ServerProcessLifecycle {
         return options.stream().anyMatch(option ->
                 category.equals(option.category())
                         && option.options() != null && !option.options().isEmpty());
+    }
+
+    /** True when enterprise admin prefs permit spawning the resolved harness. */
+    private static boolean isSpawnPermitted() {
+        AdminPrefs admin = AdminPrefs.current();
+        if (!admin.isManaged()) {
+            return true;
+        }
+        if (admin.isFailClosed()) {
+            LOG.warn("Harness launch blocked: enterprise admin prefs failed closed");
+            return false;
+        }
+        if (admin.harnessAllowlist() == null) {
+            Harness harness = configuredHarness();
+            if (harness == HarnessCatalog.UNKNOWN && !admin.isGenericAcpAllowed()) {
+                LOG.warn("Harness launch blocked: Generic ACP is disallowed by enterprise admin prefs");
+                return false;
+            }
+            return true;
+        }
+        Harness harness = configuredHarness();
+        boolean permitted = admin.harnessAllowlist().contains(harness.id())
+                || (harness == HarnessCatalog.UNKNOWN && admin.isGenericAcpAllowed());
+        if (!permitted) {
+            LOG.warn("Harness launch blocked: {0} is not in the enterprise allowlist", harness.id());
+        }
+        return permitted;
     }
 
     /** Configured harness before the handshake: stored id, then binary name, then {@link HarnessCatalog#UNKNOWN}. */

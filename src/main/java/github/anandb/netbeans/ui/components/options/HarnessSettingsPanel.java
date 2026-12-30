@@ -189,11 +189,12 @@ final class HarnessSettingsPanel {
         // so the user's explicit choice is the normal path there. Placed after the args
         // because those arguments belong to the launcher, not to the harness.
         harnessCombo = new JComboBox<>();
-        harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, true));
         AdminPrefs admin = AdminPrefs.current();
-        // Explicit fallback for a binary the catalog cannot identify. In
-        // managed mode it is omitted unless the admin permits Generic ACP.
+        // Auto-detect and the explicit Generic ACP fallback both resolve to
+        // the unknown harness; in managed mode they appear only when the
+        // admin permits Generic ACP.
         if (admin.isGenericAcpAllowed()) {
+            harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, true));
             harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, false));
         }
         for (Harness harness : HarnessCatalog.sortedByName()) {
@@ -201,12 +202,12 @@ final class HarnessSettingsPanel {
                 harnessCombo.addItem(new HarnessSelection.Selection(harness, false));
             }
         }
+        harnessCombo.setRenderer(new HarnessChoiceRenderer());
+        harnessCombo.setToolTipText(OptionsUiSupport.tooltip("TT_Harness"));
         if (admin.harnessAllowlist() != null) {
             harnessCombo.setEnabled(false);
             harnessCombo.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
         }
-        harnessCombo.setRenderer(new HarnessChoiceRenderer());
-        harnessCombo.setToolTipText(OptionsUiSupport.tooltip("TT_Harness"));
         harnessCombo.addActionListener(evt -> {
             refreshHarnessHint();
             updateGeminiModelHint();
@@ -286,6 +287,19 @@ final class HarnessSettingsPanel {
         return servicePage;
     }
 
+    /** True when a probed binary name belongs to a harness the admin permits. */
+    private static boolean isCandidatePermitted(String binaryName) {
+        AdminPrefs admin = AdminPrefs.current();
+        if (admin.harnessAllowlist() == null) {
+            return true;
+        }
+        Harness detected = HarnessSelection.detect(binaryName);
+        if (detected == HarnessCatalog.UNKNOWN) {
+            return admin.isGenericAcpAllowed();
+        }
+        return admin.harnessAllowlist().contains(detected.id());
+    }
+
     void load() {
         userEditedPath = false;
         String savedPath = PluginSettings.getExecutablePath();
@@ -298,6 +312,9 @@ final class HarnessSettingsPanel {
         pathCombo.removeAllItems();
         String detectedFirst = null;
         for (String name : nativeCandidates) {
+            if (!isCandidatePermitted(name)) {
+                continue;
+            }
             String found = BinaryResolver.findOnPath(name);
             if (found != null) {
                 String path = useWsl ? BinaryResolver.toWslPath(found) : found;
@@ -325,7 +342,9 @@ final class HarnessSettingsPanel {
                 pathLabels.put(matchPath, matchPath);
             }
             pathCombo.setSelectedItem(matchPath);
-        } else if (detectedFirst != null) {
+        } else if (detectedFirst != null && !AdminPrefs.current().isFailClosed()
+                && !(PluginSettings.isExecutablePathLocked()
+                        && PluginSettings.getExecutablePath().isBlank())) {
             pathCombo.setSelectedItem(detectedFirst);
         } else {
             pathCombo.getEditor().setItem("");
@@ -358,7 +377,9 @@ final class HarnessSettingsPanel {
             argsField.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
         }
         if (storedChoice.auto()) {
-            harnessCombo.setSelectedIndex(0);
+            if (harnessCombo.getItemCount() > 0) {
+                harnessCombo.setSelectedIndex(0);
+            }
         } else {
             harnessCombo.setSelectedItem(storedChoice);
         }
@@ -381,10 +402,10 @@ final class HarnessSettingsPanel {
         // Persist process settings only when they changed: an Appearance-only save must not
         // rewrite the binary path/args, which would fire the restart notification.
         if (!Objects.equals(pathToSave, loadedExecutablePath)) {
-            PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_EXECUTABLE_PATH, pathToSave);
+            PluginSettings.setExecutablePath(pathToSave);
         }
         if (!Objects.equals(argsToSave, loadedProcessArguments)) {
-            PlatformBridge.prefStoreSafe().put(PreferenceKeys.PROCESS_ARGUMENTS, argsToSave);
+            PluginSettings.setProcessArguments(argsToSave);
         }
         // Only an explicit choice overrides binary detection for later launches.
         String binName = BinaryResolver.binaryNameFromPath(pathToSave);
@@ -392,10 +413,10 @@ final class HarnessSettingsPanel {
         String harnessIdToSave = HarnessSelection.harnessId(choice, binName);
         String harnessNameToSave = HarnessSelection.displayName(choice, binName);
         if (!Objects.equals(harnessIdToSave, loadedHarnessId)) {
-            PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_HARNESS_ID, harnessIdToSave);
+            PluginSettings.setConfiguredHarnessId(harnessIdToSave);
         }
         if (!Objects.equals(harnessNameToSave, loadedHarnessName)) {
-            PlatformBridge.prefStoreSafe().put(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, harnessNameToSave);
+            PluginSettings.setConfiguredHarnessDisplayName(harnessNameToSave);
         }
         PluginSettings.setMessageSaveDirectory(saveDirectoryField.getText());
         boolean useWslToSave = useWslCheckbox.isSelected();
@@ -419,6 +440,16 @@ final class HarnessSettingsPanel {
             setPathError(UIUtils.msg("ERR_EmptyPath"));
             pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
             return false;
+        }
+        if (AdminPrefs.current().harnessAllowlist() != null) {
+            String binary = BinaryResolver.binaryNameFromPath(path);
+            boolean container = binary != null
+                    && HarnessSelection.launcherKind(binary) == HarnessSelection.Launcher.CONTAINER;
+            if (!container && !isCandidatePermitted(binary)) {
+                setPathError(UIUtils.msg("LBL_ManagedByAdministrator"));
+                pathErrorLabel.setForeground(UIManager.getColor("Label.errorForeground"));
+                return false;
+            }
         }
         // WSL-internal paths (e.g. /usr/local/bin/goose) never exist on the
         // Windows filesystem. Accept them under the same condition the runtime

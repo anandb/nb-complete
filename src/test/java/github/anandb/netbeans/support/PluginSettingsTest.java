@@ -167,10 +167,11 @@ class PluginSettingsTest {
             prefs.put(PreferenceKeys.ACP_HARNESS_ID, "goose");
             AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
                     PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "codex,claude")));
-            assertEquals("claude", PluginSettings.getConfiguredHarnessId());
+            assertEquals("codex", PluginSettings.getConfiguredHarnessId(),
+                    "clamp follows admin file order, not alphabetical order");
 
             prefs.put(PreferenceKeys.ACP_HARNESS_ID, HarnessCatalog.UNKNOWN.id());
-            assertEquals("claude", PluginSettings.getConfiguredHarnessId(),
+            assertEquals("codex", PluginSettings.getConfiguredHarnessId(),
                     "Generic ACP is disallowed in managed mode by default");
 
             AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(

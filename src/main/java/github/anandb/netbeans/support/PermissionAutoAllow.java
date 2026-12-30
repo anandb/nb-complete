@@ -19,10 +19,12 @@ public final class PermissionAutoAllow {
     private PermissionAutoAllow() {}
 
     public static boolean isEnabled() {
-        return enabled;
+        return enabled && AdminPrefs.current().isBreakModeAllowed();
     }
 
     public static void setEnabled(boolean value) {
+        // Gated by the admin snapshot: arming under a disallowing snapshot
+        // stores false, clearing any previously armed state.
         enabled = value && AdminPrefs.current().isBreakModeAllowed();
     }
 }

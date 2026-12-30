@@ -13,16 +13,14 @@ import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.RequestProcessor;
 
-import github.anandb.netbeans.ui.platform.PrefStore;
 import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.SessionItem;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.ui.components.chat.ChatThreadPanel;
 import github.anandb.netbeans.ui.components.session.StatusController;
-import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.ProjectContext;
 import github.anandb.netbeans.ui.platform.SessionService;
 
@@ -209,12 +207,11 @@ final class HarnessChooserController {
                             harness.displayName()),
                     NotifyDescriptor.INFORMATION_MESSAGE));
         }
-        PrefStore prefs = PlatformBridge.prefStoreSafe();
         CompletableFuture.runAsync(() -> {
-            prefs.put("acpExecutablePath", path);
-            prefs.put(PreferenceKeys.PROCESS_ARGUMENTS, harness.launchArgs());
-            prefs.put(PreferenceKeys.ACP_HARNESS_ID, harnessId);
-            prefs.put(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, harness.displayName());
+            PluginSettings.setExecutablePath(path);
+            PluginSettings.setProcessArguments(harness.launchArgs());
+            PluginSettings.setConfiguredHarnessId(harnessId);
+            PluginSettings.setConfiguredHarnessDisplayName(harness.displayName());
             LOG.info("Harness selected during onboarding: {0} at {1}", harnessId, path);
             // Fresh detection so the rebuilt chooser shows the new harness as
             // Active; show() computes availability here (off the EDT) and

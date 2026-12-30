@@ -2,6 +2,7 @@ package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,25 @@ class WireLoggerTest {
         assertTrue(Files.exists(expected), "log must be named after the harness");
         assertLogged(expected,
                 "{\"id\":0,\"method\":\"initialize\"}", "{\"id\":1,\"method\":\"session/list\"}");
+    }
+
+    @Test
+    void lockedEmptyWireLogPathSuppressesEnvFallback() {
+        String previous = System.getProperty("ACP_WIRE_LOG");
+        System.setProperty("ACP_WIRE_LOG", tmp.toString());
+        AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.WIRE_LOG_PATH, "")));
+        try {
+            assertNull(WireLogger.logDirectory(),
+                    "a locked-empty admin wire log path must disable logging, not fall back to env");
+        } finally {
+            AdminPrefs.resetForTest();
+            if (previous == null) {
+                System.clearProperty("ACP_WIRE_LOG");
+            } else {
+                System.setProperty("ACP_WIRE_LOG", previous);
+            }
+        }
     }
 
     @Test

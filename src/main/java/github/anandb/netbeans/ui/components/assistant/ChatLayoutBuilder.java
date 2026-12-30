@@ -453,12 +453,13 @@ public final class ChatLayoutBuilder {
         PulsingToggleButton breakModeBtn = UIUtils.createToggleToolbarButton("lock.svg", "take-break.svg",
                 UIUtils.msg("HINT_BreakModeOff"));
         applyLockIcon(breakModeBtn);
+        breakModeBtn.setSelected(PermissionAutoAllow.isEnabled());
+        updateBreakModeTooltip(breakModeBtn);
         if (!AdminPrefs.current().isBreakModeAllowed()) {
+            PermissionAutoAllow.setEnabled(false);
             breakModeBtn.setEnabled(false);
             breakModeBtn.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
         }
-        breakModeBtn.setSelected(PermissionAutoAllow.isEnabled());
-        updateBreakModeTooltip(breakModeBtn);
         breakModeBtn.addActionListener(e -> onBreakModeToggled(breakModeBtn));
 
         JPanel rightButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));

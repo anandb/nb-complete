@@ -41,7 +41,6 @@ import github.anandb.netbeans.contract.UpdateCheckerControl;
 import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesResult;
 import github.anandb.netbeans.contract.UpdateCheckerControl.ReleaseNotesStatus;
 import github.anandb.netbeans.contract.UpdateCheckerControl.UpdateCheckResult;
-import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.AppLinks;
 import github.anandb.netbeans.support.BrowserUtils;
@@ -180,6 +179,9 @@ public class UpdateCheckerService implements UpdateCheckerControl {
 
     ReleaseNotesResult fetchMissingReleaseNotesSync() {
         String installed = currentVersion.get();
+        if (isUpdateFetchBlocked()) {
+            return new ReleaseNotesResult(ReleaseNotesStatus.CHECK_FAILED, installed, null, "");
+        }
         String updateUrl = AppLinks.updateUrl();
         String latestVersion;
         try {
@@ -247,10 +249,19 @@ public class UpdateCheckerService implements UpdateCheckerControl {
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    /**
+     * True when an admin lock forces update checks off. A purely user-disabled
+     * preference does not block manual checks; an admin-locked one does.
+     */
+    private static boolean isUpdateFetchBlocked() {
+        return PluginSettings.isLocked(PreferenceKeys.CHECK_FOR_UPDATES)
+                && !PluginSettings.isCheckForUpdates();
+    }
+
     /** Runs a manual check independently of the background schedule and setting. */
     @Override
     public synchronized CompletableFuture<UpdateCheckResult> checkNow() {
-        if (AdminPrefs.current().isFailClosed()) {
+        if (isUpdateFetchBlocked()) {
             return CompletableFuture.completedFuture(UpdateCheckResult.CHECK_FAILED);
         }
         if (manualCheckInFlight != null && !manualCheckInFlight.isDone()) {

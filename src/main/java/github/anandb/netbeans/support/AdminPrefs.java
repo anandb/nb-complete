@@ -2,10 +2,14 @@ package github.anandb.netbeans.support;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.StringReader;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,6 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+
+import github.anandb.netbeans.model.HarnessCatalog;
 
 /**
  * Enterprise admin preferences overlay: a read-only {@code etc/beanbot.properties}
@@ -38,8 +44,9 @@ public final class AdminPrefs {
     private static final Logger LOG = Logger.from(AdminPrefs.class);
     private static final String FILE_NAME = "beanbot.properties";
 
-    /** Catalog id of the Generic ACP harness (kept literal to avoid a support -&gt; model edge). */
-    private static final String GENERIC_ACP_ID = "unknown";
+    /** Removed catalog id that resolves to Grok; normalized in allowlists. */
+    private static final String CURSOR_ALIAS = "cursor";
+    private static final String GROK_ID = "grok";
 
     /** Preference keys an admin file may lock, grouped by value kind for validation. */
     private static final Set<String> BOOLEAN_KEYS = Set.of(
@@ -85,7 +92,8 @@ public final class AdminPrefs {
         this.managed = managed;
         this.failClosed = failClosed;
         this.locked = Map.copyOf(locked);
-        this.harnessAllowlist = harnessAllowlist == null ? null : Set.copyOf(harnessAllowlist);
+        this.harnessAllowlist = harnessAllowlist == null ? null
+                : Collections.unmodifiableSet(new LinkedHashSet<>(harnessAllowlist));
     }
 
     /** The startup snapshot, loaded on first use. */
@@ -142,7 +150,7 @@ public final class AdminPrefs {
         if ("true".equalsIgnoreCase(locked.get(PreferenceKeys.ADMIN_ALLOW_GENERIC_ACP))) {
             return true;
         }
-        return harnessAllowlist != null && harnessAllowlist.contains(GENERIC_ACP_ID);
+        return harnessAllowlist != null && harnessAllowlist.contains(HarnessCatalog.UNKNOWN.id());
     }
 
     /** Session break mode (auto-allow permissions): allowed unless admin disables it. */
@@ -157,8 +165,8 @@ public final class AdminPrefs {
         return new AdminPrefs(false, false, Map.of(), null);
     }
 
-    /** Builds a snapshot from raw entries, failing closed on any invalid lockable value. */
-    static AdminPrefs ofValues(Map<String, String> raw) {
+    /** Builds a snapshot from raw entries, failing closed on any invalid or unknown entry. Test seam. */
+    public static AdminPrefs ofValues(Map<String, String> raw) {
         Map<String, String> locked = new LinkedHashMap<>();
         Set<String> allowlist = null;
         for (Map.Entry<String, String> entry : raw.entrySet()) {
@@ -166,16 +174,34 @@ public final class AdminPrefs {
             String value = entry.getValue() == null ? "" : entry.getValue();
             if (PreferenceKeys.ADMIN_HARNESS_ALLOWLIST.equals(key)) {
                 allowlist = parseAllowlist(value);
-            } else if (BOOLEAN_KEYS.contains(key) && !isBoolean(value)) {
-                return failClosed(key + "=" + value);
-            } else if (INT_KEYS.contains(key) && !isInt(value)) {
-                return failClosed(key + "=" + value);
-            } else if (POLICY_KEYS.contains(key) && !isPolicy(value)) {
-                return failClosed(key + "=" + value);
-            } else if (LOCKABLE_KEYS.contains(key) || isAdminOnlyKey(key)) {
+                if (allowlist == null) {
+                    return failClosed(key + "=" + value);
+                }
+            } else if (BOOLEAN_KEYS.contains(key)) {
+                if (!isBoolean(value)) {
+                    return failClosed(key + "=" + value);
+                }
                 locked.put(key, value);
+            } else if (INT_KEYS.contains(key)) {
+                if (!isPort(value)) {
+                    return failClosed(key + "=" + value);
+                }
+                locked.put(key, value);
+            } else if (POLICY_KEYS.contains(key)) {
+                if (!isPolicy(value)) {
+                    return failClosed(key + "=" + value);
+                }
+                locked.put(key, value);
+            } else if (LINK_KEYS.contains(key)) {
+                if (!isValidLink(value)) {
+                    return failClosed(key + "=" + value);
+                }
+                locked.put(key, value);
+            } else if (STRING_KEYS.contains(key)) {
+                locked.put(key, value);
+            } else {
+                return failClosed("unknown key " + key);
             }
-            // Unknown and non-lockable keys are ignored.
         }
         return new AdminPrefs(true, false, locked, allowlist);
     }
@@ -186,12 +212,17 @@ public final class AdminPrefs {
             return unmanaged();
         }
         Properties properties = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
-            properties.load(in);
+        try {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            if (text.startsWith("\uFEFF")) {
+                text = text.substring(1);
+            }
+            properties.load(new StringReader(text));
         } catch (IOException | IllegalArgumentException ex) {
             LOG.warn("Enterprise prefs file {0} could not be read; failing closed", file, ex);
             return failClosedInstance();
         }
+        LOG.info("Enterprise admin prefs loaded from {0}", file);
         Map<String, String> raw = new LinkedHashMap<>();
         for (String name : properties.stringPropertyNames()) {
             raw.put(name, properties.getProperty(name, ""));
@@ -199,19 +230,39 @@ public final class AdminPrefs {
         return ofValues(raw);
     }
 
-    static void installForTest(AdminPrefs prefs) {
+    /** Test seam: installs a snapshot as the current one. */
+    public static void installForTest(AdminPrefs prefs) {
         current = prefs;
     }
 
-    static void resetForTest() {
+    /** Test seam: clears the installed snapshot so the next {@link #current()} reloads. */
+    public static void resetForTest() {
         current = null;
     }
 
     private static AdminPrefs loadDefault() {
         for (Path candidate : candidatePaths()) {
-            if (Files.isRegularFile(candidate)) {
-                return loadFrom(candidate);
+            if (Files.exists(candidate)) {
+                if (Files.isRegularFile(candidate)) {
+                    return loadFrom(candidate);
+                }
+                LOG.warn("Enterprise prefs candidate {0} exists but is not a file; failing closed",
+                        candidate);
+                return failClosedInstance();
             }
+        }
+        String explicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+        if (explicit != null && !explicit.isBlank()) {
+            Path path = pathOf(explicit);
+            if (path == null) {
+                LOG.warn("Invalid {0} path {1}; failing closed", PreferenceKeys.ADMIN_PREFS_PROP, explicit);
+                return failClosedInstance();
+            }
+            if (Files.isRegularFile(path)) {
+                return loadFrom(path);
+            }
+            LOG.warn("Enterprise prefs file {0} not found; failing closed", path);
+            return failClosedInstance();
         }
         return unmanaged();
     }
@@ -221,20 +272,33 @@ public final class AdminPrefs {
         String dirs = System.getProperty("netbeans.dirs");
         if (dirs != null && !dirs.isBlank()) {
             for (String dir : dirs.split(File.pathSeparator)) {
-                if (!dir.isBlank()) {
-                    candidates.add(Path.of(dir.trim(), "etc", FILE_NAME));
+                Path base = pathOf(dir);
+                if (base != null) {
+                    candidates.add(base.resolve(Path.of("etc", FILE_NAME)));
                 }
             }
         }
-        String home = System.getProperty("netbeans.home");
-        if (home != null && !home.isBlank()) {
-            candidates.add(Path.of(home.trim(), "etc", FILE_NAME));
-        }
-        String explicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
-        if (explicit != null && !explicit.isBlank()) {
-            candidates.add(Path.of(explicit.trim()));
+        Path home = pathOf(System.getProperty("netbeans.home"));
+        if (home != null) {
+            candidates.add(home.resolve(Path.of("etc", FILE_NAME)));
         }
         return candidates;
+    }
+
+    private static Path pathOf(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        try {
+            return Path.of(value);
+        } catch (InvalidPathException ex) {
+            LOG.warn("Ignoring invalid path {0}: {1}", value, ex.getMessage());
+            return null;
+        }
     }
 
     private static AdminPrefs failClosed(String detail) {
@@ -246,22 +310,41 @@ public final class AdminPrefs {
         return new AdminPrefs(true, true, SAFE_PROFILE, Set.of());
     }
 
-    private static boolean isAdminOnlyKey(String key) {
-        return PreferenceKeys.ADMIN_ALLOW_GENERIC_ACP.equals(key)
-                || PreferenceKeys.ADMIN_BREAK_MODE_ENABLED.equals(key);
-    }
-
     private static boolean isBoolean(String value) {
         return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
     }
 
-    private static boolean isInt(String value) {
+    private static boolean isPort(String value) {
         try {
-            Integer.parseInt(value.trim());
-            return true;
+            int port = Integer.parseInt(value.trim());
+            return port >= 0 && port <= 65535;
         } catch (NumberFormatException ex) {
             return false;
         }
+    }
+
+    private static boolean isValidLink(String value) {
+        String compact = value.trim();
+        if (compact.isEmpty()) {
+            return true;
+        }
+        if (compact.length() > 2048) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(compact);
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && uri.getHost() != null && !uri.getHost().isBlank();
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private static boolean isKnownHarnessId(String id) {
+        if (HarnessCatalog.UNKNOWN.id().equals(id)) {
+            return true;
+        }
+        return HarnessCatalog.ALL.stream().anyMatch(harness -> harness.id().equals(id));
     }
 
     private static boolean isPolicy(String value) {
@@ -274,11 +357,18 @@ public final class AdminPrefs {
         return false;
     }
 
+    /** Ordered allowlist ids, or {@code null} when any id is not a known harness. */
     private static Set<String> parseAllowlist(String value) {
         Set<String> ids = new LinkedHashSet<>();
         for (String part : value.split(",")) {
             String id = part.trim().toLowerCase(Locale.ROOT);
+            if (CURSOR_ALIAS.equals(id)) {
+                id = GROK_ID;
+            }
             if (!id.isEmpty()) {
+                if (!isKnownHarnessId(id)) {
+                    return null;
+                }
                 ids.add(id);
             }
         }

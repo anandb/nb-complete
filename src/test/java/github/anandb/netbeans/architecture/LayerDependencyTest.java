@@ -57,6 +57,7 @@ class LayerDependencyTest {
     /** Accepted debt: edge -> the only files allowed to carry it (paths relative to MAIN). */
     private static final Map<String, Set<String>> EXCEPTIONS = Map.of(
             "support -> model", Set.of(
+                    "support/AdminPrefs.java",
                     "support/BinaryResolver.java",
                     "support/ConfigVariantResolver.java",
                     "support/HarnessSelection.java",

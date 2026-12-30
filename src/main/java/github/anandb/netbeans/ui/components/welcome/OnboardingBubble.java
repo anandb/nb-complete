@@ -157,7 +157,10 @@ public class OnboardingBubble extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.NORTHWEST;
         gbc.insets = new Insets(0, 0, 12, 0);
-        if (activePath != null) {
+        boolean activePermitted = admin.harnessAllowlist() == null
+                || (activeHarnessId != null && admin.harnessAllowlist().contains(activeHarnessId))
+                || (activeHarnessId == null && admin.isGenericAcpAllowed());
+        if (activePath != null && activePermitted) {
             rowsPanel.add(createActiveCard(activeHarnessId, activePath), gbc);
         }
         List<Harness> switchable = new ArrayList<>();

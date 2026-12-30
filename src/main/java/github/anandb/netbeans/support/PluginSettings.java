@@ -157,8 +157,55 @@ public final class PluginSettings {
         return harness == HarnessCatalog.UNKNOWN ? "" : harness.id();
     }
 
+    /** First admin-listed harness id in file order, skipping Generic ACP; "" when none. */
     private static String firstAllowed(Set<String> allowlist) {
-        return allowlist.stream().min(String::compareTo).orElse("");
+        for (String id : allowlist) {
+            if (!HarnessCatalog.UNKNOWN.id().equals(id)) {
+                return id;
+            }
+        }
+        return "";
+    }
+
+    /** Stores the configured executable path; no-op when admin-locked. */
+    public static void setExecutablePath(String path) {
+        if (isExecutablePathLocked()) {
+            return;
+        }
+        prefs().put(PreferenceKeys.ACP_EXECUTABLE_PATH, nullToEmpty(path));
+    }
+
+    /** Stores extra harness launch arguments; no-op when admin-locked. */
+    public static void setProcessArguments(String arguments) {
+        if (isProcessArgumentsLocked()) {
+            return;
+        }
+        prefs().put(PreferenceKeys.PROCESS_ARGUMENTS, nullToEmpty(arguments));
+    }
+
+    /**
+     * Stores the selected harness id. Under an admin allowlist a disallowed
+     * id (or Generic ACP when not permitted) is stored as its clamped
+     * effective value instead, so persistence cannot resurrect it later.
+     */
+    public static void setConfiguredHarnessId(String id) {
+        String value = nullToEmpty(id);
+        AdminPrefs admin = AdminPrefs.current();
+        Set<String> allowlist = admin.harnessAllowlist();
+        if (allowlist != null) {
+            Harness harness = HarnessCatalog.byId(value);
+            boolean allowed = harness == HarnessCatalog.UNKNOWN
+                    ? admin.isGenericAcpAllowed() : allowlist.contains(harness.id());
+            if (!allowed) {
+                value = firstAllowed(allowlist);
+            }
+        }
+        prefs().put(PreferenceKeys.ACP_HARNESS_ID, value);
+    }
+
+    /** Stores the harness display name paired with {@link #setConfiguredHarnessId(String)}. */
+    public static void setConfiguredHarnessDisplayName(String displayName) {
+        prefs().put(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, nullToEmpty(displayName));
     }
 
     /** Display name paired with {@link #getConfiguredHarnessId()}; catalog name wins under an allowlist. */

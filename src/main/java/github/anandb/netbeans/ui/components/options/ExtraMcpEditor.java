@@ -51,6 +51,7 @@ import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.ExtraMcpServers;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.rendering.ColorTheme;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
@@ -66,6 +67,9 @@ final class ExtraMcpEditor {
     private final Runnable onChange;
     private final JPanel panel;
     private RSyntaxTextArea area;
+    private JButton httpExampleButton;
+    private JButton stdioExampleButton;
+    private JButton insertTemplateButton;
     private RTextScrollPane scroll;
     private JLabel validationLabel;
     private boolean loading;
@@ -102,15 +106,15 @@ final class ExtraMcpEditor {
         mcpPanel.add(extraMcpLabel, UIUtils.createGbc(0, 0, 1.0, 0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 12, 2, 5)));
 
-        JButton httpExampleButton = new JButton(
+        httpExampleButton = new JButton(
                 UIUtils.msg("LBL_InsertHttpMcpExample"));
         httpExampleButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertHttpMcpExample"));
         httpExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.HTTP_EXAMPLE));
-        JButton stdioExampleButton = new JButton(
+        stdioExampleButton = new JButton(
                 UIUtils.msg("LBL_InsertStdioMcpExample"));
         stdioExampleButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertStdioMcpExample"));
         stdioExampleButton.addActionListener(evt -> insertMcpServers(ExtraMcpServers.STDIO_EXAMPLE));
-        JButton insertTemplateButton = new JButton(
+        insertTemplateButton = new JButton(
                 UIUtils.msg("LBL_InsertMcpTemplate"));
         insertTemplateButton.setToolTipText(OptionsUiSupport.tooltip("TT_InsertMcpTemplate"));
         insertTemplateButton.addActionListener(evt -> showMcpTemplateChooser());
@@ -176,6 +180,14 @@ final class ExtraMcpEditor {
         }
         area.discardAllEdits();
         area.setCaretPosition(0);
+        if (PluginSettings.isLocked(PreferenceKeys.MCP_SERVER_EXTRA)) {
+            area.setEnabled(false);
+            area.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+            for (JButton button : new JButton[] {httpExampleButton, stdioExampleButton, insertTemplateButton}) {
+                button.setEnabled(false);
+                button.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+            }
+        }
     }
 
     void store() {

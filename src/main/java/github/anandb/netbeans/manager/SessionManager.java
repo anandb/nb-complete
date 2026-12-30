@@ -15,6 +15,7 @@ import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
 import github.anandb.netbeans.support.AdminPrefs;
+import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
 
@@ -182,16 +183,25 @@ public class SessionManager implements SessionQuery, SessionControl,
         if (isBlank(id)) {
             return null;
         }
-        // Unmanaged behavior is unchanged; under an admin allowlist the
-        // effective (clamped) id keys the prefs, with Generic ACP kept only
-        // when the admin permits it.
-        if (AdminPrefs.current().harnessAllowlist() != null) {
+        // Unmanaged behavior is unchanged. In managed mode the raw preference
+        // is never trusted: the clamped effective id keys the prefs, Generic
+        // ACP survives only when permitted, else an allowed binary-resolved
+        // id, else null.
+        AdminPrefs admin = AdminPrefs.current();
+        if (admin.isManaged()) {
             String effective = PluginSettings.getConfiguredHarnessId();
             if (!effective.isEmpty()) {
                 return effective;
             }
-            return HarnessCatalog.UNKNOWN.id().equals(id)
-                    && AdminPrefs.current().isGenericAcpAllowed() ? id : null;
+            if (HarnessCatalog.UNKNOWN.id().equals(id) && admin.isGenericAcpAllowed()) {
+                return id;
+            }
+            Harness byBinary = HarnessCatalog.byBinaryName(BinaryResolver.resolveBinaryName());
+            if (byBinary != HarnessCatalog.UNKNOWN
+                    && (admin.harnessAllowlist() == null || admin.harnessAllowlist().contains(byBinary.id()))) {
+                return byBinary.id();
+            }
+            return null;
         }
         return id;
     }
