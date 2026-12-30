@@ -77,14 +77,14 @@ harnesses:
   # PI-family binaries cannot carry the MCP auth token on their URL, so the
   # embedded server runs without token enforcement for them.
   # requiresMessageQueue is the fallback: adapters that advertise
-  # `_meta.steering.supported` (@automatalabs, @openma, @gugu-acp, jetbrains) steer a
-  # running turn instead, decided from the handshake, not from this flag.
+  # `_meta.steering.supported` (svkozak/pi-acp, @automatalabs, @openma, @gugu-acp,
+  # jetbrains) steer a running turn instead, decided from the handshake, not from this flag.
   - id: "pi"
     displayName: "Pi"
     iconBase: "pi-logo"
     binaryNames: ["pi-acp", "jetbrains-pi-acp", "openma-pi-acp"]
-    prerequisites: "Requires Node.js 22+, pi 0.80.4+ on your PATH, and @geohar/pi-acp 0.4.0+ for editor context. Install the ACP adapter separately: npm install -g @geohar/pi-acp. For MCP Tools, add pi-mcp-adapter to your Pi packages."
-    docsUrl: "https://github.com/georgeharker/pi-acp"
+    prerequisites: "Requires Node.js 22+, pi 0.80.4+ on your PATH. Steering-capable adapter: pi-acp 0.0.36+ (svkozak/pi-acp) — npm install -g pi-acp. Alternative: @geohar/pi-acp (subagent bridge, MCP handling, multi-root workspaces; queues mid-turn messages). For MCP Tools, add pi-mcp-adapter to your Pi packages; with svkozak/pi-acp, MCP servers must be configured manually."
+    docsUrl: "https://github.com/svkozak/pi-acp"
     requiresMessageQueue: true
     mcpAuth: none
     supportTier: LIMITED

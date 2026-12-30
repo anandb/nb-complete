@@ -258,9 +258,10 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   captures it beside `sessionCapabilities.close` and `ProcessManager.supportsSessionSteering()`
   reports it. Do NOT add a `Harness` id flag: the same adapter ships with and without the
   extension. It is implemented by `claude-agent-acp` (our Claude harness), by `omp`'s `acp`
-  mode (our Oh My Pi harness) and by the `@automatalabs/pi-acp`, `@openma/pi-acp`,
-  `@gugu-acp/pi-acp` and `jetbrains-pi-acp` adapters; `@geohar/pi-acp` (the one onboarding
-  installs), the original `pi-acp`, `@regadas/pi-acp` and `codex-acp` do not have it.
+  mode (our Oh My Pi harness) and by the `svkozak/pi-acp` (`pi-acp`), `@automatalabs/pi-acp`,
+  `@openma/pi-acp`, `@gugu-acp/pi-acp` and `jetbrains-pi-acp` adapters; `@geohar/pi-acp`
+  (a fork), the original `pi-acp` pre-steering releases, `@regadas/pi-acp` and `codex-acp`
+  do not have it.
 - omp answers `outcome: "failed"` when the injection itself breaks; that is surfaced as
   `STATUS_Error`, while only `promptRequired`/`startedNewTurn` get the benign
   `STATUS_SteerTurnEnded` "turn already ended" restore. Do NOT collapse every non-`injected`
