@@ -14,11 +14,11 @@ import github.anandb.netbeans.ui.TestUiUtils;
  * The copy-button tooltip carries its structure in the bundle text: one paragraph per
  * line, lead sentence bold. Nothing may depend on character counts to decide breaks.
  */
-class PreambleDialogTooltipTest {
+class PreambleCopyTooltipTest {
 
     @Test
     void leadParagraphIsBoldAndFollowingLinesAreSeparated() {
-        String html = PreambleDialog.copyTooltipHtml("Lead sentence.\nStep one.\nStep two.");
+        String html = BehaviorSettingsPanel.copyTooltipHtml("Lead sentence.\nStep one.\nStep two.");
 
         assertTrue(html.startsWith("<html><body style='width: "), html);
         assertTrue(html.endsWith("</body></html>"), html);
@@ -29,24 +29,24 @@ class PreambleDialogTooltipTest {
 
     @Test
     void blankLinesAndSurroundingSpacesDoNotAddParagraphs() {
-        assertEquals(PreambleDialog.copyTooltipHtml("First\nSecond"),
-                PreambleDialog.copyTooltipHtml(" First \n\n  Second  \n"));
+        assertEquals(BehaviorSettingsPanel.copyTooltipHtml("First\nSecond"),
+                BehaviorSettingsPanel.copyTooltipHtml(" First \n\n  Second  \n"));
     }
 
     @Test
     void missingTextYieldsAnEmptyTooltip() {
-        assertEquals(PreambleDialog.copyTooltipHtml(""), PreambleDialog.copyTooltipHtml(null));
-        assertTrue(PreambleDialog.copyTooltipHtml(null).endsWith("</body></html>"));
+        assertEquals(BehaviorSettingsPanel.copyTooltipHtml(""), BehaviorSettingsPanel.copyTooltipHtml(null));
+        assertTrue(BehaviorSettingsPanel.copyTooltipHtml(null).endsWith("</body></html>"));
     }
 
     @Test
     void bundleTextRendersLeadPlusTwoFollowUpParagraphs() {
         String text = UIUtils.msg("TT_PreambleCopySystem");
 
-        String html = PreambleDialog.copyTooltipHtml(text);
+        String html = BehaviorSettingsPanel.copyTooltipHtml(text);
 
         assertEquals(2, occurrences(html, "<br><br>"), html);
-        assertTrue(html.contains("<b>Copies the full system prompt"), html);
+        assertTrue(html.contains("<b>Copies the final assembled prompt"), html);
         assertTrue(html.contains("Paste it into the agent's own configuration"), html);
         assertTrue(html.contains("Then uncheck Enable Session Preamble"), html);
     }
@@ -56,7 +56,7 @@ class PreambleDialogTooltipTest {
         TestUiUtils.setupTestUIManager();
         String text = UIUtils.msg("TT_PreambleCopySystem");
 
-        JLabel tip = new JLabel(PreambleDialog.copyTooltipHtml(text));
+        JLabel tip = new JLabel(BehaviorSettingsPanel.copyTooltipHtml(text));
         Dimension preferred = tip.getPreferredSize();
 
         assertTrue(preferred.width <= 440, "tooltip wider than its wrap box: " + preferred.width);

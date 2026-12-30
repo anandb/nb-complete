@@ -106,6 +106,25 @@ class StartupInfoBubbleTest {
     }
 
     @Test
+    void customPromptSentShowsCustomisedLabelAndSurvivesSnapshot() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            StartupInfoBubble card = new StartupInfoBubble();
+            card.markCustomPromptSent();
+
+            assertEquals(PromptState.CUSTOM_SENT, card.promptState());
+            List<String> texts = allTexts(card);
+            assertTrue(texts.contains(msg("StartupInfoBubble.PromptCustomSent")));
+            assertTrue(texts.contains(msg("StartupInfoBubble.Badge.Sent")));
+
+            StartupInfoBubble.Snapshot snapshot = card.toSnapshot();
+            assertTrue(snapshot.promptSent());
+            assertEquals(PromptState.CUSTOM_SENT, snapshot.promptState());
+            assertEquals(PromptState.CUSTOM_SENT,
+                    StartupInfoBubble.fromSnapshot(snapshot).promptState());
+        });
+    }
+
+    @Test
     void startsCollapsedAndExpandsOnMcpHeaderClick() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble card = new StartupInfoBubble();

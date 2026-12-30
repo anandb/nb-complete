@@ -2,6 +2,8 @@ package github.anandb.netbeans.model;
 
 import org.junit.jupiter.api.Test;
 
+import github.anandb.netbeans.support.AgentUtils;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -582,8 +584,7 @@ class HarnessCatalogTest {
         assertEquals("kiro.svg", HarnessCatalog.harnessIconName("kiro-cli"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/kiro.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource("/github/anandb/netbeans/ui/icons/kiro_dark.svg"));
-        assertNotNull(HarnessCatalogTest.class.getResource(
-                "/github/anandb/netbeans/support/critical_rules/kiro.md"));
+        assertTrue(AgentUtils.readResource("preamble.md").contains("harness = \"kiro\""));
     }
 
     @Test
@@ -620,8 +621,7 @@ class HarnessCatalogTest {
                 "/github/anandb/netbeans/ui/icons/agy.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource(
                 "/github/anandb/netbeans/ui/icons/agy_dark.svg"));
-        assertNotNull(HarnessCatalogTest.class.getResource(
-                "/github/anandb/netbeans/support/critical_rules/agy.md"));
+        assertTrue(AgentUtils.readResource("preamble.md").contains("harness = \"agy\""));
     }
 
     @Test
@@ -663,8 +663,7 @@ class HarnessCatalogTest {
                 "/github/anandb/netbeans/ui/icons/muse.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource(
                 "/github/anandb/netbeans/ui/icons/muse_dark.svg"));
-        assertNotNull(HarnessCatalogTest.class.getResource(
-                "/github/anandb/netbeans/support/critical_rules/muse.md"));
+        assertTrue(AgentUtils.readResource("preamble.md").contains("harness = \"muse\""));
     }
 
     @Test
@@ -703,8 +702,7 @@ class HarnessCatalogTest {
                 "/github/anandb/netbeans/ui/icons/junie.svg"));
         assertNotNull(HarnessCatalogTest.class.getResource(
                 "/github/anandb/netbeans/ui/icons/junie_dark.svg"));
-        assertNotNull(HarnessCatalogTest.class.getResource(
-                "/github/anandb/netbeans/support/critical_rules/junie.md"));
+        assertTrue(AgentUtils.readResource("preamble.md").contains("harness = \"junie\""));
     }
 
     @Test

@@ -2,7 +2,9 @@ package github.anandb.netbeans.support;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
@@ -26,7 +28,9 @@ import java.nio.file.StandardCopyOption;
  *
  * <p>On startup {@link #migrateIfNeeded()} copies that file from the most
  * recently used previous NetBeans user directory (a sibling of the current one)
- * when the current user directory does not already contain plugin data.</p>
+ * when the current user directory does not already contain plugin data. The
+ * whole {@code beanbot/preamble} templates directory is copied with it,
+ * including modified templates and any {@code .orig} backups.</p>
  */
 public final class PreferencesMigrator {
 
@@ -41,8 +45,13 @@ public final class PreferencesMigrator {
     /**
      * Copies this plugin's preferences into the current user directory from the
      * most recent previous NetBeans user directory that has them, but only when
-     * the current user directory does not yet contain them. Safe to call on
-     * every startup; it is a no-op unless a migration is actually required.
+     * the current user directory does not yet contain them. On such a migration
+     * the entire {@code beanbot/preamble} templates directory is copied over too,
+     * irrespective of modifications or {@code .orig} backups. Templates are
+     * copied first and preferences last (atomically) as the commit marker: if
+     * either step fails, the preferences file is absent and the next startup
+     * retries the whole migration. Safe to call on every startup; it is a
+     * no-op unless a migration is actually required.
      */
     public static void migrateIfNeeded() {
         File currentUserDir = new File(System.getProperty("netbeans.user", ""));
@@ -50,17 +59,34 @@ public final class PreferencesMigrator {
         if (currentPrefs.exists()) {
             return; // plugin data already present in this user directory
         }
-        File source = findSourcePreferences(currentUserDir);
+        File sourceUserDir = findSourceUserDirectory(currentUserDir);
+        File source = sourceUserDir == null ? null : preferencesFile(sourceUserDir);
         if (source == null) {
             LOG.fine("No previous NetBeans user directory with plugin data found; skipping migration");
             return;
         }
+        File sourceTemplates = templatesDirectory(sourceUserDir);
         try {
-            copyRecursively(source, currentPrefs);
+            if (sourceTemplates.isDirectory()) {
+                copyRecursively(sourceTemplates, templatesDirectory(currentUserDir));
+                LOG.info("Migrated preamble templates from previous user directory: {0}",
+                        sourceTemplates.getPath());
+            }
+        } catch (IOException ex) {
+            LOG.warn("Failed to migrate preamble templates from {0}: {1}", sourceTemplates.getPath(), ex);
+            return; // preferences not copied yet, so the next startup retries
+        }
+        try {
+            copyFileAtomically(source, currentPrefs);
             LOG.info("Migrated plugin preferences from previous user directory: {0}", source.getPath());
         } catch (IOException ex) {
             LOG.warn("Failed to migrate plugin preferences from {0}: {1}", source.getPath(), ex);
         }
+    }
+
+    /** The preamble templates directory inside a NetBeans user directory. */
+    static File templatesDirectory(File userDir) {
+        return new File(new File(userDir, "beanbot"), "preamble");
     }
 
     /** The plugin preference file location inside a NetBeans user directory. */
@@ -83,6 +109,12 @@ public final class PreferencesMigrator {
      * cannot be compared.
      */
     static File findSourcePreferences(File currentUserDir) {
+        File sourceUserDir = findSourceUserDirectory(currentUserDir);
+        return sourceUserDir == null ? null : preferencesFile(sourceUserDir);
+    }
+
+    /** User directory chosen by {@link #findSourcePreferences(File)}, or {@code null}. */
+    static File findSourceUserDirectory(File currentUserDir) {
         File root = userDirRoot(currentUserDir);
         if (root == null || !root.isDirectory()) {
             return null;
@@ -94,6 +126,7 @@ public final class PreferencesMigrator {
         long currentRank = versionRank(currentUserDir.getName());
         File best = null;
         long bestRank = Long.MIN_VALUE;
+        long bestModified = Long.MIN_VALUE;
         for (File child : children) {
             if (child.equals(currentUserDir)) {
                 continue;
@@ -107,9 +140,10 @@ public final class PreferencesMigrator {
                 continue; // a user directory newer than the current IDE
             }
             if (best == null || rank > bestRank
-                    || (rank == bestRank && candidate.lastModified() > best.lastModified())) {
-                best = candidate;
+                    || (rank == bestRank && candidate.lastModified() > bestModified)) {
+                best = child;
                 bestRank = rank;
+                bestModified = candidate.lastModified();
             }
         }
         return best;
@@ -166,14 +200,42 @@ public final class PreferencesMigrator {
         return currentUserDir == null ? null : currentUserDir.getParentFile();
     }
 
-    /** Recursively copies {@code source} (file or directory) to {@code target}. */
+    /** Copies {@code source} to {@code target} via a temp file and atomic move. */
+    private static void copyFileAtomically(File source, File target) throws IOException {
+        Files.createDirectories(target.getParentFile().toPath());
+        Path temp = Files.createTempFile(target.getParentFile().toPath(), ".beanbot-prefs-", ".tmp");
+        try {
+            Files.copy(source.toPath(), temp, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temp, target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+                // Best-effort cleanup of a failed atomic copy.
+            }
+        }
+    }
+
+    private static boolean isStaleTempFile(File file) {
+        String name = file.getName();
+        return name.startsWith(".preamble-") && name.endsWith(".tmp");
+    }
+
+    /** Recursively copies {@code source} (file or directory) to {@code target}, skipping stale temp files. */
     static void copyRecursively(File source, File target) throws IOException {
         if (source.isDirectory()) {
             Files.createDirectories(target.toPath());
             File[] children = source.listFiles();
             if (children != null) {
                 for (File child : children) {
-                    copyRecursively(child, new File(target, child.getName()));
+                    if (!isStaleTempFile(child)) {
+                        copyRecursively(child, new File(target, child.getName()));
+                    }
                 }
             }
         } else {

@@ -13,7 +13,7 @@ class AgentUtilsTest {
 
     @Test
     void readsBundledUtf8ResourcesAndReturnsNullWhenMissing() {
-        String rules = AgentUtils.readResource("critical_rules.md");
+        String rules = AgentUtils.readResource("preamble.md");
         assertNotNull(rules);
         assertTrue(rules.contains("Critical"));
         assertNull(AgentUtils.readResource("resource-that-does-not-exist.txt"));

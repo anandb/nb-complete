@@ -22,7 +22,7 @@ import javax.swing.JFileChooser;
 import github.anandb.netbeans.pattern.TitleSanitizePattern;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -134,16 +134,8 @@ public final class ConversationExporter {
         if (messages == null) {
             return entries;
         }
-        // The preamble prompt is what PreambleSender sends: the critical rules
-        // followed by the user preamble (either alone when the other is blank).
-        // The thread replaces that first user message with a notice; the export
-        // drops it — mirrored here so every configuration matches the display.
-        String rules = PluginSettings.getCriticalRules().trim();
-        String preamble = PluginSettings.getPreamble().trim();
-        String preamblePrefix = isBlank(rules) ? preamble : rules;
-        boolean preambleConfigured = PluginSettings.isPreambleEnabled()
-                && !(isBlank(rules) && isBlank(preamble));
-        boolean sawUserMessage = false;
+        // The preamble prompt is marker-wrapped on both transports; stripping the
+        // marked block below drops it exactly like the displayed thread.
         for (ProcessedMessage pm : messages) {
             if (pm == null || pm.messageType() == null || pm.isIgnorable()) {
                 continue;
@@ -154,18 +146,7 @@ public final class ConversationExporter {
             }
             String text = isBlank(pm.rawText()) ? pm.text() : pm.rawText();
             if ("user".equals(role)) {
-                text = ToolDataExtractor.stripMessageNoise(text);
-                String trimmed = text.trim();
-                if (preambleConfigured && !isBlank(trimmed)) {
-                    // The preamble prompt is plugin noise, not conversation: the
-                    // thread replaces it with a notice, the export drops it. It
-                    // is the FIRST non-blank user message when it still starts
-                    // with what PreambleSender sent.
-                    if (!sawUserMessage && trimmed.startsWith(preamblePrefix)) {
-                        continue;
-                    }
-                    sawUserMessage = true;
-                }
+                text = ToolDataExtractor.stripMessageNoise(PreambleBlockPattern.stripFrom(text));
             }
             if (isBlank(text)) {
                 continue;

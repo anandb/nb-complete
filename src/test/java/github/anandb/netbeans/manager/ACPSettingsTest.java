@@ -1,39 +1,31 @@
 package github.anandb.netbeans.manager;
 
-import github.anandb.netbeans.support.PluginSettings;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import github.anandb.netbeans.support.PreambleTemplateStore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ACPSettingsTest {
 
     @Test
-    void testPreamblePersistence() {
-        String original = PluginSettings.getPreamble();
-        try {
-            PluginSettings.setPreamble("Test Preamble");
-            assertEquals("Test Preamble", PluginSettings.getPreamble());
-        } finally {
-            PluginSettings.setPreamble(original);
-        }
+    void templatePersistsInUserdirFile(@TempDir Path userDir) {
+        Path dir = PreambleTemplateStore.templateDirectory(userDir);
+        PreambleTemplateStore.saveTo(dir, "Test Preamble");
+
+        assertEquals("Test Preamble", PreambleTemplateStore.loadFrom(dir));
     }
 
     @Test
-    void preambleBeyondOnePreferenceValueIsRejectedWithoutTouchingTheStoredOne() {
-        String original = PluginSettings.getPreamble();
-        try {
-            String atLimit = "x".repeat(PluginSettings.MAX_PREAMBLE_LENGTH);
-            String tooLong = atLimit + "x";
-            assertFalse(PluginSettings.isPreambleTooLong(atLimit));
-            assertTrue(PluginSettings.isPreambleTooLong(tooLong));
+    void templateHasNoPreferenceLengthLimit(@TempDir Path userDir) {
+        Path dir = PreambleTemplateStore.templateDirectory(userDir);
+        String large = "x".repeat(10_000);
 
-            assertThrows(IllegalArgumentException.class, () -> PluginSettings.setPreamble(tooLong));
-            assertEquals(original, PluginSettings.getPreamble(), "the stored preamble is untouched");
-        } finally {
-            PluginSettings.setPreamble(original);
-        }
+        PreambleTemplateStore.saveTo(dir, large);
+
+        assertEquals(large, PreambleTemplateStore.loadFrom(dir));
     }
 }

@@ -1,7 +1,6 @@
 package github.anandb.netbeans.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.TimeUnit;
@@ -339,30 +338,13 @@ class PluginSettingsRoundTripTest {
     }
 
     @Test
-    void preambleAndCustomIconRoundTrip() {
-        String originalPreamble = PluginSettings.getPreamble();
+    void customIconRoundTrip() {
         String originalIcon = PluginSettings.getCustomUserIcon();
         try {
-            PluginSettings.setPreamble("custom preamble");
-            assertEquals("custom preamble", PluginSettings.getPreamble());
-
             PluginSettings.setCustomUserIcon("/tmp/icon.png");
             assertEquals("/tmp/icon.png", PluginSettings.getCustomUserIcon());
         } finally {
-            PluginSettings.setPreamble(originalPreamble);
             PluginSettings.setCustomUserIcon(originalIcon);
-        }
-    }
-
-    @Test
-    void oversizedPreambleIsRejectedWithoutChangingTheStoredOne() {
-        String original = PluginSettings.getPreamble();
-        try {
-            String tooLong = "x".repeat(PluginSettings.MAX_PREAMBLE_LENGTH + 1);
-            assertThrows(IllegalArgumentException.class, () -> PluginSettings.setPreamble(tooLong));
-            assertEquals(original, PluginSettings.getPreamble());
-        } finally {
-            PluginSettings.setPreamble(original);
         }
     }
 

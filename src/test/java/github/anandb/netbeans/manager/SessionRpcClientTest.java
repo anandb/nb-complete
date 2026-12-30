@@ -4,6 +4,7 @@ import static github.anandb.netbeans.json.Json.obj;
 import static github.anandb.netbeans.json.Json.toJsonNode;
 
 import github.anandb.netbeans.contract.ToolExecutor;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.McpServerStatus;
 import org.junit.jupiter.api.BeforeEach;
@@ -444,7 +445,7 @@ class SessionRpcClientTest {
                 eq(TimeUnit.SECONDS));
         Map<?, ?> sent = (Map<?, ?>) params.getValue();
         assertEquals(Map.of("mode", "append",
-                "content", List.of(Map.of("type", "text", "text", "critical rules\n\nuser preamble"))),
+                "content", List.of(Map.of("type", "text", "text", PreambleBlockPattern.wrap("critical rules\n\nuser preamble")))),
                 sent.get("systemPrompt"));
         assertTrue(withPreamble.lastCreateAttachedSystemPrompt(),
                 "an advertised non-blank preamble must be reported as attached");
@@ -505,7 +506,7 @@ class SessionRpcClientTest {
         verify(processManager).sendRequest(eq("session/resume"), resumeParams.capture(), eq(2L),
                 eq(TimeUnit.MINUTES));
         assertEquals(Map.of("mode", "append",
-                "content", List.of(Map.of("type", "text", "text", "rules"))),
+                "content", List.of(Map.of("type", "text", "text", PreambleBlockPattern.wrap("rules")))),
                 ((Map<?, ?>) resumeParams.getValue()).get("systemPrompt"));
 
         ArgumentCaptor<Object> loadParams = ArgumentCaptor.forClass(Object.class);
@@ -535,7 +536,7 @@ class SessionRpcClientTest {
         Map<?, ?> sent = (Map<?, ?>) params.getValue();
         assertNull(sent.get("systemPrompt"));
         assertEquals(Map.of("antigravity", Map.of("systemPrompt",
-                Map.of("append", "critical rules\n\nuser preamble"))), sent.get("_meta"));
+                Map.of("append", PreambleBlockPattern.wrap("critical rules\n\nuser preamble")))), sent.get("_meta"));
     }
 
     @Test
@@ -557,7 +558,7 @@ class SessionRpcClientTest {
                 eq(TimeUnit.SECONDS));
         Map<?, ?> sent = (Map<?, ?>) params.getValue();
         assertNull(sent.get("systemPrompt"));
-        assertEquals(Map.of("systemPrompt", Map.of("append", "rules")), sent.get("_meta"));
+        assertEquals(Map.of("systemPrompt", Map.of("append", PreambleBlockPattern.wrap("rules"))), sent.get("_meta"));
         assertTrue(withPreamble.lastCreateAttachedSystemPrompt());
 
         assertNull(SessionRpcClient.metaSystemPromptMeta(null));
@@ -582,7 +583,7 @@ class SessionRpcClientTest {
         verify(processManager).sendRequest(eq("session/new"), params.capture(), eq(60L),
                 eq(TimeUnit.SECONDS));
         Map<?, ?> sent = (Map<?, ?>) params.getValue();
-        assertEquals(Map.of("antigravity", Map.of("systemPrompt", Map.of("append", "rules"))),
+        assertEquals(Map.of("antigravity", Map.of("systemPrompt", Map.of("append", PreambleBlockPattern.wrap("rules")))),
                 sent.get("_meta"));
     }
 
@@ -604,7 +605,7 @@ class SessionRpcClientTest {
                 eq(TimeUnit.SECONDS));
         Map<?, ?> sent = (Map<?, ?>) params.getValue();
         assertEquals(Map.of("mode", "append",
-                "content", List.of(Map.of("type", "text", "text", "rules"))),
+                "content", List.of(Map.of("type", "text", "text", PreambleBlockPattern.wrap("rules")))),
                 sent.get("systemPrompt"));
         assertNull(sent.get("_meta"));
     }

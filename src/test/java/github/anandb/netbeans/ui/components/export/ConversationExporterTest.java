@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.ui.components.collapsible.CollapsibleToolPane;
-import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.ui.components.messagebubble.MessageBubble;
 
 class ConversationExporterTest {
@@ -107,51 +107,33 @@ class ConversationExporterTest {
     }
 
     @Test
-    void preambleConfiguredPromptIsDroppedLikeTheDisplay() {
-        String originalPreamble = PluginSettings.getPreamble();
-        try {
-            // Rules are always bundled; the configured user preamble appends to them.
-            PluginSettings.setPreamble("custom preamble text");
-            PluginSettings.setPreambleEnabled(true);
+    void markerWrappedPreamblePromptIsDroppedLikeTheDisplay() {
+        String rendered = PreambleBlockPattern.wrap("rendered rules\n\ncustom preamble text");
 
-            List<ProcessedMessage> messages = List.of(
-                    pm(MessageType.user_message_chunk,
-                            PluginSettings.getCriticalRules().trim() + "\n\ncustom preamble text", null),
-                    pm(MessageType.user_message_chunk, "real question", null));
+        List<ProcessedMessage> messages = List.of(
+                pm(MessageType.user_message_chunk, rendered, null),
+                pm(MessageType.user_message_chunk, "real question", null));
 
-            String markdown = ConversationExporter.generateMarkdown(messages, "Session");
+        String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
-            assertFalse(markdown.contains("custom preamble text"),
-                    "the configured preamble prompt is plugin noise and must not export");
-            assertTrue(markdown.contains("real question"));
-        } finally {
-            PluginSettings.setPreamble(originalPreamble);
-            PluginSettings.setPreambleEnabled(true);
-        }
+        assertFalse(markdown.contains("custom preamble text"),
+                "the marker-wrapped preamble prompt is plugin noise and must not export");
+        assertTrue(markdown.contains("real question"));
     }
 
     @Test
     void blankFirstUserMessageDoesNotHideThePreambleDrop() {
-        String originalPreamble = PluginSettings.getPreamble();
-        try {
-            PluginSettings.setPreamble("");
-            PluginSettings.setPreambleEnabled(true);
+        List<ProcessedMessage> messages = List.of(
+                pm(MessageType.user_message_chunk, "<metadata>noise</metadata>", null),
+                pm(MessageType.user_message_chunk, PreambleBlockPattern.wrap("rendered rules"), null),
+                pm(MessageType.user_message_chunk, "real question", null));
 
-            List<ProcessedMessage> messages = List.of(
-                    pm(MessageType.user_message_chunk, "<metadata>noise</metadata>", null),
-                    pm(MessageType.user_message_chunk, PluginSettings.getCriticalRules().trim(), null),
-                    pm(MessageType.user_message_chunk, "real question", null));
+        String markdown = ConversationExporter.generateMarkdown(messages, "Session");
 
-            String markdown = ConversationExporter.generateMarkdown(messages, "Session");
-
-            assertFalse(markdown.contains(PluginSettings.getCriticalRules().trim().substring(0, 40)),
-                    "the preamble prompt is still the first non-blank user message");
-            assertTrue(markdown.contains("real question"));
-            assertFalse(markdown.contains("noise"));
-        } finally {
-            PluginSettings.setPreamble(originalPreamble);
-            PluginSettings.setPreambleEnabled(true);
-        }
+        assertFalse(markdown.contains("rendered rules"),
+                "the marker-wrapped preamble prompt must not export");
+        assertTrue(markdown.contains("real question"));
+        assertFalse(markdown.contains("noise"));
     }
 
     @Test

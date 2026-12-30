@@ -14,6 +14,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.model.Harness;
 
@@ -231,12 +232,15 @@ final class SessionRpcClient {
         if (preamble == null || preamble.isBlank()) {
             return false;
         }
+        // Wrap like the prompt-chunk transport so every sent preamble starts with
+        // the BEGIN marker and replay/export can strip it without rendered-text matching.
+        String wrapped = PreambleBlockPattern.wrap(preamble.trim());
         if (standard || (!antigravity && !meta)) {
-            params.put("systemPrompt", systemPromptParam(preamble));
+            params.put("systemPrompt", systemPromptParam(wrapped));
         } else if (antigravity) {
-            params.put("_meta", antigravitySystemPromptMeta(preamble));
+            params.put("_meta", antigravitySystemPromptMeta(wrapped));
         } else {
-            params.put("_meta", metaSystemPromptMeta(preamble));
+            params.put("_meta", metaSystemPromptMeta(wrapped));
         }
         return true;
     }

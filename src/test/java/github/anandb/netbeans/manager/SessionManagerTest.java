@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -97,6 +98,7 @@ import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.json.MapperSupplier;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.support.PreambleTemplateStore;
 import github.anandb.netbeans.model.Harness;
 
 @ExtendWith(MockitoExtension.class)
@@ -183,24 +185,22 @@ class SessionManagerTest {
     @Test
     void preambleChunksAreGatedByTheEnableToggleAndFollowTheUserText() throws Exception {
         boolean originalEnabled = PluginSettings.isPreambleEnabled();
-        String originalPreamble = PluginSettings.getPreamble();
+        Path templateFile = PreambleTemplateStore.templateFile();
+        String originalTemplate = Files.isRegularFile(templateFile)
+                ? Files.readString(templateFile, StandardCharsets.UTF_8) : null;
         try {
-            PluginSettings.setPreamble("custom-preamble-a\n---\ncustom-preamble-b");
+            PreambleTemplateStore.installBundledTemplates();
+            PreambleTemplateStore.saveTo(PreambleTemplateStore.templateDirectory(),
+                    PreambleTemplateStore.defaultTemplate() + "\ncustom-preamble-a\n---\ncustom-preamble-b");
 
             PluginSettings.setPreambleEnabled(false);
             assertNull(PreambleSender.preambleChunks(),
                     "checkbox off means no critical rules, WSL block or user preamble");
 
             PluginSettings.setPreambleEnabled(true);
-            // A delayed preference event can briefly replay the previous value.
-            String[] chunks = null;
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            while (chunks == null && System.nanoTime() < deadline) {
-                chunks = PreambleSender.preambleChunks();
-                if (chunks == null) {
-                    Thread.sleep(10);
-                }
-            }
+            // The preference change event is delivered asynchronously.
+            await().atMost(2, TimeUnit.SECONDS).until(() -> PreambleSender.preambleChunks() != null);
+            String[] chunks = PreambleSender.preambleChunks();
             assertNotNull(chunks);
             assertEquals(2, chunks.length, "the prompt is split on the --- separator");
             assertTrue(chunks[0].contains("NEVER automatically commit"),
@@ -209,7 +209,13 @@ class SessionManagerTest {
             assertEquals("custom-preamble-b", chunks[1]);
         } finally {
             PluginSettings.setPreambleEnabled(originalEnabled);
-            PluginSettings.setPreamble(originalPreamble);
+            if (originalTemplate != null) {
+                PreambleTemplateStore.saveTo(PreambleTemplateStore.templateDirectory(), originalTemplate);
+            } else {
+                Files.deleteIfExists(templateFile);
+                PreambleTemplateStore.saveTo(PreambleTemplateStore.templateDirectory(),
+                        PreambleTemplateStore.defaultTemplate());
+            }
         }
     }
 

@@ -16,6 +16,8 @@ import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.support.PreambleTemplateException;
+import github.anandb.netbeans.support.PreambleTemplateStore;
 import github.anandb.netbeans.support.PreferencesMigrator;
 import java.util.logging.Level;
 import java.util.prefs.Preferences;
@@ -50,6 +52,19 @@ public class ACPStartup implements Runnable {
             // writes the database, and leaves the store's data in memory so every
             // later read from the EDT is a memory read.
             migratePreferencesIntoStore();
+
+            // Seed the preamble template in the NetBeans userdir when missing.
+            // An existing (possibly customized) copy is always kept; users get a
+            // newer bundled template only via Reset Templates in Options.
+            try {
+                PreambleTemplateStore.installBundledTemplates();
+            } catch (PreambleTemplateException ex) {
+                LOG.log(Level.WARNING, "Failed to install preamble templates", ex);
+            }
+
+            // The preamble itself is evaluated lazily on first use (the harness is
+            // not known at startup until configured) and then cached for the
+            // rest of this IDE run; see PreambleTemplateStore.evaluatedPreamble.
 
             LOG.info("ACP Plugin Startup: Initializing Project Manager...");
             ACPProjectManager.getInstance().start();

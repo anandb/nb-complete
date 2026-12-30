@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -156,6 +157,75 @@ class PreferencesMigratorTest {
         try {
             PreferencesMigrator.migrateIfNeeded();
             assertTrue(PreferencesMigrator.preferencesFile(current.toFile()).exists());
+        } finally {
+            setProp("netbeans.user", oldUser);
+            setProp("netbeans.default_userdir_root", oldRoot);
+        }
+    }
+
+    @Test
+    void migrateIfNeededCopiesEntireTemplatesDirectoryIncludingOrig() throws IOException {
+        Path root = temp.resolve("root");
+        Path current = root.resolve("31");
+        Path old = root.resolve("30");
+        touch(PreferencesMigrator.preferencesFile(old.toFile()));
+        Path oldTemplates = PreferencesMigrator.templatesDirectory(old.toFile()).toPath();
+        Files.createDirectories(oldTemplates);
+        Files.writeString(oldTemplates.resolve("preamble.md"), "modified main template");
+        Files.writeString(oldTemplates.resolve("critical_rules.md"), "modified critical rules");
+        Files.writeString(oldTemplates.resolve("critical_rules.md.orig"), "previous critical rules");
+
+        String oldUser = System.getProperty("netbeans.user");
+        String oldRoot = System.getProperty("netbeans.default_userdir_root");
+        setProp("netbeans.user", current.toString());
+        setProp("netbeans.default_userdir_root", root.toString());
+        try {
+            PreferencesMigrator.migrateIfNeeded();
+
+            Path currentTemplates = PreferencesMigrator.templatesDirectory(current.toFile()).toPath();
+            assertEquals("modified main template",
+                    Files.readString(currentTemplates.resolve("preamble.md")));
+            assertEquals("modified critical rules",
+                    Files.readString(currentTemplates.resolve("critical_rules.md")));
+            assertEquals("previous critical rules",
+                    Files.readString(currentTemplates.resolve("critical_rules.md.orig")));
+        } finally {
+            setProp("netbeans.user", oldUser);
+            setProp("netbeans.default_userdir_root", oldRoot);
+        }
+    }
+
+    @Test
+    void migrateIfNeededRetriesTemplatesAfterFailureBeforeCommittingPreferences() throws Exception {
+        Path root = temp.resolve("root");
+        Path current = root.resolve("31");
+        Path old = root.resolve("30");
+        touch(PreferencesMigrator.preferencesFile(old.toFile()));
+        Path oldTemplates = PreferencesMigrator.templatesDirectory(old.toFile()).toPath();
+        Files.createDirectories(oldTemplates);
+        Files.writeString(oldTemplates.resolve("preamble.md"), "migrated template");
+        Files.writeString(oldTemplates.resolve(".preamble-123.tmp"), "stale temp");
+        // Block the templates destination: beanbot exists as a regular file.
+        Files.createDirectories(current);
+        Files.writeString(current.resolve("beanbot"), "blocker");
+
+        String oldUser = System.getProperty("netbeans.user");
+        String oldRoot = System.getProperty("netbeans.default_userdir_root");
+        setProp("netbeans.user", current.toString());
+        setProp("netbeans.default_userdir_root", root.toString());
+        try {
+            PreferencesMigrator.migrateIfNeeded();
+            assertFalse(PreferencesMigrator.preferencesFile(current.toFile()).exists(),
+                    "preferences must not be committed when the templates copy fails");
+
+            Files.delete(current.resolve("beanbot"));
+            PreferencesMigrator.migrateIfNeeded();
+
+            assertTrue(PreferencesMigrator.preferencesFile(current.toFile()).exists());
+            Path currentTemplates = PreferencesMigrator.templatesDirectory(current.toFile()).toPath();
+            assertEquals("migrated template", Files.readString(currentTemplates.resolve("preamble.md")));
+            assertFalse(Files.exists(currentTemplates.resolve(".preamble-123.tmp")),
+                    "stale atomic-write temp files must not migrate");
         } finally {
             setProp("netbeans.user", oldUser);
             setProp("netbeans.default_userdir_root", oldRoot);

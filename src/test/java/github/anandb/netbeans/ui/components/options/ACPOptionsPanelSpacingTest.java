@@ -15,9 +15,12 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
 
+import javax.swing.JEditorPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.TitledBorder;
@@ -130,23 +133,85 @@ class ACPOptionsPanelSpacingTest {
     }
 
     @Test
-    void scrollSpeedMatchesThePreambleButtonColumn() throws Exception {
+    void preambleButtonsDisableWhileOperationBusy() throws Exception {
         ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
         SwingUtilities.invokeAndWait(panel::load);
-        Component combo = field(panel, "scrollSpeedCombo");
-        Component button = field(panel, "editPreambleButton");
-        layout(combo.getParent());
+        Object behavior = panel.behaviorSettings();
+        Field busyField = BehaviorSettingsPanel.class.getDeclaredField("templateBusy");
+        busyField.setAccessible(true);
+        AtomicBoolean busy = (AtomicBoolean) busyField.get(behavior);
+        Method update = BehaviorSettingsPanel.class.getDeclaredMethod("updatePreambleControlsEnabled");
+        update.setAccessible(true);
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                panel.behaviorSettings().preambleEnabledCheckbox().setSelected(true);
+                busy.set(true);
+                invokeUpdate(update, behavior);
+            });
+            assertFalse(panel.behaviorSettings().editPreambleButton().isEnabled());
+            assertFalse(panel.behaviorSettings().copyPreambleButton().isEnabled());
+            assertFalse(panel.behaviorSettings().resetPreambleButton().isEnabled());
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                busy.set(false);
+                invokeUpdate(update, behavior);
+            });
+        }
+        assertTrue(panel.behaviorSettings().editPreambleButton().isEnabled());
+        assertTrue(panel.behaviorSettings().copyPreambleButton().isEnabled());
+        assertTrue(panel.behaviorSettings().resetPreambleButton().isEnabled());
+    }
 
-        Rectangle comboBounds = SwingUtilities.convertRectangle(
-                combo.getParent(), combo.getBounds(), button.getParent());
-        Rectangle buttonBounds = button.getBounds();
-        assertEquals(buttonBounds.width, comboBounds.width, 1,
-                "the dropdown and the button must share a width");
-        assertEquals(buttonBounds.x, comboBounds.x, 1,
-                "the dropdown must align with the button's left edge");
-        assertEquals(buttonBounds.x + buttonBounds.width,
-                comboBounds.x + comboBounds.width, 1,
-                "the dropdown must align with the button's right edge");
+    private static void invokeUpdate(Method update, Object target) {
+        try {
+            update.invoke(target);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void caretPositioningMovesToTop() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane pane = new JEditorPane();
+            pane.setText("one\ntwo\nthree");
+            pane.setCaretPosition(pane.getDocument().getLength());
+
+            BehaviorSettingsPanel.positionCaretAtTop(pane);
+
+            assertEquals(0, pane.getCaretPosition());
+        });
+    }
+
+    @Test
+    void templatePathAbbreviatesInMiddleWhenTooLong() {
+        String path = "/home/anand/.netbeans/32/beanbot/preamble/preamble.md";
+
+        assertEquals("/home/anand…/preamble.md", BehaviorSettingsPanel.abbreviateMiddle(path, 24));
+        assertEquals(path, BehaviorSettingsPanel.abbreviateMiddle(path, path.length()));
+    }
+
+    @Test
+    void preambleControlsSitInAGroupBelowChatGroup() throws Exception {
+        ACPOptionsPanel panel = new ACPOptionsPanel(new ACPOptionsPanelController());
+        SwingUtilities.invokeAndWait(panel::load);
+        Component root = panel.behaviorSettings().component();
+        layout((Container) root);
+
+        int combineBottom = bottomIn(root, field(panel, "combineCheckbox"));
+        for (String name : new String[]{"preambleEnabledCheckbox", "editPreambleButton",
+                "copyPreambleButton", "resetPreambleButton"}) {
+            Component control = field(panel, name);
+            assertTrue(control.isVisible(), name + " must be visible");
+            int top = SwingUtilities.convertRectangle(
+                    control.getParent(), control.getBounds(), root).y;
+            assertTrue(top >= combineBottom, name + " must sit below the Chat group");
+        }
+    }
+
+    private static int bottomIn(Component root, Component control) {
+        Rectangle bounds = SwingUtilities.convertRectangle(control.getParent(), control.getBounds(), root);
+        return bounds.y + bounds.height;
     }
 
     /** Sizes a section to its preferred height, lays it out, and lays out its nested containers. */
@@ -207,7 +272,9 @@ class ACPOptionsPanelSpacingTest {
                 || name.equals("toolbarIconCombo") || name.equals("chatFontCombo")) {
             owner = panel.appearanceSettings();
             type = AppearanceSettingsPanel.class;
-        } else if (name.equals("scrollSpeedCombo") || name.equals("editPreambleButton")) {
+        } else if (name.equals("scrollSpeedCombo") || name.equals("combineCheckbox")
+                || name.equals("preambleEnabledCheckbox") || name.equals("editPreambleButton")
+                || name.equals("copyPreambleButton") || name.equals("resetPreambleButton")) {
             owner = panel.behaviorSettings();
             type = BehaviorSettingsPanel.class;
         }

@@ -88,6 +88,7 @@ public class StartupInfoBubble extends JPanel {
         NOT_SENT,
         SENDING,
         SENT,
+        CUSTOM_SENT,
         FAILED
     }
 
@@ -244,6 +245,11 @@ public class StartupInfoBubble extends JPanel {
         setPromptState(PromptState.SENT);
     }
 
+    /** Marks that a customized (non-bundled) startup prompt was sent. */
+    public void markCustomPromptSent() {
+        setPromptState(PromptState.CUSTOM_SENT);
+    }
+
     public void markPromptFailed() {
         setPromptState(PromptState.FAILED);
     }
@@ -286,7 +292,8 @@ public class StartupInfoBubble extends JPanel {
     /** Captures a plain-data snapshot of this card for compressed caching. */
     public Snapshot toSnapshot() {
         return new Snapshot(phase, rawBannerText, mcp, selection,
-                promptState == PromptState.SENT, promptState, mcpExpanded);
+                promptState == PromptState.SENT || promptState == PromptState.CUSTOM_SENT,
+                promptState, mcpExpanded);
     }
 
     /** Rebuilds a startup card from a cached {@link Snapshot} in a single layout pass. */
@@ -727,6 +734,12 @@ public class StartupInfoBubble extends JPanel {
         switch (promptState) {
             case SENT -> {
                 labelText = UIUtils.msg("StartupInfoBubble.PromptSent");
+                badgeText = UIUtils.msg("StartupInfoBubble.Badge.Sent");
+                tone = Tone.SUCCESS;
+                icon = StartupCardIcons.sendPlane(grant(theme), STATUS_ICON_SIZE);
+            }
+            case CUSTOM_SENT -> {
+                labelText = UIUtils.msg("StartupInfoBubble.PromptCustomSent");
                 badgeText = UIUtils.msg("StartupInfoBubble.Badge.Sent");
                 tone = Tone.SUCCESS;
                 icon = StartupCardIcons.sendPlane(grant(theme), STATUS_ICON_SIZE);

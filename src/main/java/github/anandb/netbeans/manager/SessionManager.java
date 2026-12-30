@@ -82,9 +82,8 @@ import github.anandb.netbeans.model.Harness;
  * {@code strategy/MessageTypeRegistry.java} for the dispatch chain.
  *
  * <h3>Preamble</h3>
- * On new session creation, this class sends a combined prompt of
- * critical rules ({@link PluginSettings#getCriticalRules()}) followed by
- * the preamble ({@link PluginSettings#getPreamble()}), both as an
+ * On new session creation, this class renders the NetBeans userdir Markdown template
+ * at {@code beanbot/preamble/preamble.md} and sends the result as an
  * assistant-only message with {@code audience: ["assistant"]}.
  *
  * <h3>Reconnection</h3>
@@ -314,7 +313,7 @@ public class SessionManager implements SessionQuery, SessionControl,
                 this::sendLoadSessionRequest,
                 () -> explicitSessionOps.incrementAndGet(),
                 () -> explicitSessionOps.decrementAndGet());
-        this.rpcClient = new SessionRpcClient(processManager);
+        this.rpcClient = new SessionRpcClient(processManager, PreambleSender::fullPreamble);
         this.preambleSender = new PreambleSender(events, this::sendAssistantPrompt,
                 () -> rpcClient.lastCreateAttachedSystemPrompt());
 

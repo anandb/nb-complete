@@ -65,8 +65,15 @@ class ExternalToolAvailabilityTest {
     }
 
     @Test
-    void defaultPreambleFitsWithinPreferenceLengthLimit() {
-        assertFalse(PluginSettings.isPreambleTooLong(PluginSettings.getDefaultPreamble()),
-                "bundled preamble.md must stay under MAX_PREAMBLE_LENGTH");
+    void defaultTemplateIsFullyInlinedWithConditionalSections() {
+        String template = PluginSettings.getDefaultPreamble();
+
+        assertTrue(template.contains("# Critical Rules"));
+        assertTrue(template.contains("harness = \"claude\""));
+        assertTrue(template.contains("Images:"));
+        assertTrue(template.contains("## Technical Documentation Prompt"));
+        assertTrue(template.contains("# AI Agent Workflow"));
+        assertTrue(template.contains("wsl = \"hosted\""));
+        assertTrue(template.contains("graphics_tool_availability"));
     }
 }

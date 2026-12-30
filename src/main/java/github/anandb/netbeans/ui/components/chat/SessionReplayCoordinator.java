@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.chat;
 
-import github.anandb.netbeans.ui.common.UIUtils;
 
 import github.anandb.netbeans.ui.components.messagebubble.BubbleContentRenderer;
 import java.util.ArrayList;
@@ -24,7 +23,6 @@ import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.pattern.PreambleBlockPattern;
 import github.anandb.netbeans.support.Logger;
-import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.ui.components.welcome.StartupInfoBubble;
 import github.anandb.netbeans.ui.common.ScrollablePanel;
@@ -229,8 +227,7 @@ final class SessionReplayCoordinator {
             // User/history messages often carry an id; assistants often do not
             // until addSingleBubble/assignMissingMessageIds. Cleaning immediately
             // would retain only those user ids and drop stored assistant pins.
-            renderLoadedInChunks(drained.messages(), drained.firstUserEvicted(),
-                    () -> retainActivePins(sid));
+            renderLoadedInChunks(drained.messages(), () -> retainActivePins(sid));
         } else if (!loadRenderInProgress) {
             if (SwingUtilities.isEventDispatchThread()) {
                 loadingBar.hideBar();
@@ -313,12 +310,6 @@ final class SessionReplayCoordinator {
      * history doesn't freeze the IDE in a single monolithic layout pass.
      */
     private void renderLoadedInChunks(List<ProcessedMessage> toRender, Runnable onDone) {
-        renderLoadedInChunks(toRender, false, onDone);
-    }
-
-    private void renderLoadedInChunks(List<ProcessedMessage> toRender,
-                                      boolean skipFirstUserPreambleCheck,
-                                      Runnable onDone) {
         if (toRender == null) {
             loadingBar.hideBar();
             if (onDone != null) onDone.run();
@@ -337,8 +328,6 @@ final class SessionReplayCoordinator {
             loadingBar.showRendering(0, toRender.size());
         }
         final int[] offset = {0};
-        final boolean[] seenFirstUserMsg = {skipFirstUserPreambleCheck};
-        final String criticalRules = PluginSettings.getCriticalRules().trim();
         final Runnable[] chunk = new Runnable[1];
         chunk[0] = () -> {
             int end = Math.min(offset[0] + LOAD_RENDER_BATCH_SIZE, toRender.size());
@@ -361,19 +350,8 @@ final class SessionReplayCoordinator {
                         continue;
                     }
                 }
-                // Replace first user message if it matches critical rules verbatim, or drop it
-                // when a live startup card already marks the startup prompt for this session.
-                if (!seenFirstUserMsg[0] && pm.messageType().isUser() && text.trim().startsWith(criticalRules)) {
-                    seenFirstUserMsg[0] = true;
-                    StartupInfoBubble activeCard = host.currentStartupCard();
-                    if (activeCard != null && activeCard.phase() != StartupInfoBubble.Phase.NONE) {
-                        continue;
-                    }
-                    pm = ProcessedMessage.createInfo(UIUtils.msg("INFO_PostingPreamble"));
-                    text = pm.text();
-                } else if (pm.messageType().isUser()) {
-                    seenFirstUserMsg[0] = true;
-                }
+                // Marker-wrapped preambles were already stripped above and dropped
+                // when nothing else remained, on both transports.
                 // Fold buffered agent startup banners into the startup card rather than raw markdown.
                 if (pm.messageType().isAssistant() && StartupInfoBubble.isStartupMessage(text)) {
                     host.addStartupInfoBubble(text, false);

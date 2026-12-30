@@ -22,6 +22,7 @@ import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.PinnedMessageControl;
 import github.anandb.netbeans.model.ModelRecords.PlanEntry;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.PreambleTemplateStore;
 import github.anandb.netbeans.support.SessionFallbackSelection;
 import github.anandb.netbeans.contract.SessionControl;
 import github.anandb.netbeans.contract.ProcessControl;
@@ -970,7 +971,13 @@ public class SessionLifecycleHandler implements SessionListener {
 
     @Override
     public void onPreambleStarted(String sessionId) {
-        runForSession(sessionId, () -> chatPanel.startupCard().markPromptSent());
+        runForSession(sessionId, () -> {
+            if (PreambleTemplateStore.isCachedTemplateCustomized()) {
+                chatPanel.startupCard().markCustomPromptSent();
+            } else {
+                chatPanel.startupCard().markPromptSent();
+            }
+        });
     }
 
     @Override

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
@@ -33,12 +32,6 @@ public final class PluginSettings {
     /** Slow, Normal, Fast, Fastest. */
     private static final int[] CHAT_SCROLL_SPEED_OPTIONS = {8, 16, 32, 48};
     private static final String DEFAULT_PREAMBLE;
-
-    /** One {@code Preferences} value is capped at 8192 chars, and the preamble is a single value. */
-    public static final int MAX_PREAMBLE_LENGTH = Preferences.MAX_VALUE_LENGTH;
-    private static final String DEFAULT_CRITICAL_RULES;
-    private static final String DEFAULT_WSL_RULES;
-    private static final String DEFAULT_WSL_NATIVE_RULES;
 
     private static final boolean DEFAULT_GIT_ANNOTATIONS_FIRST_NAME = false;
 
@@ -120,14 +113,8 @@ public final class PluginSettings {
 
     private static final PreferenceChangeListener listener = PluginSettings::onPreferenceChanged;
 
-    /** Overlay text per catalog harness id; each resource is read from the classpath once. */
-    private static final Map<String, String> HARNESS_OVERLAYS = new ConcurrentHashMap<>();
-
     static {
         DEFAULT_PREAMBLE = nullToEmpty(AgentUtils.readResource("preamble.md"));
-        DEFAULT_CRITICAL_RULES = nullToEmpty(AgentUtils.readResource("critical_rules.md"));
-        DEFAULT_WSL_RULES = nullToEmpty(AgentUtils.readResource("wsl_rules.md"));
-        DEFAULT_WSL_NATIVE_RULES = nullToEmpty(AgentUtils.readResource("wsl_native_rules.md"));
 
         Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
         SETTINGS.values().forEach(Setting::reload);
@@ -143,63 +130,26 @@ public final class PluginSettings {
         return DEFAULT_PREAMBLE;
     }
 
-    /** Returns the critical rules loaded from the bundled resources, never editable by the user.
-     *  When running through WSL, WSL-specific guidance is appended so the agent can use the
-     *  Linux environment. The rule set differs by install mode: when the agent is a Windows
-     *  binary hosted through WSL ({@code wsl_rules.md}) native Windows tooling is preferred;
-     *  when it is a native WSL binary ({@code wsl_native_rules.md}) Linux is preferred.
-     *  Harness-specific tool/permission mechanics live in {@code critical_rules/<harnessId>.md}
-     *  and are appended when the selected harness has such an overlay. */
-    public static String getCriticalRules() {
-        String rules = DEFAULT_CRITICAL_RULES;
-        if (BinaryResolver.isWslAvailable() && !rules.contains("WSL Environment")) {
-            String wslBlock = BinaryResolver.isWindowsHostedOpencode() ? DEFAULT_WSL_RULES : DEFAULT_WSL_NATIVE_RULES;
-            if (!wslBlock.isEmpty()) {
-                rules = rules + "\n\n" + wslBlock;
-            }
-        }
-        String overlay = harnessRulesOverlay();
-        if (!overlay.isEmpty()) {
-            rules = rules + "\n\n" + overlay;
-        }
-        return rules;
-    }
-
-    /**
-     * Overlay of the selected harness, or "" when the harness is unknown or has
-     * no {@code critical_rules/<id>.md} resource. The preference is read live so
-     * a harness switch applies immediately; only the classpath read is cached,
-     * since that is the expensive part.
-     */
-    private static String harnessRulesOverlay() {
-        Harness harness = HarnessCatalog.byId(NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).get(PreferenceKeys.ACP_HARNESS_ID, null));
-        if (harness == HarnessCatalog.UNKNOWN) {
-            return "";
-        }
-        return HARNESS_OVERLAYS.computeIfAbsent(harness.id(), id -> nullToEmpty(AgentUtils.readResource("critical_rules/" + id + ".md")));
+    /** Catalog id of the selected harness, or "" when unknown. Read live so a switch applies immediately. */
+    public static String getConfiguredHarnessId() {
+        String id = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+                .get(PreferenceKeys.ACP_HARNESS_ID, null);
+        Harness harness = HarnessCatalog.byId(id);
+        return harness == HarnessCatalog.UNKNOWN ? "" : harness.id();
     }
 
     private static String nullToEmpty(String s) {
         return s == null ? "" : s;
     }
 
-    public static String getPreamble() {
-        return NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).get(KEY_PREAMBLE, DEFAULT_PREAMBLE);
+    /** Legacy stored preamble, read only once for migration to the userdir template. */
+    public static String getLegacyPreamblePreference() {
+        return NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).get(KEY_PREAMBLE, null);
     }
 
-    /** @return whether {@code preamble} can be stored as one preference value. */
-    public static boolean isPreambleTooLong(String preamble) {
-        return preamble != null && preamble.length() > MAX_PREAMBLE_LENGTH;
-    }
-
-    public static void setPreamble(String preamble) {
-        String text = preamble == null ? "" : preamble;
-        if (text.length() > MAX_PREAMBLE_LENGTH) {
-            // The whole preamble is one preference value; storing it silently
-            // throws IllegalArgumentException from Preferences.put.
-            throw new IllegalArgumentException("Session preamble is " + text.length() + " characters; the maximum is " + MAX_PREAMBLE_LENGTH);
-        }
-        NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).put(KEY_PREAMBLE, text);
+    /** Clears the legacy stored preamble after migration so it cannot regenerate the template. */
+    public static void clearLegacyPreamblePreference() {
+        NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).remove(KEY_PREAMBLE);
     }
 
     public static String getCustomUserIcon() {
