@@ -25,20 +25,34 @@ class PreambleTemplateRendererTest {
                 () -> RENDERER_LINE);
 
         int criticalRules = rendered.indexOf("NEVER automatically commit");
-        int rendererLine = rendered.indexOf(RENDERER_LINE);
         int harness = rendered.indexOf("# Claude Code Specific Rules");
+        int guidelines = rendered.indexOf("# IDE Assistant Guidelines");
+        int rendererLine = rendered.indexOf(RENDERER_LINE);
         int image = rendered.indexOf("Images:");
-        int docs = rendered.indexOf("## Technical Documentation Prompt");
-        int additional = rendered.indexOf("# AI Agent Workflow");
         assertTrue(criticalRules >= 0);
         assertTrue(harness > criticalRules);
-        assertTrue(docs > harness);
-        assertTrue(additional > docs);
-        assertTrue(rendererLine > additional);
+        assertTrue(guidelines > harness);
+        assertTrue(rendererLine > guidelines);
         assertTrue(image > rendererLine);
         assertFalse(rendered.contains("# Goose Specific Rules"));
         assertFalse(rendered.contains("# OpenCode Specific Rules"));
         assertFalse(rendered.contains("<!--"));
+    }
+
+    @Test
+    void unknownHarnessReceivesGlobalOperationalGuardrails() throws Exception {
+        String template = AgentUtils.readResource("preamble.md");
+
+        String rendered = PreambleTemplateRenderer.render(template,
+                new PreambleTemplateRenderer.Context("", "linux", ""),
+                () -> RENDERER_LINE);
+
+        assertTrue(rendered.contains("Non-interactive shell:"));
+        assertTrue(rendered.contains("Scoped search:"));
+        assertTrue(rendered.contains("Dedicated file tools:"));
+        assertTrue(rendered.contains("Permission and policy boundaries:"));
+        assertTrue(rendered.contains("Clickable file links:"));
+        assertFalse(rendered.contains("Specific Rules"));
     }
 
     @Test

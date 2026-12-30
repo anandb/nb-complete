@@ -1,18 +1,26 @@
 package github.anandb.netbeans.support;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.prefs.Preferences;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.openide.util.NbPreferences;
 
+import github.anandb.netbeans.model.Harness;
 import github.anandb.netbeans.model.HarnessCatalog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import github.anandb.netbeans.model.Harness;
 
 class PluginSettingsTest {
+
+    private static final Pattern HARNESS_CONDITION =
+            Pattern.compile("<!--\\s*harness\\s*=\\s*\"([^\"]+)\"\\s*-->");
 
     @Test
     void testCopyAllItemsPreferenceDefaultsEnabledAndCanBeDisabled() throws Exception {
@@ -109,14 +117,19 @@ class PluginSettingsTest {
     }
 
     @Test
-    void testEveryCatalogHarnessHasAnInlineSection() {
-        // Guards id/template drift: adding a harness without an inline conditional
-        // in preamble.md (or renaming an id) must fail here.
+    void testAllHarnessConditionsInPreambleReferenceKnownCatalogIds() {
+        // Guards against typos, duplicates, or dead harness ids (such as removed aliases) in preamble.md.
         String template = PluginSettings.getDefaultPreamble();
-        for (Harness harness : HarnessCatalog.ALL) {
-            String marker = "harness = \"" + harness.id() + "\"";
-            assertTrue(template.contains(marker),
-                    "missing inline harness section '" + harness.id() + "' in preamble.md");
+        Set<String> knownIds = HarnessCatalog.ALL.stream()
+                .map(Harness::id)
+                .collect(Collectors.toSet());
+        Set<String> seen = new HashSet<>();
+        Matcher matcher = HARNESS_CONDITION.matcher(template);
+        while (matcher.find()) {
+            String id = matcher.group(1);
+            assertTrue(knownIds.contains(id), "unknown harness id '" + id + "' in preamble.md");
+            assertTrue(seen.add(id), "duplicate harness section '" + id + "' in preamble.md");
         }
+        assertFalse(seen.isEmpty(), "expected at least one harness-specific section in preamble.md");
     }
 }

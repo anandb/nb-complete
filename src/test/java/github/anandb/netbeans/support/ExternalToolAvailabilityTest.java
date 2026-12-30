@@ -71,8 +71,7 @@ class ExternalToolAvailabilityTest {
         assertTrue(template.contains("# Critical Rules"));
         assertTrue(template.contains("harness = \"claude\""));
         assertTrue(template.contains("Images:"));
-        assertTrue(template.contains("## Technical Documentation Prompt"));
-        assertTrue(template.contains("# AI Agent Workflow"));
+        assertTrue(template.contains("# IDE Assistant Guidelines"));
         assertTrue(template.contains("wsl = \"hosted\""));
         assertTrue(template.contains("graphics_tool_availability"));
     }
