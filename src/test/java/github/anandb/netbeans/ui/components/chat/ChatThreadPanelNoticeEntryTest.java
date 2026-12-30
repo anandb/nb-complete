@@ -104,9 +104,9 @@ class ChatThreadPanelNoticeEntryTest {
             CollapsibleNoticePane explicit = new CollapsibleNoticePane(
                     CollapsibleNoticePane.buildHeaderTitle("Thinking tool warning", "Body line"),
                     "Body line", Level.WARNING, false);
-            assertFalse(explicit.isThinking, "notice title containing 'thinking' must not become a thinking pane");
+            assertFalse(explicit.isThinking(), "notice title containing 'thinking' must not become a thinking pane");
             assertEquals("System Notice", explicit.headerLabel.getText());
-            assertEquals(" Thinking tool warning", explicit.paramLabel.getText(),
+            assertEquals(" Thinking tool warning", explicit.getParamLabel().getText(),
                     "notice title containing 'tool' must not be stripped by ToolPrefixPattern");
 
             String multiLine = "\n\nBackground job grep-1 completed.\nLine 2\nLine 3";
@@ -114,14 +114,14 @@ class ChatThreadPanelNoticeEntryTest {
                     CollapsibleNoticePane.buildHeaderTitle(null, multiLine),
                     multiLine, Level.INFO, false);
             assertEquals("System Notice", multi.headerLabel.getText());
-            assertEquals(" (3 lines)", multi.paramLabel.getText());
+            assertEquals(" (3 lines)", multi.getParamLabel().getText());
             assertEquals("Background job grep-1 completed.", multi.header.getToolTipText());
 
             CollapsibleNoticePane single = new CollapsibleNoticePane(
                     CollapsibleNoticePane.buildHeaderTitle(null, "queue drained"),
                     "queue drained", Level.INFO, false);
             assertEquals("System Notice", single.headerLabel.getText());
-            assertNull(single.paramLabel);
+            assertNull(single.getParamLabel());
             assertEquals("queue drained", single.header.getToolTipText());
         });
     }

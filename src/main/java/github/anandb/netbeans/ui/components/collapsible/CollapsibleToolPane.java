@@ -21,7 +21,7 @@ public class CollapsibleToolPane extends BaseCollapsiblePane {
         super(12, title, ThemeManager.getCurrentTheme().yellow(), expandedAtStart, true);
 
         textArea = createActivityTextArea(content);
-        textArea.setFont(isThinking
+        textArea.setFont(isThinking()
                 ? ThemeManager.getFont().deriveFont(Font.PLAIN, ThemeManager.getFont().getSize() - 1f)
                 : ThemeManager.getMonospaceFont().deriveFont(Font.PLAIN, ThemeManager.getMonospaceFont().getSize() - 1f));
         contentPanel.add(textArea, BorderLayout.CENTER);

@@ -64,7 +64,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
     public final JButton saveButton;
     public final JButton groupToggleBtn;
     public final Color defaultAccent;
-    public JLabel paramLabel;
+    private JLabel paramLabel;
 
     /**
      * The title's parameter as given, before any width elision. The header re-elides this whenever
@@ -75,7 +75,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     /** The whole header text for a pane whose title carries no tag. */
     private String fullHeaderText;
-    public boolean isThinking;
+    private boolean isThinking;
 
     /** Cached appearance state to avoid re-setting colors on every hover. */
     private Color lastHeaderBg;
@@ -380,6 +380,15 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     public boolean isExpanded() {
         return expanded;
+    }
+
+    public boolean isThinking() {
+        return isThinking;
+    }
+
+    /** Title parameter label, or {@code null} when the title carries no parameter. */
+    public JLabel getParamLabel() {
+        return paramLabel;
     }
 
     protected void toggle() {

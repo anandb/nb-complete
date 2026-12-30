@@ -53,19 +53,19 @@ class CollapsibleToolPaneTest {
         JPanel host = new JPanel(null);
         host.setSize(600, 200);
         host.add(pane);
-        assertNotNull(pane.paramLabel, "a titled parameter creates the label");
-        int before = pane.paramLabel.getMouseListeners().length;
+        assertNotNull(pane.getParamLabel(), "a titled parameter creates the label");
+        int before = pane.getParamLabel().getMouseListeners().length;
 
         SwingUtilities.invokeAndWait(() -> {
             pane.removeNotify();
             pane.addNotify();
         });
 
-        assertEquals(before, pane.paramLabel.getMouseListeners().length,
+        assertEquals(before, pane.getParamLabel().getMouseListeners().length,
                 "reparenting must re-arm the parameter toggle exactly once");
         boolean expanded = pane.isExpanded();
-        SwingUtilities.invokeAndWait(() -> pane.paramLabel.dispatchEvent(
-                new MouseEvent(pane.paramLabel,
+        SwingUtilities.invokeAndWait(() -> pane.getParamLabel().dispatchEvent(
+                new MouseEvent(pane.getParamLabel(),
                         MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
                         0, 1, 1, 1, false)));
         assertEquals(!expanded, pane.isExpanded(), "clicking the parameter still toggles");

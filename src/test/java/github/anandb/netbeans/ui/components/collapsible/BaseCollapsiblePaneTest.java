@@ -63,7 +63,7 @@ class BaseCollapsiblePaneTest {
                 CollapsibleNoticePane.buildHeaderTitle("Thinking about it", "body"),
                 "body", Level.INFO, false));
 
-        assertFalse(holder[0].isThinking);
+        assertFalse(holder[0].isThinking());
     }
 
     private static final String LONG_PATH =
@@ -97,17 +97,17 @@ class BaseCollapsiblePaneTest {
             pane.header.doLayout();
             pane.titlePanel.doLayout();
             panes[0] = pane;
-            laidOut[0] = pane.paramLabel.getText();
+            laidOut[0] = pane.getParamLabel().getText();
             laidOut[1] = pane.titlePanel.getSize().width + "x" + pane.titlePanel.getSize().height;
         });
         BaseCollapsiblePane pane = panes[0];
 
         assertTrue(laidOut[0].contains("\u2026"), "the parameter is elided: " + laidOut[0]);
-        assertEquals(pane.headerLabel.getY(), pane.paramLabel.getY(),
+        assertEquals(pane.headerLabel.getY(), pane.getParamLabel().getY(),
                 "the parameter shares the title's row, not a second clipped one");
-        assertTrue(pane.paramLabel.getY() + pane.paramLabel.getHeight() <= pane.titlePanel.getHeight(),
-                "the parameter fits the title row (" + laidOut[1] + "): y=" + pane.paramLabel.getY()
-                        + " h=" + pane.paramLabel.getHeight());
+        assertTrue(pane.getParamLabel().getY() + pane.getParamLabel().getHeight() <= pane.titlePanel.getHeight(),
+                "the parameter fits the title row (" + laidOut[1] + "): y=" + pane.getParamLabel().getY()
+                        + " h=" + pane.getParamLabel().getHeight());
     }
 
     @Test
@@ -151,7 +151,7 @@ class BaseCollapsiblePaneTest {
             pane.doLayout();
             pane.header.doLayout();
             pane.titlePanel.doLayout();
-            out[0] = pane.paramLabel.getText();
+            out[0] = pane.getParamLabel().getText();
         });
         return out[0];
     }
