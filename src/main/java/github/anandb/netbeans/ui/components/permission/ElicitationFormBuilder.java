@@ -521,8 +521,7 @@ final class ElicitationFormBuilder {
 
         @Override
         Object value() {
-            Number number = parseNumber();
-            return number;
+            return parseNumber();
         }
 
         @Override

@@ -11,11 +11,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.openide.util.Utilities;
 
 /**
  * Resolves local file links from chat/HTML hyperlink descriptions and URLs,
  * including optional line/column fragments ({@code #L413C5-L497C10}) and
- * trailing {@code :413:5} path suffixes. Pure JDK logic, no Swing or UI state.
+ * trailing {@code :413:5} path suffixes. No Swing or UI state.
  */
 public final class LocalFileLinkParser {
 
@@ -103,7 +104,7 @@ public final class LocalFileLinkParser {
                     linkPath.line(), linkPath.column());
         }
         URI fileUri = new URI(uri.getScheme(), null, linkPath.path(), null, null);
-        return new LocalFileLink(new File(fileUri), linkPath.line(), linkPath.column());
+        return new LocalFileLink(Utilities.toFile(fileUri), linkPath.line(), linkPath.column());
     }
 
     private static LocalFileLink localFileFromUrlFallback(URL url) {

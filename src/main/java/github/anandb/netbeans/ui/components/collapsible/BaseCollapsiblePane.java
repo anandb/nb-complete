@@ -107,7 +107,7 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
         super(radius);
         this.expanded = expandedByDefault;
         this.defaultAccent = defaultAccent;
-        this.isThinking = isThinkingTitle(title);
+        this.isThinking = defaultIsThinkingTitle(title);
 
         setLayout(new BorderLayout());
         setOpaque(false);
@@ -489,6 +489,15 @@ public abstract class BaseCollapsiblePane extends RoundedPanel {
 
     /** True when the raw title represents a thinking/reasoning pane. */
     protected boolean isThinkingTitle(String title) {
+        return defaultIsThinkingTitle(title);
+    }
+
+    /**
+     * Non-overridable default, used by the constructor before any subclass
+     * state exists. Subclasses that narrow the check re-apply their title
+     * after construction (see {@code CollapsibleNoticePane}).
+     */
+    private static boolean defaultIsThinkingTitle(String title) {
         return title != null && title.toUpperCase(Locale.ROOT).contains("THINKING");
     }
 

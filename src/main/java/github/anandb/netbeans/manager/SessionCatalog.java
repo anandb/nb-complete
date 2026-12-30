@@ -219,12 +219,11 @@ final class SessionCatalog {
         ProjectQuery projectQuery = Lookup.getDefault().lookup(ProjectQuery.class);
         Project[] openProjects = projectQuery == null
                 ? new Project[0] : projectQuery.getAllOpenProjects();
-        List<String> dirs = Arrays.stream(openProjects)
+        return Arrays.stream(openProjects)
                 .filter(Objects::nonNull)
                 .map(ProjectPaths::nativePath)
                 .distinct()
                 .toList();
-        return dirs;
     }
 
     /**

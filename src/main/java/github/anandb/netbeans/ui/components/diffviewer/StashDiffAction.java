@@ -829,16 +829,8 @@ public final class StashDiffAction implements StashDiffControl {
 
     /** One file in a multi-file diff. {@code leftLabel}, {@code rightLabel} and {@code hunkLabel}
      *  may be null to select the default titles. */
-    record FileDiff(String filePath, String status, String headContent, String stashContent,
+    public record FileDiff(String filePath, String status, String headContent, String stashContent,
             boolean conflict, String leftLabel, String hunkLabel, String rightLabel, boolean binary) {
-
-        FileDiff(String filePath, String status, String headContent, String stashContent) {
-            this(filePath, status, headContent, stashContent, false, null, null);
-        }
-
-        FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict) {
-            this(filePath, status, headContent, stashContent, conflict, null, null);
-        }
 
         FileDiff(String filePath, String status, String headContent, String stashContent, boolean conflict,
                 String leftLabel) {

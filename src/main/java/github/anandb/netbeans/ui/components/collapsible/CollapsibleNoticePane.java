@@ -33,7 +33,10 @@ public class CollapsibleNoticePane extends CollapsibleActivityPane {
         super(title, content, resolveAccentOrDefault(severity), expandedAtStart, false);
         this.severity = severity;
 
-        headerLabel.setIcon(resolveNoticeIcon(severity));
+        // The base constructor cannot call the overridden title hooks before
+        // this subclass is initialized; re-apply the title now that severity
+        // is set (also installs the severity icon via getHeaderIcon).
+        setTitle(title);
         applyPreviewTooltip(content != null ? content : "");
         updateAppearance();
     }

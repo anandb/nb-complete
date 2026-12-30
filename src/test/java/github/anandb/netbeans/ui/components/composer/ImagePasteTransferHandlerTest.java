@@ -42,8 +42,11 @@ import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.nodes.AbstractNode;
 import org.openide.nodes.Children;
+import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.openide.nodes.Node;
 import org.openide.nodes.NodeTransfer;
+import org.openide.text.PositionBounds;
+import org.openide.text.PositionRef;
 import org.openide.util.Lookup;
 import org.openide.util.datatransfer.ExTransferable;
 import org.openide.util.lookup.Lookups;
@@ -257,6 +260,48 @@ class ImagePasteTransferHandlerTest {
         assertEquals(List.of("One.java", "Two.java", "Three.java"),
                 manager.getAttachments().stream().map(AttachedFile::filename).toList());
         assertTrue(manager.getAttachments().stream().allMatch(AttachedFile::reference));
+    }
+
+    @Test
+    void nonFileNodeDropInsertsNodeTextInsteadOfAttaching() throws Exception {
+        Path src = Files.writeString(tempDir.resolve("App.java"), "class App {}");
+        FileObject problemFile = FileUtil.toFileObject(src.toFile());
+        PositionRef pos = mock(PositionRef.class);
+        when(pos.getLine()).thenReturn(41);
+        PositionBounds range = mock(PositionBounds.class);
+        when(range.getBegin()).thenReturn(pos);
+        ErrorDescription problem = mock(ErrorDescription.class);
+        when(problem.getFile()).thenReturn(problemFile);
+        when(problem.getRange()).thenReturn(range);
+        when(problem.getDescription()).thenReturn("Unused import");
+        Node problemNode = new AbstractNode(Children.LEAF, Lookups.singleton(problem));
+
+        Node namedLeaf = new AbstractNode(Children.LEAF);
+        namedLeaf.setDisplayName("SomeClass");
+
+        RecordingCallback sink = new RecordingCallback();
+        AttachmentManager manager = new AttachmentManager();
+        AttachmentButton button = new AttachmentButton(manager, sink, null);
+        ImagePasteTransferHandler handler = new ImagePasteTransferHandler(
+                button.createPasteBridge(), Runnable::run, f -> false);
+
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea target = new JTextArea("existing");
+            target.setCaretPosition(target.getText().length());
+
+            assertTrue(handler.importData(mockDropSupport(target,
+                    NodeTransfer.transferable(problemNode, NodeTransfer.DND_COPY_OR_MOVE),
+                    TransferHandler.COPY)));
+            assertEquals("existing" + FileUtil.getFileDisplayName(problemFile) + ":42: Unused import",
+                    target.getText());
+
+            assertTrue(handler.importData(mockDropSupport(target,
+                    NodeTransfer.transferable(namedLeaf, NodeTransfer.DND_COPY_OR_MOVE),
+                    TransferHandler.COPY)));
+            assertTrue(target.getText().endsWith(":42: Unused importSomeClass"), target.getText());
+        });
+
+        assertEquals(0, manager.size());
     }
 
     @Test

@@ -4,6 +4,7 @@ package github.anandb.netbeans.ui.components.collapsible;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.logging.Level;
 import javax.swing.Icon;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -48,6 +49,21 @@ class BaseCollapsiblePaneTest {
 
         SwingUtilities.invokeAndWait(pane::toggle);
         assertTrue(pane.isExpanded());
+    }
+
+    /**
+     * The base constructor must not call the overridable thinking check, so a
+     * notice pane re-applies its title after construction. A notice title
+     * containing "Thinking" must still not become a thinking pane.
+     */
+    @Test
+    void noticePaneTitleContainingThinkingIsNotThinkingPane() throws Exception {
+        CollapsibleNoticePane[] holder = new CollapsibleNoticePane[1];
+        SwingUtilities.invokeAndWait(() -> holder[0] = new CollapsibleNoticePane(
+                CollapsibleNoticePane.buildHeaderTitle("Thinking about it", "body"),
+                "body", Level.INFO, false));
+
+        assertFalse(holder[0].isThinking);
     }
 
     private static final String LONG_PATH =

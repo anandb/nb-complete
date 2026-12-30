@@ -93,7 +93,7 @@ class PopupProbeTest {
         }, new ArrayList<>());
         probe.eventDispatched(rightClick(clickTarget));
 
-        boolean stopped = false;
+        boolean stopped;
         for (int i = 0; i < PopupProbe.PROBE_MAX_TICKS; i++) {
             stopped = probe.probeTick();
             assertTrue(!stopped, "tick " + (i + 1) + " gave up before the cap");

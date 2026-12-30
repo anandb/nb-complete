@@ -569,7 +569,9 @@ public class MessageTypeRegistry implements UpdateDispatcher {
             // Guard: next non-whitespace char must be '{' (plan entries are [{...}])
             // This avoids JsonParseException on git log lines like "[main abc123]..."
             int idx = 1;
-            while (idx < outText.length() && outText.charAt(idx) <= ' ') idx++;
+            while (idx < outText.length() && outText.charAt(idx) <= ' ') {
+                idx++;
+            }
             if (idx >= outText.length() || outText.charAt(idx) != '{') return false;
             JsonNode arr = MAPPER.readTree(outText);
             if (!arr.isArray() || arr.isEmpty()) return false;

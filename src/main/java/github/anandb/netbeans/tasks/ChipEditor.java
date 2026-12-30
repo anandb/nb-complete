@@ -108,7 +108,7 @@ class ChipEditor extends JPanel {
     // ── Public API ────────────────────────────────────────────────────────
 
     /** Populate the suggestions dropdown (e.g. from repository vocabulary), sorted alphabetically. */
-    void setAvailable(Set<String> values) {
+    final void setAvailable(Set<String> values) {
         rebuilding = true;
         try {
             suggestions.removeAllItems();

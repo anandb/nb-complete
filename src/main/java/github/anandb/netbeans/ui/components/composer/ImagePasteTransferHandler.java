@@ -35,11 +35,13 @@ import javax.swing.text.JTextComponent;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.netbeans.api.project.Project;
+import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.nodes.Node;
 import org.openide.nodes.NodeTransfer;
+import org.openide.text.PositionBounds;
 import org.openide.util.Utilities;
 import org.openide.util.datatransfer.ExTransferable;
 
@@ -188,6 +190,16 @@ public class ImagePasteTransferHandler extends TransferHandler {
                     dispatchFilesAsync(nodeFiles, tc);
                     return true;
                 }
+                // Non-file nodes (e.g. Inspector problems) carry no FileObject:
+                // convert them to text, mirroring the Inspector Copy action.
+                String nodeText = extractNodeText(transferable, support.isDrop());
+                if (!nodeText.isBlank()) {
+                    if (support.isDrop()) {
+                        return insertDroppedText(tc, support, nodeText);
+                    }
+                    tc.replaceSelection(nodeText);
+                    return true;
+                }
                 if (!hasFileList && !hasImage) {
                     return false;
                 }
@@ -315,16 +327,8 @@ public class ImagePasteTransferHandler extends TransferHandler {
      * {@link NodeTransfer} payload, excluding {@link Project} root nodes.
      */
     static List<File> extractNodeFiles(Transferable transferable, boolean isDrop) {
-        if (transferable == null) {
-            return List.of();
-        }
-        Node[] nodes = isDrop
-                ? NodeTransfer.nodes(transferable, NodeTransfer.DND_COPY_OR_MOVE)
-                : NodeTransfer.nodes(transferable, NodeTransfer.CLIPBOARD_COPY | NodeTransfer.CLIPBOARD_CUT);
-        if (nodes == null || nodes.length == 0) {
-            nodes = NodeTransfer.nodes(transferable, NodeTransfer.COPY | NodeTransfer.MOVE);
-        }
-        if (nodes == null || nodes.length == 0) {
+        Node[] nodes = extractNodes(transferable, isDrop);
+        if (nodes.length == 0) {
             return List.of();
         }
         List<File> files = new ArrayList<>(nodes.length);
@@ -347,6 +351,68 @@ public class ImagePasteTransferHandler extends TransferHandler {
             }
         }
         return files;
+    }
+
+    private static Node[] extractNodes(Transferable transferable, boolean isDrop) {
+        if (transferable == null) {
+            return new Node[0];
+        }
+        Node[] nodes = isDrop
+                ? NodeTransfer.nodes(transferable, NodeTransfer.DND_COPY_OR_MOVE)
+                : NodeTransfer.nodes(transferable, NodeTransfer.CLIPBOARD_COPY | NodeTransfer.CLIPBOARD_CUT);
+        if (nodes == null || nodes.length == 0) {
+            nodes = NodeTransfer.nodes(transferable, NodeTransfer.COPY | NodeTransfer.MOVE);
+        }
+        return nodes == null ? new Node[0] : nodes;
+    }
+
+    /**
+     * Converts dropped/pasted nodes to text: Inspector problems as
+     * {@code file:line: description} (same format as the Inspector Copy
+     * action), other subtrees as leaf display names. Project roots and
+     * blank results yield no text.
+     */
+    static String extractNodeText(Transferable transferable, boolean isDrop) {
+        StringBuilder sb = new StringBuilder();
+        for (Node node : extractNodes(transferable, isDrop)) {
+            appendNodeText(node, sb);
+        }
+        return sb.toString().stripTrailing();
+    }
+
+    private static void appendNodeText(Node node, StringBuilder sb) {
+        if (node == null || node.getLookup().lookup(Project.class) != null) {
+            return;
+        }
+        ErrorDescription problem = node.getLookup().lookup(ErrorDescription.class);
+        if (problem != null) {
+            String file = problem.getFile() != null ? FileUtil.getFileDisplayName(problem.getFile()) : "";
+            String line = "";
+            try {
+                PositionBounds range = problem.getRange();
+                if (range != null && range.getBegin() != null) {
+                    line = Integer.toString(range.getBegin().getLine() + 1);
+                }
+            } catch (IOException ex) {
+                // Line omitted when the problem range is no longer readable.
+            }
+            String desc = problem.getDescription();
+            if (desc != null) {
+                sb.append(file).append(':').append(line).append(": ").append(desc).append('\n');
+            }
+            return;
+        }
+        Node[] children = node.getChildren().getNodes(true);
+        if (children.length == 0) {
+            String name = node.getDisplayName();
+            if (name != null && !name.isBlank()) {
+                sb.append(name).append('\n');
+            }
+            return;
+        }
+        for (Node child : children) {
+            appendNodeText(child, sb);
+        }
     }
 
     /**

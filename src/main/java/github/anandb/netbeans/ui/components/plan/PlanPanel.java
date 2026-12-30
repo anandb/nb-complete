@@ -436,8 +436,7 @@ public class PlanPanel extends JPanel {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, theme.tableBorder()),
                 BorderFactory.createEmptyBorder(PAD, PAD + 4, PAD, PAD)));
 
-        Font baseFont = ThemeManager.getFont();
-        Font font = baseFont;
+        Font font = ThemeManager.getFont();
         chevron.setFont(font);
         headerLabel.setFont(font);
         updatePlanCountAndTabs(plan, font, theme);

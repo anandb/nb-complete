@@ -36,7 +36,7 @@ import github.anandb.netbeans.ui.components.gotofile.GoToFileDialog;
 // DSL-LEAF: not a controller — builds the paperclip toolbar button + popup menu
 // for file attachments. The JFileChooser + AttachmentManager state wiring stays
 // imperative; extracted from AttachmentUiHandler.
-public class AttachmentButton {
+public final class AttachmentButton {
 
     @FunctionalInterface
     interface ProjectFilePickerOpener {
