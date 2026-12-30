@@ -1,5 +1,7 @@
 package github.anandb.netbeans.support;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +13,20 @@ class AppLinksTest {
     void nbmDownloadUrlPointsAtPublishedArtifact() {
         assertEquals("https://repo1.maven.org/maven2/io/github/anandb/beanbot/1.25.0/beanbot-1.25.0.nbm",
                 AppLinks.nbmDownloadUrl("1.25.0"));
+    }
+
+    @Test
+    void releasesUrlPointsAtTaggedReleaseAndIsOverridable() {
+        assertEquals("https://github.com/anandb/nb-complete/releases/tag/v1.25.0",
+                AppLinks.releasesUrl("1.25.0"));
+        String old = System.getProperty("beanbot.releases.base");
+        try {
+            System.setProperty("beanbot.releases.base", "https://example.test/releases/tag/");
+            assertEquals("https://example.test/releases/tag/v2.0.0",
+                    AppLinks.releasesUrl("2.0.0"));
+        } finally {
+            restore("beanbot.releases.base", old);
+        }
     }
 
     @Test
@@ -104,6 +120,24 @@ class AppLinksTest {
             System.setProperty(key, "https://example.test/updates.xml");
             assertEquals("https://example.test/updates.xml", AppLinks.updateUrl());
         } finally {
+            restore(key, old);
+        }
+    }
+
+    @Test
+    void adminLockedUrlBeatsSystemProperty() {
+        String key = PreferenceKeys.UPDATE_URL_PROP;
+        String old = System.getProperty(key);
+        try {
+            System.setProperty(key, "https://user.test/meta.xml");
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    key, "https://admin.test/meta.xml",
+                    PreferenceKeys.UPDATE_NBM_BASE_PROP, "https://admin.test/beanbot")));
+            assertEquals("https://admin.test/meta.xml", AppLinks.updateUrl());
+            assertEquals("https://admin.test/beanbot/2.0.0/beanbot-2.0.0.nbm",
+                    AppLinks.nbmDownloadUrl("2.0.0"));
+        } finally {
+            AdminPrefs.resetForTest();
             restore(key, old);
         }
     }

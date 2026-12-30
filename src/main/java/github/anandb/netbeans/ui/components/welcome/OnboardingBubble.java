@@ -34,6 +34,7 @@ import javax.swing.SwingConstants;
 import org.netbeans.api.options.OptionsDisplayer;
 
 import github.anandb.netbeans.model.HarnessCatalog;
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.BrowserUtils;
 import github.anandb.netbeans.ui.components.options.ACPOptionsPanelController;
@@ -127,7 +128,12 @@ public class OnboardingBubble extends JPanel {
         List<Harness> installed = new ArrayList<>();
         List<Harness> uninstalled = new ArrayList<>();
         List<Harness> limited = new ArrayList<>();
+        AdminPrefs admin = AdminPrefs.current();
         for (Harness h : HarnessCatalog.ALL) {
+            if (admin.harnessAllowlist() != null && !admin.harnessAllowlist().contains(h.id())
+                    && !(h == HarnessCatalog.UNKNOWN && admin.isGenericAcpAllowed())) {
+                continue;
+            }
             if (h.hasLimitedSupport()) {
                 limited.add(h);
             } else if (findFoundBinary(h.id()) != null) {

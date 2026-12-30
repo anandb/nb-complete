@@ -14,6 +14,21 @@
   dropped. Everything else — userdir seeding, `.orig` backups, lazy once-cached
   evaluation, Reset Templates, BEGIN/END markers, and the `---` chunk separator —
   is unchanged.
+- **Configurable release-notes link**: the version label now opens
+  `AppLinks.releasesUrl(version)`, overridable with `-Dbeanbot.releases.base`
+  (default `https://github.com/anandb/nb-complete/releases/tag`, with
+  `/v<version>` appended), so a self-hosted deployment can serve its own
+  release pages from `netbeans.conf` alongside `beanbot.update.url` and
+  `beanbot.nbm.base`.
+- **Enterprise admin prefs file**: an administrator can deploy a read-only
+  `etc/beanbot.properties` in a NetBeans cluster directory to lock the
+  security-relevant settings (file-access policy, `run_command` lists, MCP
+  server and extra servers, harness allowlist with Generic ACP disallowed by
+  default, executable path/arguments, update URLs and toggle, search-web
+  action, wire log, and break mode). Locked values win over user preferences
+  and `-D` properties, affected Options controls are disabled, and an invalid
+  file fails closed to the safe profile. See `docs/DEVELOPMENT.md` for the
+  full example file.
 
 ## v1.38.1 (Changes since v1.37.0)
 

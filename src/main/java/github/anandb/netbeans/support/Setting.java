@@ -56,20 +56,46 @@ final class Setting<T> {
     }
 
     T get() {
+        String locked = AdminPrefs.current().lockedValue(key);
+        if (locked != null) {
+            return normalize.apply(parseLocked(locked));
+        }
         return value;
     }
 
     /** Writes the raw value and caches its normalized form (matches legacy setters). */
     void set(T newValue) {
+        if (AdminPrefs.current().isLocked(key)) {
+            return;
+        }
         write(prefs(), newValue);
         value = normalize.apply(newValue);
     }
 
     /** Writes the normalized value and caches it. */
     void setNormalized(T newValue) {
+        if (AdminPrefs.current().isLocked(key)) {
+            return;
+        }
         T safe = normalize.apply(newValue);
         write(prefs(), safe);
         value = safe;
+    }
+
+    @SuppressWarnings("unchecked")
+    private T parseLocked(String raw) {
+        return switch (kind) {
+            case BOOLEAN -> (T) Boolean.valueOf(raw);
+            case INT -> {
+                try {
+                    yield (T) Integer.valueOf(raw.trim());
+                } catch (NumberFormatException ex) {
+                    yield defaultValue;
+                }
+            }
+            case STRING -> (T) raw;
+            case POLICY -> (T) AcpFsPolicy.fromStoredValue(raw);
+        };
     }
 
     private static Preferences prefs() {

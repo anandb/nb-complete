@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.Session;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.ConfigOptionConverter;
@@ -13,6 +14,7 @@ import github.anandb.netbeans.contract.SessionStore;
 import github.anandb.netbeans.model.ModelsInfo;
 
 import github.anandb.netbeans.model.ModesInfo;
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.contract.ProjectQuery;
 
@@ -177,7 +179,21 @@ public class SessionManager implements SessionQuery, SessionControl,
     private static String agentName() {
         String id = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
                 .get(PreferenceKeys.ACP_HARNESS_ID, null);
-        return isBlank(id) ? null : id;
+        if (isBlank(id)) {
+            return null;
+        }
+        // Unmanaged behavior is unchanged; under an admin allowlist the
+        // effective (clamped) id keys the prefs, with Generic ACP kept only
+        // when the admin permits it.
+        if (AdminPrefs.current().harnessAllowlist() != null) {
+            String effective = PluginSettings.getConfiguredHarnessId();
+            if (!effective.isEmpty()) {
+                return effective;
+            }
+            return HarnessCatalog.UNKNOWN.id().equals(id)
+                    && AdminPrefs.current().isGenericAcpAllowed() ? id : null;
+        }
+        return id;
     }
 
 

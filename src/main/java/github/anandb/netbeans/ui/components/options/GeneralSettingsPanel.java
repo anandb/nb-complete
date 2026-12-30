@@ -11,6 +11,7 @@ import java.io.File;
 
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComponent;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -29,6 +30,7 @@ import org.netbeans.api.editor.settings.SimpleValueNames;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.common.UIUtils;
 
 import java.util.prefs.Preferences;
@@ -51,6 +53,7 @@ final class GeneralSettingsPanel {
     private JCheckBox projectSwitchRestartCheckbox;
     private JCheckBox autoBackupChangesCheckbox;
     private JTextField wireLogPathField;
+    private JButton wireLogBrowseButton;
     private String runCommandAllowlist = "";
     private String runCommandDenylist = "";
     private boolean loadedMcpServerEnabled;
@@ -182,7 +185,7 @@ final class GeneralSettingsPanel {
         developerPanel.add(wireLogPathField, UIUtils.createGbc(1, 0, 1.0, 0, GridBagConstraints.HORIZONTAL,
                 GridBagConstraints.WEST, new Insets(0, 0, 5, 5)));
 
-        JButton wireLogBrowseButton = new JButton();
+        wireLogBrowseButton = new JButton();
         wireLogBrowseButton.setText(UIUtils.msg("BTN_Browse"));
         wireLogBrowseButton.setToolTipText(OptionsUiSupport.tooltip("TT_WireLogPath"));
         wireLogBrowseButton.addActionListener(evt -> wireLogBrowseButtonActionPerformed());
@@ -242,10 +245,35 @@ final class GeneralSettingsPanel {
         mcpServerCheckbox.setSelected(PluginSettings.isMcpServerEnabled());
         mcpPortSpinner.setValue(PluginSettings.getMcpServerPort());
         wireLogPathField.setText(PluginSettings.getWireLogPath());
+        applyManagedLocks();
 
         loadedMcpServerEnabled = mcpServerCheckbox.isSelected();
         loadedMcpServerPort = (Integer) mcpPortSpinner.getValue();
         loadedProjectSwitchRestart = projectSwitchRestartCheckbox.isSelected();
+    }
+
+    /** Disables controls whose values the enterprise admin prefs file locks. */
+    private void applyManagedLocks() {
+        applyLock(checkForUpdatesCheckbox, PreferenceKeys.CHECK_FOR_UPDATES);
+        applyLock(mcpServerCheckbox, PreferenceKeys.MCP_SERVER_ENABLED);
+        applyLock(mcpPortSpinner, PreferenceKeys.MCP_SERVER_PORT);
+        applyLock(fsPolicyCombo, PreferenceKeys.ACP_FS_POLICY);
+        applyLock(wireLogPathField, PreferenceKeys.WIRE_LOG_PATH);
+        applyLock(wireLogBrowseButton, PreferenceKeys.WIRE_LOG_PATH);
+        if (PluginSettings.isLocked(PreferenceKeys.RUN_COMMAND_ALLOWLIST)
+                || PluginSettings.isLocked(PreferenceKeys.RUN_COMMAND_DENYLIST)) {
+            runCommandPolicyButton.setEnabled(false);
+            runCommandPolicyButton.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+        }
+    }
+
+    private static void applyLock(Component component, String key) {
+        if (PluginSettings.isLocked(key)) {
+            component.setEnabled(false);
+            if (component instanceof JComponent jc) {
+                jc.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+            }
+        }
     }
 
     void store() {

@@ -7,6 +7,8 @@ import javax.swing.JPanel;
 
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.PluginSettings;
+import github.anandb.netbeans.support.PreferenceKeys;
+import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * IDE Extensions and Context Actions pages: feature toggles and editor context-menu actions.
@@ -99,6 +101,10 @@ final class ExtensionsSettingsPanel {
         sortLinesCheckbox.setSelected(PluginSettings.isSortLinesEnabled());
         compactJsonCheckbox.setSelected(PluginSettings.isCompactJsonEnabled());
         searchWebCheckbox.setSelected(PluginSettings.isSearchWebEnabled());
+        if (PluginSettings.isLocked(PreferenceKeys.ACTIONS_SEARCH_WEB)) {
+            searchWebCheckbox.setEnabled(false);
+            searchWebCheckbox.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+        }
         showAnnotationsCheckbox.setSelected(PluginSettings.isShowAnnotationsEnabled());
         viewFileHistoryCheckbox.setSelected(PluginSettings.isViewFileHistoryEnabled());
         stashDiffCheckbox.setSelected(PluginSettings.isStashDiffEnabled());

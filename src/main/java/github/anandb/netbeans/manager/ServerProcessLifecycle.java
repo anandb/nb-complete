@@ -30,6 +30,7 @@ import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.ProcessTerminator;
@@ -388,7 +389,7 @@ class ServerProcessLifecycle {
 
         LOG.info("Starting ACP server...");
         try {
-            String args = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).get("processArguments", "acp");
+            String args = PluginSettings.getProcessArguments();
 
             // Wrap with WSL on Windows when available; otherwise launch natively.
             List<String> cmdStrings;
@@ -999,9 +1000,15 @@ class ServerProcessLifecycle {
 
     /** Configured harness before the handshake: stored id, then binary name, then {@link HarnessCatalog#UNKNOWN}. */
     private static Harness configuredHarness() {
-        String harnessId = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+        String storedId = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
                 .get(PreferenceKeys.ACP_HARNESS_ID, null);
-        boolean explicitUnknown = HarnessCatalog.UNKNOWN.id().equals(harnessId);
+        AdminPrefs admin = AdminPrefs.current();
+        // An explicit Generic ACP pin holds only while the admin permits it;
+        // under an allowlist the effective (clamped) id replaces the stored one.
+        boolean explicitUnknown = HarnessCatalog.UNKNOWN.id().equals(storedId)
+                && admin.isGenericAcpAllowed();
+        String harnessId = admin.harnessAllowlist() != null && !explicitUnknown
+                ? PluginSettings.getConfiguredHarnessId() : storedId;
         Harness harness = explicitUnknown
                 ? HarnessCatalog.UNKNOWN
                 : harnessId == null || harnessId.isEmpty() ? null : HarnessCatalog.byId(harnessId);

@@ -1,12 +1,14 @@
 package github.anandb.netbeans.support;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.openide.util.NbPreferences;
 
@@ -131,5 +133,58 @@ class PluginSettingsTest {
             assertTrue(seen.add(id), "duplicate harness section '" + id + "' in preamble.md");
         }
         assertFalse(seen.isEmpty(), "expected at least one harness-specific section in preamble.md");
+    }
+
+    @AfterEach
+    void resetAdminPrefs() {
+        AdminPrefs.resetForTest();
+    }
+
+    @Test
+    void lockedAdminValueWinsOverPreferenceWrites() {
+        boolean previous = PluginSettings.isCheckForUpdates();
+        AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                PreferenceKeys.CHECK_FOR_UPDATES, "false",
+                PreferenceKeys.ACP_FS_POLICY, "read_only")));
+        try {
+            assertTrue(PluginSettings.isLocked(PreferenceKeys.CHECK_FOR_UPDATES));
+            PluginSettings.setCheckForUpdates(true);
+            assertFalse(PluginSettings.isCheckForUpdates());
+
+            PluginSettings.setAcpFsPolicy(AcpFsPolicy.ALLOW);
+            assertEquals(AcpFsPolicy.READ_ONLY, PluginSettings.getAcpFsPolicy());
+        } finally {
+            AdminPrefs.resetForTest();
+            PluginSettings.setCheckForUpdates(previous);
+        }
+    }
+
+    @Test
+    void harnessAllowlistClampsConfiguredIdAndGenericAcp() {
+        Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
+        String previous = prefs.get(PreferenceKeys.ACP_HARNESS_ID, null);
+        try {
+            prefs.put(PreferenceKeys.ACP_HARNESS_ID, "goose");
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "codex,claude")));
+            assertEquals("claude", PluginSettings.getConfiguredHarnessId());
+
+            prefs.put(PreferenceKeys.ACP_HARNESS_ID, HarnessCatalog.UNKNOWN.id());
+            assertEquals("claude", PluginSettings.getConfiguredHarnessId(),
+                    "Generic ACP is disallowed in managed mode by default");
+
+            AdminPrefs.installForTest(AdminPrefs.ofValues(Map.of(
+                    PreferenceKeys.ADMIN_HARNESS_ALLOWLIST, "codex,claude",
+                    PreferenceKeys.ADMIN_ALLOW_GENERIC_ACP, "true")));
+            assertEquals("", PluginSettings.getConfiguredHarnessId(),
+                    "opted-in Generic ACP keeps the unknown-harness empty id");
+        } finally {
+            AdminPrefs.resetForTest();
+            if (previous == null) {
+                prefs.remove(PreferenceKeys.ACP_HARNESS_ID);
+            } else {
+                prefs.put(PreferenceKeys.ACP_HARNESS_ID, previous);
+            }
+        }
     }
 }

@@ -37,6 +37,7 @@ import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.support.BinaryResolver;
 import github.anandb.netbeans.support.Effect;
 import github.anandb.netbeans.support.HarnessSelection;
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -189,10 +190,20 @@ final class HarnessSettingsPanel {
         // because those arguments belong to the launcher, not to the harness.
         harnessCombo = new JComboBox<>();
         harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, true));
-        // Explicit fallback for a binary the catalog cannot identify.
-        harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, false));
+        AdminPrefs admin = AdminPrefs.current();
+        // Explicit fallback for a binary the catalog cannot identify. In
+        // managed mode it is omitted unless the admin permits Generic ACP.
+        if (admin.isGenericAcpAllowed()) {
+            harnessCombo.addItem(new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, false));
+        }
         for (Harness harness : HarnessCatalog.sortedByName()) {
-            harnessCombo.addItem(new HarnessSelection.Selection(harness, false));
+            if (admin.harnessAllowlist() == null || admin.harnessAllowlist().contains(harness.id())) {
+                harnessCombo.addItem(new HarnessSelection.Selection(harness, false));
+            }
+        }
+        if (admin.harnessAllowlist() != null) {
+            harnessCombo.setEnabled(false);
+            harnessCombo.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
         }
         harnessCombo.setRenderer(new HarnessChoiceRenderer());
         harnessCombo.setToolTipText(OptionsUiSupport.tooltip("TT_Harness"));
@@ -277,7 +288,7 @@ final class HarnessSettingsPanel {
 
     void load() {
         userEditedPath = false;
-        String savedPath = PlatformBridge.prefStoreSafe().get(PreferenceKeys.ACP_EXECUTABLE_PATH, null);
+        String savedPath = PluginSettings.getExecutablePath();
 
         // Discover known binaries on PATH. Native probing only stats the filesystem; the
         // WSL probe spawns wsl.exe per name (up to 2 s each) and so runs off the EDT.
@@ -320,13 +331,32 @@ final class HarnessSettingsPanel {
             pathCombo.getEditor().setItem("");
         }
 
-        argsField.setText(PlatformBridge.prefStoreSafe().get(PreferenceKeys.PROCESS_ARGUMENTS, "acp"));
+        argsField.setText(PluginSettings.getProcessArguments());
 
         // Stored id wins when the path cannot explain it (custom binary or container
         // launcher); otherwise the state is Auto-detect with the path as the source.
         HarnessSelection.Selection storedChoice = HarnessSelection.resolve(
                 PlatformBridge.prefStoreSafe().get(PreferenceKeys.ACP_HARNESS_ID, null),
                 BinaryResolver.binaryNameFromPath(getExecutablePath()));
+        if (AdminPrefs.current().harnessAllowlist() != null && !storedChoice.auto()) {
+            Harness chosen = storedChoice.harness();
+            boolean allowed = chosen == HarnessCatalog.UNKNOWN
+                    ? AdminPrefs.current().isGenericAcpAllowed()
+                    : AdminPrefs.current().harnessAllowlist().contains(chosen.id());
+            if (!allowed) {
+                storedChoice = new HarnessSelection.Selection(HarnessCatalog.UNKNOWN, true);
+            }
+        }
+        if (PluginSettings.isLocked(PreferenceKeys.ACP_EXECUTABLE_PATH)) {
+            pathCombo.setEnabled(false);
+            pathCombo.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+            browseButton.setEnabled(false);
+            browseButton.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+        }
+        if (PluginSettings.isLocked(PreferenceKeys.PROCESS_ARGUMENTS)) {
+            argsField.setEnabled(false);
+            argsField.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+        }
         if (storedChoice.auto()) {
             harnessCombo.setSelectedIndex(0);
         } else {

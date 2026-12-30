@@ -17,11 +17,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 import org.apache.commons.exec.CommandLine;
-import org.openide.util.NbPreferences;
 
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.pattern.PathSeparatorPattern;
@@ -89,9 +87,8 @@ public final class BinaryResolver {
         if (name != null) {
             return name;
         }
-        // Fallback 1: stored harness ID from onboarding/options panel.
-        String harnessId = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
-                .get(PreferenceKeys.ACP_HARNESS_ID, null);
+        // Fallback 1: stored harness ID from onboarding/options panel (allowlist-clamped).
+        String harnessId = PluginSettings.getConfiguredHarnessId();
         if (isNotBlank(harnessId)) {
             Harness h = HarnessCatalog.byId(harnessId);
             if (h != null && !h.binaryNames().isEmpty()) {
@@ -100,9 +97,7 @@ public final class BinaryResolver {
         }
         // Fallback 2: extract basename from the stored path directly.
         // Handles unknown/custom harnesses not in the catalog.
-        String storedPath = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
-                .get(PreferenceKeys.ACP_EXECUTABLE_PATH, null);
-        return binaryNameFromPath(storedPath);
+        return binaryNameFromPath(PluginSettings.getExecutablePath());
     }
 
     /**
@@ -120,9 +115,8 @@ public final class BinaryResolver {
         if (h != null) {
             return h.displayName();
         }
-        // Stored display name from onboarding/options panel.
-        String stored = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
-                .get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, null);
+        // Stored display name from onboarding/options panel (allowlist-clamped).
+        String stored = PluginSettings.getConfiguredHarnessDisplayName();
         if (isNotBlank(stored)) {
             return stored;
         }
@@ -166,8 +160,7 @@ public final class BinaryResolver {
      * found (configured path or system PATH).
      */
     public static String findExecutablePathOrNull() {
-        Preferences nbPrefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
-        String configuredPath = nbPrefs.get("acpExecutablePath", null);
+        String configuredPath = PluginSettings.getExecutablePath();
 
         // 1. Configured absolute path (native binary that exists)
         if (isNotBlank(configuredPath)) {
@@ -812,8 +805,7 @@ public final class BinaryResolver {
         // A configured WSL-internal path (e.g. /usr/local/bin/goose) does not
         // exist on the Windows filesystem, so findExecutablePathOrNull() skips
         // it — honor it here so non-default harnesses launch inside WSL.
-        Preferences nbPrefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
-        String configuredPath = nbPrefs.get("acpExecutablePath", null);
+        String configuredPath = PluginSettings.getExecutablePath();
         if (isNotBlank(configuredPath) && configuredPath.startsWith("/")) {
             return configuredPath;
         }

@@ -5,9 +5,9 @@ import java.util.regex.Pattern;
 
 /**
  * Resolves the outbound links whose target can be overridden with a system
- * property, so a fork or a self-hosted deployment can serve its own update
- * manifest and user guide. Both values are read on each call — neither site is
- * on a hot path.
+ * property or locked by the enterprise admin prefs file, so a fork or a
+ * self-hosted deployment can serve its own update manifest and user guide.
+ * Both values are read on each call — neither site is on a hot path.
  */
 public final class AppLinks {
 
@@ -28,21 +28,30 @@ public final class AppLinks {
     /** Project home behind Help ▸ Star on GitHub. */
     private static final String DEFAULT_PROJECT_URL = "https://github.com/anandb/nb-complete";
 
-    private static final String NBM_BASE_PROP = "beanbot.nbm.base";
-    private static final String CHANGELOG_URL_PROP = "beanbot.changelog.url";
-    private static final String RAW_CHANGELOG_URL_PROP = "beanbot.changelog.raw.url";
-    private static final String SUPPORT_URL_PROP = "beanbot.support.url";
-    private static final String ISSUES_URL_PROP = "beanbot.issues.url";
-    private static final String PROJECT_URL_PROP = "beanbot.project.url";
+    /** Release-tag pages behind the version label; the checker appends {@code /v<version>}. */
+    private static final String DEFAULT_RELEASES_BASE =
+            "https://github.com/anandb/nb-complete/releases/tag";
+
     private static final int MAX_URL_LENGTH = 2048;
     private static final Pattern GITHUB_BLOB_URL =
             Pattern.compile("^https://github\\.com/([^/]+/[^/]+)/blob/(.+)$");
 
     private AppLinks() {}
 
-    /** @return the update metadata URL, overridable with {@code -Dbeanbot.update.url}. */
+    /**
+     * @return the update metadata URL, overridable with {@code -Dbeanbot.update.url}.
+     *         An enterprise admin prefs entry wins over the system property.
+     */
     public static String updateUrl() {
-        return System.getProperty(PreferenceKeys.UPDATE_URL_PROP, PreferenceKeys.DEFAULT_UPDATE_URL);
+        return lockedOrProperty(PreferenceKeys.UPDATE_URL_PROP, PreferenceKeys.DEFAULT_UPDATE_URL);
+    }
+
+    private static String lockedOrProperty(String key, String fallback) {
+        String locked = AdminPrefs.current().lockedValue(key);
+        if (locked != null) {
+            return locked;
+        }
+        return System.getProperty(key, fallback);
     }
 
     /**
@@ -51,8 +60,25 @@ public final class AppLinks {
      *         {@code -Dbeanbot.nbm.base} when a fork publishes under another coordinate.
      */
     public static String nbmDownloadUrl(String version) {
-        String base = System.getProperty(NBM_BASE_PROP, DEFAULT_NBM_BASE);
+        if (AdminPrefs.current().isFailClosed()) {
+            return "";
+        }
+        String base = lockedOrProperty(PreferenceKeys.UPDATE_NBM_BASE_PROP, DEFAULT_NBM_BASE);
         return trimSlash(base) + "/" + version + "/beanbot-" + version + ".nbm";
+    }
+
+    /**
+     * @param version published version, e.g. {@code 1.25.0}
+     * @return the release-notes page for that version. Overridable with
+     *         {@code -Dbeanbot.releases.base} so a self-hosted deployment can
+     *         serve its own release pages; the checker appends {@code /v<version>}.
+     */
+    public static String releasesUrl(String version) {
+        if (AdminPrefs.current().isFailClosed()) {
+            return "";
+        }
+        String base = lockedOrProperty(PreferenceKeys.RELEASES_BASE_PROP, DEFAULT_RELEASES_BASE);
+        return trimSlash(base) + "/v" + version;
     }
 
     /**
@@ -61,7 +87,7 @@ public final class AppLinks {
      *         {@code -Dbeanbot.changelog.url}.
      */
     public static String changelogUrl() {
-        return System.getProperty(CHANGELOG_URL_PROP, DEFAULT_CHANGELOG_URL);
+        return lockedOrProperty(PreferenceKeys.CHANGELOG_URL_PROP, DEFAULT_CHANGELOG_URL);
     }
 
     /**
@@ -71,7 +97,11 @@ public final class AppLinks {
      *         directly.
      */
     public static String rawChangelogUrl() {
-        String override = System.getProperty(RAW_CHANGELOG_URL_PROP);
+        String lockedRaw = AdminPrefs.current().lockedValue(PreferenceKeys.RAW_CHANGELOG_URL_PROP);
+        if (lockedRaw != null) {
+            return lockedRaw;
+        }
+        String override = System.getProperty(PreferenceKeys.RAW_CHANGELOG_URL_PROP);
         if (override != null && !override.isBlank()) {
             return override.trim();
         }
@@ -94,22 +124,22 @@ public final class AppLinks {
      *         can point at its own page.
      */
     public static String supportUrl() {
-        return System.getProperty(SUPPORT_URL_PROP, DEFAULT_SUPPORT_URL);
+        return lockedOrProperty(PreferenceKeys.SUPPORT_URL_PROP, DEFAULT_SUPPORT_URL);
     }
 
     /** @return the issue tracker, overridable with {@code -Dbeanbot.issues.url}. */
     public static String issuesUrl() {
-        return System.getProperty(ISSUES_URL_PROP, DEFAULT_ISSUES_URL);
+        return lockedOrProperty(PreferenceKeys.ISSUES_URL_PROP, DEFAULT_ISSUES_URL);
     }
 
     /** @return the project home page (GitHub repository), overridable with
      *  {@code -Dbeanbot.project.url} so a fork can point at its own home. */
     public static String projectUrl() {
-        return System.getProperty(PROJECT_URL_PROP, DEFAULT_PROJECT_URL);
+        return lockedOrProperty(PreferenceKeys.PROJECT_URL_PROP, DEFAULT_PROJECT_URL);
     }
 
     /** @return the custom user-guide URL, or {@code null} when none is configured. */
     public static String userGuideUrl() {
-        return System.getProperty(PreferenceKeys.USER_GUIDE_URL_PROP);
+        return lockedOrProperty(PreferenceKeys.USER_GUIDE_URL_PROP, null);
     }
 }

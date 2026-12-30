@@ -53,6 +53,11 @@ public final class WireLogger implements Closeable {
      * level disables logging.
      */
     private static String configuredTemplate() {
+        if (PluginSettings.isLocked(PreferenceKeys.WIRE_LOG_PATH)) {
+            // Locked (possibly empty) admin value wins; empty disables logging
+            // instead of falling through to the property/environment.
+            return AdminPrefs.current().lockedValue(PreferenceKeys.WIRE_LOG_PATH);
+        }
         String setting = PluginSettings.getWireLogPath();
         if (isNotBlank(setting)) {
             return setting;

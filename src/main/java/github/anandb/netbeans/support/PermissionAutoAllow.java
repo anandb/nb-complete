@@ -23,6 +23,6 @@ public final class PermissionAutoAllow {
     }
 
     public static void setEnabled(boolean value) {
-        enabled = value;
+        enabled = value && AdminPrefs.current().isBreakModeAllowed();
     }
 }

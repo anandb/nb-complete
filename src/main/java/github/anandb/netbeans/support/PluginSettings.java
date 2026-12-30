@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
@@ -130,12 +131,75 @@ public final class PluginSettings {
         return DEFAULT_PREAMBLE;
     }
 
-    /** Catalog id of the selected harness, or "" when unknown. Read live so a switch applies immediately. */
+    /** True when {@code key} is locked by the enterprise admin prefs file. */
+    public static boolean isLocked(String key) {
+        return AdminPrefs.current().isLocked(key);
+    }
+
+    /**
+     * Catalog id of the selected harness, or "" when unknown. Read live so a
+     * switch applies immediately. Under an admin allowlist, an id outside the
+     * list (including Generic ACP when it is not permitted) clamps to the
+     * first allowed id; nothing is written back.
+     */
     public static String getConfiguredHarnessId() {
         String id = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
                 .get(PreferenceKeys.ACP_HARNESS_ID, null);
         Harness harness = HarnessCatalog.byId(id);
+        AdminPrefs admin = AdminPrefs.current();
+        Set<String> allowlist = admin.harnessAllowlist();
+        if (allowlist != null) {
+            if (harness == HarnessCatalog.UNKNOWN) {
+                return admin.isGenericAcpAllowed() ? "" : firstAllowed(allowlist);
+            }
+            return allowlist.contains(harness.id()) ? harness.id() : firstAllowed(allowlist);
+        }
         return harness == HarnessCatalog.UNKNOWN ? "" : harness.id();
+    }
+
+    private static String firstAllowed(Set<String> allowlist) {
+        return allowlist.stream().min(String::compareTo).orElse("");
+    }
+
+    /** Display name paired with {@link #getConfiguredHarnessId()}; catalog name wins under an allowlist. */
+    public static String getConfiguredHarnessDisplayName() {
+        String id = getConfiguredHarnessId();
+        if (!id.isEmpty()) {
+            Harness harness = HarnessCatalog.byId(id);
+            if (harness != HarnessCatalog.UNKNOWN) {
+                return harness.displayName();
+            }
+        }
+        return nullToEmpty(NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+                .get(PreferenceKeys.ACP_HARNESS_DISPLAY_NAME, ""));
+    }
+
+    /** Configured harness executable path, admin-locked when present; {@code null} means auto-resolve. */
+    public static String getExecutablePath() {
+        String locked = AdminPrefs.current().lockedValue(PreferenceKeys.ACP_EXECUTABLE_PATH);
+        if (locked != null) {
+            return locked;
+        }
+        return NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+                .get(PreferenceKeys.ACP_EXECUTABLE_PATH, null);
+    }
+
+    public static boolean isExecutablePathLocked() {
+        return isLocked(PreferenceKeys.ACP_EXECUTABLE_PATH);
+    }
+
+    /** Extra harness launch arguments, admin-locked when present; default {@code "acp"}. */
+    public static String getProcessArguments() {
+        String locked = AdminPrefs.current().lockedValue(PreferenceKeys.PROCESS_ARGUMENTS);
+        if (locked != null) {
+            return locked;
+        }
+        return NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR)
+                .get(PreferenceKeys.PROCESS_ARGUMENTS, "acp");
+    }
+
+    public static boolean isProcessArgumentsLocked() {
+        return isLocked(PreferenceKeys.PROCESS_ARGUMENTS);
     }
 
     private static String nullToEmpty(String s) {

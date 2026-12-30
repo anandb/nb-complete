@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
 
+import java.util.Arrays;
+
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,7 +34,7 @@ class ACPProjectManagerTest {
 
         @Override
         public Project[] getOpenProjects() {
-            return projects;
+            return Arrays.copyOf(projects, projects.length);
         }
 
         @Override

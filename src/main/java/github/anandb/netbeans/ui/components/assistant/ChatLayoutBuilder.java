@@ -53,6 +53,7 @@ import org.openide.NotifyDescriptor;
 import org.openide.util.ImageUtilities;
 import org.openide.util.RequestProcessor;
 
+import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.AcpFsPolicy;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.BreakModeMessages;
@@ -452,6 +453,10 @@ public final class ChatLayoutBuilder {
         PulsingToggleButton breakModeBtn = UIUtils.createToggleToolbarButton("lock.svg", "take-break.svg",
                 UIUtils.msg("HINT_BreakModeOff"));
         applyLockIcon(breakModeBtn);
+        if (!AdminPrefs.current().isBreakModeAllowed()) {
+            breakModeBtn.setEnabled(false);
+            breakModeBtn.setToolTipText(UIUtils.msg("LBL_ManagedByAdministrator"));
+        }
         breakModeBtn.setSelected(PermissionAutoAllow.isEnabled());
         updateBreakModeTooltip(breakModeBtn);
         breakModeBtn.addActionListener(e -> onBreakModeToggled(breakModeBtn));
@@ -606,7 +611,7 @@ public final class ChatLayoutBuilder {
         btnCard.add(startupCard, "STARTING");
 
         String version = AgentUtils.getVersion();
-        String releasesUrl = "https://github.com/anandb/nb-complete/releases/tag/v" + version;
+        String releasesUrl = AppLinks.releasesUrl(version);
         versionLabel = new JLabel("<html><u>v" + version + "</u></html>");
         Font labelFont = UIManager.getFont("Label.font");
         versionLabel.setFont(versionLabel.getFont().deriveFont(labelFont != null ? labelFont.getSize() - 1f : 9f));

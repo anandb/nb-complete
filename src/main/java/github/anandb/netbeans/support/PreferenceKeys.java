@@ -84,6 +84,39 @@ public final class PreferenceKeys {
      */
     public static final String USER_GUIDE_URL_PROP = "beanbot.user.guide.url";
 
+    /** System property ({@code -D}) for the update download base; see {@code AppLinks}. */
+    public static final String UPDATE_NBM_BASE_PROP = "beanbot.nbm.base";
+
+    /** System property ({@code -D}) for the release-notes base; see {@code AppLinks}. */
+    public static final String RELEASES_BASE_PROP = "beanbot.releases.base";
+
+    /** System property ({@code -D}) for the changelog URL; see {@code AppLinks}. */
+    public static final String CHANGELOG_URL_PROP = "beanbot.changelog.url";
+
+    /** System property ({@code -D}) for the raw changelog URL; see {@code AppLinks}. */
+    public static final String RAW_CHANGELOG_URL_PROP = "beanbot.changelog.raw.url";
+
+    /** System property ({@code -D}) for the support-funding link; see {@code AppLinks}. */
+    public static final String SUPPORT_URL_PROP = "beanbot.support.url";
+
+    /** System property ({@code -D}) for the issue-tracker link; see {@code AppLinks}. */
+    public static final String ISSUES_URL_PROP = "beanbot.issues.url";
+
+    /** System property ({@code -D}) for the project-home link; see {@code AppLinks}. */
+    public static final String PROJECT_URL_PROP = "beanbot.project.url";
+
+    /** System property ({@code -D}) pointing at the admin enterprise prefs file. */
+    public static final String ADMIN_PREFS_PROP = "beanbot.admin.prefs";
+
+    /** Admin-only key: comma-separated harness ids the user may select. */
+    public static final String ADMIN_HARNESS_ALLOWLIST = "beanbot.harness.allowlist";
+
+    /** Admin-only key: whether the Generic ACP (`unknown`) harness may be selected. */
+    public static final String ADMIN_ALLOW_GENERIC_ACP = "beanbot.harness.allowGenericAcp";
+
+    /** Admin-only key: whether session break mode (auto-allow permissions) may be armed. */
+    public static final String ADMIN_BREAK_MODE_ENABLED = "beanbot.permissions.breakMode.enabled";
+
     /** Set to "true" on first install, cleared when the user clicks the help button or on upgrade. */
     public static final String HELP_FLASH_PENDING = "helpFlashPending";
 
