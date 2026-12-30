@@ -409,7 +409,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         inputHandler = new InputHandler(inputArea, autocompleteManager, messageSender, messageHistory);
 
         permissionPanel = layoutBuilder.getPermissionPanel();
-        permissionNotifier = new PermissionNotifier(this::isSidebarCollapsed, this::revealAssistant);
+        permissionNotifier = new PermissionNotifier(this::needsPermissionAttention, this::revealAssistant);
         permissionDialogManager = new PermissionDialogManager(chatPanel, permissionPanel,
                 this::activateAssistant, permissionNotifier);
         permissionPanel.setOnResult(permissionDialogManager::addResultToChat);
@@ -683,10 +683,34 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
         }
     }
 
-    /** Activates this sidebar for permission and elicitation prompts. */
+    /**
+     * Draws attention to a pending permission/elicitation prompt without
+     * stealing focus from the editor or another application: opens the
+     * sidebar if closed and flags its tab via {@link #requestAttention}.
+     * Never activates or raises it — activation is the user's click on the
+     * notification or tab.
+     */
     private void activateAssistant() {
-        requestActive();
-        toFront();
+        if (!isOpened()) {
+            requestVisible();
+        }
+        requestAttention(true);
+    }
+
+    /**
+     * True when a pending prompt could be missed: sidebar collapsed, this
+     * component not the activated one, or no IDE window focused (another
+     * application is in front).
+     */
+    private boolean needsPermissionAttention() {
+        if (isSidebarCollapsed()) {
+            return true;
+        }
+        TopComponent activated = TopComponent.getRegistry().getActivated();
+        if (activated != this) {
+            return true;
+        }
+        return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() == null;
     }
 
     /** True when the assistant sidebar is collapsed: closed, not showing, or minimized. */
@@ -833,6 +857,7 @@ public final class AssistantTopComponent extends TopComponent implements Permiss
 
     @Override
     public void componentActivated() {
+        cancelRequestAttention();
         if (permissionNotifier != null) {
             permissionNotifier.clear();
         }

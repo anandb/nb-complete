@@ -107,7 +107,8 @@ public final class PermissionDialogManager {
 
     /** Shakes the sidebar permission panel to draw attention to the pending request.
      *  If the panel was dismissed without being answered (missed dialog), re-surface it
-     *  and bring the assistant to the front so the user can actually decide. This is the
+     *  and flag the assistant tab — never steal focus from the editor or another
+     *  application; the user clicks through when ready. This is the
      *  only way to get back a permission request whose dialog was missed — otherwise the
      *  server stays blocked on the tool-call decision indefinitely. NO idle timeout
      *  rescues it: AcpProtocolClient.checkIdleTimeout deliberately suppresses the whole

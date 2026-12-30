@@ -13,7 +13,9 @@ import github.anandb.netbeans.ui.common.UIUtils;
 
 /**
  * Posts a NetBeans IDE notification when a permission or elicitation prompt is waiting for the
- * user while the assistant sidebar is collapsed (closed or minimized).
+ * user and may be missed: the assistant sidebar is collapsed (closed or minimized), is not the
+ * active component, or no IDE window is focused. Notifications never steal focus from the
+ * editor or another application; the user clicks through to reveal the assistant.
  */
 public final class PermissionNotifier {
 
@@ -22,18 +24,18 @@ public final class PermissionNotifier {
         Notification show(String title, String details, ActionListener onClick);
     }
 
-    private final BooleanSupplier sidebarCollapsed;
+    private final BooleanSupplier attentionNeeded;
     private final Runnable revealAssistant;
     private final NotificationSink sink;
     private Notification activeNotification;
 
-    public PermissionNotifier(BooleanSupplier sidebarCollapsed, Runnable revealAssistant) {
-        this(sidebarCollapsed, revealAssistant, PermissionNotifier::showViaDisplayer);
+    public PermissionNotifier(BooleanSupplier attentionNeeded, Runnable revealAssistant) {
+        this(attentionNeeded, revealAssistant, PermissionNotifier::showViaDisplayer);
     }
 
-    PermissionNotifier(BooleanSupplier sidebarCollapsed, Runnable revealAssistant,
+    PermissionNotifier(BooleanSupplier attentionNeeded, Runnable revealAssistant,
             NotificationSink sink) {
-        this.sidebarCollapsed = Objects.requireNonNull(sidebarCollapsed, "sidebarCollapsed");
+        this.attentionNeeded = Objects.requireNonNull(attentionNeeded, "attentionNeeded");
         this.revealAssistant = Objects.requireNonNull(revealAssistant, "revealAssistant");
         this.sink = Objects.requireNonNull(sink, "sink");
     }
@@ -44,25 +46,27 @@ public final class PermissionNotifier {
     }
 
     /**
-     * Shows a high-priority IDE notification for a pending permission request when the sidebar is
-     * collapsed.
+     * Shows a high-priority IDE notification for a pending permission request when the prompt
+     * may be missed (see class doc).
      *
-     * @return {@code true} if a notification was posted; {@code false} if the sidebar is visible
+     * @return {@code true} if a notification was posted; {@code false} if the prompt is
+     *     already in front of the user
      */
     public boolean notifyPermission() {
-        return notifyIfCollapsed(
+        return notifyIfNeeded(
                 UIUtils.msg("TITLE_PermissionNotification"),
                 UIUtils.msg("MSG_PermissionWaiting"));
     }
 
     /**
-     * Shows a high-priority IDE notification for a pending elicitation request when the sidebar is
-     * collapsed.
+     * Shows a high-priority IDE notification for a pending elicitation request when the prompt
+     * may be missed (see class doc).
      *
-     * @return {@code true} if a notification was posted; {@code false} if the sidebar is visible
+     * @return {@code true} if a notification was posted; {@code false} if the prompt is
+     *     already in front of the user
      */
     public boolean notifyElicitation() {
-        return notifyIfCollapsed(
+        return notifyIfNeeded(
                 UIUtils.msg("TITLE_ElicitationNotification"),
                 UIUtils.msg("MSG_ElicitationWaiting"));
     }
@@ -76,8 +80,8 @@ public final class PermissionNotifier {
         }
     }
 
-    private boolean notifyIfCollapsed(String title, String details) {
-        if (!sidebarCollapsed.getAsBoolean()) {
+    private boolean notifyIfNeeded(String title, String details) {
+        if (!attentionNeeded.getAsBoolean()) {
             return false;
         }
         clearOnEdt();
