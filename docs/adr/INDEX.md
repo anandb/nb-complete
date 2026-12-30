@@ -64,6 +64,7 @@ Format: [Michael Nygard's template](https://cognitect.com/blog/2011/11/15/docume
 | [0052](0052-mini-assistant-removal-collapsible-header.md) | Mini assistant removed; one sidebar with a collapsible header | Accepted |
 | [0053](0053-preamble-system-prompt-transports.md) | Preamble as a system prompt through handshake-advertised transports | Accepted |
 | [0054](0054-acp-v2-minimal-client-path.md) | ACP v2 client path (minimal, crow-focused) | Accepted |
+| [0055](0055-jmustache-preamble-template.md) | JMustache evaluation for the Markdown preamble template | Accepted |
 
 ## How to add one
 

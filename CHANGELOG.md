@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Features
+- **Session preamble template evaluated with JMustache**: the single-file Markdown
+  preamble template (`beanbot/preamble/preamble.md`) now uses Mustache sections
+  instead of conditional HTML comments. A section named by a variable
+  (`{{#graphics_tool_availability}}`) is included when the variable is non-blank;
+  equality sections (`{{#harness_claude}}`, `{{#wsl_hosted}}`,
+  `{{#platform_linux}}`, inverted with `{{^…}}`) gate harness-, WSL- and
+  platform-specific blocks. Unknown variables are rejected at parse time in every
+  branch, partials (file inclusion) are refused, and the `contains` form is
+  dropped. Everything else — userdir seeding, `.orig` backups, lazy once-cached
+  evaluation, Reset Templates, BEGIN/END markers, and the `---` chunk separator —
+  is unchanged.
+
 ## v1.38.1 (Changes since v1.37.0)
 
 ### Features

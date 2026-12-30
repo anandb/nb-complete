@@ -69,10 +69,10 @@ class ExternalToolAvailabilityTest {
         String template = PluginSettings.getDefaultPreamble();
 
         assertTrue(template.contains("# Critical Rules"));
-        assertTrue(template.contains("harness = \"claude\""));
+        assertTrue(template.contains("{{#harness_claude}}"));
         assertTrue(template.contains("Images:"));
         assertTrue(template.contains("# IDE Assistant Guidelines"));
-        assertTrue(template.contains("wsl = \"hosted\""));
+        assertTrue(template.contains("{{#wsl_hosted}}"));
         assertTrue(template.contains("graphics_tool_availability"));
     }
 }

@@ -249,6 +249,13 @@
             <version>2026.0</version>
         </dependency>
 
+        <!-- JMustache evaluates the preamble template conditionals -->
+        <dependency>
+            <groupId>com.samskivert</groupId>
+            <artifactId>jmustache</artifactId>
+            <version>1.17</version>
+        </dependency>
+
         <!-- Flexmark markdown - use only core instead of all -->
         <dependency>
             <groupId>com.vladsch.flexmark</groupId>

@@ -36,7 +36,8 @@ class PreambleTemplateRendererTest {
         assertTrue(image > rendererLine);
         assertFalse(rendered.contains("# Goose Specific Rules"));
         assertFalse(rendered.contains("# OpenCode Specific Rules"));
-        assertFalse(rendered.contains("<!--"));
+        assertFalse(rendered.contains("{{"));
+        assertFalse(rendered.contains("harness_claude"));
     }
 
     @Test
@@ -60,65 +61,71 @@ class PreambleTemplateRendererTest {
         String template = AgentUtils.readResource("preamble.md");
 
         assertTrue(template.contains("harness - selected harness id"));
-        assertTrue(template.contains("platform - windows_wsl, windows, linux or mac"));
+        assertTrue(template.contains("platform - windows_wsl, windows, mac or linux"));
         assertTrue(template.contains("wsl - \"hosted\" when"));
         assertTrue(template.contains("graphics_tool_availability - detected IDE inline renderer"));
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> "");
         assertFalse(rendered.contains("Variables available"));
-        assertFalse(rendered.contains("windows_wsl, windows, linux or mac"));
+        assertFalse(rendered.contains("windows_wsl, windows, mac or linux"));
     }
 
     @Test
     void conditionalFormsEvaluateAgainstVariables() {
         String template = """
-                <!-- global -->
                 ALWAYS
-                <!-- has(harness) -->
+                {{#harness}}
                 HAS_HARNESS
-                <!-- has(graphics_tool_availability) -->
+                {{/harness}}
+                {{#graphics_tool_availability}}
                 HAS_HINTS
-                <!-- harness = "claude" -->
+                {{/graphics_tool_availability}}
+                {{#harness_claude}}
                 IS_CLAUDE
-                <!-- harness != "claude" -->
+                {{/harness_claude}}
+                {{^harness_claude}}
                 NOT_CLAUDE
-                <!-- platform contains "lin" -->
-                PLATFORM_CONTAINS_LIN
-                <!-- wsl = "hosted" -->
+                {{/harness_claude}}
+                {{#platform_linux}}
+                PLATFORM_LINUX
+                {{/platform_linux}}
+                {{#wsl_hosted}}
                 WSL_HOSTED
+                {{/wsl_hosted}}
                 """;
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> "");
 
-        assertEquals("ALWAYS\n\nHAS_HARNESS\n\nIS_CLAUDE\n\nPLATFORM_CONTAINS_LIN", rendered);
+        assertEquals("ALWAYS\nHAS_HARNESS\nIS_CLAUDE\nPLATFORM_LINUX", rendered);
     }
 
     @Test
-    void envAccessIsRefusedInSubstitutionsAndVerbatimInConditionals() {
+    void envAccessIsRefusedInSubstitutionsAndSections() {
         PreambleTemplateException ex = assertThrows(PreambleTemplateException.class,
-                () -> PreambleTemplateRenderer.render("{{env(\"PATH\")}}", CONTEXT, () -> ""));
+                () -> PreambleTemplateRenderer.render("{{env}}", CONTEXT, () -> ""));
         assertTrue(ex.getMessage().contains("env"), ex.getMessage());
 
-        String rendered = PreambleTemplateRenderer.render(
-                "<!-- has(env(\"PATH\")) -->\nkept", CONTEXT, () -> "unused");
-
-        assertEquals("<!-- has(env(\"PATH\")) -->\nkept", rendered);
+        PreambleTemplateException sectionEx = assertThrows(PreambleTemplateException.class,
+                () -> PreambleTemplateRenderer.render("{{#env}}\nkept\n{{/env}}", CONTEXT, () -> "unused"));
+        assertTrue(sectionEx.getMessage().contains("env"), sectionEx.getMessage());
     }
 
     @Test
-    void ordinaryCommentsPassVerbatimWithoutEndingGatedBlock() {
+    void commentsAreStrippedWithoutEndingGatedBlock() {
         String template = """
-                <!-- harness = "claude" -->
+                {{#harness_claude}}
                 CLAUDE
-                <!-- a plain explanatory note -->
+                {{! a plain explanatory note }}
                 STILL_CLAUDE
-                <!-- harness = "goose" -->
+                {{/harness_claude}}
+                {{#harness_goose}}
                 GOOSE
+                {{/harness_goose}}
                 """;
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> "");
 
-        assertEquals("CLAUDE\n<!-- a plain explanatory note -->\nSTILL_CLAUDE", rendered);
+        assertEquals("CLAUDE\nSTILL_CLAUDE", rendered);
     }
 
     @Test
@@ -146,11 +153,12 @@ class PreambleTemplateRendererTest {
     }
 
     @Test
-    void malformedDirectiveCommentsPassVerbatim() {
-        String rendered = PreambleTemplateRenderer.render(
-                "text\n<!-- harness = -->\nmore", CONTEXT, () -> "");
+    void unclosedSectionSurfacesErrorInsteadOfSwallowingTemplate() {
+        PreambleTemplateException ex = assertThrows(PreambleTemplateException.class,
+                () -> PreambleTemplateRenderer.render("{{#harness_claude}}\nnever closed", CONTEXT, () -> ""));
 
-        assertEquals("text\n<!-- harness = -->\nmore", rendered);
+        assertTrue(ex.getMessage().contains("harness_claude") || ex.getMessage().contains("section"),
+                ex.getMessage());
     }
 
     @Test
@@ -164,7 +172,7 @@ class PreambleTemplateRendererTest {
 
     @Test
     void unknownVariableInExcludedBranchStillSurfacesAtParseTime() {
-        String template = "<!-- harness = \"goose\" -->\n{{missing_var}}";
+        String template = "{{#harness_goose}}\n{{missing_var}}\n{{/harness_goose}}";
 
         PreambleTemplateException ex = assertThrows(PreambleTemplateException.class,
                 () -> PreambleTemplateRenderer.render(template, CONTEXT, () -> ""));
@@ -175,7 +183,7 @@ class PreambleTemplateRendererTest {
 
     @Test
     void unknownVariableBehindFalseConditionStillSurfacesAtParseTime() {
-        String template = "<!-- harness = \"goose\" -->\n<!-- has(missing_var) -->\ncontent";
+        String template = "{{#harness_goose}}\n{{#missing_var}}\ncontent\n{{/missing_var}}\n{{/harness_goose}}";
 
         PreambleTemplateException ex = assertThrows(PreambleTemplateException.class,
                 () -> PreambleTemplateRenderer.render(template, CONTEXT, () -> ""));
@@ -185,44 +193,34 @@ class PreambleTemplateRendererTest {
     }
 
     @Test
-    void commentWithTrailingTextPassesVerbatimWithoutSwallowingFollowingLines() {
+    void inlineSectionRendersInline() {
         String rendered = PreambleTemplateRenderer.render(
-                "<!-- a note --> trailing text\nkept", CONTEXT, () -> "");
+                "{{#harness_claude}}CLAUDE{{/harness_claude}}", CONTEXT, () -> "");
 
-        assertEquals("<!-- a note --> trailing text\nkept", rendered);
+        assertEquals("CLAUDE", rendered);
     }
 
     @Test
-    void directivesInsideFencesAreNotExecuted() {
-        String template = "```\n<!-- harness = \"goose\" -->\n{{missing_var}}\n```\nkept";
-
-        String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> "");
-
-        assertEquals(template, rendered);
-    }
-
-    @Test
-    void ordinaryMultiLineCommentPassesVerbatim() {
-        String rendered = PreambleTemplateRenderer.render(
-                "before\n<!-- multi\nline note -->\nafter", CONTEXT, () -> "");
-
-        assertEquals("before\n<!-- multi\nline note -->\nafter", rendered);
-    }
-
-    @Test
-    void unclosedCommentSurfacesErrorInsteadOfSwallowingTemplate() {
+    void partialsAreRefused() {
         PreambleTemplateException ex = assertThrows(PreambleTemplateException.class,
-                () -> PreambleTemplateRenderer.render("before\n<!-- never closed\nafter", CONTEXT, () -> ""));
+                () -> PreambleTemplateRenderer.render("{{>somefile}}", CONTEXT, () -> ""));
 
-        assertTrue(ex.getMessage().contains("Unclosed"), ex.getMessage());
-        assertTrue(ex.getMessage().contains("2"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("Partials"), ex.getMessage());
+    }
+
+    @Test
+    void multiLineCommentIsStripped() {
+        String rendered = PreambleTemplateRenderer.render(
+                "before\n{{! multi\nline note }}\nafter", CONTEXT, () -> "");
+
+        assertEquals("before\nafter", rendered);
     }
 
     @Test
     void graphicsProbeRunsEagerlyWhenNameAppearsAnywhere() {
         AtomicInteger probes = new AtomicInteger();
-        String template = "<!--\ngraphics_tool_availability is documented here\n-->\nplain\n"
-                + "<!-- harness = \"goose\" -->\n{{graphics_tool_availability}}";
+        String template = "{{! graphics_tool_availability is documented here }}\nplain\n"
+                + "{{#harness_goose}}\n{{graphics_tool_availability}}\n{{/harness_goose}}";
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> {
             probes.incrementAndGet();
@@ -236,8 +234,8 @@ class PreambleTemplateRendererTest {
     @Test
     void graphicsProbeRunsOnceWhenReferencedTwice() {
         AtomicInteger probes = new AtomicInteger();
-        String template = "<!-- has(graphics_tool_availability) -->\n"
-                + "{{graphics_tool_availability}}\n{{graphics_tool_availability}}";
+        String template = "{{#graphics_tool_availability}}\n"
+                + "{{graphics_tool_availability}}\n{{/graphics_tool_availability}}\n{{graphics_tool_availability}}";
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> {
             probes.incrementAndGet();
@@ -250,8 +248,8 @@ class PreambleTemplateRendererTest {
 
     @Test
     void graphicsProbeFailureDegradesToEmptyHints() {
-        String template = "<!-- global -->\nplain\n"
-                + "<!-- has(graphics_tool_availability) -->\n{{graphics_tool_availability}}";
+        String template = "plain\n{{#graphics_tool_availability}}\n"
+                + "{{graphics_tool_availability}}\n{{/graphics_tool_availability}}";
 
         String rendered = PreambleTemplateRenderer.render(template, CONTEXT, () -> {
             throw new IllegalStateException("probe unavailable");
@@ -261,9 +259,25 @@ class PreambleTemplateRendererTest {
     }
 
     @Test
+    void valuesRenderUnescaped() {
+        String rendered = PreambleTemplateRenderer.render(
+                "{{graphics_tool_availability}}", CONTEXT, () -> "a <b> & c");
+
+        assertEquals("a <b> & c", rendered);
+    }
+
+    @Test
+    void crlfTemplateRendersLikeLfTemplate() {
+        String rendered = PreambleTemplateRenderer.render(
+                "{{#harness_claude}}\r\nCLAUDE\r\n{{/harness_claude}}", CONTEXT, () -> "");
+
+        assertEquals("CLAUDE", rendered);
+    }
+
+    @Test
     void leadingBomIsStrippedBeforeParsing() {
         String rendered = PreambleTemplateRenderer.render(
-                "\uFEFF<!--\ndocumentation header\n-->\n<!-- global -->\nkept", CONTEXT, () -> "");
+                "\uFEFF{{! documentation header }}\nkept", CONTEXT, () -> "");
 
         assertEquals("kept", rendered);
     }

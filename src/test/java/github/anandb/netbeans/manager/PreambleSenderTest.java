@@ -73,8 +73,8 @@ class PreambleSenderTest {
         boolean originalEnabled = PluginSettings.isPreambleEnabled();
         try {
             PluginSettings.setPreambleEnabled(true);
-            saveMain("<!-- global -->\n# Critical Rules\n\nNEVER automatically commit\n\n"
-                    + "<!-- has(graphics_tool_availability) -->\n{{graphics_tool_availability}}\n\n"
+            saveMain("# Critical Rules\n\nNEVER automatically commit\n\n"
+                    + "{{#graphics_tool_availability}}\n{{graphics_tool_availability}}\n{{/graphics_tool_availability}}\n\n"
                     + "chunk-one\n---\nchunk-two");
             String rendererLine = "IDE inline renderers — installed: PNG/JPEG/GIF/BMP.";
 

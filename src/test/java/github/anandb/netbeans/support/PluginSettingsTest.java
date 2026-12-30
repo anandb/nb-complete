@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PluginSettingsTest {
 
     private static final Pattern HARNESS_CONDITION =
-            Pattern.compile("<!--\\s*harness\\s*=\\s*\"([^\"]+)\"\\s*-->");
+            Pattern.compile("\\{\\{#harness_([A-Za-z0-9_]+)\\}\\}");
 
     @Test
     void testCopyAllItemsPreferenceDefaultsEnabledAndCanBeDisabled() throws Exception {
