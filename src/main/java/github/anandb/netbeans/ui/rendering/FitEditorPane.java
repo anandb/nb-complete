@@ -6,6 +6,8 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.StringReader;
 import java.io.IOException;
@@ -16,6 +18,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.plaf.TextUI;
@@ -52,8 +55,9 @@ public class FitEditorPane extends JTextPane {
     private volatile int lastComputedHeight = 0;
     private volatile int lastComputedWidth = 0;
     private String lastText = null;
-    private volatile Dimension cachedSize = null;    
+    private volatile Dimension cachedSize = null;
     private volatile boolean suppressRevalidate = false;
+    private String hoveredLinkTooltip;
 
     /**
      * Cached width from the parent tree walk in getPreferredSize(). 
@@ -72,11 +76,22 @@ public class FitEditorPane extends JTextPane {
     }
 
     @Override
+    public String getToolTipText() {
+        return hoveredLinkTooltip != null ? hoveredLinkTooltip : super.getToolTipText();
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent event) {
+        return hoveredLinkTooltip != null ? hoveredLinkTooltip : super.getToolTipText(event);
+    }
+
+    @Override
     public void setText(String t) {
         if (t != null && t.equals(lastText)) {
             return;
         }
         lastText = t;
+        hoveredLinkTooltip = null;
 
         // Reuse the existing Document so the HTML view tree is updated
         // in-place rather than torn down and rebuilt from scratch.
@@ -258,7 +273,16 @@ public class FitEditorPane extends JTextPane {
         pane.setAlignmentX(Component.LEFT_ALIGNMENT);
         pane.setAlignmentY(Component.CENTER_ALIGNMENT);
         pane.addHyperlinkListener(event -> {
-            if (event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) {
+            HyperlinkEvent.EventType type = event.getEventType();
+            if (type == HyperlinkEvent.EventType.ENTERED) {
+                pane.hoveredLinkTooltip = tooltipForLink(event.getDescription(), event.getURL());
+                return;
+            }
+            if (type == HyperlinkEvent.EventType.EXITED) {
+                pane.hoveredLinkTooltip = null;
+                return;
+            }
+            if (type != HyperlinkEvent.EventType.ACTIVATED) {
                 return;
             }
             URL url = event.getURL();
@@ -269,8 +293,30 @@ public class FitEditorPane extends JTextPane {
                 HtmlBrowser.URLDisplayer.getDefault().showURL(url);
             }
         });
+        pane.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseExited(MouseEvent e) {
+                pane.hoveredLinkTooltip = null;
+            }
+        });
+        ToolTipManager.sharedInstance().registerComponent(pane);
         pane.setText(styledHtml);
         return pane;
+    }
+
+    /** Full local file path (with line/column when present) for a file-link hover tooltip, or null. */
+    static String tooltipForLink(String description, URL url) {
+        LocalFileLink link = localFileForLink(description, url);
+        if (link == null) {
+            return null;
+        }
+        String path = link.file().getPath();
+        if (link.line() == null) {
+            return path;
+        }
+        return link.column() != null
+                ? path + ":" + link.line() + ":" + link.column()
+                : path + ":" + link.line();
     }
 
     /** Backward-compatible alias for the pure link record now owned by support/. */

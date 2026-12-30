@@ -9,11 +9,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.net.URI;
 import java.net.URL;
 
 import javax.swing.SwingUtilities;
+import javax.swing.event.HyperlinkEvent;
 import javax.swing.text.DefaultStyledDocument;
 import javax.swing.text.StyledDocument;
 
@@ -26,6 +28,7 @@ import org.openide.text.Line;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.Lookups;
 
+import github.anandb.netbeans.ui.TestUiUtils;
 import github.anandb.netbeans.ui.rendering.FitEditorPane.LocalFileLink;
 
 /** Tests for resolving local file hyperlinks and line targets in {@link FitEditorPane}. */
@@ -259,6 +262,62 @@ class FitEditorPaneLinkTest {
         when(emptyObj.getLookup()).thenReturn(Lookup.EMPTY);
         SwingUtilities.invokeAndWait(() -> FitEditorPane.openDataObject(
                 emptyObj, new LocalFileLink(new File(SAMPLE_PATH), 10, null)));
+    }
+
+    @Test
+    void tooltipForLinkFormatsFullPathAndOptionalLineColumnOnlyForLocalFiles() throws Exception {
+        String plain = "file://" + SAMPLE_PATH;
+        assertEquals(new File(SAMPLE_PATH).getPath(),
+                FitEditorPane.tooltipForLink(plain, URI.create(plain).toURL()));
+
+        String withLine = plain + "#L413-L497";
+        assertEquals(new File(SAMPLE_PATH).getPath() + ":413",
+                FitEditorPane.tooltipForLink(withLine, URI.create(withLine).toURL()));
+
+        String withCol = plain + "#L413C5";
+        assertEquals(new File(SAMPLE_PATH).getPath() + ":413:5",
+                FitEditorPane.tooltipForLink(withCol, URI.create(withCol).toURL()));
+
+        String web = "https://example.com/docs";
+        assertNull(FitEditorPane.tooltipForLink(web, URI.create(web).toURL()));
+    }
+
+    @Test
+    void hoveringFileLinkShowsFullPathTooltipAndClearsOnExitAndTextUpdate() throws Exception {
+        String raw = "file://" + SAMPLE_PATH + "#L42";
+        URL url = URI.create(raw).toURL();
+        String expected = new File(SAMPLE_PATH).getPath() + ":42";
+
+        SwingUtilities.invokeAndWait(() -> {
+            TestUiUtils.setupTestUIManager();
+            FitEditorPane pane = FitEditorPane.createHtmlPane(
+                    "<html><body><a href=\"" + raw + "\">GoToFileDialog.java</a></body></html>",
+                    null, "assistant", false);
+            MouseEvent move = new MouseEvent(pane, MouseEvent.MOUSE_MOVED, 0L, 0, 5, 5, 0, false);
+
+            assertNull(pane.getToolTipText());
+            assertNull(pane.getToolTipText(move));
+
+            pane.fireHyperlinkUpdate(new HyperlinkEvent(pane, HyperlinkEvent.EventType.ENTERED, url, raw));
+            assertEquals(expected, pane.getToolTipText());
+            assertEquals(expected, pane.getToolTipText(move));
+
+            pane.fireHyperlinkUpdate(new HyperlinkEvent(pane, HyperlinkEvent.EventType.EXITED, url, raw));
+            assertNull(pane.getToolTipText());
+            assertNull(pane.getToolTipText(move));
+
+            // Leaving the pane directly from a link clears the tooltip too.
+            pane.fireHyperlinkUpdate(new HyperlinkEvent(pane, HyperlinkEvent.EventType.ENTERED, url, raw));
+            assertEquals(expected, pane.getToolTipText());
+            pane.dispatchEvent(new MouseEvent(pane, MouseEvent.MOUSE_EXITED, 0L, 0, 0, 0, 0, false));
+            assertNull(pane.getToolTipText());
+
+            // Re-rendering HTML content clears any active hover tooltip.
+            pane.fireHyperlinkUpdate(new HyperlinkEvent(pane, HyperlinkEvent.EventType.ENTERED, url, raw));
+            assertEquals(expected, pane.getToolTipText());
+            pane.setText("<html><body>updated</body></html>");
+            assertNull(pane.getToolTipText());
+        });
     }
 
     private static void assertFragment(String fragment, Integer expectedLine, Integer expectedCol) throws Exception {

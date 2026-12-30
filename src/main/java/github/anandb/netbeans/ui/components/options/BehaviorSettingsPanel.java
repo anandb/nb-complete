@@ -1,6 +1,5 @@
 package github.anandb.netbeans.ui.components.options;
 
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.GridBagConstraints;
@@ -442,25 +441,7 @@ final class BehaviorSettingsPanel {
         if (copyTipPopup != null || !SwingUtilities.isEventDispatchThread()) {
             return;
         }
-        String text = UIUtils.msg("TT_PreambleCopySystem");
-        JLabel tip = new JLabel(copyTooltipHtml(text));
-        tip.setOpaque(true);
-        tip.setBackground(UIManager.getColor("ToolTip.background"));
-        tip.setForeground(UIManager.getColor("ToolTip.foreground"));
-        Border border = UIManager.getBorder("ToolTip.border");
-        tip.setBorder(border != null ? border : BorderFactory.createLineBorder(
-                UIManager.getColor("ToolTip.foreground")));
-
-        try {
-            Point loc = copyPreambleButton.getLocationOnScreen();
-            Dimension size = tip.getPreferredSize();
-            copyTipPopup = PopupFactory.getSharedInstance().getPopup(copyPreambleButton, tip,
-                    loc.x, loc.y - size.height - 4);
-            copyTipPopup.show();
-        } catch (IllegalStateException ex) {
-            // Button not yet on screen — ignore hover before the panel shows.
-            copyTipPopup = null;
-        }
+        copyTipPopup = showButtonPopup(copyTooltipHtml(UIUtils.msg("TT_PreambleCopySystem")), true);
     }
 
     /**
@@ -494,21 +475,8 @@ final class BehaviorSettingsPanel {
         if (!SwingUtilities.isEventDispatchThread()) {
             return;
         }
-        JLabel tip = new JLabel(UIUtils.msg("STATUS_PreambleCopied"));
-        tip.setOpaque(true);
-        tip.setBackground(UIManager.getColor("ToolTip.background"));
-        tip.setForeground(UIManager.getColor("ToolTip.foreground"));
-        Border border = UIManager.getBorder("ToolTip.border");
-        tip.setBorder(border != null ? border : BorderFactory.createLineBorder(
-                UIManager.getColor("ToolTip.foreground")));
-
-        try {
-            Point loc = copyPreambleButton.getLocationOnScreen();
-            copiedTipPopup = PopupFactory.getSharedInstance().getPopup(copyPreambleButton, tip,
-                    loc.x, loc.y + copyPreambleButton.getHeight() + 4);
-            copiedTipPopup.show();
-        } catch (IllegalStateException ex) {
-            copiedTipPopup = null;
+        copiedTipPopup = showButtonPopup(UIUtils.msg("STATUS_PreambleCopied"), false);
+        if (copiedTipPopup == null) {
             return;
         }
         if (copiedTimer == null) {
@@ -516,6 +484,29 @@ final class BehaviorSettingsPanel {
             copiedTimer.setRepeats(false);
         }
         copiedTimer.restart();
+    }
+
+    /** Creates and shows a tooltip-styled popup anchored above or below the copy button. */
+    private Popup showButtonPopup(String labelText, boolean above) {
+        JLabel tip = new JLabel(labelText);
+        tip.setOpaque(true);
+        tip.setBackground(UIManager.getColor("ToolTip.background"));
+        tip.setForeground(UIManager.getColor("ToolTip.foreground"));
+        Border border = UIManager.getBorder("ToolTip.border");
+        tip.setBorder(border != null ? border : BorderFactory.createLineBorder(
+                UIManager.getColor("ToolTip.foreground")));
+        try {
+            Point loc = copyPreambleButton.getLocationOnScreen();
+            int y = above
+                    ? loc.y - tip.getPreferredSize().height - 4
+                    : loc.y + copyPreambleButton.getHeight() + 4;
+            Popup popup = PopupFactory.getSharedInstance().getPopup(copyPreambleButton, tip, loc.x, y);
+            popup.show();
+            return popup;
+        } catch (IllegalStateException ex) {
+            // Button not yet on screen — ignore hover before the panel shows.
+            return null;
+        }
     }
 
     private void hideCopiedTooltip() {
