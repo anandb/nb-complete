@@ -99,44 +99,25 @@ class ExtraMcpServersTest {
     }
 
     @Test
+    void tomlRoundTripsBothExamplesAndToleratesHashComments() {
+        for (String example : List.of(ExtraMcpServers.HTTP_EXAMPLE, ExtraMcpServers.STDIO_EXAMPLE)) {
+            String toml = ExtraMcpServers.toToml(ExtraMcpServers.parse(example));
+            assertEquals(ExtraMcpServers.parse(example), ExtraMcpServers.parseToml(toml), toml);
+            assertEquals(ExtraMcpServers.parse(example),
+                    ExtraMcpServers.parseToml("# a comment\n" + toml + "\n# trailing\n"));
+        }
+        assertEquals(List.of(), ExtraMcpServers.parseToml("# only a comment\n"));
+        assertEquals(List.of(), ExtraMcpServers.parseToml(""));
+        assertThrows(IllegalArgumentException.class, () -> ExtraMcpServers.parseToml("server = \"nope\""));
+        assertThrows(IllegalArgumentException.class, () -> ExtraMcpServers.parseToml("[[server]\n"));
+    }
+
+    @Test
     void acceptsExplicitStdioType() {
         List<Map<String, Object>> servers = ExtraMcpServers.parse(
                 "[{\"type\":\"stdio\",\"name\":\"x\",\"command\":\"/bin/x\",\"args\":[],\"env\":[]}]");
 
         assertEquals("stdio", servers.get(0).get("type"));
-    }
-
-    @Test
-    void appendTemplateAlwaysAppendsAndRenamesACollision() {
-        List<Map<String, Object>> servers = ExtraMcpServers.parse(
-                ExtraMcpServers.appendTemplate(ExtraMcpServers.HTTP_EXAMPLE, ExtraMcpServers.HTTP_EXAMPLE));
-
-        assertEquals(2, servers.size());
-        assertEquals("example-http", servers.get(0).get("name"));
-        assertEquals("example-http-2", servers.get(1).get("name"));
-        assertEquals("https://mcp.example.com/mcp", servers.get(1).get("url"));
-    }
-
-    @Test
-    void appendTemplateKeepsExistingEntriesAndAcceptsAnEmptyDraft() {
-        List<Map<String, Object>> fresh = ExtraMcpServers.parse(
-                ExtraMcpServers.appendTemplate("", ExtraMcpServers.STDIO_EXAMPLE));
-        assertEquals(1, fresh.size());
-        assertEquals("example-stdio", fresh.get(0).get("name"));
-
-        String current = "[{\"name\":\"mine\",\"type\":\"http\","
-                + "\"url\":\"https://my.example/mcp\",\"headers\":[]}]";
-        List<Map<String, Object>> merged = ExtraMcpServers.parse(
-                ExtraMcpServers.appendTemplate(current, ExtraMcpServers.STDIO_EXAMPLE));
-        assertEquals(2, merged.size());
-        assertEquals("mine", merged.get(0).get("name"));
-        assertEquals("example-stdio", merged.get(1).get("name"));
-    }
-
-    @Test
-    void appendTemplateRejectsAnInvalidDraft() {
-        assertThrows(IllegalArgumentException.class,
-                () -> ExtraMcpServers.appendTemplate("not json", ExtraMcpServers.HTTP_EXAMPLE));
     }
 
     @Test

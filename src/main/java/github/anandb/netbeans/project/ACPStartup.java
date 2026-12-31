@@ -15,6 +15,7 @@ import github.anandb.netbeans.model.MigrationReport;
 import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.AgentUtils;
 import github.anandb.netbeans.support.Logger;
+import github.anandb.netbeans.support.McpServersStore;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.PreferenceKeys;
 import github.anandb.netbeans.support.PreambleTemplateException;
@@ -65,6 +66,11 @@ public class ACPStartup implements Runnable {
                 PreambleTemplateStore.installBundledTemplates();
             } catch (PreambleTemplateException ex) {
                 LOG.log(Level.WARNING, "Failed to install preamble templates", ex);
+            }
+            try {
+                McpServersStore.preload();
+            } catch (RuntimeException ex) {
+                LOG.log(Level.WARNING, "Failed to load extra MCP servers", ex);
             }
 
             // The preamble itself is evaluated lazily on first use (the harness is

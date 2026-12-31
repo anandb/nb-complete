@@ -7,14 +7,16 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.dataformat.toml.TomlMapper;
 
 /**
  * Parses and validates the user-supplied extra MCP servers sent with {@code session/new} and
@@ -30,6 +32,14 @@ public final class ExtraMcpServers {
     public static final String INTERNAL_SERVER_NAME = "nb";
 
     private static final ObjectMapper MAPPER = MapperSupplier.get();
+
+    /** Tolerant read-only mapper so {@code //} comments in the userdir file parse natively. */
+    private static final ObjectMapper COMMENT_TOLERANT_MAPPER = JsonMapper.builder()
+            .enable(JsonParser.Feature.ALLOW_COMMENTS)
+            .build();
+
+    /** TOML mapper for the {@code mcp_over_acp.toml} userdir file ({@code #} comments are native TOML). */
+    private static final ObjectMapper TOML_MAPPER = TomlMapper.builder().build();
     private static final TypeReference<List<Map<String, Object>>> SERVER_LIST =
             new TypeReference<>() { };
 
@@ -107,7 +117,9 @@ public final class ExtraMcpServers {
     }
 
     /**
-     * Parses a complete ACP {@code mcpServers} array.
+     * Parses a complete ACP {@code mcpServers} array. {@code //} and block comments are
+     * tolerated (Jackson comment support), so the seeded examples in
+     * {@code mcp_over_acp.json} parse as the servers below them.
      *
      * @param json user-edited JSON, may be blank
      * @return the server maps in the order supplied; empty for blank input
@@ -119,13 +131,17 @@ public final class ExtraMcpServers {
         }
         JsonNode root;
         try {
-            root = MAPPER.readTree(json);
+            root = COMMENT_TOLERANT_MAPPER.readTree(json);
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid JSON: " + rootMessage(e), e);
         }
         if (root == null || !root.isArray()) {
             throw new IllegalArgumentException("The configuration must be a JSON array of MCP servers.");
         }
+        return validatedServers(root);
+    }
+
+    private static List<Map<String, Object>> validatedServers(JsonNode root) {
         Set<String> names = new HashSet<>();
         for (int i = 0; i < root.size(); i++) {
             JsonNode node = root.get(i);
@@ -157,7 +173,107 @@ public final class ExtraMcpServers {
         return servers;
     }
 
-    /** Parses stored text, returning an empty list for blank or invalid content. */
+    /**
+     * Parses the TOML form ({@code [[server]]} array of tables) into the same validated
+     * server maps as {@link #parse(String)}.
+     *
+     * @param toml user-edited TOML, may be blank
+     * @return the server maps in the order supplied; empty for blank input
+     * @throws IllegalArgumentException when the text is not a valid server list
+     */
+    public static List<Map<String, Object>> parseToml(String toml) {
+        if (toml == null || toml.isBlank()) {
+            return List.of();
+        }
+        JsonNode root;
+        try {
+            root = TOML_MAPPER.readTree(toml);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid TOML: " + rootMessage(e), e);
+        }
+        if (root == null || root.isNull()) {
+            return List.of();
+        }
+        if (!root.isObject()) {
+            throw new IllegalArgumentException("The configuration must be a TOML table of MCP servers.");
+        }
+        JsonNode servers = root.get("server");
+        if (servers == null) {
+            return List.of();
+        }
+        if (!servers.isArray()) {
+            throw new IllegalArgumentException("server must be an array of tables ([[server]]).");
+        }
+        return validatedServers(servers);
+    }
+
+    /**
+     * Formats a server list as TOML: one {@code [[server]]} block per server, with
+     * {@code headers}/{@code env} as nested array-of-table blocks. Written manually
+     * because Jackson's TOML generator emits inline arrays instead of blocks.
+     */
+    public static String toToml(List<Map<String, Object>> servers) {
+        if (servers == null || servers.isEmpty()) {
+            return "server = []\n";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map<String, Object> server : servers) {
+            sb.append("[[server]]\n");
+            appendTomlString(sb, "name", server.get("name"));
+            appendTomlString(sb, "type", server.get("type"));
+            appendTomlString(sb, "url", server.get("url"));
+            appendTomlString(sb, "command", server.get("command"));
+            appendTomlStringArray(sb, "args", server.get("args"));
+            appendTomlPairTables(sb, "headers", server.get("headers"));
+            appendTomlPairTables(sb, "env", server.get("env"));
+            sb.append("\n");
+        }
+        return sb.toString();
+    }
+
+    private static void appendTomlString(StringBuilder sb, String key, Object value) {
+        if (value != null) {
+            sb.append(key).append(" = ").append(quotedTomlString(String.valueOf(value))).append("\n");
+        }
+    }
+
+    private static void appendTomlStringArray(StringBuilder sb, String key, Object value) {
+        if (!(value instanceof List<?> list)) {
+            return;
+        }
+        sb.append(key).append(" = [");
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(quotedTomlString(String.valueOf(list.get(i))));
+        }
+        sb.append("]\n");
+    }
+
+    private static void appendTomlPairTables(StringBuilder sb, String key, Object value) {
+        if (!(value instanceof List<?> list)) {
+            return;
+        }
+        for (Object entry : list) {
+            if (!(entry instanceof Map<?, ?> pair)) {
+                continue;
+            }
+            sb.append("[[server.").append(key).append("]]\n");
+            appendTomlString(sb, "name", pair.get("name"));
+            appendTomlString(sb, "value", pair.get("value"));
+        }
+    }
+
+    private static String quotedTomlString(String value) {
+        try {
+            return MAPPER.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Cannot format MCP servers as TOML: " + rootMessage(e), e);
+        }
+    }
+
+    /** Parses stored JSON text, returning an empty list for blank or invalid content. */
     public static List<Map<String, Object>> parseStored(String json) {
         try {
             return parse(json);
@@ -175,34 +291,6 @@ public final class ExtraMcpServers {
         } catch (Exception e) {
             throw new IllegalArgumentException("Cannot format MCP servers: " + rootMessage(e), e);
         }
-    }
-
-    /**
-     * Appends every template entry to a valid current array and returns formatted,
-     * valid JSON. A name already in use gets a numeric suffix ({@code github-2}),
-     * so nothing is overwritten and the duplicate-name rule still holds.
-     *
-     * @throws IllegalArgumentException when the current text or the template is
-     *                                  not a valid ACP server array
-     */
-    public static String appendTemplate(String currentJson, String templateJson) {
-        List<Map<String, Object>> combined = new ArrayList<>(parse(currentJson));
-        Set<String> names = new HashSet<>();
-        for (Map<String, Object> server : combined) {
-            names.add((String) server.get("name"));
-        }
-        for (Map<String, Object> server : parse(templateJson)) {
-            Map<String, Object> copy = new LinkedHashMap<>(server);
-            String requested = (String) copy.get("name");
-            String unique = requested;
-            for (int suffix = 2; names.contains(unique); suffix++) {
-                unique = requested + "-" + suffix;
-            }
-            copy.put("name", unique);
-            names.add(unique);
-            combined.add(copy);
-        }
-        return pretty(combined);
     }
 
     private static void validateServer(JsonNode node, String where) {

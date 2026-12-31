@@ -90,7 +90,6 @@ public final class PluginSettings {
     private static final Setting<Boolean> CHECK_FOR_UPDATES = boolSetting(PreferenceKeys.CHECK_FOR_UPDATES, true);
     private static final Setting<Boolean> USE_WSL = boolSetting(PreferenceKeys.USE_WSL, false);
 
-    private static final Setting<String> EXTRA_MCP_SERVERS = stringSetting(PreferenceKeys.MCP_SERVER_EXTRA, "");
     private static final Setting<String> USER_BUBBLE_LIGHT = stringSetting(PreferenceKeys.USER_BUBBLE_LIGHT, "");
     private static final Setting<String> USER_BUBBLE_DARK = stringSetting(PreferenceKeys.USER_BUBBLE_DARK, "");
     private static final Setting<String> ASSISTANT_BUBBLE_LIGHT = stringSetting(PreferenceKeys.ASSISTANT_BUBBLE_LIGHT, "");
@@ -262,6 +261,16 @@ public final class PluginSettings {
     /** Clears the legacy stored preamble after migration so it cannot regenerate the template. */
     public static void clearLegacyPreamblePreference() {
         NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).remove(KEY_PREAMBLE);
+    }
+
+    /** Legacy stored extra MCP servers, read only for migration to {@code mcp_over_acp.json}. */
+    public static String getLegacyExtraMcpServersPreference() {
+        return NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).get(PreferenceKeys.MCP_SERVER_EXTRA, null);
+    }
+
+    /** Clears the legacy extra MCP servers preference after migration to the userdir file. */
+    public static void clearLegacyExtraMcpServersPreference() {
+        NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR).remove(PreferenceKeys.MCP_SERVER_EXTRA);
     }
 
     public static String getCustomUserIcon() {
@@ -584,19 +593,16 @@ public final class PluginSettings {
     }
 
     /**
-     * Raw ACP {@code mcpServers} JSON supplied by the user. Parsing and validation live in
-     * {@link ExtraMcpServers}; this accessor keeps the text exactly as the Options panel stored it.
+     * Raw ACP {@code mcpServers} JSON supplied by the user, stored in the userdir file
+     * {@code beanbot/mcp_over_acp.json} ({@link McpServersStore}), not in preferences.
+     * Parsing and validation live in {@link ExtraMcpServers}.
      */
     public static String getExtraMcpServers() {
-        return EXTRA_MCP_SERVERS.get();
+        return McpServersStore.load();
     }
 
     public static void setExtraMcpServers(String json) {
-        String safe = json != null ? json : "";
-        if (safe.length() > Preferences.MAX_VALUE_LENGTH) {
-            throw new IllegalArgumentException("Extra MCP servers exceed the preference size limit.");
-        }
-        EXTRA_MCP_SERVERS.set(safe);
+        McpServersStore.save(json);
     }
 
     /** Whether the Markdown project type is enabled (default true). */
