@@ -10,13 +10,13 @@
 
 The plugin checks for new releases in the background at randomised 16–24 hour intervals. When an update is available, a dialog displays a clickable Maven Central link to download the `.nbm` file and offers three buttons:
 
-*   **View Release Notes** — open the release notes for the new version in your browser
+*   **View Release Notes** — open the release notes in an in-IDE dialog showing the sections between your installed version and the latest version, with actions to download the update or open the full changelog
 *   **Remind me Later**
 *   **Skip this Version**
 
 Disable the check under `Options > BeanBot > Updates > Check for Updates`.
 
-You can also check on demand: click the **?** (help) button in the toolbar and choose **Check for Updates**. The outcome is shown on the [[Status Line]] (for example *You are up to date* or *An update is available*).
+You can also check on demand: click the **?** (help) button in the toolbar and choose **Check for Updates**. The outcome is shown on the [[Status Line]] (for example *You are up to date* or *An update is available*). The help menu also has a **Release Notes** item that checks for the latest published release and opens the same in-IDE dialog.
 
 
 > [[Options Panel Reference]]

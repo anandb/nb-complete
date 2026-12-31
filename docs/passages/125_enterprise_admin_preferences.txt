@@ -1,0 +1,21 @@
+:: Enterprise Admin Preferences {"position":"2000,1100","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Enterprise Admin Preferences</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+An administrator can lock BeanBot's security-relevant settings for every user of a managed NetBeans installation by deploying a read-only `beanbot.properties` file in an administrator-controlled NetBeans cluster directory — for example `/opt/beanbot-cluster/etc/beanbot.properties` on Unix, or `C:\ProgramData\BeanBotCluster\etc\beanbot.properties` on Windows, registered via `netbeans_extraclusters` in the install `etc/netbeans.conf`. Discovery order is `etc/beanbot.properties` under each `netbeans.dirs` cluster, then the install `etc`, then `-Dbeanbot.admin.prefs=<path>`.
+
+**Locked values win.** A key present in the file overrides the user's preference and any `-D` system property, the matching Options controls are disabled, and changes apply at the next IDE restart. Keys absent from the file keep the normal fallback, so only the settings an administrator cares about need to be listed. Settings that can be locked include:
+
+* the ACP file-access policy, the `run_command` allowlist/denylist, and secret-file protections;
+* the embedded MCP server (on/off and port) and the extra user-supplied MCP servers;
+* the harness allowlist (Generic ACP is disallowed in managed mode unless explicitly allowed) and, for a single-harness deployment, the executable path and arguments;
+* update checking and the update/changelog/release-note URLs, so a deployment can point at an internal mirror;
+* Break mode, the Search Web action, and the wire-log path.
+
+Values use the internal preference key names; in paths use forward slashes or doubled backslashes. Only keys present in the file are locked.
+
+**If the file exists but is invalid, BeanBot fails closed** — read-only file access, no commands, MCP server off, updates off, and no harness selectable — until IT fixes the file and the IDE is restarted. Ask your administrator rather than editing Options when a control is disabled: that is the lock working as intended.

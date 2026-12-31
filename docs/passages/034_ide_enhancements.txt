@@ -51,6 +51,7 @@ The plugin integrates deeply with NetBeans beyond just the chat panel to boost y
 > [[Jump to File]]
 > [[Send to Assistant]]
 > [[Inspector Context Menu]] / [[Test Results Context Menu]]
+> [[Code Coverage Filter]]
 > [[Keyboard Shortcuts]]
 > [[Options Panel Reference]]
 ---

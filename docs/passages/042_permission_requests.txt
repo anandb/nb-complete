@@ -35,6 +35,8 @@ Some elicitations need a browser instead of a field, for example signing in to a
 
 The padlock button in the assistant header latches break mode; it is shown as a padlock or a coffee cup. See [[Break Mode]].
 
+If the sidebar is collapsed (or another window covers it) when a permission or elicitation prompt arrives, BeanBot posts an IDE notification so the pending request is not missed; activating the notification brings the sidebar forward. While a harness is starting, a circular spinner and status line show progress instead of an apparently idle panel.
+
 > [[Keyboard Shortcuts]]
 
 

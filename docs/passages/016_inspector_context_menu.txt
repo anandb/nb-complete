@@ -6,10 +6,12 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-After running inspections (e.g. via `Analyze > Inspect & Transform`), right-click any item in the **Inspector** window to see two actions:
+After running inspections (e.g. via `Analyze > Inspect & Transform`), right-click any item in the **Inspector** window to see two actions. These require **Enable context menu additions** under `Tools > Options > BeanBot`; with it off, no menu appears.
 
-*   **Copy** — copies the selected subtree (filename, line number and description of each problem) to the clipboard as text.
+*   **Copy** — copies the selected subtree (filename, line number and description of each problem) to the clipboard as text, one problem per line in `file:line: description` form.
 *   **💬 Send to Assistant** — pre-fills the assistant input with the same text, so you can edit it before sending.
+
+Selecting several items copies all of them. Right-clicking an item that is not selected selects that item alone first.
 
 The same **Copy** / **💬 Send to Assistant** actions are also available in the **Test Results** window on failed tests.
 

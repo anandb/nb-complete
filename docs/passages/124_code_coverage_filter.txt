@@ -1,0 +1,20 @@
+:: Code Coverage Filter {"position":"1800,1100","size":"100,100"}
+
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <div style="font-weight: bold; text-align: left; flex-grow: 1;">Code Coverage Filter</div>
+  <div>[[Index->Topic Index]]</div>
+</div>
+
+The **Filter Code Coverage Report** toolbar button filters NetBeans' Code Coverage report window. The dialog takes one text field and **Search** / **Clear** buttons.
+
+* The text is a case-sensitive regular expression matched against the fully qualified class name and the file path of each coverage row. An invalid pattern is matched literally instead of failing.
+* Applying a filter re-issues the coverage results for every open project through a filtering provider, so the stock coverage tab shows — and totals — only matching rows. No NetBeans source is modified and no build or test run is triggered by filtering.
+* The filter text is persisted across restarts. The toolbar button icon shows whether a filter is active (its tooltip names the active filter); **Clear** in the dialog removes it.
+
+The agent can open and refresh the same report through the `show_coverage_report` MCP tool (see [[MCP Tools]]); that tool is a UI action only and returns no numeric metrics.
+
+
+> [[IDE Enhancements]]
+> [[MCP Tools]]
+> [[Options Panel Reference]]

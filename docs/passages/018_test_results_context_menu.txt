@@ -6,10 +6,12 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-After running a test suite, right-click any failed test (or failure tree) in the **Test Results** window to access two actions:
+After running a test suite, right-click any failed test (or failure tree) in the **Test Results** window to access two actions. These require **Enable context menu additions** under `Tools > Options > BeanBot`; with it off, no menu appears.
 
 *   **Copy** — copies the selected failure subtree (test name, file, line and failure message) to the clipboard as text.
 *   **💬 Send to Assistant** — pre-fills the assistant input with the same text so you can ask for a diagnosis or fix.
+
+Selecting several items copies all of them. Right-clicking an item that is not selected selects that item alone first.
 
 These actions share the same popup helper (`TreePopupSupport`) as the Inspector window.
 

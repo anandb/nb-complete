@@ -26,6 +26,7 @@ Every preference is documented on the page for its section.
 - [[Options - MCP Servers]] — user-supplied ACP `mcpServers` JSON.
 - [[Options - Limits & Timing]] — the request idle timeout, the displayed-message cap and the agent startup wait.
 - [[Options - Experimental]] — project-switch restart and auto-backup on turn start.
+- [[Enterprise Admin Preferences]] — locking security-relevant settings for managed installations.
 
 ##### IDE Extensions
 
