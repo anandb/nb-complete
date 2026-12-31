@@ -16,7 +16,7 @@
   is unchanged.
 - **Configurable release-notes link**: the version label now opens
   `AppLinks.releasesUrl(version)`, overridable with `-Dbeanbot.releases.base`
-  (default `https://github.com/anandb/nb-complete/releases/tag`, with
+  (default `https://github.com/anandb/beanbot/releases/tag`, with
   `/v<version>` appended), so a self-hosted deployment can serve its own
   release pages from `netbeans.conf` alongside `beanbot.update.url` and
   `beanbot.nbm.base`.

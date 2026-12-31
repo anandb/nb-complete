@@ -229,7 +229,7 @@ class ToolDataExtractorTest {
 
     @Test
     void testExtractToolTitleKeepsAPathForTheHeaderToFit() {
-        String path = "/home/anand/workspace/nb-complete/src/main/java/github/anandb/netbeans/"
+        String path = "/home/anand/workspace/beanbot/src/main/java/github/anandb/netbeans/"
                 + "ui/chat/MessageBubble.java";
 
         String result = ToolDataExtractor.extractToolTitle(

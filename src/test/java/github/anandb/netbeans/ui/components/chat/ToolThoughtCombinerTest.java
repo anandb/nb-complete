@@ -55,13 +55,13 @@ class ToolThoughtCombinerTest {
         assertEquals(2, container.getComponentCount());
         assertTrue(container.getComponent(0) instanceof MessageBubble);
         MessageBubble combined = (MessageBubble) container.getComponent(0);
-        assertEquals(Boolean.TRUE, combined.getClientProperty("nb-complete.combined"));
+        assertEquals(Boolean.TRUE, combined.getClientProperty("beanbot.combined"));
         // Same pane instances survive; bodies are never re-parsed.
         assertEquals(List.of(toolPane, thoughtPane), combined.childPanes());
         assertSame(toolPane, combined.childPanes().get(0));
         @SuppressWarnings("unchecked")
         List<CollapsibleToolPane.ToolSegment> segments =
-                (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("nb-complete.segments");
+                (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("beanbot.segments");
         assertEquals(2, segments.size());
         int[] applied = new int[1];
         SwingUtilities.invokeAndWait(() -> applied[0] = combined.applyCompositeFilter());
@@ -107,7 +107,7 @@ class ToolThoughtCombinerTest {
         assertEquals(3, bubbles.size(), "tool activity must not merge across a compaction entry");
         assertSame(before, bubbles.get(0));
         assertSame(compaction, bubbles.get(1));
-        assertEquals(Boolean.TRUE, bubbles.get(2).getClientProperty("nb-complete.combined"));
+        assertEquals(Boolean.TRUE, bubbles.get(2).getClientProperty("beanbot.combined"));
         assertEquals(1, bubbles.get(2).childPanes().size(),
                 "only the post-compaction tool activity belongs in the group");
     }
@@ -194,10 +194,10 @@ class ToolThoughtCombinerTest {
                     "combined bubble and trailing strut must stay in container when all segments are filtered");
             assertTrue(container.getComponent(0) instanceof MessageBubble);
             MessageBubble combined = (MessageBubble) container.getComponent(0);
-            assertEquals(Boolean.TRUE, combined.getClientProperty("nb-complete.combined"));
+            assertEquals(Boolean.TRUE, combined.getClientProperty("beanbot.combined"));
             @SuppressWarnings("unchecked")
             List<CollapsibleToolPane.ToolSegment> segments =
-                    (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("nb-complete.segments");
+                    (List<CollapsibleToolPane.ToolSegment>) combined.getClientProperty("beanbot.segments");
             assertNotNull(segments);
             assertEquals(2, segments.size());
             assertFalse(combined.isVisible(), "composite bubble must be hidden while all segment types are filtered");

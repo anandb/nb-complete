@@ -1,7 +1,7 @@
 # BeanBot
 
 [![Version](https://img.shields.io/badge/version-1.38.1-blue.svg)](pom.xml)
-![Build Status](https://github.com/anandb/nb-complete/actions/workflows/ci.yml/badge.svg)
+![Build Status](https://github.com/anandb/beanbot/actions/workflows/ci.yml/badge.svg)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.anandb/beanbot)](https://central.sonatype.com/artifact/io.github.anandb/beanbot/versions)
 [![NetBeans](https://img.shields.io/badge/NetBeans-RELEASE220-blue.svg)](https://netbeans.apache.org/download/index.html)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](http://www.apache.org/licenses/LICENSE-2.0)
@@ -119,7 +119,7 @@ Pi the number is `pi` itself, not the wrapper. The catalog is defined in
 
 1. Download the latest `beanbot-<version>.nbm` from
    [Maven Central](https://repo1.maven.org/maven2/io/github/anandb/beanbot/) or
-   [GitHub Releases](https://github.com/anandb/nb-complete/releases).
+   [GitHub Releases](https://github.com/anandb/beanbot/releases).
 2. In NetBeans, open **Tools → Plugins → Downloaded**.
 3. Click **Add Plugins…**, select the downloaded NBM and complete the installation.
 4. Restart NetBeans when prompted.
@@ -138,8 +138,8 @@ To run harness selection again, open the help menu from the help icon in the top
 ### Build from source
 
 ```bash
-git clone https://github.com/anandb/nb-complete.git
-cd nb-complete
+git clone https://github.com/anandb/beanbot.git
+cd beanbot
 ./mvnw package -DskipTests
 ```
 

@@ -55,7 +55,7 @@ public final class ConversationExporter {
     /** The combined-activity segments stored on {@code bubble}, or null when it has none. */
     @SuppressWarnings("unchecked")
     static List<CollapsibleToolPane.ToolSegment> segmentsOf(MessageBubble bubble) {
-        return (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
+        return (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("beanbot.segments");
     }
 
     @SuppressWarnings("unchecked")

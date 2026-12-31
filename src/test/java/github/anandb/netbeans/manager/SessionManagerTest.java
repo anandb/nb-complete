@@ -2799,14 +2799,14 @@ class SessionManagerTest {
         // every workspace (/tmp, /tmp/agytest, ~/.gemini, open project).
         JsonNode page = toJsonNode(obj("sessions", arr(
                 obj("sessionId", "s-gemini").put("cwd", "/home/user/.gemini"),
-                obj("sessionId", "s-proj").put("cwd", "/workspace/nb-complete"),
+                obj("sessionId", "s-proj").put("cwd", "/workspace/beanbot"),
                 obj("sessionId", "s-tmp").put("cwd", "/tmp"),
-                obj("sessionId", "s-sib").put("cwd", "/workspace/nb-complete-2"),
-                obj("sessionId", "s-sub").put("cwd", "/workspace/nb-complete/docs"))));
+                obj("sessionId", "s-sib").put("cwd", "/workspace/beanbot-2"),
+                obj("sessionId", "s-sub").put("cwd", "/workspace/beanbot/docs"))));
         when(processManager.sendRequest(eq("session/list"), any(), eq(60L), eq(TimeUnit.SECONDS)))
                 .thenReturn(CompletableFuture.completedFuture(page));
 
-        List<Session> sessions = sessionManager.getSessions("/workspace/nb-complete")
+        List<Session> sessions = sessionManager.getSessions("/workspace/beanbot")
                 .get(5, TimeUnit.SECONDS);
 
         assertEquals(List.of("s-proj"), sessions.stream().map(Session::id).toList(),

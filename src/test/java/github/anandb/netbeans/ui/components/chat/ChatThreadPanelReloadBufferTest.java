@@ -177,7 +177,7 @@ class ChatThreadPanelReloadBufferTest {
             List<BaseCollapsiblePane> activityPanes = new ArrayList<>();
             for (MessageBubble bubble : messageBubblesOnEdt()) {
                 if ("tool".equals(bubble.getRole()) || "thought".equals(bubble.getRole())) {
-                    if (Boolean.TRUE.equals(bubble.getClientProperty("nb-complete.combined"))) {
+                    if (Boolean.TRUE.equals(bubble.getClientProperty("beanbot.combined"))) {
                         assertTrue(bubble.childPanes().stream().noneMatch(Component::isVisible),
                                 "combined tool/thought group must start collapsed on reload");
                     }

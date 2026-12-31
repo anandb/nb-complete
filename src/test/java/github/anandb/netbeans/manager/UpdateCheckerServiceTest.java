@@ -313,7 +313,7 @@ class UpdateCheckerServiceTest {
                 assertEquals(1, ui.notifications.size());
                 assertEquals(3, ui.lastDescriptor.getOptions().length);
                 if ("View Release Notes".equals(result)) {
-                    assertEquals(List.of("https://github.com/anandb/nb-complete/blob/main/CHANGELOG.md"),
+                    assertEquals(List.of("https://github.com/anandb/beanbot/blob/main/CHANGELOG.md"),
                             ui.openedUrls);
                 } else if ("Skip this Version".equals(result)) {
                     assertEquals(UPDATE_VERSION, prefs.get(PreferenceKeys.SKIPPED_UPDATE_VERSION, null));

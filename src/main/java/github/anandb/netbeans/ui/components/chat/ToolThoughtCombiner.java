@@ -54,7 +54,7 @@ public final class ToolThoughtCombiner {
     private static boolean isTurnBoundary(MessageBubble mb) {
         String role = mb.getRole();
         return "user".equals(role) || "assistant".equals(role)
-                || Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))
+                || Boolean.TRUE.equals(mb.getClientProperty("beanbot.combined"))
                 || isCompactionBubble(mb);
     }
 
@@ -134,7 +134,7 @@ public final class ToolThoughtCombiner {
                     break;
                 }
                 if (("tool".equals(role) || "thought".equals(role))
-                        && !Boolean.TRUE.equals(mb.getClientProperty("nb-complete.combined"))) {
+                        && !Boolean.TRUE.equals(mb.getClientProperty("beanbot.combined"))) {
                     if (insertIndex < 0) {
                         insertIndex = it.previousIndex();
                     }
@@ -193,7 +193,7 @@ public final class ToolThoughtCombiner {
             if (!seg.isThought() && seg.text().isEmpty()) {
                 pane.setContent("");
             }
-            pane.putClientProperty("nb-complete.segment", seg);
+            pane.putClientProperty("beanbot.segment", seg);
             adopted.add(pane);
         }
 
@@ -218,9 +218,9 @@ public final class ToolThoughtCombiner {
                 MessageType.tool_call, "", null, title, MessageBubble.AvatarPosition.NONE);
         combined.adoptPanes(adopted);
         combined.setExpanded(allBlocksExpanded);
-        combined.putClientProperty("nb-complete.combined", Boolean.TRUE);
+        combined.putClientProperty("beanbot.combined", Boolean.TRUE);
         // Store ALL segments (unfiltered) for later re-filtering by applyTypeFilters()
-        combined.putClientProperty("nb-complete.segments", allSegments);
+        combined.putClientProperty("beanbot.segments", allSegments);
 
         int shown = combined.applyCompositeFilter();
         boolean visible = shown > 0;
@@ -253,7 +253,7 @@ public final class ToolThoughtCombiner {
             }
             CollapsibleActivityPane pane = new CollapsibleActivityPane(
                     title, seg.text() != null ? seg.text() : "", false);
-            pane.putClientProperty("nb-complete.segment", seg);
+            pane.putClientProperty("beanbot.segment", seg);
             panes.add(pane);
         }
         String title = MessageBubble.executionStepsTitle(panes.size());
@@ -261,8 +261,8 @@ public final class ToolThoughtCombiner {
                 MessageType.tool_call, "", null, title, MessageBubble.AvatarPosition.NONE);
         combined.adoptPanes(panes);
         combined.setExpanded(expanded);
-        combined.putClientProperty("nb-complete.combined", Boolean.TRUE);
-        combined.putClientProperty("nb-complete.segments", List.copyOf(segments));
+        combined.putClientProperty("beanbot.combined", Boolean.TRUE);
+        combined.putClientProperty("beanbot.segments", List.copyOf(segments));
         int shown = combined.applyCompositeFilter();
         combined.setVisible(shown > 0);
         return combined;

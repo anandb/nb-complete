@@ -11,7 +11,7 @@
         ask, explain, generate, and refactor code without leaving the IDE.
         Free and open source; you can support its development at
         https://buymeacoffee.com/anandb</description>
-    <url>https://github.com/anandb/nb-complete</url>
+    <url>https://github.com/anandb/beanbot</url>
 
     <licenses>
         <license>
@@ -30,9 +30,9 @@
     </developers>
 
     <scm>
-        <connection>scm:git:git://github.com/anandb/nb-complete.git</connection>
-        <developerConnection>scm:git:ssh://github.com:anandb/nb-complete.git</developerConnection>
-        <url>https://github.com/anandb/nb-complete/tree/main</url>
+        <connection>scm:git:git://github.com/anandb/beanbot.git</connection>
+        <developerConnection>scm:git:ssh://github.com:anandb/beanbot.git</developerConnection>
+        <url>https://github.com/anandb/beanbot/tree/main</url>
     </scm>
 
     <properties>

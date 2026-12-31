@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WrappingHtmlEditorKitTest {
 
     private static final String LONG_TOKEN =
-            "/home/anand/workspace/nb-complete/src/main/java/github/anandb/netbeans/Foo.java";
+            "/home/anand/workspace/beanbot/src/main/java/github/anandb/netbeans/Foo.java";
     private static final String TABLE = "<table width='100%' style='width: 100%;'"
             + " cellspacing='0' cellpadding='8'>"
             + "<tr><th>Option</th><th>Meaning</th></tr>"

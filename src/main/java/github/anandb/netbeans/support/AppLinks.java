@@ -17,20 +17,20 @@ public final class AppLinks {
 
     /** Changelog on the main branch — kept up to date without cutting a release. */
     private static final String DEFAULT_CHANGELOG_URL =
-            "https://github.com/anandb/nb-complete/blob/main/CHANGELOG.md";
+            "https://github.com/anandb/beanbot/blob/main/CHANGELOG.md";
 
     /** Funding link — shown in Help and the empty-state screen, never as a popup. */
     private static final String DEFAULT_SUPPORT_URL = "https://buymeacoffee.com/anandb";
 
     /** Issue tracker behind Help ▸ Report an Issue. */
-    private static final String DEFAULT_ISSUES_URL = "https://github.com/anandb/nb-complete/issues/";
+    private static final String DEFAULT_ISSUES_URL = "https://github.com/anandb/beanbot/issues/";
 
     /** Project home behind Help ▸ Star on GitHub. */
-    private static final String DEFAULT_PROJECT_URL = "https://github.com/anandb/nb-complete";
+    private static final String DEFAULT_PROJECT_URL = "https://github.com/anandb/beanbot";
 
     /** Release-tag pages behind the version label; the checker appends {@code /v<version>}. */
     private static final String DEFAULT_RELEASES_BASE =
-            "https://github.com/anandb/nb-complete/releases/tag";
+            "https://github.com/anandb/beanbot/releases/tag";
 
     private static final int MAX_URL_LENGTH = 2048;
     private static final Pattern GITHUB_BLOB_URL =

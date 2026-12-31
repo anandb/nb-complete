@@ -228,7 +228,7 @@ final class CachedThreadRestorer {
                 entries.add(SessionThreadCache.CachedEntry.startupCard(card.toSnapshot()));
             } else if (c instanceof MessageBubble bubble) {
                 List<CollapsibleToolPane.ToolSegment> segments =
-                        (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("nb-complete.segments");
+                        (List<CollapsibleToolPane.ToolSegment>) bubble.getClientProperty("beanbot.segments");
                 if (segments != null && !segments.isEmpty()) {
                     entries.add(SessionThreadCache.CachedEntry.combinedActivity(
                             segments, bubble.isCompositeExpanded()));

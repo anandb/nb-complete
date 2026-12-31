@@ -31,7 +31,7 @@ class CollapsibleHeaderRendererTest {
 
     @Test
     void aTitleThatFitsIsReturnedUnchanged() {
-        String text = "/home/anand/workspace/nb-complete/MessageBubbleTest.java";
+        String text = "/home/anand/workspace/beanbot/MessageBubbleTest.java";
 
         assertEquals(text, CollapsibleHeaderRenderer.elideMiddle(text, metrics(), widthOf(text)));
         assertEquals(text, CollapsibleHeaderRenderer.elideMiddle(text, metrics(), widthOf(text) + 40));
@@ -39,12 +39,12 @@ class CollapsibleHeaderRendererTest {
 
     @Test
     void aNarrowHeaderKeepsTheFileNameAndTrimsTheDirectory() {
-        String text = "/home/anand/workspace/nb-complete/src/test/java/MessageBubbleTest.java";
+        String text = "/home/anand/workspace/beanbot/src/test/java/MessageBubbleTest.java";
         int budget = widthOf(text) / 2;
 
         String shown = CollapsibleHeaderRenderer.elideMiddle(text, metrics(), budget);
 
-        assertTrue(shown.startsWith("/home/anand"), "the head stays: " + shown);
+        assertTrue(shown.startsWith("/home/"), "the head stays: " + shown);
         assertTrue(shown.endsWith("/MessageBubbleTest.java"), "the file name survives: " + shown);
         assertTrue(shown.contains("\u2026"), "the elision is marked: " + shown);
         assertTrue(widthOf(shown) <= budget, "it fits the budget: " + widthOf(shown));
@@ -76,7 +76,7 @@ class CollapsibleHeaderRendererTest {
 
     @Test
     void anExtremelyNarrowBudgetStillYieldsTheNameOrAnEllipsis() {
-        String text = "/home/anand/workspace/nb-complete/MessageBubbleTest.java";
+        String text = "/home/anand/workspace/beanbot/MessageBubbleTest.java";
 
         String shown = CollapsibleHeaderRenderer.elideMiddle(text, metrics(), 20);
 

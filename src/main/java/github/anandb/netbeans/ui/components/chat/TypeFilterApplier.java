@@ -38,7 +38,7 @@ public final class TypeFilterApplier {
         Component[] comps = messagesContainer.getComponents();
         for (int i = 0; i < comps.length; i++) {
             if (comps[i] instanceof MessageBubble bubble) {
-                if (Boolean.TRUE.equals(bubble.getClientProperty("nb-complete.combined"))) {
+                if (Boolean.TRUE.equals(bubble.getClientProperty("beanbot.combined"))) {
                     int shown = bubble.applyCompositeFilter();
                     bubble.setVisible(shown > 0);
                     if (i + 1 < comps.length) {

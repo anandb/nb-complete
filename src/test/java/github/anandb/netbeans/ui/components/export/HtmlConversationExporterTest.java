@@ -53,7 +53,7 @@ class HtmlConversationExporterTest {
     void rendersCombinedActivityAndTables() {
         JPanel messages = new JPanel();
         MessageBubble combined = bubble(MessageType.tool_call, "", null);
-        combined.putClientProperty("nb-complete.segments", List.of(
+        combined.putClientProperty("beanbot.segments", List.of(
                 new CollapsibleToolPane.ToolSegment("**thought**", true, "Plan"),
                 new CollapsibleToolPane.ToolSegment("<file>", false, "Read & inspect")));
         messages.add(combined);

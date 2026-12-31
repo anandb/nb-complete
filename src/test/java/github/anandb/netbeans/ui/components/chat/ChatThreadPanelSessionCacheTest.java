@@ -307,10 +307,10 @@ class ChatThreadPanelSessionCacheTest {
         SwingUtilities.invokeAndWait(() -> {
             for (Component c : panel.getMessagesContainer().getComponents()) {
                 if (c instanceof MessageBubble b
-                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                        && Boolean.TRUE.equals(b.getClientProperty("beanbot.combined"))) {
                     @SuppressWarnings("unchecked")
                     List<CollapsibleToolPane.ToolSegment> segs =
-                            (List<CollapsibleToolPane.ToolSegment>) b.getClientProperty("nb-complete.segments");
+                            (List<CollapsibleToolPane.ToolSegment>) b.getClientProperty("beanbot.segments");
                     restoredSegmentCount.set(segs != null ? segs.size() : 0);
                 }
             }
@@ -359,7 +359,7 @@ class ChatThreadPanelSessionCacheTest {
         SwingUtilities.invokeAndWait(() -> {
             for (Component c : panel.getMessagesContainer().getComponents()) {
                 if (c instanceof MessageBubble b
-                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                        && Boolean.TRUE.equals(b.getClientProperty("beanbot.combined"))) {
                     combinedRef.set(b);
                 }
             }
@@ -486,7 +486,7 @@ class ChatThreadPanelSessionCacheTest {
 
         SwingUtilities.invokeAndWait(() -> {
             for (Component c : panel.getMessagesContainer().getComponents()) {
-                if (c instanceof MessageBubble b && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                if (c instanceof MessageBubble b && Boolean.TRUE.equals(b.getClientProperty("beanbot.combined"))) {
                     b.setCompositeExpanded(true);
                 }
             }
@@ -509,7 +509,7 @@ class ChatThreadPanelSessionCacheTest {
                         foundStartupBanner.set(true);
                     }
                 } else if (c instanceof MessageBubble b
-                        && Boolean.TRUE.equals(b.getClientProperty("nb-complete.combined"))) {
+                        && Boolean.TRUE.equals(b.getClientProperty("beanbot.combined"))) {
                     combinedExpanded.set(b.isCompositeExpanded());
                 } else if (c instanceof Container container) {
                     JLabel perm = findPermissionLabel(container);

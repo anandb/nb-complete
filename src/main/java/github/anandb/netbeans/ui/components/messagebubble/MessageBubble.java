@@ -719,7 +719,7 @@ public class MessageBubble extends JPanel implements Scrollable {
 
     /** True when the type filter hides this adopted pane. */
     private static boolean isCompositeHidden(BaseCollapsiblePane pane) {
-        Object seg = pane.getClientProperty("nb-complete.segment");
+        Object seg = pane.getClientProperty("beanbot.segment");
         if (seg instanceof CollapsibleToolPane.ToolSegment s) {
             return MessageFilterManager.isTypeHidden(s.isThought() ? "thought" : "tool");
         }

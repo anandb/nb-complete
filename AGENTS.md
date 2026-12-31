@@ -1,6 +1,6 @@
 <!-- Verified 2026-12-26 against 03c553ab. Managed by bmad-project-context. -->
 
-# nb-complete
+# beanbot
 
 NetBeans IDE plugin (Java 17, Maven, NetBeans RELEASE220) that wraps harness CLIs as ACP agents: chat,
 streaming, sessions, MCP tools, usage stats. Detailed rules live in `docs/agent/`, one file per area — read

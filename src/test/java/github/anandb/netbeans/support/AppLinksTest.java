@@ -17,7 +17,7 @@ class AppLinksTest {
 
     @Test
     void releasesUrlPointsAtTaggedReleaseAndIsOverridable() {
-        assertEquals("https://github.com/anandb/nb-complete/releases/tag/v1.25.0",
+        assertEquals("https://github.com/anandb/beanbot/releases/tag/v1.25.0",
                 AppLinks.releasesUrl("1.25.0"));
         String old = System.getProperty("beanbot.releases.base");
         try {
@@ -31,7 +31,7 @@ class AppLinksTest {
 
     @Test
     void changelogUrlPointsAtMainBranch() {
-        assertEquals("https://github.com/anandb/nb-complete/blob/main/CHANGELOG.md",
+        assertEquals("https://github.com/anandb/beanbot/blob/main/CHANGELOG.md",
                 AppLinks.changelogUrl());
     }
 
@@ -42,7 +42,7 @@ class AppLinksTest {
         try {
             System.clearProperty("beanbot.changelog.url");
             System.clearProperty("beanbot.changelog.raw.url");
-            assertEquals("https://raw.githubusercontent.com/anandb/nb-complete/main/CHANGELOG.md",
+            assertEquals("https://raw.githubusercontent.com/anandb/beanbot/main/CHANGELOG.md",
                     AppLinks.rawChangelogUrl());
 
             System.setProperty("beanbot.changelog.url",
@@ -63,7 +63,7 @@ class AppLinksTest {
 
     @Test
     void projectUrlPointsAtTheGitHubRepositoryAndIsOverridable() {
-        assertEquals("https://github.com/anandb/nb-complete", AppLinks.projectUrl());
+        assertEquals("https://github.com/anandb/beanbot", AppLinks.projectUrl());
         String old = System.getProperty("beanbot.project.url");
         try {
             System.setProperty("beanbot.project.url", "https://example.test/home");
@@ -98,7 +98,7 @@ class AppLinksTest {
             System.clearProperty("beanbot.support.url");
             System.clearProperty("beanbot.issues.url");
             assertEquals("https://buymeacoffee.com/anandb", AppLinks.supportUrl());
-            assertEquals("https://github.com/anandb/nb-complete/issues/", AppLinks.issuesUrl());
+            assertEquals("https://github.com/anandb/beanbot/issues/", AppLinks.issuesUrl());
 
             System.setProperty("beanbot.support.url", "https://example.test/support");
             System.setProperty("beanbot.issues.url", "https://example.test/issues");

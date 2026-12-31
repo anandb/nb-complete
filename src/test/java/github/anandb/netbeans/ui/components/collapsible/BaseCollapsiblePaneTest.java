@@ -67,7 +67,7 @@ class BaseCollapsiblePaneTest {
     }
 
     private static final String LONG_PATH =
-            "edit /home/anand/workspace/nb-complete/src/main/java/github/anandb/netbeans/"
+            "edit /home/anand/workspace/beanbot/src/main/java/github/anandb/netbeans/"
             + "ui/chat/MessageBubble.java";
 
     @Test
