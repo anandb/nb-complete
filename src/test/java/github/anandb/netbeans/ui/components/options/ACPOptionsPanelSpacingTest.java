@@ -185,7 +185,7 @@ class ACPOptionsPanelSpacingTest {
 
     @Test
     void templatePathAbbreviatesInMiddleWhenTooLong() {
-        String path = "/home/anand/.netbeans/32/beanbot/preamble/preamble.md";
+        String path = "/home/anand/.netbeans/32/beanbot/preamble.md";
 
         assertEquals("/home/anand…/preamble.md", BehaviorSettingsPanel.abbreviateMiddle(path, 24));
         assertEquals(path, BehaviorSettingsPanel.abbreviateMiddle(path, path.length()));

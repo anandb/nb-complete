@@ -29,8 +29,8 @@ import java.nio.file.StandardCopyOption;
  * <p>On startup {@link #migrateIfNeeded()} copies that file from the most
  * recently used previous NetBeans user directory (a sibling of the current one)
  * when the current user directory does not already contain plugin data. The
- * whole {@code beanbot/preamble} templates directory is copied with it,
- * including modified templates and any {@code .orig} backups.</p>
+ * {@code beanbot/preamble.md} template file is copied with it (from its legacy
+ * {@code beanbot/preamble/preamble.md} location when that is where it lives).</p>
  */
 public final class PreferencesMigrator {
 
@@ -46,11 +46,11 @@ public final class PreferencesMigrator {
      * Copies this plugin's preferences into the current user directory from the
      * most recent previous NetBeans user directory that has them, but only when
      * the current user directory does not yet contain them. On such a migration
-     * the entire {@code beanbot/preamble} templates directory is copied over too,
-     * irrespective of modifications or {@code .orig} backups. Templates are
-     * copied first and preferences last (atomically) as the commit marker: if
-     * either step fails, the preferences file is absent and the next startup
-     * retries the whole migration. Safe to call on every startup; it is a
+     * the {@code beanbot/preamble.md} template file is copied over too (from the
+     * legacy {@code beanbot/preamble/preamble.md} location when present).
+     * Templates are copied first and preferences last (atomically) as the commit
+     * marker: if either step fails, the preferences file is absent and the next
+     * startup retries the whole migration. Safe to call on every startup; it is a
      * no-op unless a migration is actually required.
      */
     public static void migrateIfNeeded() {
@@ -65,15 +65,15 @@ public final class PreferencesMigrator {
             LOG.fine("No previous NetBeans user directory with plugin data found; skipping migration");
             return;
         }
-        File sourceTemplates = templatesDirectory(sourceUserDir);
+        File sourceTemplate = sourcePreambleFile(sourceUserDir);
         try {
-            if (sourceTemplates.isDirectory()) {
-                copyRecursively(sourceTemplates, templatesDirectory(currentUserDir));
-                LOG.info("Migrated preamble templates from previous user directory: {0}",
-                        sourceTemplates.getPath());
+            if (sourceTemplate != null) {
+                copyFileAtomically(sourceTemplate, preambleFile(currentUserDir));
+                LOG.info("Migrated preamble template from previous user directory: {0}",
+                        sourceTemplate.getPath());
             }
         } catch (IOException ex) {
-            LOG.warn("Failed to migrate preamble templates from {0}: {1}", sourceTemplates.getPath(), ex);
+            LOG.warn("Failed to migrate preamble template from {0}: {1}", sourceTemplate.getPath(), ex);
             return; // preferences not copied yet, so the next startup retries
         }
         try {
@@ -84,9 +84,24 @@ public final class PreferencesMigrator {
         }
     }
 
-    /** The preamble templates directory inside a NetBeans user directory. */
+    /** The directory holding the preamble template inside a NetBeans user directory. */
     static File templatesDirectory(File userDir) {
-        return new File(new File(userDir, "beanbot"), "preamble");
+        return new File(userDir, "beanbot");
+    }
+
+    /** The preamble template file inside a NetBeans user directory. */
+    static File preambleFile(File userDir) {
+        return new File(templatesDirectory(userDir), "preamble.md");
+    }
+
+    /** The source preamble file to migrate, preferring the current over the legacy location. */
+    private static File sourcePreambleFile(File userDir) {
+        File current = preambleFile(userDir);
+        if (current.isFile()) {
+            return current;
+        }
+        File legacy = new File(new File(templatesDirectory(userDir), "preamble"), "preamble.md");
+        return legacy.isFile() ? legacy : null;
     }
 
     /** The plugin preference file location inside a NetBeans user directory. */
@@ -221,26 +236,4 @@ public final class PreferencesMigrator {
         }
     }
 
-    private static boolean isStaleTempFile(File file) {
-        String name = file.getName();
-        return name.startsWith(".preamble-") && name.endsWith(".tmp");
-    }
-
-    /** Recursively copies {@code source} (file or directory) to {@code target}, skipping stale temp files. */
-    static void copyRecursively(File source, File target) throws IOException {
-        if (source.isDirectory()) {
-            Files.createDirectories(target.toPath());
-            File[] children = source.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    if (!isStaleTempFile(child)) {
-                        copyRecursively(child, new File(target, child.getName()));
-                    }
-                }
-            }
-        } else {
-            Files.createDirectories(target.getParentFile().toPath());
-            Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
 }

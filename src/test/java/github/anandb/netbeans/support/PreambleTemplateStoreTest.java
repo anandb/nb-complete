@@ -62,9 +62,24 @@ class PreambleTemplateStoreTest {
     }
 
     @Test
-    void templateFileIsInUserdirBeanbotPreambleFolder(@TempDir Path userDir) {
-        assertEquals(userDir.resolve("beanbot").resolve("preamble").resolve("preamble.md"),
+    void templateFileIsInUserdirBeanbotFolder(@TempDir Path userDir) {
+        assertEquals(userDir.resolve("beanbot").resolve("preamble.md"),
                 PreambleTemplateStore.templateFile(templateDir(userDir)));
+    }
+
+    @Test
+    void legacyPreambleFileIsMigratedUpOneFolder(@TempDir Path userDir) throws Exception {
+        Path dir = templateDir(userDir);
+        Path legacy = dir.resolve("preamble").resolve("preamble.md");
+        Files.createDirectories(legacy.getParent());
+        Files.writeString(legacy, "legacy moved template", StandardCharsets.UTF_8);
+
+        String loaded = PreambleTemplateStore.loadFrom(dir);
+
+        assertEquals("legacy moved template", loaded);
+        assertEquals("legacy moved template",
+                Files.readString(dir.resolve("preamble.md"), StandardCharsets.UTF_8));
+        assertFalse(Files.exists(legacy), "the legacy copy is removed after migration");
     }
 
     @Test

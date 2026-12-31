@@ -41,18 +41,6 @@ class PreferencesMigratorTest {
     }
 
     @Test
-    void copiesFileAndCreatesParentDirs() throws IOException {
-        File source = temp.resolve("src/io/github/anandb/beanbot.properties").toFile();
-        touch(source);
-        File target = temp.resolve("dst/io/github/anandb/beanbot.properties").toFile();
-
-        PreferencesMigrator.copyRecursively(source, target);
-
-        assertTrue(target.exists());
-        assertEquals("key=value\n", Files.readString(target.toPath()));
-    }
-
-    @Test
     void versionRankOrdersStableAboveRcAndMajorAboveMinor() {
         assertTrue(PreferencesMigrator.versionRank("31") > PreferencesMigrator.versionRank("31-rc2"));
         assertTrue(PreferencesMigrator.versionRank("31-rc2") > PreferencesMigrator.versionRank("31-rc1"));
@@ -164,7 +152,7 @@ class PreferencesMigratorTest {
     }
 
     @Test
-    void migrateIfNeededCopiesEntireTemplatesDirectoryIncludingOrig() throws IOException {
+    void migrateIfNeededCopiesPreambleTemplateFileOnly() throws IOException {
         Path root = temp.resolve("root");
         Path current = root.resolve("31");
         Path old = root.resolve("30");
@@ -185,10 +173,34 @@ class PreferencesMigratorTest {
             Path currentTemplates = PreferencesMigrator.templatesDirectory(current.toFile()).toPath();
             assertEquals("modified main template",
                     Files.readString(currentTemplates.resolve("preamble.md")));
-            assertEquals("modified critical rules",
-                    Files.readString(currentTemplates.resolve("critical_rules.md")));
-            assertEquals("previous critical rules",
-                    Files.readString(currentTemplates.resolve("critical_rules.md.orig")));
+            assertFalse(Files.exists(currentTemplates.resolve("critical_rules.md")),
+                    "only preamble.md migrates, not the whole legacy templates directory");
+            assertFalse(Files.exists(currentTemplates.resolve("critical_rules.md.orig")));
+        } finally {
+            setProp("netbeans.user", oldUser);
+            setProp("netbeans.default_userdir_root", oldRoot);
+        }
+    }
+
+    @Test
+    void migrateIfNeededCopiesLegacyPreambleLocation() throws IOException {
+        Path root = temp.resolve("root");
+        Path current = root.resolve("31");
+        Path old = root.resolve("30");
+        touch(PreferencesMigrator.preferencesFile(old.toFile()));
+        Path legacyDir = old.resolve("beanbot").resolve("preamble");
+        Files.createDirectories(legacyDir);
+        Files.writeString(legacyDir.resolve("preamble.md"), "legacy template");
+
+        String oldUser = System.getProperty("netbeans.user");
+        String oldRoot = System.getProperty("netbeans.default_userdir_root");
+        setProp("netbeans.user", current.toString());
+        setProp("netbeans.default_userdir_root", root.toString());
+        try {
+            PreferencesMigrator.migrateIfNeeded();
+
+            Path copied = PreferencesMigrator.preambleFile(current.toFile()).toPath();
+            assertEquals("legacy template", Files.readString(copied));
         } finally {
             setProp("netbeans.user", oldUser);
             setProp("netbeans.default_userdir_root", oldRoot);

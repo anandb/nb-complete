@@ -86,7 +86,7 @@ import github.anandb.netbeans.model.Harness;
  *
  * <h3>Preamble</h3>
  * On new session creation, this class renders the NetBeans userdir Markdown template
- * at {@code beanbot/preamble/preamble.md} and sends the result as an
+ * at {@code beanbot/preamble.md} and sends the result as an
  * assistant-only message with {@code audience: ["assistant"]}.
  *
  * <h3>Reconnection</h3>

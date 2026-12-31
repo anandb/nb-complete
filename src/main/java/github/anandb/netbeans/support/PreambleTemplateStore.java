@@ -16,7 +16,7 @@ import org.openide.modules.Places;
 
 /**
  * Global storage for the single-file Markdown preamble template under the
- * NetBeans user directory at {@code beanbot/preamble/preamble.md}. The bundled
+ * NetBeans user directory at {@code beanbot/preamble.md}. The bundled
  * template is copied there on install; rendering references the userdir copy,
  * never the classpath. A file is a file rather than a preference value so it
  * has no 8,192-character cap.
@@ -52,13 +52,13 @@ public final class PreambleTemplateStore {
         return Path.of(System.getProperty("java.io.tmpdir", "."), "nbcache");
     }
 
-    /** Directory holding the global template: {@code <userdir>/beanbot/preamble}. */
+    /** Directory holding the global template: {@code <userdir>/beanbot}. */
     public static Path templateDirectory() {
         return templateDirectory(userDirectory());
     }
 
     public static Path templateDirectory(Path userDirectory) {
-        return userDirectory.resolve("beanbot").resolve("preamble");
+        return userDirectory.resolve("beanbot");
     }
 
     /** Main template file in the userdir template folder. */
@@ -190,6 +190,10 @@ public final class PreambleTemplateStore {
                         "Failed to read preamble template " + file + ": " + e.getMessage(), e);
             }
         }
+        String migrated = migrateLegacyFile(templateDirectory);
+        if (migrated != null) {
+            return migrated;
+        }
         String legacy = PluginSettings.getLegacyPreamblePreference();
         // The bundled template always replaces any legacy preference text: a
         // missing userdir file seeds the current default (appending the old
@@ -279,6 +283,9 @@ public final class PreambleTemplateStore {
             Path pendingTemp = null;
             try {
                 Files.createDirectories(templateDirectory);
+                if (!Files.isRegularFile(destination) && migrateLegacyFile(templateDirectory) != null) {
+                    return null;
+                }
                 boolean installed = false;
                 if (Files.isRegularFile(destination)) {
                     if (!refreshModified) {
@@ -325,6 +332,35 @@ public final class PreambleTemplateStore {
                     deleteQuietly(pendingTemp);
                 }
             }
+        }
+    }
+
+    /**
+     * Moves a template left at the legacy {@code preamble/preamble.md} location up into
+     * the template directory itself. Returns its text, or {@code null} when there is no
+     * legacy file or the move fails (logged; callers fall back to normal seeding).
+     * Caller must hold {@code TEMPLATE_LOCK} (directly or via reentrant entry points).
+     */
+    private static String migrateLegacyFile(Path templateDirectory) {
+        Path legacyFile = templateDirectory.resolve("preamble").resolve(MAIN_FILE);
+        if (!Files.isRegularFile(legacyFile)) {
+            return null;
+        }
+        try {
+            String text = readTemplateText(legacyFile);
+            saveTo(templateDirectory, text);
+            try {
+                Files.deleteIfExists(legacyFile);
+            } catch (IOException ex) {
+                LOG.log(Level.WARNING, "Could not remove legacy preamble template {0}", new Object[] {legacyFile, ex});
+            }
+            PluginSettings.clearLegacyPreamblePreference();
+            LOG.log(Level.INFO, "Migrated preamble template from {0} to {1}",
+                    new Object[] {legacyFile, templateFile(templateDirectory)});
+            return text;
+        } catch (IOException | RuntimeException ex) {
+            LOG.log(Level.WARNING, "Failed to migrate legacy preamble template {0}", new Object[] {legacyFile, ex});
+            return null;
         }
     }
 
