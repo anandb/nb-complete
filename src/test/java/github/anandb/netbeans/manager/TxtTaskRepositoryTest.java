@@ -4,9 +4,12 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +19,11 @@ import github.anandb.netbeans.model.TaskInput;
 import github.anandb.netbeans.model.TaskRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TxtTaskRepositoryTest {
@@ -136,5 +143,187 @@ class TxtTaskRepositoryTest {
         // update() schedules its own persist; drain it too, or the write can land
         // during JUnit's temp-directory cleanup (DirectoryNotEmptyException).
         repo.awaitIoIdle();
+    }
+
+    @Test
+    void unknownRepositoryEveryOperationIsNeutral() {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        TaskRecord some = new TaskRecord("t-1", "open", "", "x", List.of(), List.of(), "", 0, 0,
+                "2026-01-01T00:00:00Z", "", "2026-01-01T00:00:00Z");
+
+        assertEquals("", repo.tasksPathOf("nope"));
+        assertEquals("", repo.displayNameOf("nope"));
+        assertEquals(List.of(), repo.list("nope"));
+        assertNull(repo.get("nope", "t-1"));
+        assertNull(repo.add("nope", new TaskInput("open", "", "x", "", "", "", 0, 0)));
+        assertNull(repo.addRecord("nope", some));
+        assertFalse(repo.update("nope", some));
+        assertFalse(repo.delete("nope", "t-1"));
+        assertFalse(repo.reload("nope"));
+        repo.unregisterRepository("nope");
+        assertEquals(List.of(), repo.repositoryIds());
+    }
+
+    @Test
+    void registerIgnoresBlankIdsAndUpdatesExistingRepository() throws Exception {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository(null, "x", "y");
+        repo.registerRepository("", "x", "y");
+        assertEquals(List.of(), repo.repositoryIds());
+
+        Path a = tempDir.resolve("a.txt");
+        Path b = tempDir.resolve("b.txt");
+        Files.writeString(b, "(B) 2026-08-02 Bee @tag id:t-b\n");
+        repo.registerRepository("r-reg", a.toString(), "A");
+        repo.awaitIoIdle();
+        repo.registerRepository("r-reg", b.toString(), "B");
+        repo.awaitIoIdle();
+
+        assertEquals(b.toString(), repo.tasksPathOf("r-reg"));
+        assertEquals("B", repo.displayNameOf("r-reg"));
+        assertEquals(1, repo.list("r-reg").size());
+        assertEquals("Bee", repo.list("r-reg").get(0).summary());
+    }
+
+    @Test
+    void addRecordNullDuplicateAndUpdateDeleteMisses() {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository("r-miss", tempDir.resolve("m.txt").toString(), "M");
+        TaskRecord task = new TaskRecord("t-dup", "open", "", "One", List.of(), List.of(), "", 0, 0,
+                "2026-01-01T00:00:00Z", "", "2026-01-01T00:00:00Z");
+
+        assertNull(repo.addRecord("r-miss", null));
+        assertFalse(repo.update("r-miss", null));
+        assertEquals(task, repo.addRecord("r-miss", task));
+        assertEquals(task, repo.addRecord("r-miss", task), "duplicate add returns the existing record");
+        assertEquals(1, repo.list("r-miss").size());
+
+        TaskRecord missing = new TaskRecord("t-absent", "open", "", "X", List.of(), List.of(), "", 0, 0,
+                "2026-01-01T00:00:00Z", "", "2026-01-01T00:00:00Z");
+        assertFalse(repo.update("r-miss", missing));
+        assertFalse(repo.delete("r-miss", "t-absent"));
+        assertNull(repo.get("r-miss", "t-absent"));
+        repo.awaitIoIdle();
+    }
+
+    @Test
+    void addWithNullInputDefaultsEveryField() {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository("r-null", tempDir.resolve("n.txt").toString(), "N");
+
+        TaskRecord added = repo.add("r-null", null);
+
+        assertNotNull(added);
+        assertEquals("", added.status());
+        assertEquals("", added.summary());
+        assertEquals(List.of(), added.tags());
+        assertEquals(List.of(), added.projects());
+        assertEquals(0, added.estimate());
+        assertTrue(added.id().startsWith("t-"));
+        assertEquals(10, added.id().length());
+        assertNotEquals(added.id(), repo.createTaskId());
+        repo.awaitIoIdle();
+    }
+
+    @Test
+    void ensureDefaultRepositoryCreatesOnceThenReuses() throws Exception {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        Path root = tempDir.resolve("proj");
+        Files.createDirectories(root);
+
+        TxtTaskRepository.DefaultRepository first = repo.ensureDefaultRepository(root.toString());
+        assertTrue(first.created());
+        assertTrue(Files.isRegularFile(root.resolve("beanbot_todo.txt")));
+        repo.awaitIoIdle();
+
+        TxtTaskRepository.DefaultRepository second = repo.ensureDefaultRepository(root.toString());
+        assertFalse(second.created());
+        assertEquals(first.repositoryId(), second.repositoryId());
+        assertEquals(List.of(first.repositoryId()), repo.repositoryIds());
+    }
+
+    @Test
+    void ensureDefaultRepositoryRejectsBlankMissingAndNonFilePaths() throws Exception {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        assertThrows(IOException.class, () -> repo.ensureDefaultRepository(null));
+        assertThrows(IOException.class, () -> repo.ensureDefaultRepository("  "));
+        assertThrows(IOException.class, () -> repo.ensureDefaultRepository(tempDir.resolve("absent").toString()));
+
+        Path root = tempDir.resolve("badproj");
+        Files.createDirectories(root);
+        Files.createDirectories(root.resolve("beanbot_todo.txt"));
+        assertThrows(IOException.class, () -> repo.ensureDefaultRepository(root.toString()));
+    }
+
+    @Test
+    void listenerNullIgnoredThrowingListenerDoesNotBlockOthersAndRemovalWorks() {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository("r-listen", tempDir.resolve("l.txt").toString(), "L");
+        repo.addListener(null);
+        List<String> events = new ArrayList<>();
+        TxtTaskRepository.RepositoryListener recorder =
+                (repoId, type, taskId) -> events.add(type.name() + ":" + taskId);
+        repo.addListener((repoId, type, taskId) -> {
+            throw new IllegalStateException("listener boom");
+        });
+        repo.addListener(recorder);
+
+        TaskRecord added = repo.add("r-listen", new TaskInput("open", "", "Heard", "", "", "", 0, 0));
+        assertNotNull(added);
+        assertEquals(List.of("ADDED:" + added.id()), events, "a throwing listener must not block later listeners");
+
+        repo.removeListener(recorder);
+        assertTrue(repo.delete("r-listen", added.id()));
+        assertEquals(1, events.size(), "removed listener receives nothing further");
+        repo.awaitIoIdle();
+    }
+
+    @Test
+    void reloadOnEdtReadsAsynchronouslyAndLoadFailureReturnsFalse() throws Exception {
+        Path txt = tempDir.resolve("edt.txt");
+        Files.writeString(txt, "(A) 2026-08-02 Edt loaded id:t-edt\n");
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository("r-edt", txt.toString(), "E");
+        repo.awaitIoIdle();
+
+        boolean[] result = new boolean[1];
+        SwingUtilities.invokeAndWait(() -> result[0] = repo.reload("r-edt"));
+        assertTrue(result[0]);
+        repo.awaitIoIdle();
+        assertEquals(1, repo.list("r-edt").size());
+
+        Path dirAsFile = tempDir.resolve("dirfile");
+        Files.createDirectories(dirAsFile);
+        repo.registerRepository("r-dir", dirAsFile.toString(), "D");
+        assertFalse(repo.reload("r-dir"), "reading a directory must fail loadSync cleanly");
+        repo.awaitIoIdle();
+    }
+
+    @Test
+    void persistCreatesMissingParentDirectories() {
+        TxtTaskRepository repo = new TxtTaskRepository();
+        Path nested = tempDir.resolve("deep/deeper/tasks.txt");
+        repo.registerRepository("r-nested", nested.toString(), "Deep");
+
+        repo.add("r-nested", new TaskInput("open", "", "Nested task", "", "", "", 0, 0));
+        repo.awaitIoIdle();
+
+        assertTrue(Files.isRegularFile(nested));
+    }
+
+    @Test
+    void persistFailureKeepsInMemoryCache() throws Exception {
+        Path blocker = tempDir.resolve("blocker");
+        Files.writeString(blocker, "not a directory");
+        TxtTaskRepository repo = new TxtTaskRepository();
+        repo.registerRepository("r-blocked", blocker.resolve("tasks.txt").toString(), "Blocked");
+
+        TaskRecord added = repo.add("r-blocked",
+                new TaskInput("open", "", "Still here", "", "", "", 0, 0));
+        repo.awaitIoIdle();
+
+        assertNotNull(added);
+        assertEquals(List.of(added), repo.list("r-blocked"), "a failed write never drops the in-memory cache");
+        assertFalse(Files.isRegularFile(blocker.resolve("tasks.txt")));
     }
 }

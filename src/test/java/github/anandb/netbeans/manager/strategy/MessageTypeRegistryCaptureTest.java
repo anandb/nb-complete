@@ -13,6 +13,7 @@ import github.anandb.netbeans.contract.SessionExportControl;
 import github.anandb.netbeans.contract.UsageStatsStore;
 import github.anandb.netbeans.contract.UIHandler;
 import github.anandb.netbeans.contract.UsageStatsStore.GroupBy;
+import github.anandb.netbeans.model.UsageRecords.Attribution;
 import github.anandb.netbeans.model.UsageRecords.GroupTotals;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
@@ -459,6 +460,88 @@ class MessageTypeRegistryCaptureTest {
         assertTrue(pm.text().contains("look at this"));
         assertTrue(pm.text().contains("queue drained"));
         verify(handler, never()).showStatus(any());
+    }
+
+    @Test
+    void messageUsageWithoutUsageObjectRecordsNothing() {
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.message_usage).messageId("no-usage").build();
+        SessionUpdate update = new SessionUpdate("2.0", "session/update",
+                new SessionUpdate.Params("ses_capture", data));
+
+        registry().handle(update, noopHandler());
+
+        assertTrue(store.messageUsage.isEmpty());
+    }
+
+    @Test
+    void messageUsageWithoutMessageIdIsRecordedEveryTime() {
+        registry().handle(messageUsage(null, 1, 2, 3, 0, 0.0, 5), noopHandler());
+        registry().handle(messageUsage(null, 1, 2, 3, 0, 0.0, 5), noopHandler());
+
+        assertEquals(2, store.messageUsage.size(), "id-less (compaction) usage is real spend, never deduped");
+        assertEquals(null, store.messageUsage.get(0).messageId());
+    }
+
+    @Test
+    void blankMessageIdChunksCountEveryTime() {
+        registry().handle(assistantChunk(null), noopHandler());
+        registry().handle(assistantChunk(null), noopHandler());
+
+        assertEquals(2, store.messages.size(), "a blank message id cannot be deduped");
+    }
+
+    @Test
+    void usageUpdateWithCurrencyOnlyCostRecordsZeroAmount() {
+        JsonNode cost = toJsonNode(obj("currency", "EUR"));
+        SessionUpdate.UpdateData data = new SessionUpdate.UpdateData.Builder()
+                .type(MessageType.usage_update).used(10L).size(100L).cost(cost).build();
+        SessionUpdate update = new SessionUpdate("2.0", "session/update",
+                new SessionUpdate.Params("ses_capture", data));
+
+        registry().handle(update, noopHandler());
+
+        assertEquals(1, store.usage.size());
+        assertEquals(0.0, store.usage.get(0).costAmount(), 1e-9);
+        assertEquals("EUR", store.usage.get(0).costCurrency());
+    }
+
+    @Test
+    void blankSessionIdCapturesNothing() {
+        registry().handle(assistantChunk("", "x-blank"), noopHandler());
+
+        assertTrue(store.messages.isEmpty());
+    }
+
+    @Test
+    void attributionWithoutSessionQueryIsAllNull() {
+        when(lookupInstance.lookup(SessionQuery.class)).thenReturn(null);
+
+        registry().handle(assistantChunk("m-nullq"), noopHandler());
+
+        assertEquals(1, store.messages.size());
+        Attribution attribution = store.messages.get(0).attribution();
+        assertEquals("ses_capture", attribution.sessionId());
+        assertEquals(null, attribution.harnessId());
+        assertEquals(null, attribution.modelId());
+        assertEquals(null, attribution.project());
+    }
+
+    @Test
+    void requestedModelIsUsedWhenResolvedIsAbsent() {
+        JsonNode meta = toJsonNode(obj("goose", obj("inference", obj()
+                .put("requestedModel", "openrouter:auto"))));
+
+        registry().handle(assistantChunkWithMeta("m-req", meta), noopHandler());
+
+        assertEquals("openrouter:auto", store.messages.get(0).attribution().modelId());
+    }
+
+    @Test
+    void shouldCaptureTable() {
+        assertFalse(MessageTypeRegistry.shouldCapture(SessionState.LOADING));
+        assertTrue(MessageTypeRegistry.shouldCapture(SessionState.STREAMING));
+        assertTrue(MessageTypeRegistry.shouldCapture(null));
     }
 
     private static ProcessedMessage captureDisplayed(UIHandler handler) {
