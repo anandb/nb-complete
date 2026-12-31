@@ -102,6 +102,7 @@ public final class PluginSettings {
     private static final Setting<String> WIRE_LOG_PATH = stringSetting(PreferenceKeys.WIRE_LOG_PATH, "");
     private static final Setting<String> RUN_COMMAND_ALLOWLIST = stringSetting(PreferenceKeys.RUN_COMMAND_ALLOWLIST, "");
     private static final Setting<String> RUN_COMMAND_DENYLIST = stringSetting(PreferenceKeys.RUN_COMMAND_DENYLIST, "");
+    private static final Setting<String> COVERAGE_FILTER_TEXT = stringSetting(PreferenceKeys.COVERAGE_FILTER_TEXT, "");
     private static final Setting<AcpFsPolicy> ACP_FS_POLICY = register(new Setting<>(Setting.Kind.POLICY,
             PreferenceKeys.ACP_FS_POLICY, AcpFsPolicy.DEFAULT, v -> v != null ? v : AcpFsPolicy.DEFAULT));
 
@@ -466,6 +467,17 @@ public final class PluginSettings {
 
     public static void setAiCommitMessageEnabled(boolean enabled) {
         AI_COMMIT_MESSAGE.set(enabled);
+    }
+
+    /** The persisted Code Coverage report filter text; empty means no filter. */
+    public static String getCoverageFilterText() {
+        String text = COVERAGE_FILTER_TEXT.get();
+        return text == null ? "" : text;
+    }
+
+    /** Persists the Code Coverage report filter text exactly as entered (case sensitive). */
+    public static void setCoverageFilterText(String text) {
+        COVERAGE_FILTER_TEXT.set(text == null ? "" : text);
     }
 
     /** Whether the View File History editor context menu action is enabled. */

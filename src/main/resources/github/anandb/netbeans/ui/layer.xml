@@ -20,6 +20,12 @@
                 <attr name="shortDescription" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_OpenScratchpadAction_Tip"/>
                 <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/scratchpad.svg"/>
             </file>
+            <file name="github-anandb-netbeans-ui-CoverageFilterAction.instance">
+                <attr name="instanceCreate" newvalue="github.anandb.netbeans.ui.components.coverage.CoverageFilterAction"/>
+                <attr name="displayName" bundlevalue="github.anandb.netbeans.ui.Bundle#CTL_CoverageFilterAction"/>
+                <attr name="shortDescription" bundlevalue="github/anandb/netbeans/ui/Bundle#CTL_CoverageFilterAction_Tip"/>
+                <attr name="iconBase" stringvalue="github/anandb/netbeans/ui/icons/filter.svg"/>
+            </file>
         </folder>
         <folder name="Assistant">
             <file name="github-anandb-netbeans-ui-ToggleAssistantFocusAction.instance">
@@ -90,6 +96,10 @@
             <file name="github-anandb-netbeans-ui-ToggleAssistantAction.shadow">
                 <attr name="originalFile" stringvalue="Actions/Window/github-anandb-netbeans-ui-ToggleAssistantAction.instance"/>
                 <attr name="position" intvalue="100"/>
+            </file>
+            <file name="github-anandb-netbeans-ui-CoverageFilterAction.shadow">
+                <attr name="originalFile" stringvalue="Actions/Tools/github-anandb-netbeans-ui-CoverageFilterAction.instance"/>
+                <attr name="position" intvalue="375"/>
             </file>
             <file name="github-anandb-netbeans-ui-GoToFileAction.shadow">
                 <attr name="originalFile" stringvalue="Actions/Navigate/github-anandb-netbeans-ui-GoToFileAction.instance"/>
