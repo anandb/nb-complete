@@ -43,6 +43,9 @@ only the ones the task touches.
   production store — inject a double at the `SessionStore` seam instead.
 - Coverage on `contract/`, `support/` and `manager/`, with `ui/` excluded, is measured with JaCoCo;
   96% is the eventual goal, not a build gate — the current level is lower. Do not record numbers here.
+  The JaCoCo report is generated only at `verify` (`target/site/jacoco/`), merging unit and
+  integration-test execution data; a `test`-phase run writes `jacoco.exec` only, so never quote
+  coverage from it.
 - User-guide stitch needs `python3` and `tweego` (vendored Harlowe 3.3.9 via `TWEEGO_PATH`);
   `-DskipUserGuide=true` skips it. Bump `FORMAT_VERSION`, the vendored files and `StoryData.format-version`
   together.

@@ -777,6 +777,8 @@
                             <goal>prepare-agent</goal>
                         </goals>
                         <configuration>
+                            <destFile>${project.build.directory}/jacoco.exec</destFile>
+                            <propertyName>argLine</propertyName>
                             <append>false</append>
                         </configuration>
                     </execution>
@@ -788,22 +790,22 @@
                         </goals>
                         <configuration>
                             <destFile>${project.build.directory}/jacoco.exec</destFile>
+                            <propertyName>argLine</propertyName>
                             <append>true</append>
                         </configuration>
                     </execution>
-                    <execution>
-                        <id>report</id>
-                        <phase>test</phase>
-                        <goals>
-                            <goal>report</goal>
-                        </goals>
-                    </execution>
+                    <!-- Verify-phase only: a test-phase report would be unit-only and
+                         overwrite the merged unit+integration data. The canonical
+                         measurement is ./mvnw verify (see AGENTS.md). -->
                     <execution>
                         <id>report-verify</id>
                         <phase>verify</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco.exec</dataFile>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
