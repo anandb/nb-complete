@@ -1,5 +1,8 @@
 Searches open tasks in Beanbot Tasks repositories by a substring of their summary.
 
+Use this tool to inspect tasks instead of reading task storage directly; results
+carry the repoId and taskId needed by update_task and close_task.
+
 Returns at most the top 10 matching open tasks, each with its repoId and taskId so the
 result can be passed directly to close_task. Closed tasks are excluded.
 

@@ -1,5 +1,8 @@
 Updates an existing task in a Beanbot Tasks repository.
 
+Use this tool instead of editing task storage directly; direct edits bypass
+generated ids, update timestamps, and IDE task-list updates.
+
 Use when the user wants to change, edit, rename, reschedule, or
 reopen a task, including:
 - 'rename task t-3 to ...', 'change its priority to A'

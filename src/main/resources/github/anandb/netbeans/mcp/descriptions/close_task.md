@@ -1,5 +1,8 @@
 Closes (marks as done) a task in a Beanbot Tasks repository.
 
+Use this tool instead of editing task storage directly; direct edits bypass
+generated ids, update timestamps, and IDE task-list updates.
+
 Use when the user wants to complete, finish, close, or mark a task as done, including:
 - 'close that task', 'mark it as done', 'task is complete'
 - 'finish the login-bug task', 'that todo is done'
