@@ -10,6 +10,7 @@ import java.awt.event.MouseEvent;
 import java.util.HashSet;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -224,6 +225,7 @@ public class AutocompleteManager {
                 .filter(c -> seen.add(CommandNames.key(c.name())))
                 .filter(c -> !excludedCommands.contains(CommandNames.key(c.name())))
                 .filter(c -> CommandNames.key(c.name()).startsWith(prefix))
+                .sorted(Comparator.comparing(c -> CommandNames.key(c.name())))
                 .toList();
     }
 

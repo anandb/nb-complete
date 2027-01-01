@@ -22,6 +22,7 @@ import github.anandb.netbeans.contract.ProcessControl;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.ModelRecords.CommandInfo;
 import github.anandb.netbeans.model.SessionUpdate.AvailableCommand;
+import github.anandb.netbeans.support.CommandNames;
 import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.ProcessService;
@@ -118,9 +119,9 @@ class AutocompleteManagerPagingTest {
                 Set.of(), "");
 
         assertEquals(3, merged.size());
-        assertEquals("Harness title", merged.get(0).description());
-        assertEquals("Harness archive", merged.get(1).description());
-        assertEquals("Local new", merged.get(2).description());
+        assertEquals("Harness archive", merged.get(0).description());
+        assertEquals("Local new", merged.get(1).description());
+        assertEquals("Harness title", merged.get(2).description());
     }
 
     @Test
@@ -138,5 +139,23 @@ class AutocompleteManagerPagingTest {
         assertEquals(1, merged.size());
         assertEquals("model", merged.get(0).name());
         assertEquals("Harness model", merged.get(0).description());
+    }
+
+    @Test
+    void mergedCommandsAreSortedByName() {
+        Map<String, CommandInfo> local = new LinkedHashMap<>();
+        local.put("/new", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true), "Local new"));
+        local.put("/archive", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true),
+                "Local archive"));
+        SlashCommandInterceptor interceptor = Mockito.mock(SlashCommandInterceptor.class);
+        Mockito.when(interceptor.getCommands()).thenReturn(local);
+
+        var merged = AutocompleteManager.mergeCommands(interceptor,
+                List.of(new AvailableCommand("Title", "Harness title", null),
+                        new AvailableCommand("compact", "Harness compact", null)),
+                Set.of(), "");
+
+        assertEquals(List.of("archive", "compact", "new", "title"),
+                merged.stream().map(c -> CommandNames.key(c.name())).toList());
     }
 }
