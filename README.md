@@ -14,6 +14,8 @@
 
 **Code with AI. Stay in your IDE.**
 
+[Demo](https://anandb.github.io/videos.html)
+
 BeanBot brings agentic coding assistants directly into Apache NetBeans. Chat with your coding agent,
 explore projects, modify files, inspect changes and use IDE-aware tools without constantly switching
 between applications.
