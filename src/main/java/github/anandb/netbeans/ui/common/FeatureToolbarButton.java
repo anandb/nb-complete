@@ -3,6 +3,7 @@ package github.anandb.netbeans.ui.common;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
+import java.util.Set;
 import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
 import javax.swing.Action;
@@ -24,15 +25,15 @@ public abstract class FeatureToolbarButton extends JButton {
 
     private static final long serialVersionUID = 1L;
 
-    private final String preferenceKey;
+    private final Set<String> preferenceKeys;
     private final transient PreferenceChangeListener prefListener = this::preferenceChanged;
 
     /**
-     * @param action        run when the button is pressed
-     * @param preferenceKey the preference that switches the feature on and off
+     * @param action          run when the button is pressed
+     * @param preferenceKeys  preferences whose changes refresh the button
      */
-    protected FeatureToolbarButton(Action action, String preferenceKey) {
-        this.preferenceKey = preferenceKey;
+    protected FeatureToolbarButton(Action action, String... preferenceKeys) {
+        this.preferenceKeys = Set.of(preferenceKeys);
         UIUtils.styleToolbarButton(this);
         UIUtils.useLafToolbarSize(this);
         addActionListener(action);
@@ -65,7 +66,7 @@ public abstract class FeatureToolbarButton extends JButton {
 
     /** One preference event, whatever thread delivered it. */
     public final void preferenceChanged(PreferenceChangeEvent evt) {
-        if (preferenceKey.equals(evt.getKey())) {
+        if (preferenceKeys.contains(evt.getKey())) {
             // Defer so PluginSettings has refreshed its cached value first; preference events
             // arrive on the JDK preference dispatcher, not on the EDT.
             SwingUtilities.invokeLater(this::refreshState);

@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Features
+- **Coverage filter feature switch**: **Enable Code Coverage report filter** on the
+  IDE Extensions › Features options page gates the Code Coverage filter button.
+  When off, the button hides, the action does not open, and any saved filter is no
+  longer applied to the coverage report; turning it back on restores both.
 - **Harness slash commands take precedence over local commands**: when a harness
   reports a command through `available_commands_update` with the same name as a
   built-in command (for example `/title`, `/model`, `/session`), the command is

@@ -142,6 +142,9 @@ public final class PreferenceKeys {
     /** Whether AI commit message generation is injected into Git and Mercurial commit dialogs (enabled by default). */
     public static final String AI_COMMIT_MESSAGE = "actions.aiCommitMessage";
 
+    /** Whether the Code Coverage report filter feature is enabled (enabled by default). */
+    public static final String ACTIONS_COVERAGE_FILTER = "actions.coverageFilter";
+
     /** Fully-qualified-name filter applied to Code Coverage report rows; empty means no filter. */
     public static final String COVERAGE_FILTER_TEXT = "coverageFilterText";
 

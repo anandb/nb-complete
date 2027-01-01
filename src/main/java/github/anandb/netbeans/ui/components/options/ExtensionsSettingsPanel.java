@@ -23,6 +23,7 @@ final class ExtensionsSettingsPanel {
     private JCheckBox diffIdeFontCheckbox;
     private JCheckBox gitFirstNameCheckbox;
     private JCheckBox aiCommitMessageCheckbox;
+    private JCheckBox coverageFilterCheckbox;
     private JCheckBox sortLinesCheckbox;
     private JCheckBox compactJsonCheckbox;
     private JCheckBox searchWebCheckbox;
@@ -64,6 +65,8 @@ final class ExtensionsSettingsPanel {
                 "LBL_EnableGitFirstName", "TT_EnableGitFirstName", onChange);
         aiCommitMessageCheckbox = OptionsUiSupport.addActionToggle(actionsPanel, 4,
                 "LBL_EnableAiCommitMessage", "TT_EnableAiCommitMessage", onChange);
+        coverageFilterCheckbox = OptionsUiSupport.addActionToggle(actionsPanel, 5,
+                "LBL_EnableCoverageFilter", "TT_EnableCoverageFilter", onChange);
         return actionsPanel;
     }
 
@@ -97,6 +100,7 @@ final class ExtensionsSettingsPanel {
         diffIdeFontCheckbox.setSelected(PluginSettings.isDiffIdeFontEnabled());
         gitFirstNameCheckbox.setSelected(PluginSettings.isGitAnnotationsFirstName());
         aiCommitMessageCheckbox.setSelected(PluginSettings.isAiCommitMessageEnabled());
+        coverageFilterCheckbox.setSelected(PluginSettings.isCoverageFilterEnabled());
 
         sortLinesCheckbox.setSelected(PluginSettings.isSortLinesEnabled());
         compactJsonCheckbox.setSelected(PluginSettings.isCompactJsonEnabled());
@@ -118,6 +122,7 @@ final class ExtensionsSettingsPanel {
         PluginSettings.setDiffIdeFontEnabled(diffIdeFontCheckbox.isSelected());
         PluginSettings.setGitAnnotationsFirstName(gitFirstNameCheckbox.isSelected());
         PluginSettings.setAiCommitMessageEnabled(aiCommitMessageCheckbox.isSelected());
+        PluginSettings.setCoverageFilterEnabled(coverageFilterCheckbox.isSelected());
 
         PluginSettings.setSortLinesEnabled(sortLinesCheckbox.isSelected());
         PluginSettings.setCompactJsonEnabled(compactJsonCheckbox.isSelected());

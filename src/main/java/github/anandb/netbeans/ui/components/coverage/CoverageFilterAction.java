@@ -57,6 +57,9 @@ public final class CoverageFilterAction extends AbstractAction implements Presen
 
     @Override
     public void actionPerformed(ActionEvent e) {
+        if (!PluginSettings.isCoverageFilterEnabled()) {
+            return;
+        }
         Window owner = e.getSource() instanceof Component component
                 ? SwingUtilities.getWindowAncestor(component) : null;
         CoverageFilterDialog dialog = new CoverageFilterDialog(owner, PluginSettings.getCoverageFilterText());
@@ -138,7 +141,8 @@ public final class CoverageFilterAction extends AbstractAction implements Presen
                     continue;
                 }
                 Object provider = FilteringCoverageProvider.wrap(
-                        delegate, providerApi, PluginSettings::getCoverageFilterText);
+                        delegate, providerApi, () -> PluginSettings.isCoverageFilterEnabled()
+                                ? PluginSettings.getCoverageFilterText() : "");
                 refresher.refresh(project, provider);
                 applied++;
             } catch (Exception ex) {
@@ -148,7 +152,7 @@ public final class CoverageFilterAction extends AbstractAction implements Presen
         return applied;
     }
 
-    /** BeanBot toolbar button; always visible, its icon shows whether a filter is active. */
+    /** BeanBot toolbar button; hidden while the feature is off, icon shows whether a filter is active. */
     static final class ToolbarButton extends FeatureToolbarButton {
 
         private static final long serialVersionUID = 1L;
@@ -156,18 +160,21 @@ public final class CoverageFilterAction extends AbstractAction implements Presen
         private final CoverageFilterAction action;
 
         ToolbarButton(CoverageFilterAction action) {
-            super(action, PreferenceKeys.COVERAGE_FILTER_TEXT);
+            super(action, PreferenceKeys.ACTIONS_COVERAGE_FILTER, PreferenceKeys.COVERAGE_FILTER_TEXT);
             this.action = action;
             refreshState();
         }
 
         @Override
         protected boolean isFeatureEnabled() {
-            return true;
+            return PluginSettings.isCoverageFilterEnabled();
         }
 
         @Override
         protected void featureStateChanged(boolean wasEnabled, boolean enabled) {
+            if (wasEnabled != enabled && getParent() != null) {
+                applyFilterToOpenProjects();
+            }
             String filter = PluginSettings.getCoverageFilterText();
             boolean active = !filter.isBlank();
             Icon icon = ThemeManager.getIcon(active ? ACTIVE_ICON : INACTIVE_ICON,

@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.coverage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -93,6 +94,7 @@ class CoverageFilterTest {
     @AfterEach
     void clearFilter() {
         PluginSettings.setCoverageFilterText("");
+        PluginSettings.setCoverageFilterEnabled(true);
     }
 
     private static List<String> names(List<?> summaries) {
@@ -205,6 +207,41 @@ class CoverageFilterTest {
         Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
         button.preferenceChanged(new PreferenceChangeEvent(prefs, PreferenceKeys.COVERAGE_FILTER_TEXT, null));
         SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    @Test
+    void toolbarButtonHidesWhenFeatureIsDisabled() throws Exception {
+        PluginSettings.setCoverageFilterEnabled(false);
+        CoverageFilterAction action = new CoverageFilterAction();
+        CoverageFilterAction.ToolbarButton button = new CoverageFilterAction.ToolbarButton(action);
+
+        assertFalse(button.isVisible(), "the toolbar button must hide while the feature is off");
+        assertFalse(button.isEnabled());
+
+        PluginSettings.setCoverageFilterEnabled(true);
+        Preferences prefs = NbPreferences.forModule(PreferenceKeys.MODULE_ANCHOR);
+        button.preferenceChanged(new PreferenceChangeEvent(prefs, PreferenceKeys.ACTIONS_COVERAGE_FILTER, null));
+        SwingUtilities.invokeAndWait(() -> { });
+        assertTrue(button.isVisible());
+        assertTrue(button.isEnabled());
+    }
+
+    @Test
+    void applyToProjectsIgnoresSavedFilterWhenFeatureIsDisabled() {
+        Project withProvider = mock(Project.class);
+        FakeDelegate delegate = new FakeDelegate(List.of(
+                new FakeSummary("github.a.Foo"), new FakeSummary("github.b.Bar")));
+        AtomicReference<Object> refreshedProvider = new AtomicReference<>();
+        PluginSettings.setCoverageFilterText("github.a");
+        PluginSettings.setCoverageFilterEnabled(false);
+
+        int applied = CoverageFilterAction.applyToProjects(
+                List.of(withProvider), project -> delegate, FakeProvider.class,
+                (project, provider) -> refreshedProvider.set(provider));
+
+        assertEquals(1, applied);
+        assertEquals(2, names(((FakeProvider) refreshedProvider.get()).getResults()).size(),
+                "a disabled coverage filter must not filter the report");
     }
 
     @Test
