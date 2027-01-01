@@ -10,6 +10,7 @@ import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.AttachedFile;
 import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.ProcessedMessage;
+import github.anandb.netbeans.model.SessionUpdate;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -102,6 +104,19 @@ class MessageSenderPermissionGuardTest {
 
     private void permissionPending(boolean pending) {
         sender.setPermissionPendingCheck(() -> pending);
+    }
+
+    @Test
+    void slashPrefixedHarnessCommandWinsOverLocalInterceptor() {
+        when(proc.getAvailableCommands()).thenReturn(
+                List.of(new SessionUpdate.AvailableCommand("/model", "Harness model", null)));
+        when(interceptor.intercept(anyString(), any())).thenReturn(CompletableFuture.completedFuture(true));
+        input.append("/model");
+
+        sender.sendMessage();
+
+        verify(interceptor, never()).intercept(anyString(), any());
+        verify(proc).sendMessage(eq(SESSION), eq("/model"), any(), any());
     }
 
     @Test

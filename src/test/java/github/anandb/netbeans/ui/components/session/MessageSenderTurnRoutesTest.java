@@ -18,6 +18,7 @@ import github.anandb.netbeans.model.HarnessCatalog;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
 import github.anandb.netbeans.model.SessionState;
+import github.anandb.netbeans.model.SessionUpdate.AvailableCommand;
 import github.anandb.netbeans.support.InterjectSupport;
 import github.anandb.netbeans.support.PluginSettings;
 import github.anandb.netbeans.support.VcsUtils;
@@ -1066,5 +1067,48 @@ class MessageSenderTurnRoutesTest {
         drainEdt();
 
         assertTrue(errorRef.get() != null && errorRef.get().contains("provider timeout"));
+    }
+
+    @Test
+    void harnessAvailableCommandsTakePrecedenceOverLocalCommands() throws Exception {
+        session(true);
+        when(proc.getAvailableCommands()).thenReturn(List.of(
+                new AvailableCommand("title", "Harness title", null),
+                new AvailableCommand("archive", "Harness archive", null),
+                new AvailableCommand("new", "Harness new", null)));
+
+        input.append("/title My Title");
+        sender.sendMessage();
+
+        verify(interceptor, never()).intercept(anyString(), any());
+        verify(proc).sendMessage(eq(SESSION), eq("/title My Title"), any(), any());
+    }
+
+    @Test
+    void harnessAvailableCommandsWinWithArgsAndCaseDifference() throws Exception {
+        session(true);
+        when(proc.getAvailableCommands()).thenReturn(List.of(
+                new AvailableCommand("Archive", "Harness archive", null)));
+
+        input.append("/archive keep this");
+        sender.sendMessage();
+
+        verify(interceptor, never()).intercept(anyString(), any());
+        verify(proc).sendMessage(eq(SESSION), eq("/archive keep this"), any(), any());
+    }
+
+    @Test
+    void localCommandsStillRunWhenHarnessDoesNotReportThem() throws Exception {
+        session(true);
+        when(proc.getAvailableCommands()).thenReturn(List.of(
+                new AvailableCommand("compact", "Harness compact", null)));
+        when(interceptor.intercept(eq("/title My Title"), any()))
+                .thenReturn(CompletableFuture.completedFuture(true));
+
+        input.append("/title My Title");
+        sender.sendMessage();
+
+        verify(interceptor).intercept(eq("/title My Title"), any());
+        verify(proc, never()).sendMessage(anyString(), anyString(), any(), any());
     }
 }

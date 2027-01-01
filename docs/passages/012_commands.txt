@@ -18,7 +18,7 @@ Local commands are handled entirely by the plugin (never sent to the server):
 *   `/level` — open the thinking-level selector
 *   `/sessions` — open the session dropdown
 
-Server commands (e.g. `/compact`, `/dcp`) are forwarded to the harness but appear in the same popup.
+Server commands (e.g. `/compact`, `/dcp`, or commands defined by the harness) are forwarded to the harness but appear in the same popup. When the harness reports a command with the same name as a local command, including `/title` and `/archive`, the harness command wins: Beanbot sends it to the harness instead of handling it locally, and shows the harness entry in autocomplete.
 
 Each command links to a fuller explanation:
 

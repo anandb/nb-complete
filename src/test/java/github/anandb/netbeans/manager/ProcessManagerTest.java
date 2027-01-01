@@ -1,6 +1,7 @@
 package github.anandb.netbeans.manager;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import github.anandb.netbeans.model.SessionUpdate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -16,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -112,6 +115,28 @@ class ProcessManagerTest {
         List<SessionUpdate.AvailableCommand> cmds = processManager.getAvailableCommands();
         assertNotNull(cmds);
         assertTrue(cmds.isEmpty());
+    }
+
+    @Test
+    void availableCommandsAreStoredWithoutSlashesAndDeduped() throws Exception {
+        if (processManager == null) return;
+        JsonNode json = new ObjectMapper().readTree(
+                "{\"sessionId\":\"sess-1\",\"update\":{\"sessionUpdate\":\"available_commands_update\","
+                        + "\"availableCommands\":[{\"name\":\"/model\",\"description\":\"Select model\"},"
+                        + "{\"name\":\"model\",\"description\":\"Duplicate model\"},"
+                        + "{\"name\":\"//review\",\"description\":\"Review\"},"
+                        + "{\"name\":\"REVIEW\",\"description\":\"Duplicate review\"}]}}");
+        SessionUpdate update = SessionUpdateDecoder.decode(json);
+        Method notify = ProcessManager.class.getDeclaredMethod("notifyListeners", SessionUpdate.class);
+        notify.setAccessible(true);
+        notify.invoke(processManager, update);
+
+        List<SessionUpdate.AvailableCommand> stored = processManager.getAvailableCommands();
+        assertEquals(2, stored.size());
+        assertEquals("model", stored.get(0).name());
+        assertEquals("Select model", stored.get(0).description());
+        assertEquals("review", stored.get(1).name());
+        assertEquals("Review", stored.get(1).description());
     }
 
     @Test

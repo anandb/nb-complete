@@ -4,6 +4,7 @@ import static org.openide.util.NbBundle.getMessage;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -39,6 +40,7 @@ import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.SessionConfigOption;
 import github.anandb.netbeans.model.SessionUpdate;
 import github.anandb.netbeans.pattern.EditorContextSelectionPattern;
+import github.anandb.netbeans.support.CommandNames;
 import github.anandb.netbeans.support.PreferenceKeys;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -373,7 +375,15 @@ public class ProcessManager implements ProcessControl {
         // Update available commands if present
         if (update.update() != null && "available_commands_update".equals(update.type())) {
             if (update.update().availableCommands() != null) {
-                availableCommands = List.copyOf(update.update().availableCommands());
+                Map<String, SessionUpdate.AvailableCommand> unique = new LinkedHashMap<>();
+                for (SessionUpdate.AvailableCommand c : update.update().availableCommands()) {
+                    String key = CommandNames.key(c.name());
+                    if (!key.isEmpty()) {
+                        unique.putIfAbsent(key, new SessionUpdate.AvailableCommand(
+                                CommandNames.stripSlashes(c.name()), c.description(), c.input()));
+                    }
+                }
+                availableCommands = List.copyOf(unique.values());
             }
         }
         // A config_option_update proves session/set_config_option and reports the

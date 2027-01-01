@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Features
+- **Harness slash commands take precedence over local commands**: when a harness
+  reports a command through `available_commands_update` with the same name as a
+  built-in command (for example `/title`, `/model`, `/session`), the command is
+  sent to the harness instead of running the local UI action, and autocomplete
+  shows the harness entry. Command names are normalized by stripping all slashes
+  and deduplicated, so slash-prefixed harness names cannot produce `//` in the
+  popup or bypass the precedence check.
 - **Session preamble template evaluated with JMustache**: the single-file Markdown
   preamble template (`beanbot/preamble/preamble.md`) now uses Mustache sections
   instead of conditional HTML comments. A section named by a variable

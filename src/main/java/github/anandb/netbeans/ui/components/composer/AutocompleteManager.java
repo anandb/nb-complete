@@ -27,6 +27,7 @@ import javax.swing.UIManager;
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
 import github.anandb.netbeans.model.ModelRecords.CommandInfo;
 import github.anandb.netbeans.model.SessionUpdate;
+import github.anandb.netbeans.support.CommandNames;
 import github.anandb.netbeans.ui.rendering.ThemeManager;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
 import github.anandb.netbeans.ui.platform.ProcessService;
@@ -199,6 +200,33 @@ public class AutocompleteManager {
         }
     }
 
+    /** Harness-reported commands come first so they win on name collisions with local commands. */
+    static List<SessionUpdate.AvailableCommand> mergeCommands(
+            SlashCommandInterceptor interceptor,
+            List<SessionUpdate.AvailableCommand> availableCommands,
+            Set<String> excludedCommands, String prefix) {
+        List<SessionUpdate.AvailableCommand> allCommands = new ArrayList<>();
+        for (SessionUpdate.AvailableCommand c : availableCommands) {
+            allCommands.add(new SessionUpdate.AvailableCommand(
+                    CommandNames.stripSlashes(c.name()), c.description(), c.input()));
+        }
+        if (interceptor != null) {
+            for (Map.Entry<String, CommandInfo> entry : interceptor.getCommands().entrySet()) {
+                String cmdName = entry.getKey();
+                CommandInfo info = entry.getValue();
+                allCommands.add(new SessionUpdate.AvailableCommand(
+                        CommandNames.stripSlashes(cmdName), info.description(), null));
+            }
+        }
+        Set<String> seen = new HashSet<>();
+        return allCommands.stream()
+                .filter(c -> c.name() != null)
+                .filter(c -> seen.add(CommandNames.key(c.name())))
+                .filter(c -> !excludedCommands.contains(CommandNames.key(c.name())))
+                .filter(c -> CommandNames.key(c.name()).startsWith(prefix))
+                .toList();
+    }
+
     private void showAutocomplete() {
         String text = inputArea.getText();
         int caret = inputArea.getCaretPosition();
@@ -224,29 +252,10 @@ public class AutocompleteManager {
         }
         lastPrefix = prefix;
 
-        List<SessionUpdate.AvailableCommand> allCommands = new ArrayList<>();
-
-        if (trigger == '/') {
-            SlashCommandInterceptor interceptor = processService.get().getSlashCommandInterceptor();
-            if (interceptor != null) {
-                for (Map.Entry<String, CommandInfo> entry : interceptor.getCommands().entrySet()) {
-                    String cmdName = entry.getKey();
-                    CommandInfo info = entry.getValue();
-                    String name = cmdName.startsWith("/") ? cmdName.substring(1) : cmdName;
-                    allCommands.add(new SessionUpdate.AvailableCommand(name, info.description(), null));
-                }
-            }
-
-            allCommands.addAll(processService.get().getAvailableCommands());
-        }
-
-        // Deduplicate by name, keeping local interceptor entries (added first)
-        Set<String> seen = new HashSet<>();
-        List<SessionUpdate.AvailableCommand> filtered = allCommands.stream()
-                .filter(c -> seen.add(c.name().toLowerCase(Locale.ROOT)))
-                .filter(c -> !excludedCommands.contains(c.name().toLowerCase(Locale.ROOT)))
-                .filter(c -> c.name().toLowerCase(Locale.ROOT).startsWith(prefix))
-                .toList();
+        List<SessionUpdate.AvailableCommand> filtered = trigger == '/'
+                ? mergeCommands(processService.get().getSlashCommandInterceptor(),
+                        processService.get().getAvailableCommands(), excludedCommands, prefix)
+                : List.of();
         if (filtered.isEmpty()) {
             autocompletePopup.setVisible(false);
             lastPrefix = null;

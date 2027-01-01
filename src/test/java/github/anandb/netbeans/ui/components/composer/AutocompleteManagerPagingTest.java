@@ -4,6 +4,11 @@ package github.anandb.netbeans.ui.components.composer;
 
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Field;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JList;
@@ -14,6 +19,8 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import github.anandb.netbeans.contract.ProcessControl;
+import github.anandb.netbeans.contract.SlashCommandInterceptor;
+import github.anandb.netbeans.model.ModelRecords.CommandInfo;
 import github.anandb.netbeans.model.SessionUpdate.AvailableCommand;
 import github.anandb.netbeans.ui.EdtTestMethodExtension;
 import github.anandb.netbeans.ui.platform.PlatformBridge;
@@ -91,5 +98,45 @@ class AutocompleteManagerPagingTest {
             assertFalse(manager.handleKeyPressed(down));
             assertFalse(down.isConsumed());
         }
+    }
+
+    @Test
+    void harnessAvailableCommandsWinOverLocalCommandsOnSameName() {
+        Map<String, CommandInfo> local = new LinkedHashMap<>();
+        local.put("/title", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true),
+                "Local title"));
+        local.put("/archive", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true),
+                "Local archive"));
+        local.put("/new", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true),
+                "Local new"));
+        SlashCommandInterceptor interceptor = Mockito.mock(SlashCommandInterceptor.class);
+        Mockito.when(interceptor.getCommands()).thenReturn(local);
+
+        var merged = AutocompleteManager.mergeCommands(interceptor,
+                List.of(new AvailableCommand("title", "Harness title", null),
+                        new AvailableCommand("archive", "Harness archive", null)),
+                Set.of(), "");
+
+        assertEquals(3, merged.size());
+        assertEquals("Harness title", merged.get(0).description());
+        assertEquals("Harness archive", merged.get(1).description());
+        assertEquals("Local new", merged.get(2).description());
+    }
+
+    @Test
+    void slashPrefixedHarnessCommandWinsOverLocalCommandOnSameName() {
+        Map<String, CommandInfo> local = new LinkedHashMap<>();
+        local.put("/model", new CommandInfo((a, c) -> CompletableFuture.completedFuture(true),
+                "Local model"));
+        SlashCommandInterceptor interceptor = Mockito.mock(SlashCommandInterceptor.class);
+        Mockito.when(interceptor.getCommands()).thenReturn(local);
+
+        var merged = AutocompleteManager.mergeCommands(interceptor,
+                List.of(new AvailableCommand("/model", "Harness model", null)),
+                Set.of(), "mod");
+
+        assertEquals(1, merged.size());
+        assertEquals("model", merged.get(0).name());
+        assertEquals("Harness model", merged.get(0).description());
     }
 }

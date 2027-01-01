@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import github.anandb.netbeans.contract.SlashCommandInterceptor;
+import github.anandb.netbeans.support.CommandNames;
 import github.anandb.netbeans.support.ToolDataExtractor;
 import github.anandb.netbeans.model.MessageType;
 import github.anandb.netbeans.model.ProcessedMessage;
@@ -322,7 +323,13 @@ public class MessageSender {
         if (!text.trim().startsWith("/")) {
             return new SlashRouting(false, null);
         }
-        SlashCommandInterceptor interceptor = processService.get().getSlashCommandInterceptor();
+        ProcessControl proc = processService.get();
+        // A command the harness reports via available_commands wins over the local command
+        // of the same name, including /title and /archive.
+        if (proc != null && harnessDefinesCommand(text, proc)) {
+            return new SlashRouting(false, ToolDataExtractor.getLocalEchoText(text));
+        }
+        SlashCommandInterceptor interceptor = proc == null ? null : proc.getSlashCommandInterceptor();
         if (interceptor != null) {
             CompletableFuture<Boolean> handled = interceptor.intercept(text, Lookup.getDefault());
             if (handled != null && handled.isDone() && !handled.isCompletedExceptionally()
@@ -331,6 +338,16 @@ public class MessageSender {
             }
         }
         return new SlashRouting(false, ToolDataExtractor.getLocalEchoText(text));
+    }
+
+    private boolean harnessDefinesCommand(String text, ProcessControl proc) {
+        String trimmed = text.trim();
+        int spaceIdx = trimmed.indexOf(' ');
+        String command = spaceIdx > 0 ? trimmed.substring(0, spaceIdx) : trimmed;
+        String bareName = CommandNames.key(command);
+        return !bareName.isEmpty()
+                && proc.getAvailableCommands().stream()
+                        .anyMatch(c -> bareName.equals(CommandNames.key(c.name())));
     }
 
     /** Holds the text until the current turn ends. A queueing harness cannot take a second
