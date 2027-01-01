@@ -14,6 +14,7 @@ import github.anandb.netbeans.contract.UpdateCheckerControl;
 import github.anandb.netbeans.model.MigrationReport;
 import github.anandb.netbeans.support.AdminPrefs;
 import github.anandb.netbeans.support.AgentUtils;
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.McpServersStore;
 import github.anandb.netbeans.support.PluginSettings;
@@ -49,6 +50,10 @@ public class ACPStartup implements Runnable {
             // Load the enterprise admin prefs snapshot here, off the EDT, so the
             // first settings read on the EDT never blocks on cluster file I/O.
             AdminPrefs.current();
+
+            // Probe the host's optional inline-image tools once, off the EDT, so the
+            // startup card can read the snapshot on the EDT.
+            ExternalToolAvailability.detect();
 
             // Snapshot the values this IDE process starts with, so the Options panel can
             // tell a changed-but-not-applied option from one that is already in effect.

@@ -22,6 +22,8 @@ To send images yourself — paperclip menu, drag and drop, or pasting a screensh
 
 Converters are resolved through `PATH` (plus the usual install directories and the Windows `.exe` / `.cmd` / `.bat` forms), so installing a tool with your package manager or installer is enough — no BeanBot setting points at it. Image converters are looked up each time an image renders; the LaTeX pair below is checked once per IDE session, so restart the IDE after installing it.
 
+Every new chat's startup card shows a one-line image-tools summary such as `Image tools 4/5 found` (green when all are present, red when some are missing) in the collapsed card; expanding the card lists the tools in two groups: a green **Found** heading above the tools present on your machine (for example `SVG (rsvg-convert)`) and a red **Missing** heading above the tools it did not find (for example `WebP (dwebp / ImageMagick)`). A group with no entries is omitted. The list is checked once per IDE start.
+
 <table class="ug-table">
 <thead><tr><th>Tool</th><th>What it is used for</th></tr></thead>
 <tbody>
@@ -29,7 +31,7 @@ Converters are resolved through `PATH` (plus the usual install directories and t
 <tr><td><code>dwebp</code>, else <code>magick</code> / <code>convert</code></td><td>WebP (<code>image/webp</code>) decoded at its native size.</td></tr>
 <tr><td><code>dot</code>, <code>neato</code>, <code>fdp</code>, <code>sfdp</code>, <code>twopi</code>, <code>circo</code>, <code>osage</code>, <code>patchwork</code></td><td>Graphviz DOT (<code>text/vnd.graphviz</code>, <code>text/x-graphviz</code>), converted with <code>-Tpng</code>. A <code>layout=</code> graph attribute selects the engine (default <code>dot</code>); when that binary is missing, the first engine found on <code>PATH</code> is used.</td></tr>
 <tr><td><code>gnuplot</code></td><td>gnuplot scripts (<code>text/x-gnuplot</code>) plotted at 1024x768 with the <code>pngcairo</code> terminal, falling back to <code>png</code>. BeanBot sets the terminal and output file; a script that sets its own output produces no image and falls back to the placeholder.</td></tr>
-<tr><td><code>latex</code> + <code>dvipng</code> (both required)</td><td>Math formulas, see below.</td></tr>
+<tr><td><code>latex</code> + <code>dvipng</code> (both required), else <code>tex2svg</code> + an SVG rasterizer</td><td>Math formulas, see below. LaTeX is used when installed; MathJax is the fallback.</td></tr>
 </tbody>
 </table>
 
@@ -37,9 +39,9 @@ Each converter runs with a 15-second timeout; a missing, timed-out or failing to
 
 #### Math formulas
 
-When `latex` and `dvipng` are both installed, `` `$...$` `` renders inline inside its paragraph and `` `$$...$$` `` renders centered as a display formula. Without the tools — or while a formula is still rendering, or when TeX rejects it — the literal text stays in place, so nothing is ever lost. Inline math renders at body size (display math keeps its slightly larger rendering); put a long or tall formula (fractions, stacked scripts) in display math so it does not tower over its line.
+When `latex` and `dvipng` are both installed, `` `$...$` `` renders inline inside its paragraph and `` `$$...$$` `` renders centered as a display formula. Without LaTeX, BeanBot falls back to MathJax when `tex2svg` (from `mathjax-node-cli`) and an SVG rasterizer are installed. With neither — or while a formula is still rendering, or when the engine rejects it — the literal text stays in place, so nothing is ever lost. The collapsed startup card only counts LaTeX/MathJax as one math option, so having either installed hides the other from the missing list. Inline math renders at body size (display math keeps its slightly larger rendering); put a long or tall formula (fractions, stacked scripts) in display math so it does not tower over its line.
 
-Rendering runs off the UI thread with shell escape disabled and TeX confined to a temp directory. Output is a tightly cropped PNG with a transparent background, drawn in the chat color at a size derived from the chat font, and cached in the temp directory so repeat views are instant. A formula TeX rejects is never retried; fix the source instead.
+Rendering runs off the UI thread with shell escape disabled and TeX confined to a temp directory. Output is a tightly cropped PNG with a transparent background, drawn in the chat color at a size derived from the chat font, and cached in the temp directory so repeat views are instant. A formula the engine rejects is never retried; fix the source instead.
 
 > [[Attachments]]
 > [[Chat Features]]

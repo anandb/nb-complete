@@ -37,6 +37,7 @@ import javax.swing.text.View;
 import github.anandb.netbeans.pattern.BannerPattern;
 import github.anandb.netbeans.pattern.ContextBlockPattern;
 import github.anandb.netbeans.pattern.ExtensionsBlockPattern;
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.ui.common.RoundedPanel;
 import github.anandb.netbeans.ui.common.UIUtils;
 import github.anandb.netbeans.ui.common.WrapLayout;
@@ -370,6 +371,7 @@ public class StartupInfoBubble extends JPanel {
         }
         addMcp(theme, cardBg);
         addContextAndExtensions(theme, cardBg);
+        addImageTools(theme, cardBg);
         addPromptStatus(theme, cardBg);
 
         card.revalidate();
@@ -717,6 +719,71 @@ public class StartupInfoBubble extends JPanel {
                 item.setBorder(new EmptyBorder(1, 2, 1, 0));
                 card.add(item);
             }
+        }
+    }
+
+    /**
+     * Summarizes the external inline-image tools when collapsed, or lists them in separate found
+     * and missing groups when expanded.
+     */
+    private void addImageTools(ColorTheme theme, Color cardBg) {
+        List<ExternalToolAvailability.ToolStatus> tools = ExternalToolAvailability.cachedTools();
+        if (tools.isEmpty()) {
+            return;
+        }
+        addSectionDivider(theme, cardBg);
+        Color secondary = secondaryText(theme);
+
+        List<ExternalToolAvailability.ToolStatus> found = new ArrayList<>();
+        List<ExternalToolAvailability.ToolStatus> missing = new ArrayList<>();
+        for (ExternalToolAvailability.ToolStatus tool : tools) {
+            (tool.found() ? found : missing).add(tool);
+        }
+        boolean showLists = !isCollapsibleMcp() || mcpExpanded;
+        if (!showLists) {
+            JLabel summary = label(UIUtils.msg(
+                    "StartupInfoBubble.ImageToolsSummary", found.size(), tools.size()).toUpperCase(Locale.ROOT),
+                    micro(), missing.isEmpty() ? grant(theme) : deny(theme));
+            summary.setIcon(StartupCardIcons.imageFrame(secondary, SECTION_ICON_SIZE));
+            summary.setIconTextGap(6);
+            card.add(summary);
+            return;
+        }
+
+        JLabel heading = label(UIUtils.msg("StartupInfoBubble.ImageTools").toUpperCase(Locale.ROOT),
+                micro(), secondary);
+        heading.setIcon(StartupCardIcons.imageFrame(secondary, SECTION_ICON_SIZE));
+        heading.setIconTextGap(6);
+        card.add(heading);
+        card.add(Box.createVerticalStrut(4));
+        if (!found.isEmpty()) {
+            addImageToolGroup(UIUtils.msg("StartupInfoBubble.ImageToolsFound"), found, theme, grant(theme), false);
+        }
+        if (!missing.isEmpty()) {
+            if (!found.isEmpty()) {
+                card.add(Box.createVerticalStrut(4));
+            }
+            addImageToolGroup(UIUtils.msg("StartupInfoBubble.ImageToolsMissing"), missing, theme, deny(theme), true);
+        }
+    }
+
+    private void addImageToolGroup(
+            String groupName, List<ExternalToolAvailability.ToolStatus> tools,
+            ColorTheme theme, Color groupColor, boolean missing) {
+        JLabel groupHeading = label(groupName.toUpperCase(Locale.ROOT), micro(), groupColor);
+        groupHeading.setBorder(new EmptyBorder(1, 2, 0, 0));
+        card.add(groupHeading);
+        Color secondary = secondaryText(theme);
+        for (ExternalToolAvailability.ToolStatus tool : tools) {
+            String text = tool.displayText();
+            JLabel item = label(text, small(), missing ? deny(theme) : primaryText(theme));
+            item.setIcon(missing
+                    ? StartupCardIcons.attentionMarker(deny(theme), SECTION_ICON_SIZE)
+                    : StartupCardIcons.hollowDot(secondary, 7));
+            item.setIconTextGap(6);
+            item.setBorder(new EmptyBorder(1, 2, 1, 0));
+            item.setToolTipText(text);
+            card.add(item);
         }
     }
 

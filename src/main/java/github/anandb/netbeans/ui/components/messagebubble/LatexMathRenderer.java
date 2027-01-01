@@ -1,6 +1,7 @@
 package github.anandb.netbeans.ui.components.messagebubble;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -16,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -28,12 +31,14 @@ import org.openide.util.RequestProcessor;
 import net.openhft.hashing.LongHashFunction;
 
 import github.anandb.netbeans.support.BinaryResolver;
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.support.Logger;
 import github.anandb.netbeans.support.TempImageDir;
 
 /**
  * Renders {@code $...$} and {@code $$...$$} formulas to PNG files with the user's
- * {@code latex} and {@code dvipng} (resolved through {@link BinaryResolver}) and returns the
+ * {@code latex} + {@code dvipng}, falling back to MathJax's {@code tex2svg} plus an SVG
+ * rasterizer (all resolved through {@link BinaryResolver}), and returns the
  * markdown replaced by an inline {@code <img>}, so a formula sits inside its paragraph instead
  * of on a row of its own. Without the tools, or while a formula is still rendering, the caller
  * keeps the literal LaTeX text. Rendering and conversion run on a dedicated processor; only a
@@ -57,7 +62,14 @@ final class LatexMathRenderer {
     private static final float FONT_FACTOR = 1.1f;
 
     /** Bumped when the source template or cache layout changes. */
-    private static final String CACHE_VERSION = "2";
+    private static final String CACHE_VERSION = "3";
+
+    /** MathJax x-height (ex) as a fraction of the em size, matching TeX's Computer Modern. */
+    private static final float MATHJAX_EX_RATIO = 0.43f;
+
+    /** Root ex lengths such as {@code width="10.1ex"} and {@code vertical-align: -0.5ex}. */
+    private static final Pattern EX_LENGTH = Pattern.compile(
+            "([+-]?[0-9]+(?:\\.[0-9]+)?)ex\\b");
 
     /** Maximum cached rendered and failed formula entries retained in memory. */
     static final int MAX_CACHE_ENTRIES = 512;
@@ -81,15 +93,44 @@ final class LatexMathRenderer {
 
     private LatexMathRenderer() {}
 
-    /** True when {@code latex} and {@code dvipng} are both on PATH; cached for the session. */
+    /**
+     * True when LaTeX ({@code latex} + {@code dvipng}) or its MathJax fallback ({@code tex2svg}
+     * plus an SVG rasterizer) is on PATH; cached for the session.
+     */
     static boolean isAvailable() {
         Boolean cached = available;
         if (cached == null) {
-            cached = BinaryResolver.findToolOnPath("latex") != null
-                    && BinaryResolver.findToolOnPath("dvipng") != null;
+            cached = selectRenderer() != null;
             available = cached;
         }
         return cached;
+    }
+
+    private enum Renderer { LATEX, MATHJAX }
+
+    /** LaTeX wins when both are installed; MathJax is the fallback. */
+    private static Renderer selectRenderer() {
+        if (isLatexAvailable()) {
+            return Renderer.LATEX;
+        }
+        return isMathJaxAvailable() ? Renderer.MATHJAX : null;
+    }
+
+    private static boolean isLatexAvailable() {
+        return BinaryResolver.findToolOnPath("latex") != null
+                && BinaryResolver.findToolOnPath("dvipng") != null;
+    }
+
+    private static boolean isMathJaxAvailable() {
+        if (BinaryResolver.findToolOnPath(ExternalToolAvailability.MATHJAX_TOOL) == null) {
+            return false;
+        }
+        for (String tool : ExternalToolAvailability.SVG_TOOLS) {
+            if (BinaryResolver.findToolOnPath(tool) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -242,26 +283,18 @@ final class LatexMathRenderer {
 
     private static BufferedImage compile(String latex, boolean display, int fontSize,
                                          Color color, Path cached) throws IOException {
-        String latexTool = BinaryResolver.findToolOnPath("latex");
-        String dvipng = BinaryResolver.findToolOnPath("dvipng");
-        if (latexTool == null || dvipng == null) {
+        Renderer renderer = selectRenderer();
+        if (renderer == null) {
             return null;
         }
         Path imageDir = cached.getParent() != null ? cached.getParent() : TempImageDir.path();
         Files.createDirectories(imageDir);
         Path dir = Files.createTempDirectory(imageDir, "beanbot-math-");
         try {
-            Files.writeString(dir.resolve("eq.tex"), document(latex, display), StandardCharsets.UTF_8);
-            if (!run(dir, List.of(latexTool, "-interaction=nonstopmode", "-halt-on-error",
-                    "-no-shell-escape", "eq.tex"))) {
-                return null;
-            }
-            if (!run(dir, List.of(dvipng, "-T", "tight", "-D", Integer.toString(dpi(fontSize, display)),
-                    "-bg", "Transparent", "-fg", colorSpec(color), "-o", "eq.png", "eq.dvi"))) {
-                return null;
-            }
-            Path rendered = dir.resolve("eq.png");
-            BufferedImage image = Files.isRegularFile(rendered)
+            Path rendered = renderer == Renderer.LATEX
+                    ? compileLatex(latex, display, fontSize, color, dir)
+                    : compileMathJax(latex, display, fontSize, color, dir);
+            BufferedImage image = rendered != null && Files.isRegularFile(rendered)
                     ? ImageIO.read(rendered.toFile()) : null;
             if (image != null) {
                 Files.copy(rendered, cached, StandardCopyOption.REPLACE_EXISTING);
@@ -271,6 +304,94 @@ final class LatexMathRenderer {
         } finally {
             deleteTree(dir);
         }
+    }
+
+    /** Compiles the formula with {@code latex} and {@code dvipng} into {@code dir/eq.png}. */
+    private static Path compileLatex(String latex, boolean display, int fontSize,
+                                     Color color, Path dir) throws IOException {
+        String latexTool = BinaryResolver.findToolOnPath("latex");
+        String dvipng = BinaryResolver.findToolOnPath("dvipng");
+        if (latexTool == null || dvipng == null) {
+            return null;
+        }
+        Files.writeString(dir.resolve("eq.tex"), document(latex, display), StandardCharsets.UTF_8);
+        if (!run(dir, List.of(latexTool, "-interaction=nonstopmode", "-halt-on-error",
+                "-no-shell-escape", "eq.tex"))) {
+            return null;
+        }
+        if (!run(dir, List.of(dvipng, "-T", "tight", "-D", Integer.toString(dpi(fontSize, display)),
+                "-bg", "Transparent", "-fg", colorSpec(color), "-o", "eq.png", "eq.dvi"))) {
+            return null;
+        }
+        return dir.resolve("eq.png");
+    }
+
+    /**
+     * Renders the formula with MathJax's {@code tex2svg} CLI, recolors and scales its SVG, and
+     * rasterizes it with the detected SVG converter into {@code dir/eq.png}.
+     */
+    private static Path compileMathJax(String latex, boolean display, int fontSize,
+                                       Color color, Path dir) throws IOException {
+        String tex2svg = BinaryResolver.findToolOnPath(ExternalToolAvailability.MATHJAX_TOOL);
+        if (tex2svg == null) {
+            return null;
+        }
+        int exPx = mathJaxEx(fontSize, display);
+        Path svgFile = dir.resolve("eq.svg");
+        List<String> command = new ArrayList<>(List.of(
+                tex2svg, "--no-speech", "--ex", Integer.toString(exPx)));
+        if (!display) {
+            command.add("--inline");
+        }
+        // A leading space keeps a formula that starts with '-' from looking like a CLI option.
+        command.add(" " + latex);
+        if (!runCapture(dir, command, svgFile)) {
+            return null;
+        }
+        String svg;
+        try {
+            svg = Files.readString(svgFile, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+        if (svg.isBlank()) {
+            return null;
+        }
+        byte[] prepared = prepareMathJaxSvg(svg, color, exPx).getBytes(StandardCharsets.UTF_8);
+        Dimension size = ExternalRasterizer.svgSize(prepared);
+        if (size == null) {
+            return null;
+        }
+        BufferedImage image = ExternalRasterizer.rasterize(
+                "image/svg+xml", prepared, size.width, size.height);
+        if (image == null) {
+            return null;
+        }
+        Path rendered = dir.resolve("eq.png");
+        if (!ImageIO.write(image, "png", rendered.toFile())) {
+            return null;
+        }
+        return rendered;
+    }
+
+    /** Replaces MathJax's {@code currentColor} with the theme color and its ex lengths with pixels. */
+    static String prepareMathJaxSvg(String svg, Color color, int exPx) {
+        String hex = String.format(Locale.ROOT, "#%06x", color.getRGB() & 0xFFFFFF);
+        String colored = svg.replace("currentColor", hex);
+        Matcher matcher = EX_LENGTH.matcher(colored);
+        StringBuilder sb = new StringBuilder(colored.length());
+        while (matcher.find()) {
+            double px = Double.parseDouble(matcher.group(1)) * exPx;
+            matcher.appendReplacement(sb, String.format(Locale.ROOT, "%.3fpx", px));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
+
+    /** Ex size in pixels that makes the rendered glyphs match the chat font size. */
+    static int mathJaxEx(int fontSize, boolean display) {
+        float factor = display ? FONT_FACTOR : 1.0f;
+        return Math.max(3, Math.round(fontSize * factor * MATHJAX_EX_RATIO));
     }
 
     /**
@@ -321,14 +442,27 @@ final class LatexMathRenderer {
 
     /** Runs one tool in {@code dir}; false when it is missing, times out or exits non-zero. */
     private static boolean run(Path dir, List<String> command) {
+        return run(dir, command, null);
+    }
+
+    /**
+     * Runs one tool in {@code dir}, capturing stdout into {@code stdoutFile} when given;
+     * false when it is missing, times out or exits non-zero.
+     */
+    private static boolean run(Path dir, List<String> command, Path stdoutFile) {
         Process process = null;
         long start = System.nanoTime();
         LOG.info("LaTeX: starting {0}", command.get(0));
         try {
             ProcessBuilder builder = new ProcessBuilder(command)
-                    .directory(dir.toFile())
-                    .redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+                    .directory(dir.toFile());
+            if (stdoutFile != null) {
+                builder.redirectOutput(stdoutFile.toFile());
+                builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            } else {
+                builder.redirectErrorStream(true);
+                builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            }
             // Confine TeX to the temp dir: no absolute input paths, no output outside it.
             builder.environment().put("openout_any", "p");
             builder.environment().put("openin_any", "p");
@@ -351,6 +485,10 @@ final class LatexMathRenderer {
                 process.destroyForcibly();
             }
         }
+    }
+
+    private static boolean runCapture(Path dir, List<String> command, Path stdoutFile) {
+        return run(dir, command, stdoutFile);
     }
 
     private static long elapsedMs(long startNanos) {

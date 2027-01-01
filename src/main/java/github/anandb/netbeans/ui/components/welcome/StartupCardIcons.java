@@ -149,6 +149,23 @@ final class StartupCardIcons {
         });
     }
 
+    /** Picture-frame outline icon for the external image tools section. */
+    static Icon imageFrame(Color color, int size) {
+        return UIUtils.paintedIcon(size, color, (g2, s) -> {
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new RoundRectangle2D.Double(
+                    s * 0.10, s * 0.18, s * 0.80, s * 0.64, s * 0.12, s * 0.12));
+            Path2D hills = new Path2D.Double();
+            hills.moveTo(s * 0.18, s * 0.72);
+            hills.lineTo(s * 0.40, s * 0.48);
+            hills.lineTo(s * 0.58, s * 0.64);
+            hills.lineTo(s * 0.70, s * 0.54);
+            hills.lineTo(s * 0.84, s * 0.72);
+            g2.draw(hills);
+            g2.fill(new Ellipse2D.Double(s * 0.64, s * 0.28, s * 0.10, s * 0.10));
+        });
+    }
+
     /** Cube outline icon for the extensions section. */
     static Icon extensionsCube(Color color, int size) {
         return UIUtils.paintedIcon(size, color, (g2, s) -> {

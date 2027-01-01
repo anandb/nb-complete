@@ -3,6 +3,20 @@
 ## Unreleased
 
 ### Features
+- **MathJax fallback for math rendering**: when `latex` + `dvipng` are absent but
+  `tex2svg` (from `mathjax-node-cli`) and an SVG rasterizer are installed, inline and
+  display math render through MathJax and rasterize to the same cached PNG; LaTeX
+  still wins when both are present. The startup card and session preamble treat
+  LaTeX and MathJax as one math capability, so one installed does not report the
+  other missing.
+- **Startup card lists external image tools**: the session startup card now shows the
+  optional inline-image tools (SVG, WebP, Graphviz, gnuplot, LaTeX): the collapsed
+  card shows a count summary (for example `Image tools 4/5 found`, green when all
+  are present, red when some are missing) and expanding the card lists the tools
+  in two groups, a green **Found** heading above the tools present on the host
+  (with the found binary) and a red **Missing** heading above the missing tool
+  chains. Either group is omitted when empty. The snapshot is probed off the EDT at IDE startup
+  and refreshed when the preamble evaluates.
 - **Coverage filter feature switch**: **Enable Code Coverage report filter** on the
   IDE Extensions › Features options page gates the Code Coverage filter button.
   When off, the button hides, the action does not open, and any saved filter is no

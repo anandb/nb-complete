@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
+import github.anandb.netbeans.support.ExternalToolAvailability;
 import github.anandb.netbeans.ui.common.RoundedPanel;
 import github.anandb.netbeans.ui.common.ScrollablePanel;
 import github.anandb.netbeans.ui.common.UIUtils;
@@ -282,6 +283,65 @@ class StartupInfoBubbleTest {
     }
 
     @Test
+    void imageToolsShowFoundAndMissingInCollapsedAndExpandedModes() throws Exception {
+        ExternalToolAvailability.installToolsForTest(List.of(
+                new ExternalToolAvailability.ToolStatus("SVG", "rsvg-convert", true),
+                new ExternalToolAvailability.ToolStatus("WebP", "dwebp / ImageMagick", false)));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                StartupInfoBubble card = new StartupInfoBubble();
+                card.setSelection(new Selection("Default", "gemini hydrogen", "High"));
+                card.setMcp(new McpCardView(
+                        "MCP servers · 1 accepted",
+                        List.of(Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                                Row.chips(List.of("dukehoff"))),
+                        "Accepted at session/new."));
+                card.markReady();
+
+                assertFalse(card.isMcpExpanded());
+                List<String> collapsedTexts = allTexts(card);
+                assertTrue(collapsedTexts.contains(
+                        msg("StartupInfoBubble.ImageToolsSummary", 1, 2).toUpperCase(Locale.ROOT)));
+                assertFalse(collapsedTexts.contains("SVG (rsvg-convert)"),
+                        "collapsed card must summarize instead of listing image tools");
+                assertFalse(collapsedTexts.contains("WebP (dwebp / ImageMagick)"),
+                        "collapsed card must summarize instead of listing image tools");
+                assertTrue(isRed(findLabel(card, msg("StartupInfoBubble.ImageToolsSummary", 1, 2)
+                        .toUpperCase(Locale.ROOT)).getForeground()),
+                        "a summary with missing tools must be red");
+
+                card.setMcpExpanded(true);
+                List<String> expandedTexts = allTexts(card);
+                assertTrue(expandedTexts.contains(msg("StartupInfoBubble.ImageTools").toUpperCase(Locale.ROOT)));
+                assertTrue(expandedTexts.contains(
+                        msg("StartupInfoBubble.ImageToolsFound").toUpperCase(Locale.ROOT)));
+                assertTrue(expandedTexts.contains(
+                        msg("StartupInfoBubble.ImageToolsMissing").toUpperCase(Locale.ROOT)));
+                assertTrue(expandedTexts.contains("SVG (rsvg-convert)"));
+                assertTrue(expandedTexts.contains("WebP (dwebp / ImageMagick)"));
+                assertTrue(isGreen(findLabel(card,
+                        msg("StartupInfoBubble.ImageToolsFound").toUpperCase(Locale.ROOT)).getForeground()),
+                        "the found group heading must be green");
+                assertTrue(isRed(findLabel(card,
+                        msg("StartupInfoBubble.ImageToolsMissing").toUpperCase(Locale.ROOT)).getForeground()),
+                        "the missing group heading must be red");
+                assertFalse(isRed(findLabel(card, "SVG (rsvg-convert)").getForeground()),
+                        "a found tool must not be red");
+                assertTrue(isRed(findLabel(card, "WebP (dwebp / ImageMagick)").getForeground()),
+                        "a missing tool must be red");
+
+                card.setMcpExpanded(false);
+                assertFalse(allTexts(card).contains("WebP (dwebp / ImageMagick)"),
+                        "collapsing again hides the tool lists");
+                assertTrue(allTexts(card).contains(
+                        msg("StartupInfoBubble.ImageToolsSummary", 1, 2).toUpperCase(Locale.ROOT)));
+            });
+        } finally {
+            ExternalToolAvailability.installToolsForTest(List.of());
+        }
+    }
+
+    @Test
     void omitsBlankSelectionFields() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             StartupInfoBubble card = new StartupInfoBubble();
@@ -339,38 +399,49 @@ class StartupInfoBubbleTest {
 
     @Test
     void usesPaintedIconsInsteadOfUnicodeMarkerGlyphs() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            StartupInfoBubble card = new StartupInfoBubble();
-            card.setMcpExpanded(true);
-            card.setMcp(new McpCardView(
-                    "MCP servers · 2 of 3 accepted",
-                    List.of(
-                            Row.of(Kind.ATTENTION, "broken · failed"),
-                            Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
-                            Row.chips(List.of("dukeoff", "svgrepo"))),
-                    null));
-            card.markPromptSent();
-            card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
-            card.markReady();
+        ExternalToolAvailability.installToolsForTest(List.of(
+                new ExternalToolAvailability.ToolStatus("SVG", "rsvg-convert", true),
+                new ExternalToolAvailability.ToolStatus("WebP", "dwebp / ImageMagick", false),
+                new ExternalToolAvailability.ToolStatus("Graphviz", "dot (Graphviz)", false),
+                new ExternalToolAvailability.ToolStatus("gnuplot", "gnuplot", true),
+                new ExternalToolAvailability.ToolStatus("LaTeX", "latex + dvipng", false)));
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                StartupInfoBubble card = new StartupInfoBubble();
+                card.setMcpExpanded(true);
+                card.setMcp(new McpCardView(
+                        "MCP servers · 2 of 3 accepted",
+                        List.of(
+                                Row.of(Kind.ATTENTION, "broken · failed"),
+                                Row.of(Kind.READY, "Beanbot tools (nb) · ready · http://127.0.0.1:15090/mcp"),
+                                Row.chips(List.of("dukeoff", "svgrepo"))),
+                        null));
+                card.markPromptSent();
+                card.setBanner("pi v0.84.4\n## Context\n- /repo/AGENTS.md\n## Extensions\n- mcp-adapter\n");
+                card.markReady();
 
-            for (String text : allTexts(card)) {
-                assertFalse(text.contains("\u25CF") || text.contains("\u25CB"),
-                        "geometric circle glyphs render as tofu on fonts without them: " + text);
-                assertTrue(text.codePoints().noneMatch(Character::isSupplementaryCodePoint),
-                        "emoji codepoints render as tofu in Swing: " + text);
-            }
+                for (String text : allTexts(card)) {
+                    assertFalse(text.contains("\u25CF") || text.contains("\u25CB"),
+                            "geometric circle glyphs render as tofu on fonts without them: " + text);
+                    assertTrue(text.codePoints().noneMatch(Character::isSupplementaryCodePoint),
+                            "emoji codepoints render as tofu in Swing: " + text);
+                }
 
-            List<Icon> icons = findOfType(card, JLabel.class).stream()
-                    .map(JLabel::getIcon)
-                    .filter(icon -> icon != null)
-                    .toList();
-            assertEquals(12, icons.size(),
-                    "ready header, MCP header+chevron, 2 server rows, 2 chips, "
-                            + "context+item, extensions+item, and prompt sent must each carry a painted icon");
-            for (Icon icon : icons) {
-                assertTrue(ink(icon) > 4, "every marker icon must paint visible ink");
-            }
-        });
+                List<Icon> icons = findOfType(card, JLabel.class).stream()
+                        .map(JLabel::getIcon)
+                        .filter(icon -> icon != null)
+                        .toList();
+                assertEquals(18, icons.size(),
+                        "ready header, MCP header+chevron, 2 server rows, 2 chips, "
+                                + "context+item, extensions+item, image tools heading+5 rows, "
+                                + "and prompt sent must each carry a painted icon");
+                for (Icon icon : icons) {
+                    assertTrue(ink(icon) > 4, "every marker icon must paint visible ink");
+                }
+            });
+        } finally {
+            ExternalToolAvailability.installToolsForTest(List.of());
+        }
     }
 
     @Test
@@ -628,7 +699,7 @@ class StartupInfoBubbleTest {
         }
     }
 
-    private static String msg(String key) {
-        return UIUtils.msg(key);
+    private static String msg(String key, Object... args) {
+        return UIUtils.msg(key, args);
     }
 }

@@ -110,8 +110,13 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
   conversion error. `ExternalToolAvailability` probes the same binaries off the EDT and
   `PreambleSender` inserts a one-line `IDE inline renderers` status summary between critical
   rules and the user preamble so sessions know which optional renderers are installed on the
-  IDE host. Some distributions block ImageMagick's SVG coder in `policy.xml`, so that fallback
-  can fail without affecting the others.
+  IDE host. LaTeX and MathJax are reported as one math capability: when either is present, the
+  other is not listed as missing. `ExternalToolAvailability.detect()` also caches a
+  per-capability `ToolStatus` list (`cachedTools()`); `StartupInfoBubble` reads it on the EDT
+  and shows a count summary in the collapsed card and found/missing lists when expanded.
+  `ACPStartup` warms that cache off the EDT; never probe `BinaryResolver` on the EDT from the card. Some distributions block
+  ImageMagick's SVG coder in `policy.xml`, so that fallback can fail without affecting the
+  others.
   Non-image data URLs also render: `text/vnd.graphviz` (and `text/x-graphviz`) runs Graphviz
   with `-Tpng`, choosing the engine from a `layout=` graph attribute (default `dot`, all eight
   engines supported); `text/x-gnuplot` runs the script under a `pngcairo` terminal at 1024×768,
@@ -141,12 +146,18 @@ permission/question. It keeps `requiresMessageQueue` for every version; do not a
 
 ## LaTeX Math
 
-- Assistant markdown renders LaTeX when the user has both `latex` and `dvipng` on PATH
-  (`BinaryResolver.findToolOnPath`); otherwise the dollar notation stays plain text, so no
+- Assistant markdown renders math when the user has both `latex` and `dvipng` on PATH, or the
+  MathJax fallback (`tex2svg` plus an SVG rasterizer); otherwise the dollar notation stays
+  plain text, so no
   install is required. `LatexMathPattern` matches `$...$` (one line, not starting with
   whitespace or a digit, so prices stay text) and `$$...$$` (may span lines); an escaped
   `\$` never opens a formula. `BubbleContentRenderer` skips formulas inside inline code, and
   fenced code is split off before matching.
+  speaking, if `latex` + `dvipng` are installed they render the formula with LaTeX; when only
+  `tex2svg` (from `mathjax-node-cli`) plus an SVG rasterizer are installed, `LatexMathRenderer`
+  falls back to MathJax. MathJax receives `--inline` for inline math and an ex size derived from
+  the chat font; its SVG is recolored and its `ex` lengths converted to pixels, then rasterized
+  through `ExternalRasterizer`. A formula both engines reject is never retried.
 - `LatexMathRenderer` renders each formula on `beanbot-chat-math` with an `article` document
   (`amsmath`, `amssymb`), `-no-shell-escape`, `openin_any`/`openout_any=p` and a 5 s
   timeout per tool, then `dvipng -T tight` at a dpi derived from the chat font size and the

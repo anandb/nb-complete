@@ -45,6 +45,26 @@ class LatexMathRendererTest {
     }
 
     @Test
+    void mathJaxSvgScalesExLengthsAndUsesTheThemeColor() {
+        String svg = "<svg width=\"10.5ex\" height=\"2ex\" style=\"vertical-align: -0.5ex;\">"
+                + "<g stroke=\"currentColor\" fill=\"currentColor\"></g></svg>";
+
+        String prepared = LatexMathRenderer.prepareMathJaxSvg(svg, new Color(0xFF112233), 7);
+
+        assertTrue(prepared.contains("width=\"73.500px\""), prepared);
+        assertTrue(prepared.contains("height=\"14.000px\""), prepared);
+        assertTrue(prepared.contains("vertical-align: -3.500px;"), prepared);
+        assertTrue(prepared.contains("#112233"), prepared);
+        assertTrue(!prepared.contains("currentColor"), prepared);
+    }
+
+    @Test
+    void mathJaxExStaysAtBodySizeInlineAndScalesDisplay() {
+        assertEquals(6, LatexMathRenderer.mathJaxEx(14, false));
+        assertTrue(LatexMathRenderer.mathJaxEx(14, true) > LatexMathRenderer.mathJaxEx(14, false));
+    }
+
+    @Test
     void rendersWhenTexIsInstalled() {
         assumeTrue(LatexMathRenderer.isAvailable(), "latex and dvipng are not installed");
 
