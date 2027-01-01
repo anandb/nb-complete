@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -213,6 +214,97 @@ class AdminPrefsTest {
             restoreProperty("netbeans.dirs", oldDirs);
             restoreProperty("netbeans.home", oldHome);
             AdminPrefs.resetForTest();
+        }
+    }
+
+    @Test
+    void wellKnownPathMatchesOperatingSystem() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        List<Path> paths = AdminPrefs.wellKnownPaths();
+        assertEquals(1, paths.size());
+        if (os.contains("win")) {
+            String base = System.getenv("ProgramData");
+            if (base == null || base.isBlank()) {
+                base = System.getenv("ALLUSERSPROFILE");
+            }
+            if (base == null || base.isBlank()) {
+                base = "C:\\ProgramData";
+            }
+            assertEquals(Path.of(base, "BeanBot", "beanbot.properties"), paths.get(0));
+        } else {
+            assertEquals(Path.of("/etc/beanbot/beanbot.properties"), paths.get(0));
+        }
+    }
+
+    @Test
+    void implicitGlobalPathLoadsWithoutConfiguration() throws Exception {
+        Path global = Files.writeString(tempDir.resolve("beanbot.properties"),
+                "update.checkForUpdates=false\n");
+        String oldDirs = System.getProperty("netbeans.dirs");
+        String oldHome = System.getProperty("netbeans.home");
+        String oldExplicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+        try {
+            System.clearProperty("netbeans.dirs");
+            System.clearProperty("netbeans.home");
+            System.clearProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+
+            AdminPrefs prefs = AdminPrefs.loadDefault(List.of(global));
+
+            assertTrue(prefs.isManaged());
+            assertFalse(prefs.isFailClosed());
+            assertTrue(prefs.isLocked(PreferenceKeys.CHECK_FOR_UPDATES));
+            assertEquals("false", prefs.lockedValue(PreferenceKeys.CHECK_FOR_UPDATES));
+        } finally {
+            restoreProperty("netbeans.dirs", oldDirs);
+            restoreProperty("netbeans.home", oldHome);
+            restoreProperty(PreferenceKeys.ADMIN_PREFS_PROP, oldExplicit);
+        }
+    }
+
+    @Test
+    void implicitGlobalPathWinsOverExplicitAndInstallFiles() throws Exception {
+        Path global = Files.writeString(tempDir.resolve("global.properties"),
+                "update.checkForUpdates=false\n");
+        Path explicit = Files.writeString(tempDir.resolve("explicit.properties"),
+                "update.checkForUpdates=true\n");
+        Path installEtc = Files.createDirectories(tempDir.resolve("install").resolve("etc"));
+        Files.writeString(installEtc.resolve("beanbot.properties"),
+                "update.checkForUpdates=true\n");
+        String oldDirs = System.getProperty("netbeans.dirs");
+        String oldHome = System.getProperty("netbeans.home");
+        String oldExplicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+        try {
+            System.setProperty("netbeans.dirs", tempDir.resolve("install").toString());
+            System.clearProperty("netbeans.home");
+            System.setProperty(PreferenceKeys.ADMIN_PREFS_PROP, explicit.toString());
+
+            AdminPrefs prefs = AdminPrefs.loadDefault(List.of(global));
+
+            assertFalse(prefs.isFailClosed());
+            assertEquals("false", prefs.lockedValue(PreferenceKeys.CHECK_FOR_UPDATES));
+        } finally {
+            restoreProperty("netbeans.dirs", oldDirs);
+            restoreProperty("netbeans.home", oldHome);
+            restoreProperty(PreferenceKeys.ADMIN_PREFS_PROP, oldExplicit);
+        }
+    }
+
+    @Test
+    void nonRegularGlobalPathFailsClosed() throws Exception {
+        Path globalDir = Files.createDirectories(tempDir.resolve("global.properties"));
+        String oldDirs = System.getProperty("netbeans.dirs");
+        String oldHome = System.getProperty("netbeans.home");
+        String oldExplicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+        try {
+            System.clearProperty("netbeans.dirs");
+            System.clearProperty("netbeans.home");
+            System.clearProperty(PreferenceKeys.ADMIN_PREFS_PROP);
+
+            assertTrue(AdminPrefs.loadDefault(List.of(globalDir)).isFailClosed());
+        } finally {
+            restoreProperty("netbeans.dirs", oldDirs);
+            restoreProperty("netbeans.home", oldHome);
+            restoreProperty(PreferenceKeys.ADMIN_PREFS_PROP, oldExplicit);
         }
     }
 

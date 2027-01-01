@@ -137,7 +137,7 @@ The plugin reads the following system properties and environment variables:
 | `beanbot.support.url` | System | Override the funding link in the Welcome Screen footer (`support/AppLinks`), so a fork can point at its own page |
 | `beanbot.issues.url` | System | Issue tracker behind Help ▸ Report an Issue (`support/AppLinks`); defaults to `https://github.com/anandb/beanbot/issues/` |
 | `beanbot.user.guide.url` | System | Override the user-guide URL opened from the help menu when the bundled guide cannot be served (`support/AppLinks`); unset means no remote fallback |
-| `beanbot.admin.prefs` | System | Path to the enterprise admin prefs file (`support/AdminPrefs`); fallback only — cluster `etc/beanbot.properties` files win. See [Enterprise admin preferences](#enterprise-admin-preferences-beanbotproperties) |
+| `beanbot.admin.prefs` | System | Explicit path to the enterprise admin prefs file (`support/AdminPrefs`); overrides `netbeans.dirs`/`netbeans.home` files but is overridden by the well-known global path. See [Enterprise admin preferences](#enterprise-admin-preferences-beanbotproperties) |
 | `nb.dark.theme` | UIManager (Boolean) | Boolean dark-theme flag used for icon resolution (`IconResourceManager`); when absent, theme is inferred from `Panel.background` luminance |
 | `ACP_WIRE_LOG` | System | Fallback wire-log location when the Developer setting is blank; only its directory is used |
 | `ACP_WIRE_LOG` | Env | Last-resort wire-log location (`WireLogger`); blank at the setting, property and env levels disables logging. Only the directory is used, and the file is always `wire_<YYYYMMDD>-<harness>.log` there, so successive days and harnesses do not share one file. Every entry is one line: `<local time, no time zone> <json message>` |
@@ -148,12 +148,12 @@ The color properties are declared in [`colors.json`](../src/main/resources/githu
 ## Enterprise admin preferences (`beanbot.properties`)
 
 An enterprise can lock security-relevant settings with a read-only
-`beanbot.properties` file deployed in an administrator-controlled NetBeans
-cluster directory (Windows example: `C:\ProgramData\BeanBotCluster\etc\beanbot.properties`,
-registered via `netbeans_extraclusters` in the install `etc/netbeans.conf`;
-Unix: `/opt/beanbot-cluster/etc/beanbot.properties`). Discovery order:
-`etc/beanbot.properties` under each `netbeans.dirs` cluster, then the install
-`etc`, then `-Dbeanbot.admin.prefs=<path>`. Locked values win over user
+`beanbot.properties` file provisioned outside the NetBeans installation:
+`/etc/beanbot/beanbot.properties` on Unix, or `%ProgramData%\BeanBot\beanbot.properties`
+(usually `C:\ProgramData\BeanBot\beanbot.properties`) on Windows. No NetBeans
+configuration is needed. Discovery order (first existing file wins): that global
+path, then `-Dbeanbot.admin.prefs=<path>`, then `etc/beanbot.properties` under
+each `netbeans.dirs` cluster and `netbeans.home`. Locked values win over user
 preferences and `-D` system properties, the matching Options controls are
 disabled, and changes apply at the next IDE restart. If the file exists but
 is invalid, the plugin fails closed (read-only file access, no commands, MCP

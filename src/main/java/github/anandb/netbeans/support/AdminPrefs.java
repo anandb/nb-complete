@@ -21,13 +21,15 @@ import java.util.Set;
 import github.anandb.netbeans.model.HarnessCatalog;
 
 /**
- * Enterprise admin preferences overlay: a read-only {@code etc/beanbot.properties}
- * deployed in an administrator-controlled NetBeans cluster directory.
+ * Enterprise admin preferences overlay: a read-only {@code beanbot.properties}
+ * provisioned outside the NetBeans installation.
  *
- * <p>Discovery, first existing file wins: {@code <dir>/etc/beanbot.properties} for
- * each {@code netbeans.dirs} entry, then {@code netbeans.home}, then the
- * {@code beanbot.admin.prefs} system property as an explicit fallback. No file
- * means unmanaged mode and every consumer keeps its current behavior.
+ * <p>Discovery, first existing file wins: the administrator-provisioned global
+ * path ({@code /etc/beanbot/beanbot.properties} on Unix,
+ * {@code %ProgramData%\BeanBot\beanbot.properties} on Windows), then the
+ * {@code beanbot.admin.prefs} system property, then {@code <dir>/etc/beanbot.properties}
+ * for each {@code netbeans.dirs} entry and {@code netbeans.home}. No file means
+ * unmanaged mode and every consumer keeps its current behavior.
  *
  * <p>When a file is present it is managed mode: Generic ACP is disallowed unless
  * {@code beanbot.harness.allowGenericAcp=true} or {@code unknown} is allowlisted,
@@ -241,14 +243,15 @@ public final class AdminPrefs {
     }
 
     private static AdminPrefs loadDefault() {
-        for (Path candidate : candidatePaths()) {
-            if (Files.exists(candidate)) {
-                if (Files.isRegularFile(candidate)) {
-                    return loadFrom(candidate);
-                }
-                LOG.warn("Enterprise prefs candidate {0} exists but is not a file; failing closed",
-                        candidate);
-                return failClosedInstance();
+        return loadDefault(wellKnownPaths());
+    }
+
+    /** Test seam: loads with the given implicit global paths. */
+    static AdminPrefs loadDefault(List<Path> globalPaths) {
+        for (Path candidate : globalPaths) {
+            AdminPrefs found = fromCandidate(candidate);
+            if (found != null) {
+                return found;
             }
         }
         String explicit = System.getProperty(PreferenceKeys.ADMIN_PREFS_PROP);
@@ -264,7 +267,42 @@ public final class AdminPrefs {
             LOG.warn("Enterprise prefs file {0} not found; failing closed", path);
             return failClosedInstance();
         }
+        for (Path candidate : candidatePaths()) {
+            AdminPrefs found = fromCandidate(candidate);
+            if (found != null) {
+                return found;
+            }
+        }
         return unmanaged();
+    }
+
+    /** Returns a loaded snapshot, or {@code null} when the candidate does not exist. */
+    private static AdminPrefs fromCandidate(Path candidate) {
+        if (!Files.exists(candidate)) {
+            return null;
+        }
+        if (Files.isRegularFile(candidate)) {
+            return loadFrom(candidate);
+        }
+        LOG.warn("Enterprise prefs candidate {0} exists but is not a file; failing closed",
+                candidate);
+        return failClosedInstance();
+    }
+
+    /** Administrator-provisioned paths outside the NetBeans installation. */
+    static List<Path> wellKnownPaths() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            String programData = System.getenv("ProgramData");
+            if (programData == null || programData.isBlank()) {
+                programData = System.getenv("ALLUSERSPROFILE");
+            }
+            if (programData == null || programData.isBlank()) {
+                programData = "C:\\ProgramData";
+            }
+            return List.of(Path.of(programData, "BeanBot", FILE_NAME));
+        }
+        return List.of(Path.of("/etc/beanbot", FILE_NAME));
     }
 
     private static List<Path> candidatePaths() {

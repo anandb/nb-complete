@@ -20,15 +20,19 @@
   `/v<version>` appended), so a self-hosted deployment can serve its own
   release pages from `netbeans.conf` alongside `beanbot.update.url` and
   `beanbot.nbm.base`.
-- **Enterprise admin prefs file**: an administrator can deploy a read-only
-  `etc/beanbot.properties` in a NetBeans cluster directory to lock the
+- **Enterprise admin prefs file**: an administrator can provision a read-only
+  `beanbot.properties` outside the NetBeans installation
+  (`/etc/beanbot/beanbot.properties` on Unix,
+  `%ProgramData%\BeanBot\beanbot.properties` on Windows) to lock the
   security-relevant settings (file-access policy, `run_command` lists, MCP
   server and extra servers, harness allowlist with Generic ACP disallowed by
   default, executable path/arguments, update URLs and toggle, search-web
-  action, wire log, and break mode). Locked values win over user preferences
-  and `-D` properties, affected Options controls are disabled, and an invalid
-  file fails closed to the safe profile. See `docs/DEVELOPMENT.md` for the
-  full example file.
+  action, wire log, and break mode). BeanBot reads that global path
+  automatically; `-Dbeanbot.admin.prefs` and `etc/beanbot.properties` in the
+  installation are still checked as fallback locations. Locked values win over
+  user preferences and `-D` properties, affected Options controls are disabled,
+  and an invalid file fails closed to the safe profile. See
+  `docs/DEVELOPMENT.md` for the full example file.
 
 ## v1.38.1 (Changes since v1.37.0)
 

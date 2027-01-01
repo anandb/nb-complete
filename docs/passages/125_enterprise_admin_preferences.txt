@@ -6,7 +6,17 @@
   <div>[[Index->Topic Index]]</div>
 </div>
 
-An administrator can lock BeanBot's security-relevant settings for every user of a managed NetBeans installation by deploying a read-only `beanbot.properties` file in an administrator-controlled NetBeans cluster directory — for example `/opt/beanbot-cluster/etc/beanbot.properties` on Unix, or `C:\ProgramData\BeanBotCluster\etc\beanbot.properties` on Windows, registered via `netbeans_extraclusters` in the install `etc/netbeans.conf`. Discovery order is `etc/beanbot.properties` under each `netbeans.dirs` cluster, then the install `etc`, then `-Dbeanbot.admin.prefs=<path>`.
+An administrator can lock BeanBot's security-relevant settings for every user of a NetBeans installation by provisioning a read-only `beanbot.properties` file outside the installation:
+
+<table class="ug-table">
+<thead><tr><th>Operating system</th><th>Provisioned file</th></tr></thead>
+<tbody>
+<tr><td>Unix / Linux</td><td><code>/etc/beanbot/beanbot.properties</code></td></tr>
+<tr><td>Windows</td><td><code>C:\ProgramData\BeanBot\beanbot.properties</code></td></tr>
+</tbody>
+</table>
+
+BeanBot reads these paths automatically at startup; no NetBeans configuration is needed. The loaded file's path is logged at startup. If the file is unreadable or invalid, BeanBot fails closed.
 
 **Locked values win.** A key present in the file overrides the user's preference and any `-D` system property, the matching Options controls are disabled, and changes apply at the next IDE restart. Keys absent from the file keep the normal fallback, so only the settings an administrator cares about need to be listed. Settings that can be locked include:
 
