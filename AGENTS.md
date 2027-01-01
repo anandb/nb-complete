@@ -65,6 +65,9 @@ only the ones the task touches.
   MCP arguments/responses above FINE.
 - Edit with parser-aware tooling — refactorings, `ast-grep`/`ast_edit`, the `nb_*` MCP tools. Never `sed -i`,
   heredoc rewrites or `python -c` on tracked files.
+- For IDE-facing actions — showing the coverage report, opening files, running project commands — use the `nb`
+  MCP tools (`show_coverage_report`, `open_file`, `run_command`) first; do not fall back to shell or inline
+  rendering without checking the MCP tool list.
 - Regex: precompile `static final Pattern`, `Pattern.quote()` interpolated fragments, never hold a `Matcher` in
   a field, bound untrusted input before matching.
 - Tests run headless: mock the UI, never construct windows or dialogs.
