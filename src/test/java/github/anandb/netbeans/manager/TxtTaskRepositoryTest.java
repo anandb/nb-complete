@@ -259,6 +259,9 @@ class TxtTaskRepositoryTest {
     void listenerNullIgnoredThrowingListenerDoesNotBlockOthersAndRemovalWorks() {
         TxtTaskRepository repo = new TxtTaskRepository();
         repo.registerRepository("r-listen", tempDir.resolve("l.txt").toString(), "L");
+        // The registration loads asynchronously and fires RELOADED; settle that
+        // load before attaching listeners so the recorder only sees add/delete.
+        repo.awaitIoIdle();
         repo.addListener(null);
         List<String> events = new ArrayList<>();
         TxtTaskRepository.RepositoryListener recorder =
